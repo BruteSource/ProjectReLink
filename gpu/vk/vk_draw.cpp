@@ -7860,7 +7860,12 @@ void draw(VkCommandBuffer cmd, NvnState& s, const DrawArgs& d) {
         uint32_t q = 0;
         ~OccGuard() { if (pool) vkCmdEndQuery(cmd, pool, q); }
     } occ_guard;
-    if (d.occ_pool) {
+    // (issue 640 fallback) A mesh draw of more than one batch is drawn a pass a batch, and a query cannot span two passes: it
+    // counted the first batch's samples only. With every batch run (#220) Kokiri's foliage (13-14 batches) reported a fraction
+    // of its samples and the grass went white at some camera angles (RX 6700 XT). Such a draw leaves its query unused: reported
+    // visible, as a draw that returns early does
+    const bool multi_pass_fallback = d.mesh && p.fallback && fallback_plan.batches > 1;
+    if (d.occ_pool && !multi_pass_fallback) {
         vkCmdBeginQuery(cmd, d.occ_pool, d.occ_query, dev.occlusion_precise ? VK_QUERY_CONTROL_PRECISE_BIT : 0);
         occ_guard.cmd = cmd, occ_guard.pool = d.occ_pool, occ_guard.q = d.occ_query;
     }
