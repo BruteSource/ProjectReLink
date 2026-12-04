@@ -94,7 +94,6 @@ sealed class Settings
                VSync = 0,   // (the game's V-Sync row, saved as v-sync: 0 off, 1 on, FIFO)
                GameSpeed = 0, Handheld = 0, Ultrawide = 0, FpsCounter = 0,
                Upscaler = 0,   // (the game's Upscaler row, saved as dlss: 0 the game's own, 1 NVIDIA DLSS, 2 NVIDIA DLAA, 3 AMD FSR 3.1, 4 AMD FSR 4, 5 AMD FSR 4 native AA, 6 none, 7 Intel XeSS, 8 Intel XeSS native AA)
-               FsrVersion = 0,   // (the game's FSR version row: 0 Auto, FSR 4 where the GPU runs it; 1 FSR 3.1)
                UpSharpness = 40;   // (relink, 0.7.9.3: the game's Sharpness row while DLSS or DLAA draws, saved as upscaler_sharpness)
     /// The Sharpness the game uses with the chosen Upscaler: DLSS's and DLAA's own, else the window's (every other upscaler's)
     public bool UpSharpened => Upscaler is 1 or 2;   // (DLSS and DLAA: the game's upscaler_sharpness row; the others use sharpness)
@@ -111,8 +110,6 @@ sealed class Settings
     public string UiLanguage = Texts.French ? "fr" : "en";
     /// The launcher's look: light (the default) or dark (Theme.cs reads it when the launcher opens)
     public string LauncherTheme = Theme.Chosen;
-    /// The in-game menu's look (the game's Menu look row, menu_look: 0 light, 1 dark): the launcher's look row sets it too
-    public int MenuLook = 0;
     public string Language = Texts.GameLanguageOfWindows();
     /// The game folder (empty: none yet)
     public string Folder = "";
@@ -211,8 +208,6 @@ sealed class Settings
             Upscaler = Upscaler == 4 ? 3 : 6;
             Resolution = 1;
         }
-        FsrVersion = Int(g, "fsr_version", 0, 0, 1);
-        MenuLook = Int(g, "menu_look", 0, 0, 1);
         other.Clear();
         foreach (var (k, v) in g)
             if (!Known.Contains(k)) other[k] = v;
@@ -233,7 +228,7 @@ sealed class Settings
     static readonly HashSet<string> Known = new(StringComparer.OrdinalIgnoreCase)
     {
         "fullscreen", "frame_generation", "frame_pacing", "v-sync", "frame_rate", "resolution", "upscaling", "sharpness", "game_speed",
-        "handheld_profile", "ultrawide", "fps_counter", "dlss", "pacing_rev", "fsr_version", "menu_look", "upscaler_sharpness", "upscaler_rev",
+        "handheld_profile", "ultrawide", "fps_counter", "dlss", "pacing_rev", "upscaler_sharpness", "upscaler_rev",
     };
 
     public void Save()
@@ -269,8 +264,6 @@ sealed class Settings
         Row("dlss", Upscaler);
         Row("upscaler_rev", 2);   // (relink: dlss in the game's list since 0.8, see Load)
         Row("pacing_rev", 1);
-        Row("fsr_version", FsrVersion);
-        Row("menu_look", MenuLook);
         foreach (var (k, v) in other) g.Append(k).Append('=').Append(v).Append('\n');
         File.WriteAllText(GameIni, g.ToString());
 
