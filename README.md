@@ -119,7 +119,7 @@ the same number of refreshes (2 on a 60 or 120 Hz display), with vsync, and the 
 the next frame, so the 30 frames are even instead of swinging between 16 and 50 ms. Game time follows the clock. On a 144 Hz
 display each frame is held 5 refreshes (28.8 fps). `HOS_FPS_CAP=<20-59>` in `relink_env.txt` sets another cap the same way.
 
-**Field of view** (Insert menu, Graphics, 70 to 150 %): the camera's angle in percent of the game's own; the culling follows
+**Field of view** (Insert menu, Gameplay, 50 to 150 %): the camera's angle in percent of the game's own; the culling follows
 it. `HOS_FOV=<percent>` in `relink_env.txt` stands in for the row.
 
 **Left / Right stick dead zone** (Insert menu, Controls, 0 to 50 %, 24 by default, as before): raise it if Link walks or the

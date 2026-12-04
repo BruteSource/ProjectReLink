@@ -8,12 +8,25 @@
 #include "hos.h"
 #include "../gpu/vk/vk_api.h"
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 int rx_option(int id, int otherwise);
 
+/* (relink) HOS_FOV=<percent> (relink_env.txt) stands in for the row, as before: 50 to 150 */
+static int fov_env(void) {
+    static int env = -2;
+    if (env == -2) {
+        const char *e = getenv("HOS_FOV");
+        env = e && *e ? atoi(e) : -1;
+        if (env > 0) hos_log("vi: field of view %d%% of the game's (HOS_FOV)", env);
+    }
+    return env;
+}
+
 void hos_oot_fov(Ctx *c, uint64_t camera) {
-    const int percent = rx_option(HOS_OPT_FOV, 100);
+    const int env = fov_env();
+    const int percent = env > 0 ? env : rx_option(HOS_OPT_FOV, 100);
     if (percent == 100 || percent < 50 || percent > 150 || !camera) return;
 
     const uint64_t views = recomp_load64(c, camera + 0x18);
