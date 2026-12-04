@@ -12,7 +12,7 @@ later changes and those of its contributors.
     Longshot: Copyright (C) 2026 the Longshot contributors
 
 Through them it also includes code from other projects under the GPL (Eden, suyu, TOTKPort's renderer) and parts under
-licenses that work with the GPL (Sirit, the Vulkan Memory Allocator, SDL, Opus, stb (stb_dxt among them), ARM's ASTC Encoder (Apache-2.0), zbic, the a64-kit tools, AMD FidelityFX's FSR library shipped with its license, AMD's FidelityFX SDK sources and API headers (MIT), Dear ImGui (MIT), zstd's decoder (BSD), the
+licenses that work with the GPL (Sirit, the Vulkan Memory Allocator, SDL, Opus, stb (stb_dxt among them), ARM's ASTC Encoder (Apache-2.0), zbic, the a64-kit tools, AMD FidelityFX's FSR library shipped with its license, AMD's FidelityFX SDK sources and API headers (MIT), zstd's decoder (BSD), the
 Libertinus fonts (SIL Open Font License 1.1) and Kenney's Input Prompts fonts (CC0)); each
 keeps its copyright notices and license in its files and folders.
 
@@ -22,6 +22,16 @@ profiler's client (`third_party/tracy`, BSD-3-Clause), stb_image (`third_party/s
 `gpu/vk/texdecode` (MIT, `LICENSE-MIT`), Kenney's Input Prompts keyboard font (`third_party/kenney_input_keyboard`, CC0)
 and four CRT shaders from libretro's slang-shaders (`third_party/crt_shaders`: public domain, MIT and GPL-2.0-or-later,
 as its `PROVENANCE.md` lists them); each keeps its copyright notices and license in its folder.
+
+With Longshot's game logic, mod system and menu (December 2026) it also includes zstd (`third_party/zstd`, BSD), QuickJS-ng
+(`third_party/quickjs-ng`, MIT), oxc's formatter and runtime helper (`third_party/oxc-formatter`, `third_party/oxc-runtime`:
+MIT, with the notices oxc's code comes with in `THIRD-PARTY-LICENSE`), shaderc with glslang, SPIRV-Tools and SPIRV-Headers
+(their notices in `third_party/shaderc`: Apache-2.0, BSD-3-Clause, BSD-2-Clause and MIT), the OpenXR headers
+(`third_party/openxr`, Apache-2.0 OR MIT), NVIDIA Streamline's headers (`third_party/streamline`, MIT), Intel XeSS's API
+headers (`third_party/xess`, MIT) and the Atkinson Hyperlegible Next font (`third_party/fonts`, SIL Open Font License 1.1),
+and Rust crates from crates.io under their own licenses (MIT, Apache-2.0 and others: `Cargo.lock` lists them); each keeps its
+copyright notices and license in its folder or package. TOTKPort's notice for the parts of `host/` and `builder/rt` after
+a64-kit is `host/NOTICE.TOTKPort.md`.
 
 The Travel page's list of places (`gpu/vk/oot_tp_places.h`) follows the destination list of the Fast Travel mod
 (https://github.com/afiaka87/oots2-release), released under the MIT License:

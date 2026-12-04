@@ -1,4 +1,4 @@
-/* (relink) The arguments the Builder's supervisor gives a --prepare-shaders run (nx2/prepare_supervisor.py;
+/* (relink) The arguments the Builder's supervisor gives a --prepare-shaders run (builder/crates/build-driver/src/supervisor.rs;
    docs/dev/reference/shader-preparation.md). Each takes one value and reaches the renderer as a switch, as --compile-shaders
    does (RX_VK_COMPILE_SHADERS), since the renderer is handed no command line:
 
@@ -26,6 +26,13 @@ static inline const char *hos_prepare_arg_switch(const char *arg) {
     if (!strcmp(arg, "--prepare-skip")) return "RELINK_PREPARE_SKIP";
     if (!strcmp(arg, "--prepare-entry-limit")) return "RELINK_PREPARE_ENTRY_S";
     return NULL;
+}
+
+/* The game's settings for one run (game/crates/longshot-game/src/modtool.rs: --set <mod id>:<key>=<value>, --settings <file>):
+   2 when the argument takes the next as its value, 1 for one with its value in it (--set=...), 0 for any other */
+static inline int hos_settings_arg(const char *arg) {
+    if (!strcmp(arg, "--set") || !strcmp(arg, "--settings")) return 2;
+    return !strncmp(arg, "--set=", 6) || !strncmp(arg, "--settings=", 11);
 }
 
 /* Every such argument of the command line set as its switch, wherever it stands (before the renderer is loaded) */

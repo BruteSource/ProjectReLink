@@ -434,8 +434,10 @@ changes to their code were made in November 2026.
     Longshot: Copyright (C) 2026 the Longshot contributors
 
 Through them it also includes code from other projects under the GPL (Eden, suyu, TOTKPort's renderer) and parts under
-licenses that work with the GPL (Sirit, the Vulkan Memory Allocator, SDL, Opus, stb, zbic, the a64-kit tools, and AMD FidelityFX's FSR library shipped with its license); each
-keeps its copyright notices and license in its files and folders. The same notices are in [NOTICE.md](NOTICE.md), which
+licenses that work with the GPL (Sirit, the Vulkan Memory Allocator, SDL, Opus, stb, zstd, zbic, the a64-kit tools, shaderc
+with glslang and SPIRV-Tools, the Atkinson Hyperlegible Next and Libertinus fonts, and AMD FidelityFX's FSR library shipped
+with its license); each keeps its copyright notices and license in its files and folders (TOTKPort's notice for host/ and
+builder/rt is host/NOTICE.TOTKPort.md). The same notices are in [NOTICE.md](NOTICE.md), which
 every release ships.
 
 Project ReLink is an unofficial fan project, not affiliated with or endorsed by Nintendo. The Legend of Zelda and Ocarina
@@ -448,14 +450,17 @@ Project ReLink est un logiciel libre sous [licence publique générale GNU, vers
 
 Project ReLink est une version modifiée de [Longshot](https://git.magicbean.dev/MagicBeanDev/Longshot), lui-même un fork de
 [Hookshot](https://github.com/NotRexed/Hookshot) de NotRexed ; tous deux sont publiés sous GPL-3.0-or-later. Les
-modifications de ReLink à leur code datent de novembre 2026.
+modifications de ReLink à leur code datent de novembre et décembre 2026.
 
     Hookshot: Copyright (C) 2026 NotRexed and the Hookshot contributors
     Longshot: Copyright (C) 2026 the Longshot contributors
 
 Par eux, il contient aussi du code d'autres projets sous GPL (Eden, suyu, le moteur de rendu de TOTKPort) et des parties
-sous des licences compatibles avec la GPL (Sirit, Vulkan Memory Allocator, SDL, Opus, stb, zbic, les outils a64-kit, et la bibliothèque FSR d'AMD FidelityFX livrée avec sa licence) ;
-chacune garde ses mentions de droits d'auteur et sa licence dans ses fichiers et dossiers. Les mêmes mentions sont dans
+sous des licences compatibles avec la GPL (Sirit, Vulkan Memory Allocator, SDL, Opus, stb, zstd, zbic, les outils a64-kit,
+shaderc avec glslang et SPIRV-Tools, les polices Atkinson Hyperlegible Next et Libertinus, et la bibliothèque FSR d'AMD
+FidelityFX livrée avec sa licence) ;
+chacune garde ses mentions de droits d'auteur et sa licence dans ses fichiers et dossiers (celle de TOTKPort pour host/ et
+builder/rt est host/NOTICE.TOTKPort.md). Les mêmes mentions sont dans
 [NOTICE.md](NOTICE.md), livré avec chaque version.
 
 Projet de fans non officiel, sans lien avec Nintendo ; The Legend of Zelda et Ocarina of Time sont des marques de Nintendo.

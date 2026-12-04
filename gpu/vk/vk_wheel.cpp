@@ -486,7 +486,7 @@ constexpr float kBannerGap = 3, kBannerHalf = 3;   // (units: the gap above the 
 // state or the opening's spread is not the last frame's
 bool wheel_update(bool* changed) {
     *changed = false;
-    if (!opts.item_wheel && !getenv("HOS_ITEM_WHEEL")) return false;
+    if (!settings_now().item_wheel && !getenv("HOS_ITEM_WHEEL")) return false;
     assets_start();   // (the first frame with the row on: the icons are in long before the first opening)
     static bool drawn_ready = false;   // (they came in while the wheel is shown: drawn again with them)
     if (!drawn_ready && assets_ready()) drawn_ready = true, *changed = true;

@@ -14,6 +14,7 @@
 
 #include "vk_internal.h"
 #include "vk_state.h"
+#include "program_hooks.h"   // (longshot: program_hooks::Curve)
 
 namespace mkwvk {
 
@@ -81,7 +82,7 @@ struct Program {
     bool uses_render_area = false;
     bool uses_push = true;   // (a stage reads the push constants: render area or rescaling)
     bool mesh = false;              // task / mesh stages (VK_EXT_mesh_shader)
-    bool scene_tonemap = false;     // (relink) its scene tone map is PsychoV35 (vk_shader.cpp scene_tonemap_for; in its key)
+    std::shared_ptr<const program_hooks::Curve> curve;   // (relink) a mod's CURVE hook it takes (vk_shader.cpp curve_for; in its key)
     // (relink) the GPU has no mesh shaders: the task and mesh stages are compute pipelines, and a generated vertex
     // stage reads the records they write. Its stages are (task,) mesh, vertex, fragment.
     bool fallback = false;
@@ -119,17 +120,17 @@ enum class ProgramKind { Graphics, Compute, Mesh };
 /// The program variant for the bound state (translated at first use; null when it does not translate).
 /// color_types: the attachments' Shader::AttributeType (Float / SignedInt / UnsignedInt), for the fragment outputs.
 /// Graphics programs may come back not ready yet (translation queued): the draw leaves itself out or program_wait()s.
-const Program* program_for(const NvnState& s, ProgramKind kind, const uint8_t color_types[8]);
+const Program* program_for(const NvnState& s, ProgramKind kind, const uint8_t color_types[8], bool actor_turf = false);
 uint64_t compute_code_key(const NvnState& s);   // (relink) the bound compute program's code key, 0: none
 std::string program_textures(const NvnState& s, const Program& p);   // (relink, for logs)
 std::string program_code_keys(const NvnState& s);   // (relink) " stage:key" for each of the bound program's codes
-const Program* program_pick(const NvnState& s, ProgramKind kind, const uint8_t color_types[8]);   // (program_for without its cache)
+const Program* program_pick(const NvnState& s, ProgramKind kind, const uint8_t color_types[8], bool actor_turf = false);
 void program_wait(const Program* p);
 uint64_t program_cache_stamp();   // (what the kept programs and pipelines are good for)
 bool pipelines_stamp_ok(uint64_t stamp);   // (a pipeline-side file of this translator, any program cache format up to this one)
 size_t program_cache_load_some(const std::unordered_set<uint64_t>& wanted, const std::function<void(Program&)>& fn,
                                bool computes = true, bool fallbacks = false);   // (computes: and every kept compute program)
-/// The precompile of every shader of the game (relink_shaders.bin, from nx2/shader_census.py): how many programs it names, 0: none
+/// The precompile of every shader of the game (relink_shaders.bin, from builder/crates/build-assets/src/census.rs): how many programs it names, 0: none
 size_t seed_open();
 std::string seed_path();   // (relink_shaders.bin, beside the game)
 void seed_close();
@@ -181,6 +182,16 @@ void program_cache_note_built(const Program& p);
 /// (relink) p's graphics modules were let go (program_cache_drop_modules) and not made again yet: no pipeline is built from it
 /// until program_cache_complete_graphics has made them
 bool program_modules_dropped(const Program& p);
+/// (relink) The programs of keys read in whole before play for a preparation step's own work, and used by nothing since (the
+/// state lists', once their pipelines are noted: vk_draw.cpp state_list_prepare): let go, modules and layouts, their records
+/// back in the program cache's list, so the game's create calls load them as at any later start. A mesh fallback or compute
+/// program, and one whose record the list cannot name again, stays in memory (kept). code_bytes: the SPIR-V of the modules let
+/// go, where their records say it
+struct ProgramsGivenBack {
+    size_t programs = 0, modules = 0, kept = 0;
+    uint64_t code_bytes = 0;
+};
+ProgramsGivenBack program_cache_give_back(const std::unordered_set<uint64_t>& keys);
 /// (relink) Every kept graphics and mesh program's key, in the file's order, no record read; *loaded: the variants in memory already
 std::vector<uint64_t> program_cache_keys(std::vector<Program*>* loaded);
 const Program* program_find(uint64_t key, uint64_t variant);

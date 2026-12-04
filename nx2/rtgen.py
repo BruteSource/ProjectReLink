@@ -46,6 +46,12 @@ ADDR64 = r"""#ifndef A64_ADDR64
 #define A64_PTR(a) (A64_MEM + (uint32_t)(a))
 #endif"""
 
+# (relink) the host is built against the runtime's model (builder/rt/a64.h, -DA64_RUNTIME) and the lifted C against this one:
+# one context between them, so its layout is the runtime's, offset for offset (the same assert as builder/rt/a64.h's)
+CTX_LAYOUT = r"""_Static_assert(offsetof(GuestContext, vreg) == 272 && offsetof(GuestContext, fpcr) == 800 &&
+               offsetof(GuestContext, poll) == 856 && offsetof(GuestContext, piece) == 860 &&
+               sizeof(GuestContext) == 864, "the context's layout is the runtime's (builder/rt/a64.h)");"""
+
 RET_MISMATCH = ("void a64_ret_mismatch(Ctx *A64_NOESC c, uint64_t pc);         "
                 "/* RET to something other than the caller (debug builds) */")
 THREAD = "    void *thread;               /* the OS layer's thread object */\n} GuestContext;"
@@ -78,7 +84,9 @@ extern uint8_t a64_gpu_pages[A64_DIRTY_PAGES / 8];
 SUBST = {
     "a64.h": [
         (THREAD, THREAD.replace("\n} GuestContext;", "\n    uint32_t poll;              "
-                                "/* (nx2/rtgen.py) interrupt request: A64_POLL clears it and calls a64_poll_cur when set */\n} GuestContext;")),
+                                "/* (nx2/rtgen.py) interrupt request: A64_POLL clears it and calls a64_poll_cur when set */\n"
+                                "    uint32_t piece;             /* (the runtime's: builder/rt/a64.h; the C lift never splits) */\n"
+                                "} GuestContext;\n" + CTX_LAYOUT)),
         (RET_MISMATCH, RET_MISMATCH + POLL_DECL),
         ("#define A64_PTR(a) (A64_MEM + (uint32_t)(a))", ADDR64),
         (MARK_NATIVE, MARK_NATIVE_64),

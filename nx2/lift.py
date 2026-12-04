@@ -32,6 +32,8 @@ import nso2  # noqa: F401  (DT_RELR)
 import insn
 import fastvec   # (relink) TBL/EXT, vector loads, DUP and FMUL by element as single vector instructions
 import oot_patches   # (relink) the game's patches: asked which functions they change (nx2/guest_locals.py)
+
+NX2_EDITS = os.environ.get("RELINK_NX2_EDITS", "").strip() == "1"   # (relink, T7: nx2's C edits of the game, off; main below)
 import guest_locals as local_regs   # (relink) registers and flags as C locals (A64_LOCAL_REGS, A64_LOCAL_FLAGS): nx2/guest_locals.py
 import vecfp   # (relink) SSE fast paths for the lane-by-lane float forms (A64_VECFP): wraps insn's translate
 import cmpflags   # (relink) a subtraction's V as N xor (a < b), so signed compares fold to one (A64_SUB_V): wraps translate
@@ -192,7 +194,14 @@ def main():
     L = a64_lift.Lifter(img)
     if a.standalone:   # (relink) the host's memcpy, memset, ... first, the SDK's own kept behind them (nx2/entry_hooks.py)
         entry_hooks.add(L, img)
-    if a.standalone:   # (relink) widescreen and ultrawide: C after a few of the game's instructions
+    # (relink, T7) the game's own edits are the game's Rust and its sites now (game/sites, game/mods/*/sites.toml); nx2's C
+    # edits of the game (widescreen, FOV, shadows, occlusion, texture moves, nx2/oot_patches.py) call host code that went
+    # with them, so they are off until each is ported (RELINK_NX2_EDITS=1: on, for a comparison with a host that has them).
+    # The upscalers' camera jitter stays: its host side is the renderer's (host/rx_backend.c)
+    if a.standalone and not NX2_EDITS:
+        import oot_jitter
+        oot_jitter.install(L, img)
+    if a.standalone and NX2_EDITS:   # (relink) widescreen and ultrawide: C after a few of the game's instructions
         import oot_wide
         oot_wide.install(L, img)
         import oot_fov   # (the gameplay lens, before projection and culling are built)
@@ -245,15 +254,20 @@ def main():
             a64_rtgen.write(gen)
             if a.standalone:
                 start, exit_ = standalone.write_image_c(gen, img, meta, a.exefs)
-                lines.append("standalone: hos_image.c (thread hooks %#x, %#x), %d import stubs" % (
+                lines.append("standalone: image.c (thread hooks %#x, %#x), %d import stubs" % (
                     start, exit_, standalone.gen_stubs(gen, meta)))
+                main = next((m for m in meta["modules"] if m["name"] == "main"), None)
+                n = standalone.write_locations_c(gen, L.funcs, main_build,
+                                                 (main["base"], main["base"] + main["size"]) if main else None)
+                lines.append("standalone: locations.c (%d named locations, game/sites/sites.toml)" % n)
                 nvn = standalone.nvn_exports(nso.load_exefs(a.exefs))
                 standalone.write_nvn_exports(gen, nvn)
                 lines.append("standalone: nvn2_exports.c (%d sdk NVN functions routed to host/nvn2.c)" % len(nvn))
             return lines
         # (made in a process of their own while the C is edited: 4-8 s that waited for the edits. Where there is no fork, after them)
         side = chunks.start_side(tables)
-        chunks.edit_c(gen, L.stats, a.standalone and main_build == oot_patches.LIFE_BUILD_ID, whole=not a.max_func, took=took)
+        chunks.edit_c(gen, L.stats, a.standalone and main_build == oot_patches.LIFE_BUILD_ID, whole=not a.max_func, took=took,
+                      patches=NX2_EDITS)
         if a64_lift.local_regs() or a64_lift.local_flags():   # (nx2/guest_locals.py: the patched functions kept the context)
             print("locals: %d functions kept in the context for the patches; %d patched functions checked in the written C" % (
                 L.stats["locals_kept_for_patches"], local_regs.check_patched(gen)))

@@ -9,6 +9,7 @@
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include "game_settings.h"   /* (relink: the game's settings snapshot, HOS_SETTING) */
 
 static inline double hos_stick_floor(void) {
     static double floor_v = -1;
@@ -34,12 +35,11 @@ static inline int hos_stick_zone_percent(int zone) {
     return p < 0 ? 0 : p > 90 ? 90 : p;
 }
 
-/* (relink) a stick's zone for the two above: its own Left / Right stick dead zone row in percent (HOS_OPT_DEADZONE_L / _R,
-   114 and 115: gpu/vk/relink_option_ids.h) as 100 + the percent, else (-1) the Stick dead zone row's 0 to 5 */
+/* (relink) a stick's zone for the two above: its own Left / Right stick dead zone row in percent (system/relink's
+   left_stick_dead_zone, right_stick_dead_zone) as 100 + the percent, else (-1) the Stick dead zone row's 0 to 5 */
 static inline int hos_stick_zone(int right) {
-    int rx_option(int id, int otherwise);
-    const int own = rx_option(right ? 115 : 114, -1);
-    return own >= 0 ? 100 + (own > 90 ? 90 : own) : rx_option(11, 0);
+    const int own = right ? HOS_SETTING(right_stick_dead_zone, -1) : HOS_SETTING(left_stick_dead_zone, -1);
+    return own >= 0 ? 100 + (own > 90 ? 90 : own) : HOS_SETTING(stick_dead_zone, 0);
 }
 
 /* x, y: the stick as the controller reports it (-32768..32767); out: the same direction, 0 inside the dead zone */

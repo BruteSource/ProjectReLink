@@ -1,6 +1,6 @@
 // AMD FSR 4, one of the temporal upscaler's engines (vk_temporal.h; vk_fsr4.cpp), through the AMD FSR API. Only the API's MIT
-// headers are built in (third_party/fidelityfx), and only in a build with RELINK_FSR (make_game.py --fsr, which also puts
-// the camera jitter into the game: nx2/oot_jitter.py). AMD's signed amd_fidelityfx_loader_vk.dll and
+// headers are built in (third_party/fidelityfx), and only in a build with RELINK_FSR (relink-builder --upscaler fsr4, which also puts
+// the camera jitter into the game: the hook sites jitter.view*). AMD's signed amd_fidelityfx_loader_vk.dll and
 // amd_fidelityfx_upscaler_vk.dll are loaded from the user's PC at run time; none ship with ReLink. Linux: a Vulkan FSR 4
 // library (such as fsr4-vk's amd_fidelityfx_upscaler_vk.so) in their place.
 #pragma once
@@ -11,13 +11,11 @@ struct TemporalEngine;
 
 /// FSR 4's network model: Auto lets AMD pick (the default), Lite forces ffxProvider_FSR4Lite_Int8
 enum Fsr4Model { FSR4_MODEL_AUTO = 0, FSR4_MODEL_LITE = 1 };
-/// The model the engine asks for next: the env switch when set, else the menu's live value
+/// The model the engine asks for next: the FSR 4 model row's (the run's LONGSHOT_SET or --set over it, in the game's value)
 Fsr4Model fsr4_model();
-/// RX_VK_FSR4_MODEL as parsed: -1 unset, else FSR4_MODEL_AUTO/LITE (an invalid value logs once and is Auto)
-int fsr4_model_env();
 /// Whether this GPU/library has a Lite provider and its vtables are hooked (the menu row)
 bool fsr4_lite_available();
-/// The menu's live value; the env switch still wins for the run
+/// The menu's live value
 void fsr4_set_model(Fsr4Model model);
 
 /// Whether this build has FSR in it (RELINK_FSR)

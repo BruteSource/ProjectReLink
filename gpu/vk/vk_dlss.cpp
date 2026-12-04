@@ -1980,7 +1980,7 @@ void fg_capture(VkCommandBuffer cmd, State& s, const Camera& cam, const float* b
 void out_pass(VkCommandBuffer cmd, State& s, VkImageView src, bool same_size, VkImageView out_view, uint32_t ow, uint32_t oh,
               bool linear = false) {
     // (relink, 0.7.9.3: DLSS's, DLAA's and FSR's own Sharpness value, 40 % by default; None's is the game's own row's)
-    const int row = is_plain(dlss_mode()) ? opts.sharpness : opts.up_sharpness;
+    const int row = is_plain(dlss_mode()) ? settings_now().sharpness : settings_now().upscaler_sharpness;   // (system/relink's)
     const float amount = upscaler_sharpen_on() ? std::clamp(row, 0, 100) / 100.0f : 0.0f;
     const struct {
         int32_t size[2];
@@ -2144,7 +2144,7 @@ bool dlss_upscale(VkCommandBuffer cmd, uint64_t key, bool known, Texture* in, Vk
     // a motion of the wrong view or of zero, and the view before showed through the new one for a few frames.
     // RX_VK_UPSCALER_CUT_RESET=0: kept, as before
     static const bool cut_reset = env_switch("RX_VK_UPSCALER_CUT_RESET") != 0;
-    if (!reset && cut_reset && (!motion || dlss_math::camera_cut(pc.reproject))) {
+    if (!reset && cut_reset && (!motion || dlss_math::camera_cut(pc.reproject, cam.proj))) {
         static std::atomic<int> told{0};
         if (told++ < 6)
             logf("vk: %s: a camera cut at frame %llu (%s): its history is reset", backend_name(mode), (unsigned long long)now,
@@ -2731,8 +2731,10 @@ bool dlss_fg_runs(int frames) {
 int dlss_fg_most() { return dlssg_asked() && dlss_wanted() && dlssg_why() == DLSSG_OK ? dlssg_max_frames() : 0; }
 void dlss_fg_device_extensions(std::vector<const char*>&, const std::vector<VkExtensionProperties>&) {}   // (dlss_device_extensions has them)
 void dlss_fg_inputs(VkCommandBuffer, const TemporalFrame&, const float*, const float*, const float*, bool) {}
-int dlss_fg_frames(VkCommandBuffer cmd, VkImage color, VkImageView color_view, uint32_t w, uint32_t h, int count,
-                   const VkImage* out, const VkImageView* out_views, bool blend, uint64_t sequence) {
+int dlss_fg_frames(VkCommandBuffer cmd, VkImage color, VkImageView color_view, VkFormat, uint32_t w, uint32_t h, int count,
+                   const VkImage* out, const VkImageView* out_views, bool blend, uint64_t sequence, const DlssFgHud*) {
+    // (the HUD-less picture is this file's own, out_pass's (RX_VK_DLSSG_HUDLESS): the frame generation's copies are not asked
+    // for, dlss_fg_hudless_wanted)
     static uint64_t last_sequence = 0;
     const bool cut = !blend || (last_sequence && sequence != last_sequence + 1);
     last_sequence = sequence;
@@ -2740,5 +2742,26 @@ int dlss_fg_frames(VkCommandBuffer cmd, VkImage color, VkImageView color_view, u
 }
 void dlss_fg_idle() {}
 void dlss_fg_close() {}
+void dlss_fg_let_go() {}
+bool dlss_fg_hudless_wanted() { return false; }   // (out_pass keeps DLSS FG's own HUD-less picture: RX_VK_DLSSG_HUDLESS)
+bool dlss_fg_uir() { return false; }
+bool dlss_fg_runtime_found() { return dlssg_why() == DLSSG_OK; }
+
+// ---- (relink) DLSS 5, NVIDIA's neural rendering: not in this DLSS (its model runs after the temporal chain's upscaler, on
+// the chain's own NGX state). Not offered: the menu's DLSS 5 rows stay hidden, the chain shows the upscaler's picture ----
+int dlss_nr_scale() { return 100; }
+void dlss_nr_idle() {}
+bool dlss_nr_pending() { return false; }
+void dlss_nr_close() {}
+bool dlss_nr_closing() { return false; }
+bool dlss_nr_chain(VkCommandBuffer, TemporalFrame&, bool, TemporalImage&) { return false; }
+bool dlss_nr_offered() { return false; }
+bool dlss_nr_model_offered() { return false; }
+DlssNrStatus dlss_nr_status() { return NR_WAITING; }
+dlss_nr::Issue dlss_nr_check(bool) { return dlss_nr::Issue::not_built; }
+dlss_nr::Issue dlss_nr_issue() { return dlss_nr::Issue::not_built; }
+void dlss_nr_retry() {}
+void dlss_nr_publish(const DlssNrControls&) {}
+dlss_nr::MetricsView dlss_nr_metrics() { return {}; }
 
 } // namespace mkwvk

@@ -72,7 +72,8 @@ struct ModuleScan {
 std::vector<ModuleScan> scan_loaded_modules();
 
 /// An upscaler library whose private layout (the provider classes, their vtables, IsSupported at entry 2) was read and
-/// run: named by its file's SHA-256, the same one scripts/fetch.py pins for the file a build fetches.
+/// run: named by its file's SHA-256, the same one the builder (build-driver runtimes.rs) and scripts/fetch.py pin for the
+/// file a build fetches.
 struct KnownLibrary {
     const char* sha256;   // (lower-case hex)
     const char* what;
@@ -96,9 +97,6 @@ KnownModule load_known(const std::string& dir);
 /// (Windows) Whether the module AMD's loader uses under that name is the one load_known loaded; false turns the hook's
 /// answers back into AMD's own (release) so a second copy of the library is never answered for.
 bool known_module_is_loaders(const KnownModule& known);
-
-/// -1: unset or not one of auto|lite/0|1; SELECT_AUTO/SELECT_LITE otherwise
-int parse_model_env(const char* value);
 
 /// Points each provider's IsSupported (vtable entry 2) at the delegating answer, in this process's copy only. Refused, with
 /// no slot written, unless `library` is one of the known libraries (known_library: the caller hashed the file it loaded),

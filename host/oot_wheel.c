@@ -15,6 +15,7 @@
 
    HOS_ITEM_WHEEL=0 or 1: the row's setting overridden. HOS_WHEEL_TRACE=1: the openings, the taps and R kept held, logged. */
 #include "hos.h"
+#include "game_settings.h"   /* (HOS_SETTING: the Item wheel and Cycle items rows, game/mods/relink) */
 #include "hos_paths.h"   /* (the game folder: wheel_layout.txt) */
 #include "../gpu/vk/vk_api.h"
 #include "../gpu/vk/oot_cheat_items.h"
@@ -133,6 +134,9 @@ static volatile int choice_item = -1;   /* its number in the game (PouchMgr's As
 static volatile int equip_item = -1, equip_seq;   /* (the input side: an item to put on ZR at the HUD's next update) */
 static char equip_name[48];             /* (the menu tick's: the chosen item's name, for the row's places after it is equipped) */
 static int cy_item_of_name(Ctx *c, const char *name);   /* (below, with Cycle Items) */
+/* (relink) an item's count (OOT_CHEAT_ITEM_BASE + its place in OOT_CHEAT_ITEMS) or Link's age (OOT_CHEAT_AGE_ID), as the
+   game publishes them; `otherwise` while nothing does (the counts left off the wheel, the adult's layout) */
+static int wheel_value(int id, int otherwise) { (void)id; return otherwise; }
 static int cy_zr_name(Ctx *c, char *out, size_t cap);    /* (below: the name of the item on ZR now) */
 static void cy_bottles(Ctx *c);                           /* (below: the bottles in the inventory's order) */
 
@@ -142,7 +146,6 @@ static void cy_bottles(Ctx *c);                           /* (below: the bottles
 static int amount_of(const char *name_in) {
     char name[48];
     plain_name(name_in, name, sizeof name);
-    int rx_option(int id, int otherwise);
     static const struct { const char *item, *counted; } counted[] = {
         {"Item_DekuStick", "Item_DekuStick"}, {"Item_DekuNut", "Item_DekuNut"}, {"Item_Bomb", "Item_Bomb"},
         {"Item_Bombchu", "Item_Bombchu"}, {"Item_MagicBean", "Item_MagicBean"},
@@ -156,7 +159,7 @@ static int amount_of(const char *name_in) {
         if (strcmp(counted[k].item, name)) continue;
         for (size_t i = 0; i < sizeof item_labels / sizeof item_labels[0]; i++)
             if (!strcmp(item_labels[i].name, counted[k].counted)) {
-                const int n = rx_option(OOT_CHEAT_ITEM_BASE + (int)i, -1);
+                const int n = wheel_value(OOT_CHEAT_ITEM_BASE + (int)i, -1);
                 return n >= 0 && n < 1000 ? n : -1;
             }
     }
@@ -639,8 +642,7 @@ static void wheel_tick(Ctx *c, uint64_t screen, int opened) {
     /* the pages: the layout of Link's age (rx_option(OOT_CHEAT_AGE_ID): 0 the child, 1 the adult, -1 no save: the adult's) */
     static int layouts_read, drop_seen;
     if (!layouts_read) layouts_read = 1, layout_load();
-    int rx_option(int id, int otherwise);
-    AgeLayout *lay = &layouts[rx_option(OOT_CHEAT_AGE_ID, 1) == 0 ? 0 : 1];
+    AgeLayout *lay = &layouts[wheel_value(OOT_CHEAT_AGE_ID, 1) == 0 ? 0 : 1];
     int at[LAYOUT_MAX];
     PageInfo info[PAGES_MAX];
     const int drop = __atomic_load_n(&drop_seq, __ATOMIC_ACQUIRE);
@@ -767,14 +769,13 @@ static volatile int cycle_seq, cycle_dir;             /* (the input side's taps:
 
 static int cycle_level(void) {   /* 0 off, 1 the arrows, bottles and spells, 2 and bombs, 3 and the hookshot and hammer,
                                     4 (relink) the item on ZR before this one */
-    int rx_option(int id, int otherwise);
     static int forced = -2;
     if (forced == -2) {
         const char *e = getenv("HOS_CYCLE_ITEMS");
         forced = e ? atoi(e) : -1;
     }
     /* (the row's values, as the menu lists them: 0 Off, 1 Last used, 2 Basic, 3 +Bombs, 4 +Tools) */
-    const int v = forced >= 0 ? forced : rx_option(HOS_OPT_CYCLE_ITEMS, 0);   /* (off by default: R and L reach the game at once) */
+    const int v = forced >= 0 ? forced : HOS_SETTING(cycle_items, 0);   /* (off by default: R and L reach the game at once) */
     static const int level[5] = {0, 4, 1, 2, 3};
     return v < 0 ? 0 : level[v > 4 ? 4 : v];
 }
@@ -786,7 +787,7 @@ static int in_play(int64_t now) {
 
 /* a call of a game function on the game's thread: x[0..n) in, x0 out; the Ctx put back as it was */
 static uint64_t cy_guest(Ctx *c, uint64_t fn, int n, const uint64_t *x) {
-    A64Fn f = a64_lookup(fn);
+    A64Fn f = hos_game_lookup(fn);
     if (!f || n < 0 || n > 8) return 0;
     const Ctx saved = *c;
     for (int i = 0; i < n; i++) c->x[i] = x[i];
@@ -808,7 +809,7 @@ static uint64_t cy_peek(uint64_t a, unsigned n) {
 static int cy_listable(Ctx *c, uint64_t mgr, int age, uint64_t *out) {
     static const uint64_t calls[] = {CY_POUCH_ARRAY, CY_ARRAY_COUNT, CY_SLOT_ACTOR, CY_ACTOR_SHORT, CY_ITEM_OF_ACTOR, CY_LISTABLE};
     for (size_t i = 0; i < sizeof calls / sizeof calls[0]; i++)
-        if (!a64_lookup(calls[i])) return 0;
+        if (!hos_game_lookup(calls[i])) return 0;
     const uint64_t scr = (c->x[31] - 0x100) & ~0xfULL;   /* (the host's records: below the sp, above the calls' frames) */
     const uint64_t kind[2] = {mgr, 0};
     const uint64_t array = cy_guest(c, CY_POUCH_ARRAY, 2, kind);
@@ -835,7 +836,7 @@ static int cy_listable(Ctx *c, uint64_t mgr, int age, uint64_t *out) {
 static int cy_item_of_name(Ctx *c, const char *want) {
     static const uint64_t calls[] = {CY_POUCH_ARRAY, CY_ARRAY_COUNT, CY_SLOT_ACTOR, CY_ACTOR_SHORT, CY_ITEM_OF_ACTOR};
     for (size_t i = 0; i < sizeof calls / sizeof calls[0]; i++)
-        if (!a64_lookup(calls[i])) return -1;
+        if (!hos_game_lookup(calls[i])) return -1;
     const uint64_t mgr = cy_peek(CY_POUCH_SLOT, 8);
     if (!mgr || !want || !want[0]) return -1;
     const uint64_t scr = (c->x[31] - 0x100) & ~0xfULL;
@@ -868,7 +869,7 @@ static int cy_item_of_name(Ctx *c, const char *want) {
 static void cy_bottles(Ctx *c) {
     static const uint64_t calls[] = {CY_POUCH_ARRAY, CY_ARRAY_COUNT, CY_SLOT_ACTOR, CY_ACTOR_SHORT};
     for (size_t i = 0; i < sizeof calls / sizeof calls[0]; i++)
-        if (!a64_lookup(calls[i])) return;
+        if (!hos_game_lookup(calls[i])) return;
     const uint64_t mgr = cy_peek(CY_POUCH_SLOT, 8);
     if (!mgr) return;
     const uint64_t scr = (c->x[31] - 0x100) & ~0xfULL;
@@ -904,7 +905,7 @@ static void cy_bottles(Ctx *c) {
 static int cy_zr_name(Ctx *c, char *out, size_t cap) {
     static const uint64_t calls[] = {CY_GETTER, CY_POUCH_ARRAY, CY_ARRAY_COUNT, CY_SLOT_ACTOR, CY_ACTOR_SHORT, CY_ITEM_OF_ACTOR};
     for (size_t i = 0; i < sizeof calls / sizeof calls[0]; i++)
-        if (!a64_lookup(calls[i])) return 0;
+        if (!hos_game_lookup(calls[i])) return 0;
     const uint64_t mgr = cy_peek(CY_POUCH_SLOT, 8), ui = cy_peek(CY_UI_SLOT, 8);
     if (!mgr || !ui) return 0;
     const uint64_t g[3] = {mgr, cy_peek(ui + 0x5c0, 1) & 1, 1};
@@ -954,7 +955,7 @@ static void cycle_to_front(int item) {
    there does, and the row's places follow */
 static void equip_now(Ctx *c, int item) {
     const uint64_t mgr = cy_peek(CY_POUCH_SLOT, 8), ui = cy_peek(CY_UI_SLOT, 8);
-    if (!mgr || !ui || item < 0 || item >= CY_ITEMS || !a64_lookup(CY_SETTER)) return;
+    if (!mgr || !ui || item < 0 || item >= CY_ITEMS || !hos_game_lookup(CY_SETTER)) return;
     const uint64_t s[4] = {mgr, cy_peek(ui + 0x5c0, 1) & 1, (uint64_t)item, 1};
     cy_guest(c, CY_SETTER, 4, s);
     const int at = row_find(equip_name);
@@ -969,7 +970,7 @@ static void zr_follow(Ctx *c, int64_t now) {
     if (now < next) return;
     next = now + 200000000LL;
     const uint64_t mgr = cy_peek(CY_POUCH_SLOT, 8), ui = cy_peek(CY_UI_SLOT, 8);
-    if (!mgr || !ui || !a64_lookup(CY_GETTER)) return;
+    if (!mgr || !ui || !hos_game_lookup(CY_GETTER)) return;
     const int age = (int)(cy_peek(ui + 0x5c0, 1) & 1);
     const uint64_t g[3] = {mgr, (uint64_t)age, 1};
     const int cur = (int32_t)cy_guest(c, CY_GETTER, 3, g);
@@ -979,7 +980,7 @@ static void zr_follow(Ctx *c, int64_t now) {
 /* (relink) Last used's tap: the item on ZR before this one put back, when the game would still list it */
 static void cycle_last(Ctx *c) {
     const uint64_t mgr = cy_peek(CY_POUCH_SLOT, 8), ui = cy_peek(CY_UI_SLOT, 8);
-    if (!mgr || !ui || !a64_lookup(CY_GETTER) || !a64_lookup(CY_SETTER)) return;
+    if (!mgr || !ui || !hos_game_lookup(CY_GETTER) || !hos_game_lookup(CY_SETTER)) return;
     const int age = (int)(cy_peek(ui + 0x5c0, 1) & 1);
     const uint64_t g[3] = {mgr, (uint64_t)age, 1};
     const int cur = (int32_t)cy_guest(c, CY_GETTER, 3, g);
@@ -1013,7 +1014,7 @@ static void cycle_now(Ctx *c, int dir, int level) {
         {3, {4, 3, -1}},                 /* the child's Slingshot and Boomerang */
     };
     const uint64_t mgr = cy_peek(CY_POUCH_SLOT, 8), ui = cy_peek(CY_UI_SLOT, 8);
-    if (!mgr || !ui || !a64_lookup(CY_GETTER) || !a64_lookup(CY_SETTER)) return;
+    if (!mgr || !ui || !hos_game_lookup(CY_GETTER) || !hos_game_lookup(CY_SETTER)) return;
     const int age = (int)(cy_peek(ui + 0x5c0, 1) & 1);   /* (PouchMgr's: 0 the adult, 1 the child) */
     const uint64_t g[3] = {mgr, (uint64_t)age, 1};
     const int cur = (int32_t)cy_guest(c, CY_GETTER, 3, g);
@@ -1386,13 +1387,12 @@ uint64_t hos_wheel_input(uint64_t buttons, int32_t stick[4]) {
    taken: the wheel stays closed, so the controls, the row's sounds and the picture are the game's own. Read each update,
    so a change applies at once (an open wheel closes with the row's next update) */
 static int wheel_enabled(void) {
-    int rx_option(int id, int otherwise);
     static int forced = -2;
     if (forced == -2) {
         const char *e = getenv("HOS_ITEM_WHEEL");
         forced = e ? env_on("HOS_ITEM_WHEEL") : -1;   /* (set: it decides; unset: the menu's row) */
     }
-    return forced >= 0 ? forced : rx_option(HOS_OPT_ITEM_WHEEL, 0) != 0;
+    return forced >= 0 ? forced : HOS_SETTING(item_wheel, 0) != 0;
 }
 
 /* (nx2/oot_patches.py: first in f_802f1380) a menu screen's update; 1 when it is the item row and the wheel has it: the

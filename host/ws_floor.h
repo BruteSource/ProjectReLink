@@ -12,7 +12,7 @@
    first. Raising it needs SeIncreaseWorkingSetPrivilege, which Windows gives every account, disabled: it is enabled for the
    call. The maximum is left soft too (QUOTA_LIMITS_HARDWS_MAX_DISABLE): the working set grows past it as before.
 
-   Default: a quarter of the RAM, at most 4096 MB. HOS_WS_FLOOR_MB=<MB>: that minimum (at most half the RAM); 0, off, no or
+   Default (relink): none, see ws_floor_mb. Upstream's: a quarter of the RAM, at most 4096 MB. HOS_WS_FLOOR_MB=<MB>: that minimum (at most half the RAM); 0, off, no or
    false: Windows' own minimum, as before. Anything else is the default. */
 #ifndef HOS_WS_FLOOR_H
 #define HOS_WS_FLOOR_H
@@ -22,7 +22,11 @@
 
 /* The minimum in MB for a PC with ram_mb of RAM and the switch's value env (NULL or empty: not set); 0: none */
 static inline uint64_t ws_floor_mb(uint64_t ram_mb, const char *env) {
-    uint64_t mb = ram_mb / 4 < 4096 ? ram_mb / 4 : 4096;
+    /* (relink) none unless asked for: on our bench a soft minimum LOST THE GPU where memory was really short (RAM taken by a
+       program that locks it: 8 GB locked with a 3 GB minimum, 5 GB locked with 6 GB: 2 runs of 2 each "submit failed (-4)",
+       0 of 6 without one, 20/11). Upstream's default, a quarter of the RAM up to 4096 MB, is HOS_WS_FLOOR_MB=<MB> or the row */
+    uint64_t mb = 0;
+    (void)ram_mb;
     if (env && *env) {
         if (*env >= '0' && *env <= '9') mb = strtoull(env, NULL, 10);
         else if (!strcmp(env, "off") || !strcmp(env, "no") || !strcmp(env, "false")) mb = 0;
@@ -35,7 +39,7 @@ static inline uint64_t ws_floor_mb(uint64_t ram_mb, const char *env) {
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
-/* Sets this process's working-set minimum by the rule above, from env (getenv("HOS_WS_FLOOR_MB")): 1 set, 0 none asked for,
+/* Sets this process's working-set minimum by the rule above, from env (the switch's text, from system/memory-settings:ws_floor_mb: hos_main.c ws_floor): 1 set, 0 none asked for,
    -1 refused (*err the error). *mb and *ram_mb: the minimum and the PC's RAM, MB */
 static inline int ws_floor_apply(const char *env, uint64_t *mb, uint64_t *ram_mb, unsigned long *err) {
     MEMORYSTATUSEX ms;

@@ -18,10 +18,6 @@
 #include <windows.h>
 #include "hos_relaunch.h"
 
-static volatile LONG relaunch_asked;
-
-void hos_relaunch_ask(void) { InterlockedExchange(&relaunch_asked, 1); }
-
 #ifdef _WIN32
 static wchar_t *start_env;   /* (the environment block at the start: hos_relaunch_keep_env) */
 static HANDLE start_std[3];  /* (the standard handles the game was given, if it was given a stderr: hos_relaunch_keep_env) */
@@ -181,31 +177,6 @@ static void relaunch(void) {
 }
 #endif
 
-/* Shared tail after rx_close_asked returned. No process exit or restart here: the Windows stop worker must
-   keep its watchdog alive until all explicit close work and the log flush have returned. */
-void hos_close_finish(void) {
-    void hos_input_movie_close(void);   /* (input_movie.c: an input recording's last run, and a playback's count) */
-    hos_input_movie_close();
-    void hos_pad_speaker_shutdown(void);   /* (relink) host/pad_speaker.c: the DualSense's sound goes back to its jack */
-    hos_pad_speaker_shutdown();
-    void hos_fs_wait_writes(void);   /* (nn_fs.c: a file the game is writing, up to 3 s) */
-    hos_fs_wait_writes();
-    void hos_sdl_vibration_shutdown(void);
-    hos_sdl_vibration_shutdown();
-    hos_log("stop: close work done (a file the game was writing waited for, at most 3 s)");
-    hos_ab_end();   /* (relink) HOS_AB: the sides' sums in the log (host/hos_ab.c) */
-    hos_log_flush();
-    void hos_crash_clean_end(void);
-    hos_crash_clean_end();
-}
-
-/* The window was closed (host/display.c's WM_CLOSE, host/posix/display_sdl.c's quit): the game exits, and starts again
-   first when the menu asked for it */
-void hos_window_closed_exit(void) {
-    /* (relink, issue 32: a save being written goes to its end first, hos_close_finish) */
-    const int again = relaunch_asked != 0;
-    hos_log(again ? "display: window closed for a restart (the Insert menu's Restart now)" : "display: window closed, exiting");
-    hos_close_finish();
-    if (again) relaunch();
-    ExitProcess(0);
-}
+/* (relink) The game started again, after the close's work (host/hos_close.c hos_window_closed_exit: when no builder
+   took the Insert menu's Restart now, as for a game the launcher started). Returns only if it could not be */
+void hos_relaunch_now(void) { relaunch(); }

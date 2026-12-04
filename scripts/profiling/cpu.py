@@ -94,7 +94,8 @@ class Names:
     def __init__(self, maps_dir, readobj=None, game_detail=False):
         self.game_detail = game_detail   # (False: every lifted function is one row, LIFTED; no guest address is printed)
         self.syms = {}
-        for mod, mp in (("relink-game.exe", "relink.map"), ("relink_vk.dll", "relink_vk.map")):
+        for mod, mp in (("relink-game.exe", "relink-game.map"), ("relink-game.exe", "relink.map"),
+                        ("relink_vk.dll", "relink_vk.map")):
             p = os.path.join(maps_dir, mp)
             if os.path.exists(p):
                 self.syms[mod] = load_map(p)
@@ -116,7 +117,7 @@ class Names:
         r = self.cache.get(frame)
         if r is None:
             mod, _, off = frame.rpartition("+")
-            if mod in ("longshot", "relink_vk.so"):   # (a Linux capture: its ELF maps are not read, so do not mislabel it)
+            if mod in ("relink-game", "longshot", "relink_vk.so"):   # (a Linux capture: its ELF maps are not read, so do not mislabel it)
                 raise SystemExit("a Linux capture (%s): `perf.py cpu` reads Windows captures with lld-link maps only" % mod)
             if mod not in self.syms and self.system.search(mod):
                 local = os.path.join(self.maps_dir, mod + ".map")
@@ -372,8 +373,8 @@ def machine(folder):
         env = process.get("env", {})
         keep = ("HOS_FPS_MAX", "HOS_FPS_LOG", "HOS_WINDOW_SIZE", "HOS_ASPECT", "RX_VK_ASYNC", "RX_VK_PIPE_SKIP", "HOS_INPUT_FRAME_CLOCK")
         info["switches"] = " ".join("%s=%s" % (k, env[k]) for k in keep if k in env)
-        rendering = {k: env[k] for k in env if k.startswith(("RX_VK_UPSCALE", "RX_VK_FRAMEGEN", "RX_VK_DLSS", "RX_VK_FSR",
-                                                              "RX_VK_PACE", "HOS_DYNRES", "HOS_OUTPUT_RES", "HOS_HANDHELD"))}
+        rendering = {k: env[k] for k in env if k.startswith(("RX_VK_FRAMEGEN", "RX_VK_DLSS", "RX_VK_FSR", "LONGSHOT_SET",
+                                                              "HOS_HANDHELD"))}
         if rendering:
             info["switches"] += " " + " ".join("%s=%s" % kv for kv in sorted(rendering.items()))
     ini = read_text(os.path.join(folder, "relink_options.ini"))   # (a runner may copy the game folder's options into the run)

@@ -1,0 +1,106 @@
+#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+id = "system/relink"
+name = "ReLink"
+version = "1.0.0"
+description = "Project ReLink's own settings: the item wheel, Cycle items, the Fullscreen and Screenshot keys, each stick's own dead zone."
+author = "Project ReLink"
+license = "GPL-3.0-or-later"
+api = "0.1"
+permissions = []
+system = { enabled = "always", required = true }
+
+# (the values are kept as relink_options.ini kept them before: a key is its index in the list below, a dead zone -1 for
+# "As Stick dead zone", so a settings file read once from it keeps the player's choices)
+
+[[settings]]
+id = "item_wheel"
+type = "toggle"
+label = "Item wheel"
+help = "Hold R or L for a wheel of your items: point at one with either stick and let go to equip it."
+store = "options"
+presetExempt = true
+abi = ["host", "renderer"]
+place = { tab = "gameplay", before = "bug_report", order = 350 }
+
+[[settings]]
+id = "cycle_items"
+type = "choice"
+options = ["Off", "Last used", "Basic", "+Bombs", "+Tools"]
+label = "Cycle items"
+help = "Changes the item on ZR with a tap of R or L, within its group. Holding R or L still opens the row."
+store = "options"
+presetExempt = true
+abi = ["host"]
+place = { tab = "gameplay", before = "bug_report", order = 360 }
+
+[[settings]]
+id = "screenshot_key"
+type = "choice"
+options = ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "Insert", "Pause", "Scroll Lock", "None"]
+default = 11
+label = "Screenshot key"
+help = "Saves a picture of the game, without this menu, in the game folder's screenshots folder."
+store = "options"
+presetExempt = true
+abi = ["renderer"]
+place = { tab = "gameplay", before = "bug_report", order = 370 }
+
+[[settings]]
+id = "fullscreen_key"
+type = "choice"
+options = ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "Insert", "Pause", "Scroll Lock", "None"]
+default = 10
+label = "Fullscreen key"
+help = "Switches between the window and fullscreen. Alt+Enter does too."
+store = "options"
+presetExempt = true
+abi = ["host"]
+place = { tab = "gameplay", before = "bug_report", order = 380 }
+
+[[settings]]
+id = "left_stick_dead_zone"
+type = "slider"
+min = -1
+max = 50
+default = -1
+unit = "%"
+label = "Left stick dead zone"
+help = "How far the left stick must move before Link walks, when it should differ from Stick dead zone. Raise it if Link moves on his own (stick drift)."
+store = "options"
+presetExempt = true
+stopsAtEnds = true
+textWhen = [{ when = "value < 0", text = "As Stick dead zone" }]
+abi = ["host"]
+place = { tab = "controls", section = "controller", after = "stick_dead_zone", order = 21 }
+
+[[settings]]
+id = "right_stick_dead_zone"
+type = "slider"
+min = -1
+max = 50
+default = -1
+unit = "%"
+label = "Right stick dead zone"
+help = "How far the right stick must move before the camera turns, when it should differ from Stick dead zone. Raise it if the camera drifts on its own."
+store = "options"
+presetExempt = true
+stopsAtEnds = true
+textWhen = [{ when = "value < 0", text = "As Stick dead zone" }]
+abi = ["host"]
+place = { tab = "controls", section = "controller", after = "left_stick_dead_zone", order = 22 }
+
+[[settings]]
+id = "upscaler_sharpness"
+type = "slider"
+min = 0
+max = 100
+step = 10
+default = 40
+unit = "%"
+label = "Sharpness"
+help = "Sharpens the 3D under the HUD while DLSS or DLAA draws it. 40% by default; too much shows halos."
+store = "options"
+wraps = true
+hideWhen = "dlss != 1 && dlss != 2"
+abi = ["renderer"]
+place = { tab = "graphics", after = "handheld_profile", order = 51 }

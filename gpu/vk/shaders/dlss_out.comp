@@ -1,5 +1,5 @@
 #version 450
-// (relink) NVIDIA DLSS's picture into OoT's gameplay upscale's output (vk_dlss.cpp): what the network's own output
+// (relink) NVIDIA DLSS's picture into the game's gameplay upscale's output (vk_dlss.cpp): what the network's own output
 // does, the square of its perceptual encoding (linear colour again). DLAA's picture is at the render size: scaled up to the
 // output's with the sampler's linear filter.
 // (relink, 0.7.9.3) and sharpened first, when the Sharpness row asks: DLSS's and FSR's pictures are softer than the game's

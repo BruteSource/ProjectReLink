@@ -23,10 +23,10 @@ An update:
   2. backs up the folder's build files (the game, the renderer, image.bin, relink_env.txt, relink_options.ini, the
      texts...) into update/backups/, the last three kept; saves and mods are not touched by a build;
   3. builds that tree into the folder with its own dev.py when it has this command (so its own tools.lock and builder),
-     through the job queue, in the player's build environment, sharing the development folder's stores: when the
-     translation did not change, only what changed compiles. A folder that keeps its game files (romfs/,
-     .relink_exefs/) is built again from them (make_game.py --update); another from the game files dev.py finds
-     (dev_build.json's "romfs" and "exefs");
+     through the job queue, with its own relink-builder (`dev.py builder --tree`) in the player's build environment, sharing
+     the development folder's stores: only the units and objects that changed are lifted and compiled. A folder
+     relink-builder made is built again from the game its relink_build.json names (relink-builder dev build); another
+     from the game dev.py finds (RELINK_DEV_GAME, dev_build.json's "game", the newest .nup in ~/Games);
   4. on failure, or when stopped, puts the backup back (a stopped update is put back by the next `dev.py update` command);
      on success writes the commit into the folder (.relink_dev_update; the picks into .relink_dev_update_picks, the
      open pull requests into .relink_dev_update_open) and what came in into update/history.md. An update without
@@ -60,10 +60,16 @@ MARK = ".relink_dev_update"   # (in the game folder: the commit of the branch it
 PICKS = ".relink_dev_update_picks"   # (and, after --pick, the commits picked onto it: a JSON list)
 OPEN = ".relink_dev_update_open"   # (and, after --with, the open pull requests merged on top: [{pr, sha, title}])
 KEEP = 3
-GAME_EXE = "relink-game.exe" if common.WINDOWS else "longshot"
+# (relink-builder's record of a game folder, what `update` builds it from: its name, then the names an earlier builder
+# gave it)
+RECORDS = ("relink_build.json", "relink_builder.json", "relink.json")
+GAME_EXE = common.GAME_EXE
 BACKED_UP = (GAME_EXE, "relink_vk.dll" if common.WINDOWS else "relink_vk.so", "image.bin", "relink_env.txt",
              "relink_options.ini", "language.txt", "exefs_patches.txt", "relink_pipeline_states_shipped.bin", MARK,
-             PICKS, OPEN)
+             PICKS, OPEN,
+             # (relink-builder's notes: what it installed, which a rollback must put back with the files, or the next build
+             # takes the folder's old files for the new ones; and what `update` builds the folder from)
+             ".relink_installed.json", *RECORDS, "relink_version.txt")
 BACKED_UP_DIRS = ("texts",)
 PR_NUMBER = re.compile(r"\(#(\d+)\)\s*$")
 PICKER = ["-c", "user.name=dev.py update", "-c", "user.email=dev-update@localhost"]   # (the picks' committer: local only)
@@ -71,6 +77,7 @@ PICKER = ["-c", "user.name=dev.py update", "-c", "user.email=dev-update@localhos
 LOG_PARTS = (("logs", 12, 64), ("bug-reports", 40, 8), ("relink_env.txt", 1, 1), ("relink_options.ini", 1, 1),
              ("language.txt", 1, 1), ("exefs_patches.txt", 1, 1), ("cache/relink_driver_env.txt", 1, 1), (MARK, 1, 1),
              (PICKS, 1, 1), (OPEN, 1, 1))
+DIAGNOSTICS = ("logs", "bug-reports")   # (LOG_PARTS' folders a folder longshot-builder organized keeps in diagnostics/)
 NEVER_SHARED = ("local-only",)   # (bug-reports/local-only: HOS_CRASH_MINIDUMP's minidumps hold game and private data)
 
 
@@ -285,7 +292,7 @@ def label(r):
 
 # ---- the game folder ----
 def running_in(game):
-    """A game started from the folder is running (any longshot whose path can't be read counts too)"""
+    """A game started from the folder is running (any game process whose path can't be read counts too)"""
     want = os.path.normcase(os.path.abspath(game))
     for pid, exe in procs.exes().items():
         if exe.lower() != GAME_EXE:
@@ -380,15 +387,21 @@ def gather_logs(game, out_dir=None):
     taken = []
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
         for rel, newest, max_mb in LOG_PARTS:
-            p = os.path.join(game, *rel.split("/"))
+            # (the logs and crash records: in diagnostics/ in a folder longshot-builder organized, and the older ones a
+            # folder built flat before it was organized still keeps at the top: each place with its own limits)
+            places = [os.path.join(game, *rel.split("/"))]
+            if rel in DIAGNOSTICS and common.organized_game(game):
+                places.append(common.game_diagnostics(game, rel))
             files = []
-            if os.path.isfile(p):
-                files = [p]
-            elif os.path.isdir(p):
-                for d, subs, names in os.walk(p):
-                    subs[:] = [s for s in subs if s not in NEVER_SHARED and not s.startswith("profile-")]
-                    files += [os.path.join(d, n) for n in names]
-                files = sorted(files, key=os.path.getmtime, reverse=True)[:newest]
+            for p in places:
+                if os.path.isfile(p):
+                    files.append(p)
+                elif os.path.isdir(p):
+                    found = []
+                    for d, subs, names in os.walk(p):
+                        subs[:] = [s for s in subs if s not in NEVER_SHARED and not s.startswith("profile-")]
+                        found += [os.path.join(d, n) for n in names]
+                    files += sorted(found, key=os.path.getmtime, reverse=True)[:newest]
             for f in files:
                 if os.path.getsize(f) <= max_mb << 20:
                     arc = os.path.join("game", os.path.relpath(f, game))
@@ -431,20 +444,37 @@ def open_folder(path):
 
 # ---- the build ----
 def build_cmd(tree, game, log):
-    """(python, env, make_game.py's command) for the folder"""
-    py, env = build.environment()
-    env["RELINK_KEEP_BUILD_FILES"] = "1"
-    if os.path.isdir(os.path.join(game, "romfs")) and os.path.isdir(os.path.join(game, ".relink_exefs")):
-        args = ["--update", game]
+    """(env, the command) of the folder's build: `dev.py builder --tree` (the tree's own relink-builder), relink-builder's `dev build` of a folder
+    it built again from the game and upscalers its relink_build.json names (an old name of it in a folder an earlier
+    builder made; its language kept), else its build from the game dev.py finds"""
+    env = build.environment()
+    recorded = recorded_build(game)
+    if recorded:
+        source, upscalers = recorded
+        args = ["dev", "build", "--game", source, "--out", game, "--upscaler", ",".join(upscalers) or "none"]
     else:
-        romfs, exefs = build.game_files(build.config())
-        args = ["--romfs", romfs, "--exefs", exefs, "--out", game, "--language", "en-US"]
-    if common.WINDOWS:
-        build.windows_prebuilt(tree)
-    cmd = [py, "-I", "nx2/make_game.py"] + args + ["--work", part("work"), "--log", log]
-    if build.config().get("fsr"):
-        cmd.append("--fsr")
-    return py, env, cmd
+        args = ["dev", "build", "--game", build.game_source(build.config()), "--out", game, "--language", "en-US",
+                "--upscaler", build.upscalers(env)]
+    cmd = build.builder_cmd(tree, *args, "--work", part("work"), "--log", log)
+    return env, cmd
+
+
+def recorded_build(game):
+    """(the game, the upscalers) the record of a folder longshot-builder built names (RECORDS), or None"""
+    for name in RECORDS:
+        try:
+            with open(os.path.join(game, name), encoding="utf-8") as f:
+                rec = json.load(f)
+        except (OSError, ValueError):
+            continue
+        source = rec.get("game") if isinstance(rec, dict) else None
+        if isinstance(source, dict) and source.get("nup"):
+            return source["nup"], list(rec.get("upscalers") or [])
+        # (a dump: {"folder": {"romfs", "exefs"}}, build_driver::options::GameSource; an earlier record had them bare)
+        dump = source.get("folder") if isinstance(source, dict) and isinstance(source.get("folder"), dict) else source
+        if isinstance(dump, dict) and dump.get("exefs"):
+            return os.path.dirname(os.path.normpath(dump["exefs"])), list(rec.get("upscalers") or [])
+    return None
 
 
 def run_build(tree, game, commit):
@@ -457,7 +487,7 @@ def run_build(tree, game, commit):
 
 
 def build_here(tree, game, commit):
-    py, env, cmd = build_cmd(tree, game, part("build-%s.log" % commit[:8]))
+    env, cmd = build_cmd(tree, game, part("build-%s.log" % commit[:8]))
     say("building %s into %s (the log: %s)" % (commit[:8], game, part("build-%s.log" % commit[:8])))
     return jobqueue.run("update-" + commit[:8], "build", cmd, environ=env, cwd=tree)
 

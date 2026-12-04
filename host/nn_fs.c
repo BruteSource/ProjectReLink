@@ -1,11 +1,15 @@
 /* nn::fs: mounts map to host folders.
-     rom:      the game's RomFS (extracted by tools/nx.py romfs), read-only
+     rom:      the game's RomFS (host/romfs.h: the player's .nup through the builder's index, or a romfs folder), read-only
      save:     <user>/save-work/<uid> (MountSaveData; committed files in <user>/save/<uid>)
      cache:    <user>/cache/<index>  (MountCacheStorage)
      temp:     <user>/temp           (MountTemporaryStorage)
    hos_romfs_dir and hos_user_dir are set by hos_main.c. Reads are positional (ReadFile with an offset), so any number
    of guest threads can read one file at once. Results: switchbrew "Error codes" (module 2 = fs). */
 #include "hos.h"
+#include "romfs.h"
+#include "romfs_index.h"
+#include "save_dir.h"   /* (hos_saves_root: the profile's saves/, else the user folder) */
+#include "longshot_profile.h"   /* (LONGSHOT_PROFILE: the profile's saves/) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,6 +18,7 @@
 #ifndef RELINK_ENV_H   /* (env_on: the switches' one rule) */
 #include "../gpu/vk/compat/relink_env.h"
 #endif
+#include "../game/game.h"   /* (the game's hooks this file calls) */
 
 /* (relink) A game folder whose deepest file passes 260 characters (MAX_PATH: "E:\Games\...\romfs\Event\EventSetting\
    Ev..." at 262) is read too. The host paths here are up to HOS_FS_PATH bytes, and on Windows each file call goes through
@@ -92,6 +97,60 @@ static BOOL fs_FindNextFile(HANDLE h, WIN32_FIND_DATAA *fd) {
 #endif
 
 const char *hos_romfs_dir, *hos_user_dir;
+
+/* (longshot) The run's save folder: the builder's choice, said in its hello (build_core::user_folder saves_of: the
+   profile's saves/, made and tried; "saves_refused" why it cannot be used). Taken once, at the start (hos_main.c) */
+static char save_dir_chosen[SAVE_DIR_MAX];
+static int save_dir_state;   /* (0 not taken yet, 1 taken: save_dir_chosen the folder, or empty for the user folder's; -1 refused) */
+static const char *save_dir_from;
+static char save_dir_why[SAVE_DIR_MAX + 256];
+int hos_save_dir_choose(void) {
+    if (!save_dir_state) {
+        save_dir_chosen[0] = 0;
+        if (game_builder_said("saves_refused", save_dir_why, sizeof save_dir_why) > 0) save_dir_state = -1;
+        else {
+            if (game_builder_said("saves", save_dir_chosen, sizeof save_dir_chosen) > 0) save_dir_from = "the builder";
+            else save_dir_chosen[0] = 0;
+            save_dir_state = 1;
+        }
+    }
+    return save_dir_state > 0;
+}
+const char *hos_save_dir_refused(void) { return save_dir_state < 0 ? save_dir_why : NULL; }
+const char *hos_save_dir_chosen(void) {
+    hos_save_dir_choose();
+    return save_dir_state > 0 && save_dir_chosen[0] ? save_dir_chosen : NULL;
+}
+const char *hos_save_dir_source(void) { return hos_save_dir_chosen() ? save_dir_from : NULL; }
+/* (longshot) A mod's save profile for the run (hos_saves_profile, below): set once by game_init, before the guest's first
+   instruction; empty for the player's own saves */
+static char profile_dir[SAVE_DIR_MAX];
+const char *hos_saves_root(void) {
+    if (profile_dir[0]) return profile_dir;
+    const char *c = hos_save_dir_chosen();
+    return c ? c : hos_user_dir;
+}
+/* (longshot) The RomFS is read through romfs.h, whichever place it is in: the player's .nup through the builder's index
+   (hos_main.c opens it when the game folder has one and no romfs folder), or a romfs folder. Paths under hos_romfs_dir
+   are read there after the mods, the overlay and the stand-ins had their say: a file gets a handle that reads it
+   through romfs.h (Handle.rom; h is no host handle), a folder is listed from it. */
+HosRomfsIndex *hos_romfs_index;
+
+/* (longshot) path's part under hos_romfs_dir (the RomFS's), when path is in it; NULL otherwise */
+static const char *romfs_rel(const char *path) {
+    if (!hos_romfs_dir) return NULL;
+    size_t i = 0;
+    for (; hos_romfs_dir[i]; i++) {
+        const char a = hos_romfs_dir[i] == '/' ? '\\' : hos_romfs_dir[i], b = path[i] == '/' ? '\\' : path[i];
+        if (a != b) return NULL;
+    }
+    if (path[i] && path[i] != '\\' && path[i] != '/') return NULL;
+    return path + i;
+}
+
+/* (longshot) path's part under the RomFS (game-core's fixes/damaged_files.rs: then read it with romfs.h); NULL otherwise */
+const char *hos_fs_romfs_rel(const char *path) { return romfs_rel(path); }
+
 
 #define R_PATH_NOT_FOUND 0x202          /* fs::ResultPathNotFound */
 #define R_PATH_EXISTS 0x402             /* fs::ResultPathAlreadyExists */
@@ -194,8 +253,6 @@ static int mount_entry(const char *name, const char *root, int writable, Save *s
 
 static int mount(const char *name, const char *root, int writable) { return mount_entry(name, root, writable, NULL); }
 
-int hos_mods_romfs(const char *rel, char *out, size_t cap);   /* mods.c */
-int hos_mods_dir_extras(const char *rel, const char *base_dir, void (*fn)(void *, const char *, int, uint64_t), void *arg);
 
 /* (relink) a guest path below its mount stays below it on the host: no "." or ".." part, no \\ or : (a drive or a
    Windows stream), no control characters; on Windows also no part ending in a dot or a space (Windows drops them) and
@@ -290,6 +347,7 @@ typedef struct {
     HANDLE h; int writable; HANDLE find; WIN32_FIND_DATAA fd; int find_done, is_dir; char path[HOS_FS_PATH];
     ExtraEntry *extras; int nextras, extra_pos;
     Save *save; char relative[HOS_FS_PATH]; int written;
+    HosRomfsFile *rom;   /* (longshot: a file of the RomFS, read through romfs.h; h is none) */
 } Handle;
 static Handle *handles[4096];
 static SRWLOCK handle_lock = SRWLOCK_INIT;
@@ -315,8 +373,8 @@ static void free_handle(uint64_t id) {
     ReleaseSRWLockExclusive(&handle_lock);
 }
 
-/* (relink, issue 32) Whether the game is writing a file now: one is open for writing and
-   was written in the last second. Every close (hos_relaunch.c hos_close_finish) waits up to 3 s for such a write
+/* (relink, ported from ReLink 7d22d4fb, pixl27) Whether the game is writing a file now: one is open for writing and
+   was written in the last second. Every close (hos_close.c hos_close_finish) waits up to 3 s for such a write
    to end before the process exits. The game's threads go on meanwhile */
 static int writes_open;
 static int64_t last_write_ns;
@@ -330,6 +388,23 @@ void hos_fs_wait_writes(void) {
     int waited = 0;
     while (fs_writing() && hos_now_ns() - t0 < 3000000000LL) waited = 1, hos_sleep_ns(10000000);
     if (waited) hos_log("stop: the game was writing a file: waited %.0f ms for it", (double)(hos_now_ns() - t0) / 1e6);
+}
+/* (longshot) Then a save being committed (hos_relaunch.c hos_close_finish, after hos_fs_wait_writes): a Commit holds
+   save_lock from its start to its end, so taking it waits for one running now, up to 3 s, and keeping it until the
+   process exits lets none start after. A Commit cut between its staging and its journal loses that save and leaves
+   its staged file behind */
+void hos_fs_hold_saves(void) {
+    const int64_t t0 = hos_now_ns();
+    int waited = 0;
+    while (!TryAcquireSRWLockExclusive(&save_lock)) {
+        if (hos_now_ns() - t0 >= 3000000000LL) {
+            hos_log("stop: a save was still being committed after 3 s: not waited for");
+            return;
+        }
+        waited = 1;
+        hos_sleep_ns(10000000);
+    }
+    if (waited) hos_log("stop: a save was being committed: waited %.0f ms for it", (double)(hos_now_ns() - t0) / 1e6);
 }
 
 /* (a missing entry is different from a failed lookup: never publish a deletion after an access error) */
@@ -362,6 +437,16 @@ static int save_sync_parent(const char *path) {
     if (!last) return save_sync_directory(".");
     if (last == parent) last[1] = 0; else *last = 0;
     return save_sync_directory(parent);
+}
+/* (the user folder, and the folder it is in) Synced as the save's own folders are, but a folder the game may not open
+   (ERROR_ACCESS_DENIED: EACCES or EPERM) is one this run did not change: their entries, save/ and save-work/ in the
+   user folder and the user folder in its own, were made at the start, before the sandbox confined the game
+   (host/sandbox_linux.c makes them and syncs them first), and a confined game may list the user folder only and
+   not open the one it is in. Counting that refusal as a failed commit failed every Commit of a confined game, and the
+   game asked again without end, its load never done */
+static int save_sync_outer(const char *path, int parent) {
+    if (parent ? save_sync_parent(path) : save_sync_directory(path)) return 1;
+    return GetLastError() == ERROR_ACCESS_DENIED;
 }
 static int save_relative(const char *p) {
     const size_t n = strlen(p);
@@ -805,7 +890,7 @@ static int save_replay(Save *s) {
 }
 static int save_journal(SavePlan *p) {
     if (!save_sync_directory(p->save->committed) || !save_sync_parent(p->save->committed) ||
-        !save_sync_directory(hos_user_dir) || !save_sync_parent(hos_user_dir)) return 0;
+        !save_sync_outer(hos_saves_root(), 0) || !save_sync_outer(hos_saves_root(), 1)) return 0;
     size_t bytes = 2;
     for (SaveOp *o = p->first; o; o = o->next) bytes += strlen(o->path) + 3;
     if (bytes > 16 * 1024 * 1024) return 0;
@@ -885,7 +970,7 @@ HLE(_ZN2nn2fs8MountRomEPKcPvm) {
     if (!hos_romfs_dir) hos_fatal(c, "fs: MountRom but no RomFS folder given (--romfs)");
     RET(mount(gstr(ARG(0)), hos_romfs_dir, 0) ? 0 : R_NOT_MOUNTED);
 }
-/* (relink) MountRom(char const* name): the cacheless overload OoT uses (SDK 22). Left to the SDK it opens the
+/* (relink) MountRom(char const* name): the cacheless overload the game uses (SDK 22). Left to the SDK it opens the
    file-system proxy over IPC and aborts on the empty reply. */
 HLE(_ZN2nn2fs8MountRomEPKc) {
     if (!hos_romfs_dir) hos_fatal(c, "fs: MountRom but no RomFS folder given (--romfs)");
@@ -912,11 +997,30 @@ int hos_fs_save_root(char *out, size_t cap) {
 }
 void hos_fs_save_end(void) { ReleaseSRWLockShared(&save_lock); }
 
+/* (longshot, game_host.h) A mod's save profile (game/crates/api's profiles: a mod with "saves": "separate", or one that
+   adds flags to the game's save): its folder, <saves>/save/.profiles/<name> (inside the save folder the sandbox already
+   gives the game, a dotted folder no save tool takes for a user's), keeps the run's save/ and save-work/ from now on (the
+   mods' per-save data stays in the one store, <saves>/modstore, its slots flagged with the profile), checked and made as a launcher profile's saves/ is. game_init calls it before the guest's first instruction, so the game
+   never opened the player's own saves; a folder that cannot be used, or a call after the game opened a save, ends the
+   start, never falling back to the player's own saves */
+void hos_saves_profile(const char *folder) {
+    char out[SAVE_DIR_MAX] = "", why[SAVE_DIR_MAX + 256] = "no folder was named";
+    AcquireSRWLockExclusive(&save_lock);
+    const int opened = saves != NULL || save_root[0];
+    const int ok = !opened && hos_save_dir_check_from(folder, "the mod's save profile ", out, sizeof out, why,
+                                                                 sizeof why) && out[0];
+    if (ok) snprintf(profile_dir, sizeof profile_dir, "%s", out);
+    ReleaseSRWLockExclusive(&save_lock);
+    if (opened) hos_fatal(NULL, "a mod's save profile (%s) was chosen after the game opened its saves", folder);
+    if (!ok) hos_fatal(NULL, "a mod's save profile cannot be used, so the game does not start on your own saves: %s", why);
+    hos_log("fs: the saves are kept in %s (a mod's save profile)", profile_dir);
+}
+
 static int user_mount(const char *name, const char *sub) {
     char root[HOS_FS_PATH];
     const int is_save = !strncmp(sub, "save\\", 5);
     if (is_save) AcquireSRWLockExclusive(&save_lock);
-    snprintf(root, sizeof root, "%s\\%s", hos_user_dir, sub);
+    snprintf(root, sizeof root, "%s\\%s", is_save ? hos_saves_root() : hos_user_dir, sub);
     make_dirs(root);
     CreateDirectoryA(root, NULL);
     const int ok = mount(name, root, 1);
@@ -950,8 +1054,8 @@ static int save_own(Save *s) {
 
 static int save_mount(const char *name, const char *uid) {
     char committed[HOS_FS_PATH], work[HOS_FS_PATH], parent[HOS_FS_PATH];
-    if (snprintf(committed, sizeof committed, "%s\\save\\%s", hos_user_dir, uid) >= (int)sizeof committed ||
-        snprintf(parent, sizeof parent, "%s\\save-work", hos_user_dir) >= (int)sizeof parent ||
+    if (snprintf(committed, sizeof committed, "%s\\save\\%s", hos_saves_root(), uid) >= (int)sizeof committed ||
+        snprintf(parent, sizeof parent, "%s\\save-work", hos_saves_root()) >= (int)sizeof parent ||
         !save_join(work, parent, uid)) return 0;
     AcquireSRWLockExclusive(&save_lock);
     Save *s;
@@ -1054,7 +1158,7 @@ static int save_mount(const char *name, const char *uid) {
 /* nn::fs::IsSaveDataExisting(ApplicationId, account::Uid const&) -> bool */
 HLE(_ZN2nn2fs18IsSaveDataExistingENS_13ApplicationIdERKNS_7account3UidE) {
     char root[HOS_FS_PATH];
-    snprintf(root, sizeof root, "%s\\save\\%016llx%016llx", hos_user_dir, (unsigned long long)G64(ARG(1) + 8),
+    snprintf(root, sizeof root, "%s\\save\\%016llx%016llx", hos_saves_root(), (unsigned long long)G64(ARG(1) + 8),
              (unsigned long long)G64(ARG(1)));
     RET(GetFileAttributesA(root) != INVALID_FILE_ATTRIBUTES);
 }
@@ -1122,6 +1226,7 @@ HLE(_ZN2nn2fs6CommitEPKc) {
     const int away = s ? hos_vcore_away() : 0;
     if (s) AcquireSRWLockExclusive(&save_lock);
     int ok = !s || save_publish(s);
+    if (s && ok) game_save_note(5, NULL);   /* (what was staged is the slot's save now) */
     if (!s && fs_trace()) hos_log("fs: Commit(%s): in place, 0 staged files, result 0", gstr(ARG(0)));
     if (s) ReleaseSRWLockExclusive(&save_lock);
     if (away) hos_vcore_back();
@@ -1175,7 +1280,7 @@ HLE(_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci) {
     int writable = 0;
     const char *g = gstr(ARG(1));
     /* (mkw-recomp 16bc3bc: the host's file calls block, so the virtual core goes to another thread meanwhile, as
-       Horizon would run another while this one waits for the file system. OoT's ARes loaders held it up to 250 ms.)
+       Horizon would run another while this one waits for the file system. The game's ARes loaders held it up to 250 ms.)
        (relink) From before host_path: the first open of a button-prompt file builds it there (prompts.c,
        ~300 ms on Linux), and other threads that open it meanwhile wait in there for the build; with the core held
        through that, threads waiting for the core would run without one */
@@ -1206,7 +1311,7 @@ HLE(_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci) {
       if (!want_write && hos_ultrawide_redirect(g, alt, sizeof alt)) snprintf(path, sizeof path, "%s", alt); }
     if (!want_write && hos_blank_cached_icon(g, path)) { if (away) hos_vcore_back(); RET(R_PATH_NOT_FOUND); return; }
     if (!want_write) fs_overlay_path(g, path, sizeof path);
-    { int hos_stand_in_damaged(const char *guest, char *path, size_t cap);   /* (oot_damaged_files.c: an incomplete dump) */
+    { int hos_stand_in_damaged(const char *guest, char *path, size_t cap);   /* (game-core's fixes/damaged_files.rs: an incomplete dump) */
       if (!want_write) hos_stand_in_damaged(g, path, sizeof path); }
     char relative[HOS_FS_PATH], checked[HOS_FS_PATH];
     Save *save = resolved == 2 ? save_for_path(path, relative) : NULL;
@@ -1216,8 +1321,16 @@ HLE(_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci) {
         if (away) hos_vcore_back();
         RET(R_PATH_NOT_FOUND); return;
     }
-    HANDLE h = CreateFileA(path, GENERIC_READ | (want_write ? GENERIC_WRITE : 0), FILE_SHARE_READ | FILE_SHARE_WRITE,
-                           NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    const char *in_romfs = !want_write && !save ? romfs_rel(path) : NULL;
+    HosRomfsFile *rom = in_romfs ? hos_romfs_open(in_romfs) : NULL;   /* (longshot) the RomFS: romfs.h */
+    if (in_romfs && !rom) {
+        if (away) hos_vcore_back();
+        if (hos_trace || fs_trace()) hos_log("fs: OpenFile(%s): not found", g);
+        RET(R_PATH_NOT_FOUND);
+        return;
+    }
+    HANDLE h = rom ? NULL : CreateFileA(path, GENERIC_READ | (want_write ? GENERIC_WRITE : 0), FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                        NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     if (!save && away) hos_vcore_back();
     if (h == INVALID_HANDLE_VALUE) {
         if (save) { ReleaseSRWLockExclusive(&save_lock); if (away) hos_vcore_back(); }
@@ -1227,11 +1340,13 @@ HLE(_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci) {
     }
     Handle *fh = (Handle *)calloc(1, sizeof *fh);
     if (!fh) {
-        if (!CloseHandle(h)) hos_log("fs: OpenFile(%s): could not close host handle", g);
+        if (rom) hos_romfs_file_close(rom);
+        else if (!CloseHandle(h)) hos_log("fs: OpenFile(%s): could not close host handle", g);
         if (save) { ReleaseSRWLockExclusive(&save_lock); if (away) hos_vcore_back(); }
         RET(R_OUT_OF_MEMORY); return;
     }
     fh->h = h;
+    fh->rom = rom;
     fh->writable = want_write;
     if (want_write) __atomic_add_fetch(&writes_open, 1, __ATOMIC_RELAXED);
     fh->save = save;
@@ -1247,6 +1362,7 @@ HLE(_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci) {
     snprintf(fh->path, sizeof fh->path, "%s", g);
     G64(ARG(0)) = new_handle(fh);
     if (save) { ReleaseSRWLockExclusive(&save_lock); if (away) hos_vcore_back(); }
+    if (save && !want_write) game_save_note(1, relative);   /* (a slot's progress.sav read: the mods' storage loads it) */
     if (hos_trace || fs_trace()) hos_log("fs: OpenFile(%s)", g);
     {   /* (relink, 0.7.9.3) the movie opened last, by its file's name: in the log (a report says which movie was playing),
            and for host/nn_video.c, which treats the credits' movies apart (end_hold_left) */
@@ -1320,8 +1436,12 @@ static uint64_t read_at(Ctx *c, uint64_t id, int64_t off, uint64_t buf, uint64_t
         *oom = 1;
         return 0;
     }
+    if (fh->rom) {   /* (longshot) from the RomFS (romfs.h), at the file's offset: a positional read, no lock */
+        const int64_t got = hos_romfs_file_read(fh->rom, (uint64_t)off, GP(buf), size);
+        done = got > 0 ? (uint64_t)got : 0;
+    }
     if (fh->save) AcquireSRWLockShared(&save_lock);
-    while (done < size) {
+    while (!fh->rom && done < size) {
         OVERLAPPED ov = {0};
         int64_t o = off + (int64_t)done;
         ov.Offset = (DWORD)o;
@@ -1367,7 +1487,9 @@ HLE(_ZN2nn2fs11GetFileSizeEPlNS0_10FileHandleE) {
     LARGE_INTEGER sz = {0};   /* (relink: a folder's handle has no size: 0, not the host stack's bytes) */
     const int away = hos_vcore_away();
     AcquireSRWLockShared(&file_call_lock);
-    GetFileSizeEx(get_handle(c, ARG(1))->h, &sz);
+    Handle *sized = get_handle(c, ARG(1));
+    if (sized->rom) sz.QuadPart = (int64_t)hos_romfs_file_size(sized->rom);
+    else GetFileSizeEx(sized->h, &sz);
     ReleaseSRWLockShared(&file_call_lock);
     if (away) hos_vcore_back();
     G64(ARG(0)) = (uint64_t)sz.QuadPart;
@@ -1412,10 +1534,10 @@ static void fs_set_file_size(Ctx *c, Handle *fh) {
     RET(ok ? 0 : 0x2EE202);
 }
 HLE(_ZN2nn2fs11SetFileSizeENS0_10FileHandleEl) { save_handle_call(c, fs_set_file_size, 0); }
-static void fs_flush_file(Ctx *c, Handle *fh) { FlushFileBuffers(fh->h); RET(0); }
+static void fs_flush_file(Ctx *c, Handle *fh) { if (!fh->rom) FlushFileBuffers(fh->h); RET(0); }
 HLE(_ZN2nn2fs9FlushFileENS0_10FileHandleE) { save_handle_call(c, fs_flush_file, 0); }
 static void fs_close_file(Ctx *c, Handle *fh) {
-    const int closed = CloseHandle(fh->h);
+    const int closed = fh->rom ? (hos_romfs_file_close(fh->rom), 1) : CloseHandle(fh->h);
     if (fh->writable) __atomic_sub_fetch(&writes_open, 1, __ATOMIC_RELAXED);
     if (fh->save) {
         Save *s = fh->save;
@@ -1429,6 +1551,7 @@ static void fs_close_file(Ctx *c, Handle *fh) {
                 int restored = save_restore(s, n);
                 hos_log("fs: save: failed write to %s; %s", fh->relative, restored ? "restored committed file" : "restore pending");
             }
+            if (!n->failed) game_save_note(2, fh->relative);   /* (staged for the mods' storage: its Commit to come) */
         }
     }
     if (fh->writable && fs_trace()) hos_log("fs: close %s, written %d, result %d", fh->path, fh->written, closed);
@@ -1507,6 +1630,7 @@ static void fs_create_directory(Ctx *c, const char *path, Save *save, const char
     else make_dirs(path);
     int made = CreateDirectoryA(path, NULL);
     if (made) save_changed(save, save ? relative : path, 'D', "create directory");
+    if (made && save) game_save_note(3, relative);
     RET(made ? 0 : GetLastError() == ERROR_ALREADY_EXISTS ? R_PATH_EXISTS : R_PATH_NOT_FOUND);
 }
 HLE(_ZN2nn2fs15CreateDirectoryEPKc) { save_path_call(c, fs_create_directory); }
@@ -1540,6 +1664,7 @@ static void fs_delete_directory_recursively(Ctx *c, const char *path, Save *save
         /* (a failed recursive removal may already have removed children) */
         save_keep_deleted(save, deleted);
         if (ok) save_changed(save, relative, 'T', "delete tree");
+        if (ok) game_save_note(4, relative);
         RET(ok ? 0 : R_PATH_NOT_FOUND); return;
     }
     /* (relink) the folder named itself a link: the link goes, never what it points to (as for the links inside) */
@@ -1606,7 +1731,7 @@ static const char *rom_rel(const char *guest) {   /* the path inside the RomFS m
 static int is_mod_dir(const char *guest) {
     const char *rel = rom_rel(guest);
     int n = 0;
-    if (rel) hos_mods_dir_extras(rel, "<", count_extra, &n);   /* ("<": no such folder: every entry counts) */
+    if (rel) hos_mods_dir_extras(rel, 1, count_extra, &n);   /* (every entry counts: the game has no such folder) */
     return n > 0;
 }
 
@@ -1615,7 +1740,9 @@ HLE(_ZN2nn2fs12GetEntryTypeEPNS0_18DirectoryEntryTypeEPKc) {
     char path[HOS_FS_PATH];
     if (!host_path(gstr(ARG(1)), path, sizeof path, NULL)) { RET(R_PATH_NOT_FOUND); return; }
     hos_blank_cached_icon(gstr(ARG(1)), path);
-    DWORD at = GetFileAttributesA(path);
+    const int in_romfs = romfs_rel(path) ? hos_romfs_stat(romfs_rel(path), NULL) : -1;
+    DWORD at = in_romfs < 0 ? GetFileAttributesA(path)
+               : in_romfs == 1 ? FILE_ATTRIBUTE_NORMAL : in_romfs == 2 ? FILE_ATTRIBUTE_DIRECTORY : INVALID_FILE_ATTRIBUTES;
     if (at == INVALID_FILE_ATTRIBUTES && is_mod_dir(gstr(ARG(1)))) at = FILE_ATTRIBUTE_DIRECTORY;   /* (only in mods) */
     if (fs_trace())
         hos_log("fs: GetEntryType(%s): %s", gstr(ARG(1)), at == INVALID_FILE_ATTRIBUTES ? "not found"
@@ -1640,13 +1767,19 @@ HLE(_ZN2nn2fs13OpenDirectoryEPNS0_15DirectoryHandleEPKci) {
     Handle *dh = (Handle *)calloc(1, sizeof *dh);
     dh->is_dir = (int)ARG(2);   /* mode: 1 directories, 2 files, 3 both */
     snprintf(dh->path, sizeof dh->path, "%s", pat);   /* (for GetDirectoryEntryCount) */
-    dh->find = FindFirstFileA(pat, &dh->fd);
-    if (dh->find == INVALID_HANDLE_VALUE) dh->find_done = 1;
-    if (rom_rel(gstr(ARG(1)))) hos_mods_dir_extras(rom_rel(gstr(ARG(1))), path, add_extra, dh);
+    const char *in_romfs = romfs_rel(path);
+    if (in_romfs) {   /* (longshot) a folder of the RomFS: its listing from romfs.h, then the mods' own entries */
+        dh->find = INVALID_HANDLE_VALUE, dh->find_done = 1, dh->path[0] = 0;
+        if (hos_romfs_list(in_romfs, add_extra, dh) >= 0) dh->find = NULL;
+    } else {
+        dh->find = FindFirstFileA(pat, &dh->fd);
+        if (dh->find == INVALID_HANDLE_VALUE) dh->find_done = 1;
+    }
+    if (rom_rel(gstr(ARG(1)))) hos_mods_dir_extras(rom_rel(gstr(ARG(1))), 0, add_extra, dh);
     if (fs_trace())
         hos_log("fs: OpenDirectory(%s, mode %d)%s, %d entries from mods", gstr(ARG(1)), (int)ARG(2),
                 dh->find == INVALID_HANDLE_VALUE ? ": not found" : "", dh->nextras);
-    if (dh->find == INVALID_HANDLE_VALUE && !dh->nextras) { free(dh); RET(R_PATH_NOT_FOUND); return; }
+    if (dh->find == INVALID_HANDLE_VALUE && !dh->nextras) { free(dh->extras); free(dh); RET(R_PATH_NOT_FOUND); return; }
     G64(ARG(0)) = new_handle(dh);
     RET(0);
 }
@@ -1711,7 +1844,7 @@ HLE(_ZN2nn2fs22GetDirectoryEntryCountEPlNS0_15DirectoryHandleE) {
 HLE(_ZN2nn2fs14CloseDirectoryENS0_15DirectoryHandleE) {
     AcquireSRWLockExclusive(&dir_lock);
     Handle *dh = get_handle(c, ARG(0));
-    if (dh->find != INVALID_HANDLE_VALUE) FindClose(dh->find);
+    if (dh->find != INVALID_HANDLE_VALUE && dh->find) FindClose(dh->find);
     free_handle(ARG(0));
     ReleaseSRWLockExclusive(&dir_lock);
     free(dh->extras);

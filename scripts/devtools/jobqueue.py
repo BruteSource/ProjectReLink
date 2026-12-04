@@ -2,7 +2,9 @@
 CPUs and memory, and a timed run is only worth its numbers when nothing else runs beside it (docs/dev/developing.md,
 *Share a PC: the job queue*). Python's standard library only.
 
-    dev.py queue run NAME [--mode MODE] -- CMD...   CMD when the queue lets it; exits with CMD's status
+    dev.py queue run NAME [--mode MODE] [--set MOD:KEY=VALUE]... [--settings FILE.toml]... -- CMD...
+                                                    CMD when the queue lets it; exits with CMD's status. --set and
+                                                    --settings: the game's settings for the job's runs (LONGSHOT_SET)
     dev.py queue status                             who plays, what runs, what waits and why, memory and disk
     dev.py queue history                            the last 20 jobs: waited, ran, status, a timed run's noise
     dev.py queue cancel ID|NAME                     stop a job and every process it started (Windows: by its job object)
@@ -11,7 +13,8 @@ MODE (MODES below):
     build       a build or anything heavy on CPU and memory: RELINK_QUEUE_BUILD_SLOTS (2) at once, never beside a timed run
     light       small game-free work (a copy, one check): RELINK_QUEUE_LIGHT_SLOTS (4) at once, never beside a timed run.
                 The test suites, compile-and-run checks and renderer builds are builds
-    shared      the game, for anything that is not a number: RELINK_QUEUE_GPU_SHARED (3) at once
+    shared      the game, for anything that is not a number: RELINK_QUEUE_GPU_SHARED (3) at once (RELINK_QUEUE_ONE_GAME=1:
+                one game at a time on this PC, yours counted)
     gpu         the game alone on the GPU, not a measurement (the default)
     timing      a measurement: alone on the GPU, on its own CPUs, no build beside it, no swap, not while you play
     timing-cpu  a measurement without the GPU (a build's time): as timing, but shared and gpu runs may go beside it
@@ -19,15 +22,18 @@ MODE (MODES below):
 
 Order: high before normal before low priority (a ticket moves up a level per 30 min of waiting; tickets of other versions
 of the queue may carry one), first come first served within a level, and no job starts ahead of a waiting one it would
-hold up. Timed runs of one group (the name's first word) go one at a time. Inside a job (RELINK_JOB set) `run` runs CMD
-directly.
+hold up. Timed runs of one group (the name's first word) go one at a time. Inside a job (RELINK_JOB or another queue's
+marker set, or a running job's process above it, whatever environment reached it) `run` runs CMD directly, with the job's
+markers: a job never queues again.
 
-A job gets RELINK_JOB, RELINK_JOB_NAME and RELINK_JOB_MODE, never an OOT_, RX_ or A64_ variable (make_game.py's
-lift key hashes those: a variable naming the job would give every build its own translation); TMPDIR moved off a RAM file
-system; for the GPU modes its own NVIDIA shader cache folder (RELINK_QUEUE_NV_CACHE); on Linux its own systemd scope (the
+A build job's cargo gets the checkout's own warm target folder in the development folder's target-shared/ and the
+PC's sccache, unless its environment sets CARGO_TARGET_DIR or RUSTC_WRAPPER (cargoenv.py: why not one folder for all).
+A job gets RELINK_JOB, RELINK_JOB_NAME and RELINK_JOB_MODE, never an GAME_, RX_ or A64_ variable (those are the
+build's and the game's switches: a variable naming the job would change what every job builds or runs); TMPDIR moved off a RAM file
+system; for every mode its own NVIDIA shader cache folder (RELINK_QUEUE_NV_CACHE); on Linux its own systemd scope (the
 OOM killer stops that job, not your terminal) and CPU affinity while a timed run measures. Every job also waits for memory
 (RELINK_QUEUE_MIN_FREE_GB, _MAX_PRESSURE, _MAX_SWAP_GB), and a timed run for builds outside the queue. While a timed run
-measures, the queue samples every 2 s what its processes stalled on (Noise: CPU, memory and disk, its job's cgroup's PSI),
+measures, the queue samples every 2 s what its processes stalled on (Noise: CPU, memory and disk, its job's scope's PSI),
 the swapping, the other CPUs' use, builds outside the queue, jobs beside it); `--noise FILE` writes the samples as JSON lines, and the
 history keeps their summary and says to run it again when it was noisy (NOISY).
 
@@ -50,7 +56,7 @@ import sys
 import threading
 import time
 
-from . import common, procs
+from . import cargoenv, common, procs, runset
 
 PRIO = {"high": 0, "normal": 1, "low": 2}
 AGING = 1800   # (seconds of waiting that move a ticket up one level)
@@ -72,8 +78,8 @@ MEASURING = ("timing", "timing-cpu", "profile")
 # the PC's; the other CPUs' mean use (%). The swap rate is kept but judges nothing: a game holding 18 GB it can't swap
 # (MemorySwapMax=0) pushes the rest of a 32 GB PC into swap at 100 MB/s while its own stalls stay at 0.05 %)
 NOISY = {"cpu_pressure_max": 20.0, "memory_stall_max": 1.0, "io_stall_max": 10.0, "other_cpus_busy": 50.0}
-# (what an RELINK_JOB variable must never be: the lift key hashes these, make_game.py lift_key)
-LIFT_KEY_PREFIXES = ("A64_", "OOT_", "RX_")
+# (what a job's own variables must never start with: the build's and the game's switches)
+BUILD_SWITCH_PREFIXES = ("A64_", "GAME_", "RX_")
 DEFAULTS = {
     "RELINK_QUEUE_GPU_SHARED": "3",
     "RELINK_QUEUE_BUILD_SLOTS": "2",
@@ -87,10 +93,14 @@ DEFAULTS = {
     "RELINK_QUEUE_MAX_SWAP_GB": "32",
     "RELINK_QUEUE_MIN_DISK_GB": "40",
     "RELINK_QUEUE_QUIET": "1",
+    # (1: this PC runs one game at a time: one shared slot, and a run with the game (every GPU mode) waits while a game runs
+    # that no running job started: yours, or one an ended job left)
+    "RELINK_QUEUE_ONE_GAME": "0",
     "RELINK_QUEUE_SCOPE": "1",
     "RELINK_QUEUE_NO_SWAP": "1",
-    "RELINK_QUEUE_GAMES": "longshot,relink-game.exe,hookshot,lichii",
-    "RELINK_QUEUE_HEAVY": "make_game.py,nx2/build.py",
+    "RELINK_QUEUE_GAMES": "relink-game,relink-game.exe,longshot,relink-game.exe,hookshot,lichii",
+    # (program names, * a wildcard: a release's relink-builder-<version>-<platform> too)
+    "RELINK_QUEUE_HEAVY": "relink-builder,relink-builder.exe,relink-builder-*",
     "RELINK_QUEUE_TIMING_CPUS": "",
     "RELINK_QUEUE_OTHER_CPUS": "",
     "RELINK_QUEUE_DIR": "",
@@ -236,20 +246,46 @@ def user_playing(s):
     return any(g["job"] == "" for g in game_procs(s))
 
 
+def one_game(s):
+    return s["LONGSHOT_QUEUE_ONE_GAME"] not in ("", "0")
+
+
+def foreign_game(s, qdir):
+    """A game runs that no running job started: yours, or one left by a job that ended (its LONGSHOT_JOB names no running
+    ticket). A job's own is counted by its ticket; a shader preparation, or one whose environment can't be read (a
+    sandboxed game's inner process), by neither"""
+    fake = os.environ.get("LONGSHOT_QUEUE_PLAYING_FILE")
+    if fake:
+        return os.path.exists(fake)
+
+    def look():
+        jobs = {str(t["pid"]) for t in read_tickets(qdir, clean=False) if t["state"] == "active"}
+        return any(g["job"] is not None and g["job"] != "prepare" and g["job"] not in jobs for g in game_procs(s))
+    if not look():
+        return False
+    time.sleep(1)   # (looked at twice, as user_playing: a job's game before its first readable environ, a game just ending)
+    return look()
+
+
 def heavy_procs(s, skip=()):
-    """Builds running outside the queue: a python running one of RELINK_QUEUE_HEAVY's scripts, not in a job's tree"""
-    pats = [p.strip() for p in s["RELINK_QUEUE_HEAVY"].split(",") if p.strip()]
+    """Builds running outside the queue, not a job's: a program RELINK_QUEUE_HEAVY names (relink-builder, a release's
+    relink-builder-<version>-<platform>), or the cargo `dev.py builder` builds relink-builder with (RELINK_HEAVY in
+    its environment)"""
+    import fnmatch
+    pats = [p.strip().lower() for p in s["RELINK_QUEUE_HEAVY"].split(",") if p.strip()]
     skip = set(skip)
     out = []
     for pid, exe in sorted(procs.exes().items()):
-        if pid in skip or common.WINDOWS and "python" not in exe.lower():   # (Windows: the program's name first, as game_procs)
+        if pid in skip:
             continue
-        argv = procs.argv_of(pid)
-        if argv and "python" in os.path.basename(argv[0].replace("\\", "/")).lower() and \
-                any(a.replace("\\", "/").endswith(p) for a in argv[1:4] for p in pats):
-            env = procs.env_of(pid) or {}
-            if not env.get("RELINK_JOB"):
-                out.append(pid)
+        name = os.path.basename(exe.replace("\\", "/")).lower()
+        named = any(fnmatch.fnmatchcase(name, p) for p in pats)
+        if not named and name not in ("cargo", "cargo.exe"):
+            continue
+        env = procs.env_of(pid) or {}
+        if env.get("RELINK_JOB") or (not named and not env.get("RELINK_HEAVY")):
+            continue
+        out.append(pid)
     return out
 
 
@@ -282,6 +318,12 @@ def _signal(found, sig):
                 pass
 
 
+def scope_unit(t):
+    """The systemd scope a job's command runs in (run(), Linux), by its ticket: its name, its process and when it was
+    queued (two jobs of one process, one name: the first's scope can outlive it, an sccache server it started in it)"""
+    return "longshot-job-%s-%d-%d" % (safe(t.get("name") or ""), t["pid"], int((t.get("t") or 0) * 1000) % 10**9)
+
+
 def _scope(t, sig):
     """sig to every process left in the job's systemd scope (run() puts the command in one): one that dropped its
     RELINK_JOB too"""
@@ -289,7 +331,7 @@ def _scope(t, sig):
         return
     try:
         subprocess.run(["systemctl", "--user", "kill", "--signal=%s" % sig,
-                        "relink-job-%s-%d.scope" % (safe(t.get("name") or ""), t["pid"])],
+                        scope_unit(t) + ".scope"],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
     except (OSError, subprocess.TimeoutExpired):
         pass
@@ -506,7 +548,7 @@ def slots_now(s, roomy=None):
     top = int(number(s, "RELINK_QUEUE_BUILD_SLOTS_MAX"))
     if top > build and (memory_roomy(s) if roomy is None else roomy):
         build = top
-    return {"shared": int(number(s, "RELINK_QUEUE_GPU_SHARED")), "build": build,
+    return {"shared": 1 if one_game(s) else int(number(s, "RELINK_QUEUE_GPU_SHARED")), "build": build,
             "light": int(number(s, "RELINK_QUEUE_LIGHT_SLOTS"))}
 
 
@@ -517,7 +559,7 @@ def safe(name):
 
 
 def job_env(environ, name, mode, s, me_pid, desc=None):
-    """The environment a job runs with (the module's notes): never a new OOT_, RX_ or A64_ variable. A game run (a mode
+    """The environment a job runs with (the module's notes): never a new GAME_, RX_ or A64_ variable. A game run (a mode
     with a GPU share) is named on screen: RELINK_BUILD_NAME, under the version in the menu and on the start-up screen,
     is desc, else what the run already set, else the job's name"""
     env = without_queue_vars(environ)
@@ -542,15 +584,21 @@ def job_env(environ, name, mode, s, me_pid, desc=None):
             env.update(TMPDIR=d, TMP=d, TEMP=d)
         except OSError:
             pass
-    if MODES[mode][0] and not env.get("__GL_SHADER_DISK_CACHE_PATH"):
+    # (every mode, builds too: a build's shader preparation starts the game on the GPU, and NVIDIA files its cache by the
+    # program's name alone, so a build left on ~/.cache/nvidia fills the player's game's cache with its own pipelines and
+    # evicts the game's; in this folder it warms the one the queue's runs read). Not for a game the Windows sandbox confines (a
+    # mode with a GPU share, HOS_SANDBOX on or strict): NVIDIA's Windows driver keeps its cache in this folder too, and none at all in
+    # one it cannot open, which the AppContainer cannot; its own cache is then the container's, the player's game's
+    confined = common.WINDOWS and MODES[mode][0] and env.get("HOS_SANDBOX", "").lower() in ("1", "on", "true", "yes", "strict")
+    if not env.get("__GL_SHADER_DISK_CACHE_PATH") and not confined:
         nv = s["RELINK_QUEUE_NV_CACHE"] or os.path.join(state, "nvcache")
         try:
             os.makedirs(nv, exist_ok=True)   # (NVIDIA keeps no cache at all in a folder that isn't there)
-            env["__GL_SHADER_DISK_CACHE_PATH"] = nv
-            env.setdefault("__GL_SHADER_DISK_CACHE_SIZE", str(10 << 30))
-            env.setdefault("__GL_SHADER_DISK_CACHE_SKIP_CLEANUP", "1")
-        except OSError:
-            pass
+        except OSError as e:
+            sys.exit("dev.py queue: can't create NVIDIA shader cache at %s (%s)" % (nv, e))
+        env["__GL_SHADER_DISK_CACHE_PATH"] = nv
+        env.setdefault("__GL_SHADER_DISK_CACHE_SIZE", str(10 << 30))
+        env.pop("__GL_SHADER_DISK_CACHE_SKIP_CLEANUP", None)
     return env
 
 
@@ -619,15 +667,27 @@ class Noise:
     io "full" avg10, the load, the swap counter, the other CPUs' use, builds outside the queue moved off its CPUs, jobs of
     the queue beside it). The history keeps their summary (noise_summary) so a noisy measurement shows; path: the samples
     as JSON lines too, for a caller that judges only its own measured stretch (dev.py ab). cgroup: the job's own, whose
-    stalls are sampled instead of the PC's"""
+    stalls are sampled instead of the PC's (follow: its systemd scope's)"""
 
     def __init__(self, other_cpus=None, path=None, cgroup=None):
         self.other_cpus, self.path, self.cgroup = other_cpus, path, cgroup
+        self.pid = self.scope = None
         self.samples = []
         self.strays = set()
         self.last = cpu_times(other_cpus) if other_cpus else None
 
+    def follow(self, pid, scope):
+        """The job's cgroup: its command pid's once that is the job's systemd scope (scope: the unit's name), read
+        again at each sample until then. systemd-run --scope starts in the runner's cgroup and runs the command once
+        systemd has moved it there: read at once, it was the runner's (its terminal's, and whatever else runs in it).
+        Until then, the PC's"""
+        self.pid, self.scope = pid, scope
+
     def sample(self, strays=(), beside=()):
+        if self.pid and not self.cgroup:
+            g = cgroup_of(self.pid)
+            if g and os.path.basename(g) == self.scope:
+                self.cgroup = g
         g = self.cgroup if self.cgroup and os.path.isdir(self.cgroup) else None
         x = {"t": round(time.time(), 2), "cpu": pressure("cpu", "some", g), "memory": pressure("memory", "full", g),
              "io": pressure("io", "full", g), "own": bool(g), "swap_pages": swap_pages(), "strays": len(strays),
@@ -689,11 +749,75 @@ def say(text):
     common.say("queue", text, err=True)
 
 
+def writable(environ=None):
+    """Whether this process can write the queue's tickets (queue_dir): not in a sandbox that hides them (the Test Farm's)"""
+    try:
+        qdir = queue_dir(settings(dict(os.environ if environ is None else environ)))
+        os.makedirs(qdir, exist_ok=True)
+        probe = os.path.join(qdir, ".probe.%d" % os.getpid())
+        open(probe, "w").close()
+        os.remove(probe)
+        return True
+    except (OSError, KeyError, ValueError):
+        return False
+
+
+# (every variable a version of the PC's queue has marked its job's processes with: LONGSHOT_JOB, _NAME and _MODE (every
+# dev.py's, main's as well as later ones, and scripts/job_queue.py's before it), GAME_STATUS_LOCK (the GPU lock that queue
+# still counted). Any one of them left set is a job)
+JOB_MARKERS = ("LONGSHOT_JOB", "LONGSHOT_JOB_NAME", "LONGSHOT_JOB_MODE", "GAME_STATUS_LOCK")
+# (job_above's answer when this process's parents can't be read while a job runs: inside one, for all it can tell)
+UNSURE = {"name": "a job (this process's parents can't be read)"}
+
+
 def inside_job(environ):
-    """The job a process runs under, or None"""
-    if environ.get("RELINK_JOB"):
-        return environ.get("RELINK_JOB_NAME") or environ.get("RELINK_JOB")
+    """The job a process runs under by its environment (any of JOB_MARKERS), or None"""
+    marks = [k for k in JOB_MARKERS if (environ.get(k) or "").strip()]
+    if marks:
+        return environ.get("RELINK_JOB_NAME") or environ.get(marks[0])
     return None
+
+
+def job_above(qdir, chain=None):
+    """The running job (an active ticket of any version of the queue) whose runner or command is this process or one
+    above it (chain: procs.ancestors()), whatever environment reached here: a caller that dropped the job's variables (the
+    build's environment does), `env -i`, a shell that keeps none. UNSURE when a job runs and this process's parents can't
+    be read; None: inside no job. A ticket of another pid namespace (a sandboxed runner) can't be matched and is skipped"""
+    active = [t for t in read_tickets(qdir, clean=False) if t.get("state") == "active"]
+    if not active:
+        return None
+    chain = procs.ancestors() if chain is None else chain
+    if not chain:
+        return UNSURE
+    mine, ns = dict(chain), procs.pidns()
+    for t in active:
+        if t.get("ns") and ns and t["ns"] != ns:
+            continue
+        for pid, start in ((t.get("pid"), t.get("start")), (t.get("child"), t.get("child_start"))):
+            if pid in mine and (start is None or mine[pid] is None or start == mine[pid]):
+                return t
+    return None
+
+
+def job_here(environ=None, s=None):
+    """(name, variables) of the job this process runs inside, or None: a job's marker in this process's environment or in
+    environ (the one it would give what it runs), else a running job above it (job_above). variables are the job's
+    markers, for what it runs directly: every process under a job finds them, whatever environment its caller made. A
+    process inside a job never queues: its ticket would wait for jobs that wait for the job around it (a build ticket
+    behind a timed run, which waits for that job to end), a deadlock. Unsure, it is inside one"""
+    environ = os.environ if environ is None else environ
+    marks = {k: v for e in (os.environ, environ) for k, v in e.items() if k in JOB_MARKERS and (v or "").strip()}
+    if marks:
+        return inside_job(marks), marks
+    try:
+        t = job_above(queue_dir(settings(dict(environ)) if s is None else s))
+    except (OSError, KeyError, ValueError):
+        return UNSURE["name"], {}
+    if t is None:
+        return None
+    if t is UNSURE:
+        return t["name"], {}
+    return t["name"], {"LONGSHOT_JOB": str(t["pid"]), "LONGSHOT_JOB_NAME": t["name"], "LONGSHOT_JOB_MODE": t.get("mode", "")}
 
 
 def without_queue_vars(environ):
@@ -703,13 +827,18 @@ def without_queue_vars(environ):
 
 
 def run(name, mode, cmd, environ=None, s=None, cwd=None, desc=None, noise_file=None):
-    """Queue, wait, run cmd (in cwd, with environ); returns its exit status. Inside a job already (this process's environment
-    or environ says so) it runs cmd directly: that job holds what this one needs"""
+    """Queue, wait, run cmd (in cwd, with environ); returns its exit status. Inside a job already (job_here: this process's
+    environment or environ says so, or a running job's process is above this one) it runs cmd directly, with that job's
+    markers: that job holds what this one needs, and a ticket of its own could wait for a job that waits for it"""
     environ = dict(os.environ if environ is None else environ)
     s = settings(environ) if s is None else s
     cwd = cwd or os.getcwd()
-    inside = inside_job(os.environ) or inside_job(environ)
-    if inside:
+    if mode == "build":   # (a build's cargo: the checkout's warm target folder and the PC's compiler cache, cargoenv.py)
+        environ.update(cargoenv.defaults(cargoenv.checkout(cwd), environ))
+    found = job_here(environ, s)
+    if found:
+        inside, marks = found
+        environ.update(marks)
         say("inside job %s: running %s directly" % (inside, name))
         if desc and MODES[mode][0]:
             environ["RELINK_BUILD_NAME"] = desc
@@ -724,6 +853,7 @@ def run(name, mode, cmd, environ=None, s=None, cwd=None, desc=None, noise_file=N
         sys.exit("dev.py queue: can't write the queue at %s (%s). In a sandbox, run it outside: the queue is the PC's" % (qdir, e))
     gpu, cpu = MODES[mode]
     quiet = s["RELINK_QUEUE_QUIET"] != "0"
+    alone = gpu is not None and one_game(s)
     # (prio, idle and group are read by every version of the queue; an older one may set them on its own tickets)
     me = {"name": name, "pid": os.getpid(), "start": procs.proc_start(os.getpid()), "ns": procs.pidns(), "mode": mode, "gpu": gpu,
           "cpu": cpu, "prio": "normal", "t": time.time(), "state": "waiting", "ready": True, "idle": False, "group": "",
@@ -740,15 +870,15 @@ def run(name, mode, cmd, environ=None, s=None, cwd=None, desc=None, noise_file=N
         with common.Lock(lock):
             write_ticket(qdir, me)
         while True:
-            if mode in MEASURING and time.time() - last_idle >= (10 if me["ready"] else 2):
+            if (mode in MEASURING or alone) and time.time() - last_idle >= (10 if me["ready"] else 2):
                 last_idle = time.time()
-                ready = not user_playing(s)
+                ready = not (foreign_game(s, qdir) if alone else user_playing(s))
                 if ready != me["ready"]:
                     me["ready"] = ready
                     with common.Lock(lock):
                         write_ticket(qdir, me)
                 if not ready and said != "playing":
-                    say("%s waits: you are playing (it keeps its place)" % name)
+                    say("%s waits: %s (it keeps its place)" % (name, "a game runs (one at a time)" if alone else "you are playing"))
                     said = "playing"
             if me["ready"]:
                 with common.Lock(lock):
@@ -767,6 +897,9 @@ def run(name, mode, cmd, environ=None, s=None, cwd=None, desc=None, noise_file=N
                             why = "waits for a build outside the queue (pid %d: %s)" % (strays[0], " ".join(procs.argv_of(strays[0])[:3]))
                     if why is None:
                         why = memory_short(s)
+                    if why is None and alone and foreign_game(s, qdir):   # (looked at now too: it may have just started)
+                        last_idle = 0.0
+                        continue
                     if why is None:
                         me.update(state="active", since=time.time(), waited=time.time() - me["t"])
                         write_ticket(qdir, me)
@@ -786,7 +919,7 @@ def run(name, mode, cmd, environ=None, s=None, cwd=None, desc=None, noise_file=N
         if s["RELINK_QUEUE_SCOPE"] != "0" and scope_ok():
             props = ["-p", "MemorySwapMax=0"] if cpu == "quiet" and s["RELINK_QUEUE_NO_SWAP"] != "0" else []
             run_cmd = ["systemd-run", "--user", "--scope", "--quiet", "--collect",
-                       "--unit=relink-job-%s-%d" % (safe(name), me["pid"])] + props + ["--"] + run_cmd
+                       "--unit=" + scope_unit(me)] + props + ["--"] + run_cmd
             scoped = True
         stop = threading.Event()
         if common.WINDOWS:
@@ -795,8 +928,8 @@ def run(name, mode, cmd, environ=None, s=None, cwd=None, desc=None, noise_file=N
         else:
             child = subprocess.Popen(run_cmd, cwd=cwd, env=env, preexec_fn=pre)
         me.update(child=child.pid, child_start=procs.proc_start(child.pid))
-        if cpu == "quiet" and not common.WINDOWS:
-            noise.cgroup = cgroup_of(child.pid)
+        if cpu == "quiet" and scoped:   # (without a scope, the PC's stalls: the runner's cgroup is not the job's)
+            noise.follow(child.pid, scope_unit(me) + ".scope")
         with common.Lock(lock):
             write_ticket(qdir, me)
         if (timing_cpus or cpu == "quiet") and not common.WINDOWS:
@@ -880,7 +1013,7 @@ def status(s):
     waiting = sorted((t for t in ts if t["state"] == "waiting"), key=lambda t: rank(t, now))
     rows = []
     for t in waiting:
-        why = "you are playing (keeps its place)" if not t.get("ready", True) else blocker(t, ts, now, slots, quiet)
+        why = "a game runs (keeps its place)" if not t.get("ready", True) else blocker(t, ts, now, slots, quiet)
         rows.append(dict(t, why=why or "starting (or waiting for memory)"))
     heavy = heavy_procs(s, [p for t in running if t.get("child") for p in procs.tree(t["child"])])
     yours = [g for g in games if g["job"] == ""]
@@ -967,6 +1100,11 @@ def add_commands(sub):
                    "start-up screen (RELINK_BUILD_NAME; default: the job's name)")
     r.add_argument("--noise", metavar="FILE", help="a timed run: append the queue's samples of how busy the PC was, every 2 s, "
                    "to FILE as JSON lines (dev.py ab judges its measured stretch by them)")
+    r.add_argument("--set", action="append", default=[], metavar="MOD:KEY=VALUE",
+                   help="a game setting for the job's runs (LONGSHOT_SET, after the environment's: it wins), repeatable")
+    r.add_argument("--settings", action="append", default=[], metavar="FILE.toml",
+                   help="a settings file of the game's form (settings.toml) for the job's runs, as --set for each of its "
+                   "settings, repeatable")
     r.set_defaults(func=cmd_run, takes_command=True)
     qs.add_parser("status", help="who plays, what runs, what waits and why").set_defaults(func=lambda a: status(settings()))
     qs.add_parser("history", help="the last 20 jobs").set_defaults(func=lambda a: history(settings()))
@@ -981,4 +1119,11 @@ def cmd_run(a):
     if not common.WINDOWS:   # (a kill runs the clean-up: the command stopped, the ticket gone)
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
         signal.signal(signal.SIGHUP, lambda *_: sys.exit(129))
-    return run(a.name, a.mode, a.command, desc=a.desc, noise_file=a.noise)
+    environ = None
+    if a.set or a.settings:   # (the run's settings: runset.py)
+        try:
+            entries = [e for f in a.settings for e in runset.from_file(f)] + [runset.check(e) for e in a.set]
+        except ValueError as e:
+            sys.exit("dev.py queue run: %s" % e)
+        environ = dict(os.environ, **{runset.SWITCH: runset.joined(os.environ.get(runset.SWITCH), entries)})
+    return run(a.name, a.mode, a.command, environ=environ, desc=a.desc, noise_file=a.noise)

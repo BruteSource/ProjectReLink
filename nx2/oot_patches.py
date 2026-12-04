@@ -2245,6 +2245,13 @@ OUT_EDITS = [
      "if (c->x[0] > hos_rt_pool_size(0x13100000ULL) - 0x13100000ULL) c->x[0] -= hos_rt_pool_size(0x13100000ULL) - 0x13100000ULL;\n"
      "c->x[30] = 0x80b723acULL; f_809df700(c);\n"),
 ]
+# (relink, T7) without nx2's C edits of the game (nx2/lift.py NX2_EDITS, RELINK_NX2_EDITS=1), nx2/oot_wide.py's widescreen
+# line is not in the lifted C: the picture's size is then found and made without it
+WIDE_OUT_LINE = ("{ extern volatile uint64_t hos_wide_out; const uint64_t _s = hos_wide_out; if (_s) c->x[8] = _s; }   "
+                 "/* (nx2/oot_wide.py: hos_wide_out) */\n")
+if os.environ.get("RELINK_NX2_EDITS", "").strip() != "1":
+    assert all(WIDE_OUT_LINE in t for t in OUT_EDITS[1])
+    OUT_EDITS[1] = tuple(t.replace(WIDE_OUT_LINE, "") for t in OUT_EDITS[1])
 
 
 def output_size_file(s, name):

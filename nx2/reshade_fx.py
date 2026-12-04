@@ -25,7 +25,7 @@ def build_jobs(cxx, root, generated, objects, own_flags, vendor_flags, backend_h
         options = flags + (["-O0"] if name == "symbol_table" else [])
         jobs.append((cxx, str(source), str(objects / f"vk_reshade_vendor_{name}.o"), options,
                      headers + (b"" if name == "preprocessor" else third_party)))
-    for name in ("compile", "files", "pipeline_cache", "preset", "runtime", "texture"):
+    for name in ("compile", "files", "packs", "pipeline_cache", "preset", "runtime", "texture"):
         options, dependencies = own_flags + include, backend_headers + headers
         if name == "texture":
             options += [f"-I{images}"]

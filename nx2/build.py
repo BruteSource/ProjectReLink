@@ -59,6 +59,28 @@ import win_manifest
 
 NX2_RT = os.path.join(kit.HERE, "rt")
 HOST = os.path.join(kit.HERE, "..", "host")
+# (relink, T7) the runtime's guest model (builder/rt: a64.h with the lift ABI's a64_config.h, the module's table): the host is
+# built against it with A64_RUNTIME (the game module's tables through the pointers its table gives), the module's own C
+# (MODULE_SRCS) without. The lifted C keeps nx2's model (rtgen.py), whose context is the same, offset for offset
+RUNTIME_RT = os.path.normpath(os.path.join(kit.HERE, "..", "builder", "rt"))
+# (the game's Rust, built by cargo apart: RELINK_GAME_RS, else the release's prebuilt one beside the tools)
+GAME_RS_LIBS = ["-lntdll", "-luserenv", "-lws2_32", "-lbcrypt", "-lbcryptprimitives", "-lsynchronization"]
+
+
+def game_rs():
+    """The game's Rust as one static library (liblongshot_rs.a: the game's logic, its mods and their menu), or None"""
+    for p in (os.environ.get("RELINK_GAME_RS"), os.path.join(kit.ROOT, "prebuilt", "liblongshot_rs.a")):
+        if p and os.path.isfile(p):
+            return os.path.abspath(p)
+    return None
+
+
+def module_srcs(gen):
+    """The game module's C beside the lifted code (builder/rt/a64_module.c's table, ls_game_module): the image's constants and
+    the named locations (gen/, nx2/standalone.py), the table, nx2's part. (The exact float helpers the game's Rust calls,
+    recomp_fpe_fma32 and _div32, are the lift's own: gen/a64_suyu.c, the same arguments as builder/rt/a64_fp.c's)"""
+    return [os.path.join(gen, "image.c"), os.path.join(gen, "locations.c"), os.path.join(RUNTIME_RT, "a64_module.c"),
+            os.path.join(NX2_RT, "nx2_module.c")]
 OPUS = os.path.join(kit.HERE, "..", "third_party", "opus")
 ZSTD = os.path.normpath(os.path.join(kit.HERE, "..", "third_party", "zstd", "lib"))
 ZSTD_HOST = ("prompts.c", "hos_zstd.c", "zs.c", "audio_source.c", "oot_heart_containers.c")   # (the host files that use it: a
@@ -677,7 +699,8 @@ def vk_sources():
     for sub in ("eden", os.path.join("sirit", "src")):
         for d, _, files in os.walk(os.path.join(vk, sub)):
             out += [os.path.join(d, f) for f in files if f.endswith(".cpp")]
-    out += [os.path.join(vk, f) for f in os.listdir(vk) if f.endswith(".cpp") and f != NGX_MSVC_RT]
+    # (relink, T7: vk_crash_window.cpp, the crash dialog's window on Dear ImGui, waits for its port with host/hos_crash_dialog.c)
+    out += [os.path.join(vk, f) for f in os.listdir(vk) if f.endswith(".cpp") and f not in (NGX_MSVC_RT, "vk_crash_window.cpp")]
     menu = os.path.join(vk, "menu")   # (the Insert menu's feature modules, gpu/vk/menu_module.h)
     out += [os.path.join(menu, f) for f in os.listdir(menu) if f.endswith(".cpp")] if os.path.isdir(menu) else []
     td = os.path.join(vk, "texdecode")   # (the CPU texture decoders, texdecode/texdecode.h)
@@ -1940,12 +1963,14 @@ def main():
     srcs += [os.path.join(gen, f) for f in ("a64_table.c", "a64_hooks.c", "a64_suyu.c")] + \
             [os.path.join(rt64, "a64_rt.c")]
     if a.standalone:
-        srcs += [os.path.join(gen, f) for f in ("a64_stubs.c", "hos_image.c", "nvn2_exports.c")]
+        srcs += [os.path.join(gen, f) for f in ("a64_stubs.c", "nvn2_exports.c")]
         # (EvilOOT) host/rx_nowgpu.c stands in for the WebGPU renderer, which is built no more (the Vulkan back end is the
         # only renderer); Linux has its own stand-ins, host/posix/linux_stubs.c
         host_srcs = sorted(os.path.join(HOST, f) for f in os.listdir(HOST) if f.endswith(".c") and (f != "pgo_rt.c" or PGO == "gen")
                            and (f != "hos_tracy_game.c" or TRACY)   # (RELINK_TRACY's alone: no other build compiles it)
                            and not (LINUX and f in ("display.c", "mf_av1.c", "rx_nowgpu.c"))
+                           # (relink, T7: the standalone crash dialog waits for its port to the runtime's crash record)
+                           and f != "hos_crash_dialog.c"
                            and (f != "dav1d_av1.c" or dav1d_windows()))
         if LINUX:   # (the window on SDL2, the Win32 calls on POSIX, no Media Foundation)
             host_srcs += [os.path.join(POSIX, f) for f in ("win32_posix.c", "display_sdl.c", "linux_stubs.c", "prof.c")]
@@ -2027,6 +2052,13 @@ def main():
         else:
             jobs.append((cc, s, obj, sfl, shim_deps if os.path.dirname(s) == NX2_RT else
                          hot_deps if name.startswith("code_hot") else deps))
+    # (relink, T7) the game module's own C, against the runtime's model (module_srcs)
+    runtime_deps = b"".join(open(os.path.join(RUNTIME_RT, f), "rb").read() for f in sorted(os.listdir(RUNTIME_RT))
+                            if f.endswith((".h", ".c")))
+    if a.standalone and not (a.dry_run or a.third_party_objects or kit.env_on("RX_VK_ONLY")):
+        mod_fl = target() + CPU + ["-I" + RUNTIME_RT, "-Wno-everything", "-O2", "-g0", "-mcx16", "-fno-strict-aliasing"]
+        for s in module_srcs(gen):
+            jobs.append((cc, s, os.path.join(obj_dir, "module_" + os.path.basename(s)[:-2] + ".o"), mod_fl, runtime_deps))
     jobs.sort(key=lambda j: -compile_cost(j[1], costs))
     jobs = longest_first(jobs)   # (relink: by this PC's own compile times, when make_game.py has them)
     if part_mb:
@@ -2064,10 +2096,11 @@ def main():
     # as the three gpu headers the blob named before, so an edit to one of those kept their old objects.) What a file reads
     # from elsewhere (FFmpeg, dav1d, the system's) is in extras, as before
     host_fl = target() + CPU + (["-I" + POSIX, "-D_GNU_SOURCE"] if LINUX else []) + \
-        ["-I" + HOST, "-I" + rt64, "-I" + gen, "-Wno-everything", "-O2", "-g0", "-mcx16", "-DA64_POLLING"] + WRITE_TRACK + \
-        (TRACY_FLAGS + ["-DTRACY_EXPORTS"] if TRACY else [])
-    host_roots = (HOST, gen, rt64, GPU, os.path.join(OPUS, "include"), ZSTD)
-    host_blob = deps + tree_headers(HOST) + tree_headers(GPU, skip=("eden", "sirit", "third_party"))
+        ["-I" + HOST, "-I" + RUNTIME_RT, "-Wno-everything", "-O2", "-g0", "-mcx16", "-DA64_RUNTIME"] + \
+        (TRACY_FLAGS + ["-DTRACY_EXPORTS"] if TRACY else [])   # (relink, T7: the runtime's model, RUNTIME_RT)
+    host_roots = (HOST, RUNTIME_RT, GPU, os.path.join(OPUS, "include"), ZSTD,
+                  os.path.normpath(os.path.join(kit.HERE, "..", "game")))
+    host_blob = runtime_deps + tree_headers(HOST) + tree_headers(GPU, skip=("eden", "sirit", "third_party"))
     host_extras = ffmpeg_version_key()
     dav1d = dav1d_windows() if host_srcs else None
     dav1d_fl = ["-DRELINK_DAV1D", "-I" + os.path.join(dav1d, "include")] if dav1d else []
@@ -2241,10 +2274,12 @@ def main():
         zbic = os.path.join(kit.ROOT, "third_party", "zbic")
         imgui_flags = ["-I" + imgui, "-DIMGUI_IMPL_VULKAN_NO_PROTOTYPES", "-DIMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS",
                        "-DIMGUI_DISABLE_WIN32_FUNCTIONS", "-DIMGUI_DISABLE_DEMO_WINDOWS", "-DIMGUI_DISABLE_DEBUG_TOOLS"]
-        imgui_deps = b"".join(open(os.path.join(d, f), "rb").read() for d in (imgui, os.path.join(imgui, "backends"), zbic)
-                              for f in sorted(os.listdir(d)) if f.endswith(".h"))
-        imgui_users = ("vk_imgui.cpp", "vk_menu.cpp", "vk_crash_window.cpp", "reshade.cpp")
-        for f in ("imgui.cpp", "imgui_draw.cpp", "imgui_tables.cpp", "imgui_widgets.cpp", "backends/imgui_impl_vulkan.cpp"):
+        # (relink, T7: the menu is the game's own now, drawn by the back end without Dear ImGui: none in the tree, none built)
+        has_imgui = os.path.isdir(imgui)
+        imgui_deps = b"".join(open(os.path.join(d, f), "rb").read() for d in ((imgui, os.path.join(imgui, "backends"), zbic)
+                              if has_imgui else (zbic,)) for f in sorted(os.listdir(d)) if f.endswith(".h"))
+        imgui_users = ("vk_imgui.cpp", "vk_menu.cpp", "vk_crash_window.cpp", "reshade.cpp") if has_imgui else ()
+        for f in ("imgui.cpp", "imgui_draw.cpp", "imgui_tables.cpp", "imgui_widgets.cpp", "backends/imgui_impl_vulkan.cpp") if has_imgui else ():
             vk_jobs.append((cxx, os.path.join(imgui, *f.split("/")),
                             os.path.join(obj_dir, "vk_imgui_" + os.path.basename(f)[:-4] + ".o"), tp_vflags + imgui_flags,
                             imgui_deps + tp_deps))
@@ -2353,6 +2388,9 @@ def main():
         elif have:
             print("the Vulkan back end: compiled here (the release's build of it is of other sources, flags or profile)", flush=True)
     vk_only = kit.env_on("RX_VK_ONLY")   # (the renderer alone, the game's objects as they are)
+    if a.standalone and not vk_only and not (a.dry_run or a.third_party_objects) and not game_rs():
+        print("the game's Rust (liblongshot_rs.a) is not there: set RELINK_GAME_RS to it, or put it in prebuilt/", flush=True)
+        return 1
     if vk_only:
         jobs = list(vk_jobs)
     # (the third-party code's objects the release compiled: into the object cache by their keys, so compile_one links them.
@@ -2527,6 +2565,8 @@ def main():
                            ([os.path.join(FFMPEG, "lib", l + ".lib") for l in ("avcodec", "swscale", "swresample", "avutil")] +
                             ["-lbcrypt", "-lmfplat", "-lmfuuid", "-lstrmiids", "-lole32"] if FFMPEG else []) +
                            ([os.path.join(dav1d_windows(), "lib", "libdav1d.a")] if dav1d_windows() else []) +
+                           # (relink, T7: the game's Rust, game_rs(), and the system libraries Rust's std asks for)
+                           [game_rs()] + GAME_RS_LIBS +
                            (["-lc++", "-lunwind"] if toolchain.mingw() else []) +   # (llvm-mingw: the C++ parts' runtime, linked in; MSVC's comes by itself)
                            # (RELINK_TRACY: the client's sockets, the user name it shows the viewer (GetUserNameExA, which
                            # TracySystem.cpp asks secur32 for only under MSVC), and its exported C API's import library
