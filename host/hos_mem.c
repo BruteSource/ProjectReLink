@@ -1,13 +1,19 @@
 /* Guest memory map: the system region (our own objects), the heap, address regions.
    The whole 4 GB window is committed up front (hos_main.c), so "mapping" here is only bookkeeping and zeroing. */
 #include "hos.h"
-#include "hos_mapped_pages.h"
+#ifndef RELINK_ENV_H   /* (env_on: the switches' one rule) */
+#include "../gpu/vk/compat/relink_env.h"
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#ifdef TRACY_ENABLE
+#define HT_WRAP_LOCKS   /* (RELINK_TRACY: this file's locks that have to wait are zones) */
+#include "hos_tracy.h"
+#endif
 static SRWLOCK lock = SRWLOCK_INIT;
 #define LOCK() AcquireSRWLockExclusive(&lock)
 #define UNLOCK() ReleaseSRWLockExclusive(&lock)
@@ -21,9 +27,18 @@ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 
 uint64_t hos_heap_size, hos_heap_used, hos_total_memory, hos_program_size;
 static uint64_t sys_next = HOS_SYSTEM_BASE;
+static uint64_t mapped_bytes, mapped_peak, mapped_logged;
+/* The output preview uses a host-owned region charged for the life of this run. */
+static uint64_t output_boot_addr, output_boot_bytes;
+static int output_boot_enabled;
+static unsigned output_page_changes;
+static int64_t pages_count_locked(uint64_t addr, uint64_t size, int map);
+static void pages_report_locked(void);
+#define OUTPUT_BOOT_BYTES 0x790000ULL  /* 7.5 MiB of textures plus descriptors, rounded to 64 KiB */
 
-/* Address regions are handed out top-down from HOS_SPACE_END; the heap grows up from HOS_HEAP_BASE. */
-typedef struct { uint64_t addr, size; } Range;
+/* Address regions are handed out top-down from HOS_SPACE_END; the heap grows up from HOS_HEAP_BASE. A region being freed
+   stays listed, and so taken, until its pages are discarded (freeing: hos_region_free). */
+typedef struct { uint64_t addr, size; int freeing; } Range;
 static Range *regions;
 static int nregions, capregions;
 static uint64_t region_floor = ~0ULL;   /* the lowest region (none yet: the window's end) */
@@ -33,6 +48,12 @@ static uint64_t region_floor = ~0ULL;   /* the lowest region (none yet: the wind
 static uint64_t low_hole[2][2];
 
 void hos_mem_init(uint64_t image_end) {
+#ifdef _WIN32
+    uint32_t hos_output_size(int height);
+    output_boot_enabled = !env_on("HOS_HEADLESS") && !getenv("HOS_OUTPUT_RES") &&
+                          !strcmp(hos_main_build_id, "e0f3ccfaf50065ae4ea01eb5aeb13b1a45da3348") &&
+                          hos_output_size(0) == 1280 && hos_output_size(1) == 720;
+#endif
     hos_program_size = image_end - hos_image_base;
     hos_commit(HOS_SYSTEM_BASE, HOS_SYSTEM_END - HOS_SYSTEM_BASE);
     low_hole[0][0] = 0x00100000ULL, low_hole[0][1] = HOS_SYSTEM_BASE;
@@ -55,20 +76,23 @@ void hos_mem_init(uint64_t image_end) {
 
 uint64_t hos_region_floor(void) { return region_floor; }
 
-/* (relink) Whether [addr, addr + size) is wholly inside memory the runtime has mapped for the game: the image,
-   the system region in use (our own objects), the heap, or an address region (the item wheel's pouch walk, host/oot_wheel.c:
-   the pouch lives in an address region, above the heap). A read outside it is not made. 0 none, else its class */
+/* (relink, the control bridge: host/control.c) Whether [addr, addr + size) is wholly inside memory the runtime has
+   mapped for the game: the image, the system region in use (our own objects), the heap, or an address region. A read or
+   write outside it is refused, never faulted. A region being freed (hos_region_free) counts as mapped until its pages are
+   handed back: a bridge read there meanwhile may return zeros, or old and new bytes mixed (harmless: the guest has freed
+   it). The classes it may fall in (0 none): */
+enum { HOS_MEM_IMAGE = 1, HOS_MEM_SYSTEM, HOS_MEM_HEAP, HOS_MEM_REGION };
 int hos_mem_region(uint64_t addr, uint64_t size) {
     uint64_t end;
-    if (!size || __builtin_add_overflow(addr, size, &end) || end > HOS_SPACE_END) return 0;
-    if (addr >= hos_image_base && end <= hos_image_end) return 1;
+    if (!size || __builtin_add_overflow(addr, size, &end) || !hos_guest_range(addr, size)) return 0;   /* (the window first) */
+    if (addr >= hos_image_base && end <= hos_image_end) return HOS_MEM_IMAGE;
     int cls = 0;
     LOCK();
-    if (addr >= HOS_SYSTEM_BASE && end <= sys_next) cls = 2;
-    else if (addr >= HOS_HEAP_BASE && end <= HOS_HEAP_BASE + hos_heap_size) cls = 3;
+    if (addr >= HOS_SYSTEM_BASE && end <= sys_next) cls = HOS_MEM_SYSTEM;
+    else if (addr >= HOS_HEAP_BASE && end <= HOS_HEAP_BASE + hos_heap_size) cls = HOS_MEM_HEAP;
     else
         for (int i = 0; i < nregions && !cls; i++)
-            if (addr >= regions[i].addr && end <= regions[i].addr + regions[i].size) cls = 4;
+            if (addr >= regions[i].addr && end <= regions[i].addr + regions[i].size) cls = HOS_MEM_REGION;
     UNLOCK();
     return cls;
 }
@@ -87,9 +111,6 @@ uint64_t hos_sys_alloc(uint64_t size, uint64_t align) {
     return a;
 }
 
-static uint64_t region_alloc(uint64_t size, uint64_t align, int commit);
-uint64_t hos_region_alloc(uint64_t size, uint64_t align) { return region_alloc(size, align, 1); }
-
 /* (relink, night 10/11) What the game maps in its address regions (AllocateMemoryPages / FreeMemoryPages above 4 GB), said
    every 30 s at most: HOS_REGION_LOG=1 */
 static int64_t region_mapped, region_allocated, region_freed, region_kept;
@@ -107,10 +128,50 @@ static void region_note(void) {
             (long long)(__atomic_load_n(&region_freed, __ATOMIC_RELAXED) >> 20), (long long)(__atomic_load_n(&region_kept, __ATOMIC_RELAXED) >> 20));
 }
 
-static uint64_t region_alloc(uint64_t size, uint64_t align, int commit) {
+/* Hold admission until the page operation actually finishes. Discard can yield to the renderer, so it
+   cannot hold the address map lock. Boot reservation fails if an operation is still in flight. */
+int hos_output_page_change_begin(uint64_t addr, uint64_t size) {
+    if (!output_boot_enabled) return 1;
+    LOCK();
+    const int overlaps = output_boot_bytes && size && addr < output_boot_addr + output_boot_bytes &&
+                         (addr >= output_boot_addr || size > output_boot_addr - addr);
+    if (!overlaps) output_page_changes++;
+    UNLOCK();
+    return !overlaps;
+}
+
+void hos_output_page_change_end(void) {
+    if (!output_boot_enabled) return;
+    LOCK();
+    output_page_changes--;
+    UNLOCK();
+}
+
+void hos_output_boot_region(uint64_t *addr, uint64_t *size) {
+    *addr = *size = 0;
+    if (!output_boot_enabled) return;
+    LOCK();
+    *addr = output_boot_addr;
+    *size = output_boot_bytes;
+    UNLOCK();
+}
+
+/* (commit 0: address space only, the game's AllocateAddressRegion; boot_output: the output preview's own region) */
+static uint64_t region_alloc(uint64_t size, uint64_t align, int commit, int boot_output, int force_refusal) {
     if (align < 0x1000) align = 0x1000;
     size = (size + 0xFFF) & ~0xFFFULL;
     LOCK();
+    if (boot_output) {
+        uint64_t used = hos_program_size;
+        if (output_boot_addr || output_page_changes || !hos_heap_size || size != OUTPUT_BOOT_BYTES || align != 0x10000 ||
+            __builtin_add_overflow(used, 16ULL << 20, &used) ||
+            __builtin_add_overflow(used, hos_heap_size, &used) ||
+            __builtin_add_overflow(used, mapped_bytes, &used) ||
+            used > hos_total_memory || size > hos_total_memory - used) {
+            UNLOCK();
+            return 0;
+        }
+    }
     /* first fit, top-down, between existing regions (kept sorted by address, descending) */
     uint64_t top = HOS_SPACE_END, found = 0;
     int at = nregions;
@@ -140,20 +201,62 @@ static uint64_t region_alloc(uint64_t size, uint64_t align, int commit) {
         }
     if (found) {
         if (nregions == capregions) {
-            capregions = capregions ? capregions * 2 : 64;
-            regions = (Range *)realloc(regions, capregions * sizeof(Range));
+            const int capacity = capregions ? capregions * 2 : 64;
+            Range *grown = (Range *)realloc(regions, capacity * sizeof *regions);
+            if (!grown) {
+                UNLOCK();
+                if (boot_output) return 0;
+                hos_fatal(NULL, "cannot grow guest address region table");
+                return 0;
+            }
+            regions = grown;
+            capregions = capacity;
+        }
+        if (boot_output) {
+            /* One non-waiting commit while the address is still private. Refusal leaves the address map unchanged. */
+#ifdef _WIN32
+            MEMORY_BASIC_INFORMATION info;
+            if (force_refusal || (uint64_t)pages_count_locked(found, size, 2) != size ||
+                !VirtualQuery(GP(found), &info, sizeof info) || info.State != MEM_RESERVE ||
+                (uintptr_t)GP(found) - (uintptr_t)info.BaseAddress > info.RegionSize ||
+                size > info.RegionSize - ((uintptr_t)GP(found) - (uintptr_t)info.BaseAddress) ||
+                !VirtualAlloc(GP(found), (SIZE_T)size, MEM_COMMIT, PAGE_READWRITE)) {
+                UNLOCK();
+                return 0;
+            }
+#else
+            (void)force_refusal;
+            UNLOCK();
+            return 0;
+#endif
+            output_boot_addr = found;
+            output_boot_bytes = size;
         }
         memmove(&regions[at + 1], &regions[at], (nregions - at) * sizeof(Range));
         regions[at].addr = found;
         regions[at].size = size;
+        regions[at].freeing = 0;   /* (the slot still holds the entry moved up from it, which may be being freed) */
         nregions++;
         if (found < region_floor && found >= HOS_HEAP_BASE) region_floor = found;   /* (not the holes below) */
     }
     UNLOCK();
+    if (boot_output) return found;
     if (found && commit) hos_commit(found, size);
     if (!found) hos_fatal(NULL, "address space exhausted (%#llx bytes asked, heap %#llx)", (unsigned long long)size,
                           (unsigned long long)hos_heap_size);
     return found;
+}
+
+uint64_t hos_region_alloc(uint64_t size, uint64_t align) {
+    return region_alloc(size, align, 1, 0, 0);
+}
+
+uint64_t hos_output_boot_reserve(int force_refusal, uint64_t *bytes) {
+    *bytes = 0;
+    if (!output_boot_enabled || env_on("HOS_MEMINFO_OLD")) return 0;
+    const uint64_t addr = region_alloc(OUTPUT_BOOT_BYTES, 0x10000, 1, 1, force_refusal);
+    if (addr) *bytes = OUTPUT_BOOT_BYTES;
+    return addr;
 }
 
 static uint64_t pages_used[(1ULL << 32) / 0x1000 / 64];
@@ -166,8 +269,22 @@ static void discard_pages(uint64_t addr, uint64_t size) {
     if (!hos_guest_range(addr, size)) return;   /* (relink: guest pages only; Linux's discard zeroes what it is given) */
     const uint64_t lo = (addr + 0xFFF) & ~0xFFFULL, hi = (addr + size) & ~0xFFFULL;
     static int keep = -1;
-    if (keep < 0) keep = getenv("HOS_KEEP_FREED_PAGES") != NULL;
+    if (keep < 0) keep = env_on("HOS_KEEP_FREED_PAGES");
     if (hi <= lo || keep) return;
+#if !defined(__EMSCRIPTEN__)
+    /* (pages the Vulkan back end imported stay where they are, zeroed, on every system. Linux: a hole punched under a
+       dma-buf import would leave the GPU on the old pages and the game on new ones. Windows: the same for a host-pointer
+       import, whose driver holds the physical pages: DiscardVirtualMemory or MEM_RESET lets the system take them from the
+       game's mapping and give it fresh ones at its next touch, and the GPU would go on reading and writing the old ones.
+       Before, Windows discarded them with no look at the imports. Zeroed and marked written (hos_guest_fill): the
+       renderer's mirror, captures and write-back shadow of these pages are the old bytes until it is told, and a later
+       write-back could put them back over the zeros. As FreeMemoryPages below) */
+    extern int rx_guest_imported(uint64_t lo, uint64_t hi);
+    if (rx_guest_imported(lo, hi)) {
+        hos_guest_fill(lo, 0, hi - lo);
+        return;
+    }
+#endif
 #if defined(_WIN32) && !defined(__EMSCRIPTEN__)
     extern int hos_large_pages;   /* (hos_main.c: large pages cannot be discarded) */
     if (hos_large_pages) return;
@@ -182,11 +299,7 @@ static void discard_pages(uint64_t addr, uint64_t size) {
         VirtualAlloc(GP(lo), (SIZE_T)(hi - lo), MEM_RESET, PAGE_READWRITE);
 #elif !defined(__EMSCRIPTEN__)
     extern int hos_posix_guest_discard(void *p, size_t n);   /* (hos_main.c: MADV_REMOVE on the memfd window) */
-    extern int rx_guest_imported(uint64_t lo, uint64_t hi);
-    /* (pages a dma-buf import holds stay where they are, zeroed: a hole punched under one would leave the GPU on
-       the old pages and the game on new ones) */
-    if (rx_guest_imported(lo, hi)) memset(GP(lo), 0, (size_t)(hi - lo));
-    else hos_posix_guest_discard(GP(lo), (size_t)(hi - lo));
+    hos_posix_guest_discard(GP(lo), (size_t)(hi - lo));
 #endif
 }
 
@@ -225,75 +338,85 @@ uint64_t hos_region_release_gaps(uint64_t lo, uint64_t hi) {
 #endif
 }
 
-/* (Longshot #324, report-only BC-250 A/B) Horizon accounts pages mapped
-   outside the heap against the application's total. Without that count OoT
-   always sees nearly the whole 9809 MiB as free and grows its resource caches
-   beside the 6894 MiB heap. Keep the count in both arms so a same-binary A/B
-   differs only in the values reported to the game. */
-static HosMappedPages mapped_pages;
-static uint64_t mapped_peak, mapped_logged;
-
-static int meminfo_mapped_on(void) {
-    static int on = -1;
-    if (on < 0) {
-        const char *value = getenv("HOS_MEMINFO_MAPPED");
-        on = value && value[0] && value[0] != '0';
-    }
-    return on;
-}
-
-static void mapped_pages_report_locked(void) {
-    if (mapped_pages.bytes > mapped_peak) mapped_peak = mapped_pages.bytes;
-    const uint64_t step = 256ULL << 20;
-    if (mapped_pages.bytes / step != mapped_logged / step) {
-        mapped_logged = mapped_pages.bytes;
-        hos_log("mem: the game's mapped pages %llu MB (peak %llu); heap %llu MB; the console's total %llu MB",
-                (unsigned long long)(mapped_pages.bytes >> 20), (unsigned long long)(mapped_peak >> 20),
-                (unsigned long long)(hos_heap_size >> 20), (unsigned long long)(hos_total_memory >> 20));
-    }
-}
-
-uint64_t hos_reported_used_memory(uint64_t base, int legacy_heap) {
-    if (!meminfo_mapped_on()) return base + (legacy_heap ? hos_heap_size : 0);
+/* (relink) the address regions (hos_region_alloc's), at most cap of them into out ({start, end}); how many there are. For
+   host/prompts.c: where the game keeps its resources */
+int hos_regions(uint64_t (*out)[2], int cap) {
     LOCK();
-    const uint64_t extra = hos_heap_size + mapped_pages.bytes;
+    const int n = nregions;
+    for (int i = 0; i < n && i < cap; i++) out[i][0] = regions[i].addr, out[i][1] = regions[i].addr + regions[i].size;
     UNLOCK();
-    if (base >= hos_total_memory || extra >= hos_total_memory - base) return hos_total_memory;
-    return base + extra;
+    return n;
 }
 
+/* nn::os::FreeAddressRegion's work. The discard hands the pages back to the system, milliseconds for a large region: the
+   thread gives its virtual core up for it, as for a file read, so the threads that share the core (on the console, often
+   of a higher priority than the game's resource memory thread that frees) are not held up for all of it. The region stays
+   listed until its pages are discarded, marked as being freed, so that no hos_region_alloc meanwhile is handed pages the
+   discard would wipe. A second free of the address meanwhile (the guest freeing it twice) finds it marked and does
+   nothing: were it to unlist the region, the address could be handed out again while the first discard still runs, and
+   the first free would then unlist the new region. The region leaves the list before the thread waits for its core
+   again. The renderer's question in discard_pages (rx_guest_imported) gives a core up and takes one back on its own;
+   here the thread holds none by then, so its hos_vcore_away answers 0 (this away has cleared any escape) and only the
+   hos_vcore_back below takes a core back: once for each region freed, as before this function gave its core up */
 void hos_region_free(uint64_t addr) {
-    uint64_t freed = 0, freed_size = 0;
+    if (!hos_output_page_change_begin(addr, 1)) return;
+    uint64_t size = 0;
+    int found = 0;
     LOCK();
     for (int i = 0; i < nregions; i++) {
-        if (regions[i].addr == addr) {
+        if (regions[i].addr == addr && !regions[i].freeing) {
+            regions[i].freeing = 1;
             pages_mark_used_locked(regions[i].addr, regions[i].size);
-            /* OoT normally frees a region without FreeMemoryPages first. Clear
-               its whole span; already-unmapped pages make this idempotent. */
-            hos_mapped_pages_set(&mapped_pages, regions[i].addr, regions[i].size, 0);
-            mapped_pages_report_locked();
-            freed = regions[i].addr;
-            freed_size = regions[i].size;
+            /* (relink) OoT frees most regions without FreeMemoryPages first: their pages leave the mapped count here too (pages
+               not marked count nothing), or the used memory the game is told only grows */
+            mapped_bytes -= (uint64_t)pages_count_locked(regions[i].addr, regions[i].size, 0);
+            pages_report_locked();
+            size = regions[i].size;
+            found = 1;
+            break;
+        }
+    }
+    UNLOCK();
+    if (!found) {
+        hos_output_page_change_end();
+        return;
+    }
+    /* (relink) the discard is a kernel call that runs for milliseconds on the regions a change of area frees, and the game's
+       thread made it holding its virtual core: the workers that share the core waited (frames of 50 to 140 ms on arriving in
+       an area). It touches no guest state, so the core goes to another thread meanwhile, as around a file read.
+       HOS_DISCARD_HOLDS_CORE=1: the core kept, as before */
+    static int holds = -1;
+    if (holds < 0) holds = getenv("HOS_DISCARD_HOLDS_CORE") ? 1 : 0;
+    const int away = holds ? 0 : hos_vcore_away();
+    discard_pages(addr, size);   /* (nothing for a region of no size) */
+    if (size) {   /* (relink) and its pages given back, but for those a GPU import holds: those go when the import does */
+        extern void rx_guest_release(uint64_t lo, uint64_t hi);
+        rx_guest_release(addr, addr + size);
+    }
+    LOCK();
+    for (int i = 0; i < nregions; i++) {
+        if (regions[i].addr == addr && regions[i].freeing) {
             memmove(&regions[i], &regions[i + 1], (nregions - i - 1) * sizeof(Range));
             nregions--;
             break;
         }
     }
     UNLOCK();
-    if (freed_size) {
-        /* (relink) the discard is a kernel call that runs for milliseconds on the regions a change of area frees, and the game's
-           thread made it holding its virtual core: the workers that share the core waited (frames of 50 to 140 ms on arriving in
-           an area). It touches no guest state, so the core goes to another thread meanwhile, as around a file read.
-           HOS_DISCARD_HOLDS_CORE=1: the core kept, as before */
-        static int holds = -1;
-        if (holds < 0) holds = getenv("HOS_DISCARD_HOLDS_CORE") ? 1 : 0;
-        const int away = holds ? 0 : hos_vcore_away();
-        discard_pages(freed, freed_size);
-        if (away) hos_vcore_back();
-        /* (relink) and its pages given back, but for those a GPU import holds: those go when the import does */
-        extern void rx_guest_release(uint64_t lo, uint64_t hi);
-        rx_guest_release(freed, freed + freed_size);
-    }
+    hos_output_page_change_end();
+    if (away) hos_vcore_back();
+}
+
+/* (relink) whether [addr, addr + n) is guest memory the game was given: the image, the heap so far, or one address region
+   (host/cheats.c checks its reads and writes with it) */
+int hos_mem_mapped(uint64_t addr, uint64_t n) {
+    if (addr + n < addr) return 0;
+    if (addr >= hos_image_base && addr + n <= hos_image_end) return 1;
+    if (addr >= HOS_HEAP_BASE && addr + n <= HOS_HEAP_BASE + hos_heap_size) return 1;
+    int ok = 0;
+    LOCK();
+    for (int i = 0; i < nregions && !ok; i++) ok = addr >= regions[i].addr && addr + n <= regions[i].addr + regions[i].size;
+    UNLOCK();
+    return ok;
 }
 
 /* ---- nn::os memory -------------------------------------------------------------------------------------- */
@@ -328,6 +451,7 @@ static int heap_lazy(void) {
     if (hos_large_pages) return 0;
     const char *e = getenv("HOS_HEAP_LAZY");
     if (e && *e) return atoi(e) != 0;
+    if (env_on("HOS_HEAP_COMMIT")) return 0;   /* (the other name of HOS_HEAP_LAZY=0) */
     MEMORYSTATUSEX ms;
     ms.dwLength = sizeof ms;
     if (!GlobalMemoryStatusEx(&ms)) return 0;
@@ -347,7 +471,12 @@ int hos_heap_size_fits(uint64_t size) {
 HLE(_ZN2nn2os17SetMemoryHeapSizeEm) {
     uint64_t size = ARG(0);
     HOS_TRACE_CALL("SetMemoryHeapSize");
+    if (!hos_output_page_change_begin(HOS_HEAP_BASE, size)) {
+        RET(0xCA01);
+        return;
+    }
     if (!hos_heap_size_fits(size)) {
+        hos_output_page_change_end();
         hos_log("SetMemoryHeapSize(%#llx): collides with address regions at %#llx", (unsigned long long)size,
                 (unsigned long long)region_floor);
         RET(0xCA01);   /* svc::ResultOutOfMemory */
@@ -359,7 +488,7 @@ HLE(_ZN2nn2os17SetMemoryHeapSizeEm) {
     }
     /* HOS_PREFAULT=1 (experiment): the new heap pages touched now (a zero written to fresh, zero memory), so that the
        game's first touches while streaming are not page faults (which may hold up the renderer's write-watch scans) */
-    if (size > hos_heap_size && getenv("HOS_PREFAULT")) {
+    if (size > hos_heap_size && env_on("HOS_PREFAULT")) {
         const int64_t t0 = hos_now_ns();
         for (uint64_t a = HOS_HEAP_BASE + hos_heap_size; a < HOS_HEAP_BASE + size; a += 4096) *(volatile uint8_t *)GP(a) = 0;
         hos_log("heap: %llu MB prefaulted in %.0f ms", (unsigned long long)((size - hos_heap_size) >> 20), (hos_now_ns() - t0) / 1e6);
@@ -369,6 +498,7 @@ HLE(_ZN2nn2os17SetMemoryHeapSizeEm) {
         if (!hos_heap_lazy) hos_commit(HOS_HEAP_BASE + hos_heap_size, size - hos_heap_size);
     }
     hos_heap_size = size;
+    hos_output_page_change_end();
     hos_log("heap: %llu MB at %#llx%s", (unsigned long long)(size >> 20), (unsigned long long)HOS_HEAP_BASE,
             hos_heap_lazy ? ", committed as the game touches it (HOS_HEAP_LAZY=0: whole, now)" : "");
     RET(0);
@@ -409,7 +539,7 @@ HLE(_ZN2nn2os21AllocateAddressRegionEPmm) {
         whole = getenv("HOS_REGION_COMMIT") != NULL;
         hos_log("mem: the game's address regions are committed %s", whole ? "whole (HOS_REGION_COMMIT)" : "as the game maps their pages");
     }
-    G64(ARG(0)) = region_alloc(ARG(1), 0x10000, whole);
+    G64(ARG(0)) = region_alloc(ARG(1), 0x10000, whole, 0, 0);
     RET(0);
 }
 
@@ -418,6 +548,63 @@ HLE(_ZN2nn2os17FreeAddressRegionEm) {
     HOS_TRACE_CALL("FreeAddressRegion");
     hos_region_free(ARG(0));
     RET(0);
+}
+
+/* (relink, 11-13) The pages the game holds through AllocateMemoryPages, counted. On the console they come out of the same
+   memory as the heap: the application's total (hos_total_memory, 9809 MB) less the heap is all it can map, and past that
+   AllocateMemoryPages fails. Here it never did, and OoT held 8.4 GB of mapped pages beside a 6.9 GB heap (13 GB of guest
+   memory resident, a working set of 19.6 GB, against the console's 12 GB in all). One bit a 4 KB page of the guest window,
+   so that pages mapped twice or freed twice count once. HOS_PAGES_LIMIT=1: past the console's total (heap + pages),
+   AllocateMemoryPages fails as it would there; unset, only counted and logged.
+   The bits are kept a GB of the window at a time (32 KB each), allocated when a page in that GB is first mapped: one array for
+   the whole 512 GB window would be 16 MB of static data, which Windows charges to the commit this change is about */
+#define PAGES_LEAF_SHIFT 30   /* (a GB of the window: 2^18 pages, 4096 words of bits) */
+#define PAGES_LEAF_PAGES (1ULL << (PAGES_LEAF_SHIFT - 12))
+static uint64_t *mapped_bits[(HOS_GUEST_SPACE + (1ULL << PAGES_LEAF_SHIFT) - 1) >> PAGES_LEAF_SHIFT];
+/* map 1: marked mapped, 0: marked free, 2: nothing changed. The bytes that change (or would, for 2: those not mapped yet) */
+static int64_t pages_count_locked(uint64_t a, uint64_t n, int map) {
+    int64_t changed = 0;
+    for (uint64_t p = a >> 12; p < (a + n + 0xFFF) >> 12 && p < (HOS_GUEST_SPACE >> 12); p++) {
+        uint64_t **leaf = &mapped_bits[p / PAGES_LEAF_PAGES];
+        if (!*leaf) {   /* (nothing in this GB mapped yet) */
+            if (map == 2) { changed += 0x1000; continue; }
+            if (map == 0) continue;
+            *leaf = (uint64_t *)calloc(PAGES_LEAF_PAGES / 64, sizeof(uint64_t));
+            if (!*leaf) continue;   /* (not counted: the report errs low, as before this count) */
+        }
+        const uint64_t i = p % PAGES_LEAF_PAGES, bit = 1ULL << (i & 63);
+        uint64_t *word = &(*leaf)[i >> 6];
+        const int was = (*word & bit) != 0;
+        if (map == 2) changed += was ? 0 : 0x1000;
+        else if (map == 1 && !was) *word |= bit, changed += 0x1000;
+        else if (map == 0 && was) *word &= ~bit, changed += 0x1000;
+    }
+    return changed;
+}
+static void pages_report_locked(void) {
+    if (mapped_bytes > mapped_peak) mapped_peak = mapped_bytes;
+    const uint64_t step = 256ULL << 20;
+    if (mapped_bytes / step != mapped_logged / step) {
+        mapped_logged = mapped_bytes;
+        hos_log("mem: the game's mapped pages %llu MB (peak %llu); heap %llu MB; the console's total %llu MB",
+                (unsigned long long)(mapped_bytes >> 20), (unsigned long long)(mapped_peak >> 20),
+                (unsigned long long)(hos_heap_size >> 20), (unsigned long long)(hos_total_memory >> 20));
+    }
+}
+
+/* (relink) what the game is told it uses: base (its program, and the system's share) plus the heap and its mapped pages;
+   base alone with HOS_MEMINFO_OLD=1. QueryMemoryInfo below, and svc GetInfo's used memory (hos_svc.c). Never more than the
+   console's total: nothing refuses AllocateMemoryPages by default (HOS_PAGES_LIMIT), and past the total the game's
+   free = total - used would wrap to a huge figure and it would map without limit again */
+uint64_t hos_used_memory(uint64_t base) {
+    static int old = -1;
+    if (old < 0) old = env_on("HOS_MEMINFO_OLD");
+    if (old) return base;
+    LOCK();
+    const uint64_t mapped = mapped_bytes + output_boot_bytes;
+    UNLOCK();
+    const uint64_t used = base + hos_heap_size + mapped;
+    return used < hos_total_memory ? used : hos_total_memory;
 }
 
 /* nn::os::AllocateMemoryPages(unsigned long, unsigned long) -> Result: new pages read as zero */
@@ -429,12 +616,35 @@ HLE(_ZN2nn2os19AllocateMemoryPagesEmm) {
         RET(0xCA01);   /* svc::ResultOutOfMemory */
         return;
     }
-    LOCK();
-    hos_mapped_pages_set(&mapped_pages, a, n, 1);
-    mapped_pages_report_locked();
-    UNLOCK();
+    if (!n) {
+        RET(0);
+        return;
+    }
+    if (!hos_output_page_change_begin(a, n)) {
+        RET(0xCA01);
+        return;
+    }
+    {
+        static int limit = -1;
+        if (limit < 0) limit = env_on("HOS_PAGES_LIMIT");
+        LOCK();
+        if (limit && hos_heap_size + mapped_bytes + output_boot_bytes + (uint64_t)pages_count_locked(a, n, 2) > hos_total_memory) {
+            UNLOCK();
+            hos_output_page_change_end();
+            static int told;
+            if (told++ < 20)
+                hos_log("mem: AllocateMemoryPages(%#llx, %llu MB) refused: %llu MB mapped + %llu MB heap would pass the console's %llu MB",
+                        (unsigned long long)a, (unsigned long long)(n >> 20), (unsigned long long)(mapped_bytes >> 20),
+                        (unsigned long long)(hos_heap_size >> 20), (unsigned long long)(hos_total_memory >> 20));
+            RET(0xCA01);   /* svc::ResultOutOfMemory */
+            return;
+        }
+        mapped_bytes += (uint64_t)pages_count_locked(a, n, 1);
+        pages_report_locked();
+        UNLOCK();
+    }
     static int zero_all = -1;
-    if (zero_all < 0) zero_all = getenv("HOS_ZERO_ALL_PAGES") != NULL;
+    if (zero_all < 0) zero_all = env_on("HOS_ZERO_ALL_PAGES");
     if (end > (1ULL << 32) && !zero_all) {
         /* (mkw-recomp) above 4 GB the used-page bitmap does not reach, and zeroing the whole range wiped live data
            when the game mapped pages over memory it already used (a heap's list lost its links). Horizon's rule
@@ -469,6 +679,7 @@ HLE(_ZN2nn2os19AllocateMemoryPagesEmm) {
             for (int i = 0; i < nruns; i++) memset(GP(runs[i][0]), 0, runs[i][1] - runs[i][0]);
     }
     HOS_WRITTEN(GP(a), n);
+    hos_output_page_change_end();
     RET(0);
 }
 
@@ -480,21 +691,29 @@ HLE(_ZN2nn2os15FreeMemoryPagesEmm) {
         RET(0xCA01);
         return;
     }
-    /* This precedes the address-region path's early return: every successful
-       AllocateMemoryPages report is removed by either free path. */
-    LOCK();
-    hos_mapped_pages_set(&mapped_pages, ARG(0), ARG(1), 0);
-    mapped_pages_report_locked();
+    if (!ARG(1)) {
+        RET(0);
+        return;
+    }
+    if (!hos_output_page_change_begin(ARG(0), ARG(1))) {
+        RET(0xCA01);
+        return;
+    }
+    LOCK();   /* (relink: no longer counted against the console's total, AllocateMemoryPages above) */
+    mapped_bytes -= (uint64_t)pages_count_locked(ARG(0), ARG(1), 0);
+    pages_report_locked();
     UNLOCK();
     if (ARG(0) + ARG(1) > (1ULL << 32)) {   /* (mkw-recomp: the pair of AllocateMemoryPages' commit above) */
         const uint64_t lo = (ARG(0) + 0xFFF) & ~0xFFFULL, hi = (ARG(0) + ARG(1)) & ~0xFFFULL;
         /* (pages the Vulkan back end imported, as part of a pool's 16 MB chunk, stay committed and are zeroed: the GPU
-           still maps them, and decommitted pages under an import faulted the device. Read as zero, as freed pages) */
+           still maps them, and decommitted pages under an import faulted the device. Read as zero, as freed pages.
+           Zeroed and marked written (hos_guest_fill): the renderer's mirror, captures and write-back shadow of them
+           are the old bytes until it is told, and a later write-back could put those back over the zeros) */
         extern int rx_guest_imported(uint64_t lo, uint64_t hi);
         region_count(&region_mapped, -(int64_t)ARG(1)), region_count(&region_freed, (int64_t)ARG(1));
         region_note();
         if (hi > lo && rx_guest_imported(lo, hi)) {
-            memset(GP(lo), 0, (size_t)(hi - lo));
+            hos_guest_fill(lo, 0, hi - lo);
             region_count(&region_kept, (int64_t)(hi - lo));
         }
 #if defined(_WIN32)
@@ -505,10 +724,10 @@ HLE(_ZN2nn2os15FreeMemoryPagesEmm) {
             hos_posix_guest_discard(GP(lo), (size_t)(hi - lo));
         }
 #endif
-        RET(0);
-        return;
+    } else {
+        discard_pages(ARG(0), ARG(1));
     }
-    discard_pages(ARG(0), ARG(1));
+    hos_output_page_change_end();
     RET(0);
 }
 
@@ -518,10 +737,11 @@ HLE(_ZN2nn2os15QueryMemoryInfoEPNS0_10MemoryInfoE) {
     uint64_t info = ARG(0);
     HOS_TRACE_CALL("QueryMemoryInfo");
     G64(info + 0x00) = hos_total_memory;                       /* total available */
-    /* HOS_MEMINFO_MAPPED=1: program + system + heap + mapped pages, capped so
-       the game's total-used subtraction cannot wrap. Unset keeps this site's
-       old answer (program + system, without the heap) exactly. */
-    G64(info + 0x08) = hos_reported_used_memory(hos_program_size + (16ULL << 20), 0);
+    /* total used: program + system, and (relink, from 13/11) the heap and the pages the game has mapped, as Horizon counts it.
+       OoT's resource memory (0x8080f010) takes total - used as what it may still map, before each AllocateMemoryPages: with
+       program + system alone it read ~9.6 GB free whatever it held, and mapped 7.9 GB of pages beside its 6.9 GB heap in 15
+       minutes of play (2.9 GB is all the console leaves it), never giving any back. HOS_MEMINFO_OLD=1: program + system, as before */
+    G64(info + 0x08) = hos_used_memory(hos_program_size + (16ULL << 20));
     G64(info + 0x10) = hos_heap_size;                          /* total heap */
     G64(info + 0x18) = hos_heap_used;                          /* allocated heap */
     G64(info + 0x20) = hos_program_size;                       /* program */

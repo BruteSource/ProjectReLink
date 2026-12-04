@@ -3,11 +3,17 @@
    "Player". */
 #include "hos.h"
 #include "hos_paths.h"
+#include "hos_wide_size.h"
+#include "options_path.h"
+#ifndef RELINK_ENV_H   /* (env_on: the switches' one rule) */
+#include "../gpu/vk/compat/relink_env.h"
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <windows.h>   /* (the exe's folder; the browser build: the Microsoft C runtime's time functions) */
+#include "hos_atomic_file.h"   /* (language.txt's first write is whole or not at all) */
 
 static int64_t boot_ns;
 
@@ -63,10 +69,12 @@ static const char *desired_language(void) {
                 break;
             }
             fclose(f);
-        } else if ((f = fopen(path, "w")) != NULL) {
-            fputs("# The game's language. Change the line below to one of the codes listed here, save, and start the game again.\n\nen-US\n\n", f);
-            for (size_t i = 0; i < sizeof languages / sizeof *languages; i++) fprintf(f, "# %-8s %s\n", languages[i].code, languages[i].name);
-            fclose(f);
+        } else {   /* (written whole or not at all: half a template has no language line) */
+            char text[2048];
+            size_t n = (size_t)snprintf(text, sizeof text, "# The game's language. Change the line below to one of the codes listed here, save, and start the game again.\n\nen-US\n\n");
+            for (size_t i = 0; i < sizeof languages / sizeof *languages && n < sizeof text; i++)
+                n += (size_t)snprintf(text + n, sizeof text - n, "# %-8s %s\n", languages[i].code, languages[i].name);
+            if (n < sizeof text) hos_atomic_write(path, text, n);
         }
     }
     want[strcspn(want, " \t\r\n")] = 0;
@@ -87,15 +95,11 @@ HLE(_ZN2nn2oe18GetDesiredLanguageEv) {
    (MKW docked composes 3840 x 2160) */
 int hos_ini_option(const char *key, int otherwise);
 #define ini_option hos_ini_option
-/* (relink) An option's text in relink_options.ini, the game folder's (the Insert menu's choices, gpu/vk/vk_menu.cpp), the last
-   line that sets it, its line end cut: whether there was one */
+/* (relink) An option's text in relink_options.ini (the Insert menu's choices, gpu/vk/vk_menu.cpp; where it is:
+   host/options_path.c), the last line that sets it, its line end cut: whether there was one */
 static int ini_text(const char *key, char *out, size_t size) {
-    char path[MAX_PATH];
-    const DWORD n = hos_game_path_a(path, MAX_PATH);
-    char *slash = n ? (strrchr(path, 92) ? strrchr(path, 92) : strrchr(path, 47)) : NULL;   /* (linux: '/'; the game folder's, not bin\\'s) */
-    if (!slash || !size) return 0;
-    snprintf(slash + 1, (size_t)(path + MAX_PATH - slash - 1), "relink_options.ini");
-    FILE *f = fopen(path, "r");
+    if (!size) return 0;
+    FILE *f = fopen(hos_options_file(), "r");
     if (!f) return 0;
     char line[80];
     const size_t len = strlen(key);
@@ -115,36 +119,23 @@ int hos_ini_option(const char *key, int otherwise) {   /* (relink: the Insert me
 }
 static int handheld(void) {
     static int v = -1;
-    if (v < 0) v = getenv("HOS_HANDHELD") ? atoi(getenv("HOS_HANDHELD")) != 0 : ini_option("handheld_profile", 0) != 0;
+    if (v < 0) {
+        const char *e = getenv("HOS_HANDHELD");
+        v = e ? !env_value_off(e) : ini_option("handheld_profile", 0) != 0;
+    }
     return v;
 }
 /* (relink) The Insert menu's Output resolution (output_res=, HOS_OUTPUT_RES over it), docked only: a size, "<width>x<height>",
    each side a multiple of 8 (rounded down to one), at least 640 x 360, at most 5120 x 2880's pixels (the largest the render
-   targets' pool, hos_rt_pool_size, was played at) and between 5:4 and 32:9 in shape (host/hos_main.c's screen shapes); anything
-   else is the game's own size, said in the log. The menu offers 1920x1080, 2048x1152, 2560x1440, 3840x2160, 5120x1440 and
-   5120x2880, and any other size as its own choice. The numbers saved before are read as their sizes: 0 the game's
-   2048 x 1152, 1 2560 x 1440, 2 3840 x 2160, 3 1920 x 1080, 5 5120 x 2880 (4: Auto, below). The game's frame is its display
-   size (2560 x 1440 as shipped; nx2/oot_patches.py apply_output_size asks hos_output_size) times its graphics scale
-   (GetCurrentGraphicsScale: 0 x1, 1 x0.8, 2 x0.667). Here it saw scale 1 (x0 left at the call before's answer), so 2048 x 1152,
-   the game's own, which 2048x1152 asks for; each other size uses x1. */
-/* (relink, 20/11) Auto, the default (no output_res=, output_res=auto, or the 4 ReLink saved for it before sizes were saved):
-   the screen's: the largest of the sizes that fits the screen the game starts on, up to 2560 x 1440 (its height: 1440 and over
-   2560 x 1440, 1152 and over the game's, else 1920 x 1080; the 4K one stays a choice of its own, for its GPU cost: a 4K screen
-   gets 2560 x 1440, already sharper than the game's 2048 x 1152). The game's frame is then the screen's size and the upscaler
-   (DLSS, FSR, the game's network) scales the 3D straight to it, the HUD drawn at it: the last step to the window, which
-   stretched the game's 2048 x 1152 over a 2560 x 1440 or 4K screen and softened the whole picture, has nothing left to do (a
-   1920 x 1080 screen: twice the edge contrast of the default before, at no frame-rate cost, bench 20/11). Returns the number
-   saved before of that size: 0, 1 or 3 */
-int hos_output_auto_pick(void) {
-#ifdef _WIN32
-    DEVMODEW dm = {0};
-    dm.dmSize = sizeof dm;
-    const int h = EnumDisplaySettingsW(NULL, ENUM_CURRENT_SETTINGS, &dm) ? (int)dm.dmPelsHeight : 0;
-#else
-    const int h = 0;
-#endif
-    return h >= 1440 ? 1 : h >= 1152 || h == 0 ? 0 : 3;
-}
+   targets' pool, hos_rt_pool_size, was played at) and between 5:4 and 48:9 in shape (host/hos_main.c's screen shapes); anything
+   else is the game's own size, said in the log. The menu offers 2048x1152 and the screen's display modes (gpu/vk/display_modes.h;
+   where they are not known 1920x1080, 2560x1440, 3840x2160, 5120x1440 and 5120x2880), and any other size as its own choice. The numbers it saved before are read as their sizes: 0 the game's
+   2048 x 1152, 1 2560 x 1440, 2 3840 x 2160, 3 1920 x 1080, 4 5120 x 1440, 5 5120 x 2880. The game's frame is its display size
+   (2560 x 1440 as shipped; nx2/oot_patches.py apply_output_size asks hos_output_size) times its graphics scale
+   (GetCurrentGraphicsScale's tier: 0 x1, 1 x0.8, 2 x0.667). The tier is not the operation mode: the console's library maps
+   the system's graphics scaling parameter (10, 20, 30) to it, and 0 is the full picture. 2048x1152 asks for tier 1, the game's
+   own reduced size (what every run drew before, from x0 left at the call before's answer); each other size, and none chosen
+   (hos_output_default), uses tier 0. */
 static const uint32_t output_old[][2] = {{0, 0}, {2560, 1440}, {3840, 2160}, {1920, 1080}, {5120, 1440}, {5120, 2880}};
 int hos_output_parse(const char *text, uint32_t *w, uint32_t *h) {   /* (an explicit size: 1, and *w x *h; the game's own: 0) */
     unsigned a = 0, b = 0;
@@ -152,8 +143,8 @@ int hos_output_parse(const char *text, uint32_t *w, uint32_t *h) {   /* (an expl
     if (!text) return 0;
     if (sscanf(text, "%u%*[xX]%u", &a, &b) == 2) {
         a &= ~7u, b &= ~7u;
-        if (a < 640 || b < 360 || (uint64_t)a * b > 5120ULL * 2880 || (uint64_t)a * 4 < (uint64_t)b * 5 || (uint64_t)a * 9 > (uint64_t)b * 32) {
-            hos_log("oe: output_res=%s is not a size the game can use (640x360 to 5120x2880's pixels, 5:4 to 32:9): the game's own", text);
+        if (!hos_output_size_valid(a, b)) {
+            hos_log("oe: output_res=%s is not a size the game can use (640x360 to 5120x2880's pixels, 5:4 to 48:9): the game's own", text);
             return 0;
         }
         if (a == 2048 && b == 1152) return 0;   /* (the game's own) */
@@ -175,17 +166,23 @@ static int output_mode(void) {   /* (an explicit size: 1; the game's own: 0) */
         read = 1;
         char text[80] = "";
         const char *e = getenv("HOS_OUTPUT_RES");
-        const int have = e || ini_text("output_res", text, sizeof text);
         const char *t = e ? e : text;
-        const int automatic = !have || !strcmp(t, "auto") || !strcmp(t, "Auto") || !strcmp(t, "4");   /* (relink: Auto) */
-        if (!handheld() && automatic) {
-            const int i = hos_output_auto_pick();
-            output_w = output_old[i][0], output_h = output_old[i][1];
-        } else if (!handheld()) {
-            hos_output_parse(t, &output_w, &output_h);
-        }
-        if (output_w) hos_log("oe: output resolution %ux%u%s", output_w, output_h, automatic ? " (Auto: the screen's)" : "");
-        else hos_log("oe: output resolution 2048x1152 (the game's)%s", automatic && !handheld() ? " (Auto: the screen's)" : "");
+        /* (relink: Auto, which ReLink saved as auto or 4 before the sizes were saved, is none chosen) */
+        const int chosen = (e || ini_text("output_res", text, sizeof text)) && strcmp(t, "auto") && strcmp(t, "Auto") && strcmp(t, "4");
+        if (!handheld() && chosen) hos_output_parse(t, &output_w, &output_h);
+        /* (none chosen, a new install: the game's 2560 x 1440, or the screen's size where that has fewer pixels,
+           hos_output_default; the menu's first start saves the same. A 2048 x 1152 screen: the game's own reduced size, as
+           hos_output_parse reads what the menu saves for it. The window's thread made the window before the game's thread
+           starts: the screen is known) */
+        const int sw = GetSystemMetrics(SM_CXSCREEN), sh = GetSystemMetrics(SM_CYSCREEN);
+        const int fresh = !handheld() && !chosen;
+        if (fresh) hos_output_default(sw > 0 ? (uint32_t)sw : 0, sh > 0 ? (uint32_t)sh : 0, &output_w, &output_h);
+        if (output_w == 2048 && output_h == 1152) output_w = output_h = 0;
+        if (output_w)
+            hos_log("oe: output resolution %ux%u%s", output_w, output_h,
+                    !fresh ? "" : output_w == 2560 && output_h == 1440 ? " (none chosen: the game's)"
+                                                                       : " (none chosen: the screen's, smaller than the game's 2560x1440)");
+        else hos_log("oe: output resolution 2048x1152 (the game's at graphics scale 1)");
     }
     return output_w != 0;
 }
@@ -196,8 +193,8 @@ uint32_t hos_output_size(int height) {
 /* (relink) The render targets' GPU pool (nx2/oot_patches.py), 0x13100000 bytes as shipped, for 2560 x 1440: a 3840x2160 3D at
    the 4K output ran out of it. Scaled with the output's pixels, or the widescreen picture's when it has more (host/hos_main.c:
    hos_wide_out, the output's height at the screen's shape: 7680 x 2160 for a 32:9 screen at the 4K output, twice the pixels the pool
-   was scaled for, and the game crashed as Kokiri Forest loaded, a null pointer or "texture handle ids -1", issue 1031);
-   Castle Town's guard-house conversation/camera test crashed with 305 MB at 2560 x 1440 and passed with 512 MB.
+   was scaled for, or the game crashes as Kokiri Forest loads, a null pointer or "texture handle ids -1");
+   Castle Town's guard-house conversation/camera crashes with 305 MB at 2560 x 1440 and passes with 512 MB.
    Keep at least 512 MB by default; larger scaled pools and an explicit HOS_RT_POOL_MB=<MB> still win. An output with more pixels
    than 3840 x 2160 (a size of the player's own, up to 5120 x 2880's pixels: hos_output_parse) keeps its pool to 900 MB:
    5120 x 2880 scales to 1220 MB, and 1220 and 1000 MB both failed the game's own reservation at boot; at 900 MB it boots and
@@ -234,7 +231,11 @@ HLE(_ZN2nn2oe44SetPerformanceModeChangedNotificationEnabledEb) {}
 HLE(_ZN2nn2oe28SetResumeNotificationEnabledEb) {}
 HLE(_ZN2nn2oe38SetUserInactivityDetectionTimeExtendedEb) {}
 /* No system notifications ever arrive: TryPop says none, Pop waits forever (as it would on a quiet console). */
-HLE(_ZN2nn2oe25TryPopNotificationMessageEPj) { RET(0); }
+extern void nvn_output_preview_poll(Ctx *c);
+HLE(_ZN2nn2oe25TryPopNotificationMessageEPj) {
+    nvn_output_preview_poll(c);
+    RET(0);
+}
 HLE(_ZN2nn2oe22PopNotificationMessageEv) { for (;;) hos_sleep_ns(1000000000LL); }
 
 /* ---- nn::account: one user ------------------------------------------------------------------------------------ */
@@ -290,7 +291,9 @@ HLE(_ZN2nn4time19StandardSteadyClock3nowEv) { RET((uint64_t)(hos_now_ns() / 1000
 static void socket_poll(Ctx *c) {
     const uint64_t fds = ARG(0), n = ARG(1);
     const int timeout = (int)ARG(2);
-    for (uint64_t i = 0; fds && i < n && i < 4096; i++) *(uint16_t *)GP(fds + 8 * i + 6) = 0;   /* revents */
+    const uint64_t m = n < 4096 ? n : 4096;
+    if (fds && hos_guest_range(fds, 8 * m))   /* (relink: the descriptors in guest memory) */
+        for (uint64_t i = 0; i < m; i++) *(uint16_t *)GP(fds + 8 * i + 6) = 0;   /* revents */
     if (timeout != 0) {
         const int away = hos_vcore_away();
         hos_sleep_ns((int64_t)(timeout < 0 || timeout > 50 ? 50 : timeout) * 1000000);
@@ -432,7 +435,7 @@ HLE(_ZN2nn7account26GetNetworkServiceAccountIdEPNS0_23NetworkServiceAccountIdERK
     G64(ARG(0)) = 0;
     RET(0x7C7C);
 }
-/* nn::oe::GetCurrentGraphicsScale() -> float (docked/handheld render scale): 1.0 */
+/* nn::oe::GetCurrentGraphicsScale() -> a tier in w0, which the game sizes its frame by (0 x1, 1 x0.8, 2 x0.667: hos_output_parse) */
 HLE(_ZN2nn2oe23GetCurrentGraphicsScaleEv) {
     /* (relink) HOS_GRAPHICS_SCALE=<f>: another scale, a test of whether the game sizes its picture by it (4K, issue 68) */
     static float scale = 0;
@@ -444,7 +447,7 @@ HLE(_ZN2nn2oe23GetCurrentGraphicsScaleEv) {
     uint32_t bits;
     memcpy(&bits, &one, 4);
     c->vreg[0][0] = bits, c->vreg[0][1] = 0;
-    c->x[0] = output_mode() ? 0 : 1;   /* (the scale enum the game reads, w0: x1 for a chosen output, x0.8 as before) */
+    c->x[0] = output_mode() ? 0 : 1;   /* (the tier, w0: 0 for a size chosen or the default, 1 for 2048x1152 and the handheld profile) */
 }
 HLE(_ZN2nn2oe42SetGraphicsScaleChangedNotificationEnabledEb) {}
 HLE(_ZN2nn2oe31EnterExitRequestHandlingSectionEv) {}

@@ -13,6 +13,23 @@
    and hands it to the focus manager (*(screen+32)+96, its vtable +48), when the manager takes the player's input.
    HOS_MENU_TRACE=1: the focus changes, the screens and what the mouse does logged. */
 #include "hos.h"
+
+/* Screen updates are the game's menu signal. Consume it at Link's update so the first update after the screens stop
+   releases the sprint even when Link remains stationary. The panel frame runs on all three panel pages and in pause. */
+static volatile int sprint_menu_seen;
+int hos_oot_menu_sprint_active(void) {
+    return __atomic_exchange_n(&sprint_menu_seen, 0, __ATOMIC_RELAXED);
+}
+static void sprint_menu_tick(uint64_t screen) {
+    if (!screen || !hos_mem_region(screen, 8)) return;
+    const uint64_t vt = G64(screen);
+    if (vt == g_module_base + 0x84c0baa8ULL || vt == g_module_base + 0x84c08aa0ULL ||
+        vt == g_module_base + 0x84c07798ULL || vt == g_module_base + 0x84c04a18ULL)
+        __atomic_store_n(&sprint_menu_seen, 1, __ATOMIC_RELAXED);
+}
+#ifndef RELINK_ENV_H   /* (env_on: the switches' one rule) */
+#include "../gpu/vk/compat/relink_env.h"
+#endif
 #if defined(_WIN32)
 #include <windows.h>
 #include <ctype.h>
@@ -20,6 +37,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../gpu/vk/vk_api.h"   /* (HOS_MOUSE_*) */
+#include "input_movie.h"         /* (MovieMenu: an input recording's menu choices, host/input_movie.c) */
+void hos_input_movie_menu(int kind, uint64_t screen, uint64_t button, const char *key);
+int hos_input_movie_menu_take(uint64_t screen, MovieMenu *out);
+void hos_input_movie_menu_done(int met);
+int hos_input_movie_playing(void);
 
 /* A guest read, of the pointers the game's objects hold: inside the guest's space (below 1 MB: a null pointer's), it is
    read as the lifted code reads it; a page there not committed yet is committed on the touch (mkw_glue.c
@@ -81,6 +103,7 @@ static int set_focus(Ctx *c, uint64_t screen, uint64_t button) {
     fn(c);
     const int r = (int)(c->x[0] & 1);
     *c = saved;
+    hos_input_movie_menu(1, screen, button, NULL);   /* (HOS_INPUT_RECORD: the mouse's focus change, given again in a replay) */
     return r;
 }
 
@@ -142,12 +165,14 @@ static int set_item_key(Ctx *c, uint64_t screen, const char *key) {
     peek(screen + 840, &mode, 4);
     const size_t n = strlen(key);
     A64Fn fn = a64_lookup(0x833fda00ULL);
-    if (!fn || !buf || buf + n + 1 > HOS_GUEST_SPACE || room <= (int32_t)n || mode != 0) return 0;
-    memcpy(GP(buf), key, n + 1);
+    void *to = buf ? hos_guest_range(buf, n + 1) : NULL;   /* (relink: buf + n + 1 wrapped for a buf near 2^64) */
+    if (!fn || !to || room <= (int32_t)n || mode != 0) return 0;
+    memcpy(to, key, n + 1);
     const Ctx saved = *c;
     c->x[0] = screen, c->x[1] = screen + 760, c->x[30] = 0;
     fn(c);
     *c = saved;
+    hos_input_movie_menu(2, screen, 0, key);   /* (HOS_INPUT_RECORD: the mouse's item choice) */
     return 1;
 }
 
@@ -161,7 +186,7 @@ static struct { uint64_t screen, pane, lr; int set; } pending;
 static void focus_locked(uint64_t screen, uint64_t pane, uint64_t lr);
 void hos_oot_menu_focus(Ctx *c, uint64_t screen, uint64_t pane, uint64_t lr) {
     (void)c;
-    if (trace < 0) trace = getenv("HOS_MENU_TRACE") != NULL;
+    if (trace < 0) trace = env_on("HOS_MENU_TRACE");
     if (mouse_owner == GetCurrentThreadId()) {   /* (inside mouse_tick's setter, on its thread: the lock is this thread's) */
         focus_locked(screen, pane, lr);
         return;
@@ -253,6 +278,23 @@ static void item_found(const char *key, float x, float y, void *arg) {
         if (!strncmp(key, item_keys[i], n) && !isalnum((unsigned char)after) && after != '_')
             *a->found |= 1 << i, a->x[i] = x, a->y[i] = y;
     }
+}
+/* (a replay's checks of what its file names, before the game is called with it: hos_oot_menu_tick) */
+typedef struct { uint64_t button; int found; } ButtonFind;
+static void button_found(int i, uint64_t entry, uint64_t button, void *arg) {
+    (void)i, (void)entry;
+    ButtonFind *b = arg;
+    b->found |= button && button == b->button;
+}
+static int screen_has_button(uint64_t screen, uint64_t button) {   /* (one of the screen's list's buttons now) */
+    ButtonFind b = {button, 0};
+    each_entry(screen, 400, button_found, &b);
+    return b.found;
+}
+static int item_key_known(const char *key) {   /* (one of Key Items' items) */
+    for (int i = 0; i < 9; i++)
+        if (!strcmp(key, item_keys[i])) return 1;
+    return 0;
 }
 /* a button's rectangle in the layout's units (0 when it has none or is hidden) */
 static int button_rect(uint64_t button, Rect *r);
@@ -366,7 +408,10 @@ static void item_choice_tick(void) {
 }
 
 static void mouse_tick_locked(Ctx *c, uint64_t screen) {
+    /* a left press on a panel page, its click at the release (below) */
+    static int ldown, ldrag, lx0, ly0, llx, lly;
     if (peek64(screen) == ITEM_CHOICE_VTABLE) {
+        ldown = ldrag = 0;
         item_choice_tick();
         return;
     }
@@ -374,7 +419,10 @@ static void mouse_tick_locked(Ctx *c, uint64_t screen) {
     int px, py, w, h, wheel;
     uint32_t pressed;
     const int got = hos_mouse_game_pointer(&px, &py, &w, &h, &pressed, &wheel);
-    if (!got) return;
+    if (!got) {   /* (outside the window or under the Insert menu: a release there is not seen, so no click on return) */
+        ldown = ldrag = 0;
+        return;
+    }
     const int hidden = got == 2;   /* (the cursor hidden while the pad is in use: the wheel only, no pointing) */
     const int pause = screen == pause_screen_now();
     const float scale = 3840.0f / (float)w > 2160.0f / (float)h ? 3840.0f / (float)w : 2160.0f / (float)h;
@@ -393,7 +441,6 @@ static void mouse_tick_locked(Ctx *c, uint64_t screen) {
        Key Items' stones are): a drag there turns it, off the buttons; the page's slots at the left (to x about 100),
        the tabs above (y 900), the prompts below (-960) */
     const int item_model = pause && page_now == 2, pan = page >= 0 || item_model;
-    static int ldown, ldrag, lx0, ly0, llx, lly;
     if (pan) {
         const int held = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
         const int was_down = ldown;
@@ -757,7 +804,8 @@ static Seen *screen_seen(uint64_t screen, int64_t now) {
 
 void hos_oot_menu_tick(Ctx *c, uint64_t screen) {
     if (!screen) return;
-    if (trace < 0) trace = getenv("HOS_MENU_TRACE") != NULL;
+    sprint_menu_tick(screen);
+    if (trace < 0) trace = env_on("HOS_MENU_TRACE");
     const int64_t now = hos_now_ns();
     AcquireSRWLockExclusive(&seen_lock);
     Seen *me = screen_seen(screen, now);
@@ -808,10 +856,30 @@ void hos_oot_menu_tick(Ctx *c, uint64_t screen) {
     none_since = front ? 0 : none_since ? none_since : now;
     ReleaseSRWLockExclusive(&seen_lock);
     if (gone) hos_mouse_game_menu_gone();
-    if (mine) mouse_tick(c, screen);
+    /* (HOS_INPUT_PLAY: the mouse is the recording's here, not the player's: its focus changes and item choices given at
+       the frame they were made at, on their screen; its clicks and scrolls are the recording's pad. The file's button is
+       a guest address: the game's setter gets it only when it is one of this screen's buttons now (a screen's buttons can
+       be made again while it lives, and a recording of another build names others), and an item key only when it is one
+       of the page's items; any other, or one the setter is not there for or refuses, is counted as not met) */
+    if (hos_input_movie_playing()) {
+        MovieMenu m;
+        while (hos_input_movie_menu_take(screen, &m)) {
+            int met;
+            if (m.kind == 1) met = screen_has_button(screen, m.button) && set_focus(c, screen, m.button) >= 0;   /* (-1: no setter) */
+            else met = item_key_known(m.key) && set_item_key(c, screen, m.key);
+            hos_input_movie_menu_done(met);
+        }
+    } else if (mine) {
+        mouse_tick(c, screen);
+    }
     if (screen == pause_screen_now()) InterlockedIncrement(&ticks);
 }
 #else
-void hos_oot_menu_focus(Ctx *c, uint64_t screen, uint64_t pane, uint64_t lr) { (void)c, (void)screen, (void)pane, (void)lr; }
-void hos_oot_menu_tick(Ctx *c, uint64_t screen) { (void)c, (void)screen; }
+void hos_input_clear_toggles(void);
+/* Every menu screen's pane-focus hook runs on Linux too, without mouse menu navigation. */
+void hos_oot_menu_focus(Ctx *c, uint64_t screen, uint64_t pane, uint64_t lr) {
+    (void)c, (void)screen, (void)pane, (void)lr;
+    hos_input_clear_toggles();
+}
+void hos_oot_menu_tick(Ctx *c, uint64_t screen) { (void)c; sprint_menu_tick(screen); }
 #endif

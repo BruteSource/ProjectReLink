@@ -1,47 +1,50 @@
-/* (relink) The game's texture heap compaction, let through once in a while (nx2/oot_tex_compact.py).
-
-   The texture data manager's per-frame step asks the heap's compaction thread for a round at every frame none runs. Each
-   texture a round moves reaches the renderer as a new texture (upload, descriptors, sync: 3 to 5 ms in a busy place such
-   as the market). nx2/oot_tex_compact.py has the step call hos_tex_compact_due just before it would ask; the answer is
-   yes at most once every HOS_TEX_COMPACT_MS (default 1000). 0 is the game's own (every frame), "off" never asks.
-   A round that has started still finishes: only the asking is spaced out. */
+/* (relink) The texture data heap's compaction asked for once in a while: the lifted f_80797240 calls
+   hos_oot_tex_compact_due where the game asks for a round (nx2/oot_patches.py patch_tex_compact); host/oot_tex_compact.h
+   has why and the rule.
+   HOS_TEX_COMPACT_MS=<ms>: at least that long between two rounds (1000 with no switch); 0: at every frame, as the game has
+   it; off: never. */
 #include "hos.h"
+#include "oot_tex_compact.h"
+#include "input_movie.h"   /* (HosMovieTime: the game clock's time while an input recording is recorded or played) */
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 #include <stdlib.h>
-#include <string.h>
 
-static int64_t tc_gap_ns = -2;       /* -2 not read yet, -1 never, 0 every frame */
-static int64_t tc_last_ns;
-static unsigned long tc_asked, tc_let;
+/* (the gap with no switch. Standing in Castle Town's market, 9950X3D and RTX 4070 SUPER, two runs a setting: frames of 16.7 ms
+   or more 11.0 and 9.8 % at every frame, 1.4 and 1.4 % at 1000, 1.7 and 1.3 % at 3000, 3.0 and 1.2 % never. 1000 keeps the
+   heap compacted, 50 to 88 rounds in those runs, for the same frames as never) */
+#define OOT_TEX_COMPACT_DEFAULT_MS 1000
 
-static void tc_read(void) {
-    const char *e = getenv("HOS_TEX_COMPACT_MS");
-    int64_t ms = 1000;
-    if (e && *e) {
-        if (!strcmp(e, "off")) ms = -1;
-        else ms = atoll(e);
+static OotTexCompact compact = OOT_TEX_COMPACT_INIT;
+static SRWLOCK compact_lock = SRWLOCK_INIT;   /* (the manager's step runs under its own lock; this does not rely on it) */
+static int64_t compact_gap = INT64_MIN;       /* (read once, under compact_lock) */
+static long long compact_calls, compact_yes;  /* (under compact_lock: the log's counts) */
+
+/* (the gap's clock: the wall's, or the game clock's while an input recording is recorded or played, so a compaction falls on
+   the same frame of a replay as of its recording: host/input_movie.c; under compact_lock) */
+int64_t hos_input_movie_time(HosMovieTime *t, int64_t wall_ns);
+static HosMovieTime compact_time;
+
+int hos_oot_tex_compact_due(void) {
+    const int64_t wall = hos_now_ns();
+    AcquireSRWLockExclusive(&compact_lock);
+    const int64_t now = hos_input_movie_time(&compact_time, wall);
+    if (compact_gap == INT64_MIN) {
+        compact_gap = oot_tex_compact_gap_ns(getenv("HOS_TEX_COMPACT_MS"), OOT_TEX_COMPACT_DEFAULT_MS);
+        if (compact_gap < 0)
+            hos_log("tex: the game's texture heap is never compacted (HOS_TEX_COMPACT_MS=off; 0: at every frame, the game's own)");
+        else if (compact_gap > 0)
+            hos_log("tex: the game's texture heap is compacted at most every %lld ms (HOS_TEX_COMPACT_MS; 0: at every frame, "
+                    "the game's own; off: never)", (long long)(compact_gap / 1000000));
     }
-    tc_gap_ns = ms < 0 ? -1 : ms * 1000000;
-    hos_log("tex: heap compaction round %s", ms < 0 ? "never asked for (HOS_TEX_COMPACT_MS=off)" : ms == 0 ? "asked for at every frame (the game's own)" : "asked for at most once per gap");
-    if (ms > 0) hos_log("tex: the compaction gap is %lld ms (HOS_TEX_COMPACT_MS)", (long long)ms);
-}
-
-/* 1 when the step may ask for a round now. Only the game's step calls it, from its one thread. */
-int hos_tex_compact_due(void) {
-    if (tc_gap_ns == -2) tc_read();
-    tc_asked++;
-    int yes;
-    if (tc_gap_ns == 0) {
-        yes = 1;
-    } else if (tc_gap_ns < 0) {
-        yes = 0;
-    } else {
-        const int64_t now = hos_now_ns();
-        yes = tc_last_ns == 0 || now - tc_last_ns >= tc_gap_ns;
-        if (yes) tc_last_ns = now;
-    }
-    if (yes) tc_let++;
-    if (tc_asked % 3600 == 0) hos_log("tex: heap compaction: %lu rounds let through in %lu asks", tc_let, tc_asked);
-    return yes;
+    const int due = oot_tex_compact_due(&compact, compact_gap, now);
+    compact_calls++, compact_yes += due;
+    /* (with a gap, every 3,600 asks: how many rounds the manager was let ask for) */
+    if (compact_gap != 0 && compact_calls % 3600 == 0)
+        hos_log("tex: the game's texture heap: %lld compaction rounds asked for in %lld frames without one running",
+                compact_yes, compact_calls);
+    ReleaseSRWLockExclusive(&compact_lock);
+    return due;
 }
 
 /* (relink, issues 47 and 72: the striped ground) nx2/oot_tex_move.py calls this right before each copy of the compaction: the

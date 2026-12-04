@@ -5,6 +5,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <algorithm>
+#include <atomic>
 #include <queue>
 #include <unordered_map>
 #include <unordered_set>
@@ -16,6 +17,7 @@
 #include <limits>
 #include <boost/container/small_vector.hpp>
 
+#include "common/logging.h"
 #include "common/scope_exit.h"
 #include "common/settings.h"
 #include "shader_recompiler/environment.h"
@@ -32,6 +34,8 @@ struct TextureInst {
     ConstBufferAddr cbuf;
     IR::Inst* inst;
     IR::Block* block;
+    /// (Lichii 282a585a) The handle word reaches the handle only as the address of a load (ReachesOutsideLoads)
+    bool pointer_word{};
 };
 
 using TextureInstVector = boost::container::small_vector<TextureInst, 24>;
@@ -246,11 +250,19 @@ bool IsStorageImageOpcode(IR::Opcode opcode) {
     }
 }
 
+// The size_shift of the descriptor of the handle at cbuf (see TextureDescriptor). The index of an
+// array of handle program results is the element itself.
+u32 DescriptorSizeShift(const ConstBufferAddr& cbuf) {
+    return cbuf.count <= 1              ? DESCRIPTOR_SIZE_SHIFT
+           : cbuf.handle_program != ~0U ? 0U
+                                        : DynamicDescriptorSizeShift(cbuf.dynamic_offset);
+}
+
 u32 DynamicSampledTextureArrayCount(const TextureInstVector& to_replace) {
     u32 count{};
     for (const TextureInst& inst : to_replace) {
         const auto flags{inst.inst->Flags<IR::TextureInstInfo>()};
-        // (a lookup table's array keeps its own size, kLookupSlots: not counted, not capped)
+        // (a handle table's array has its own size, HANDLE_TABLE_SIZE, which the cap leaves alone)
         if (inst.cbuf.count > 1 && inst.cbuf.handle_program == ~0U &&
             !IsStorageImageOpcode(IndexedInstruction(*inst.inst)) && flags.type != TextureType::Buffer) {
             ++count;
@@ -386,18 +398,6 @@ static inline std::optional<ConstBufferAddr> TrackCached(const IR::Value& v, Env
 
 std::optional<ConstBufferAddr> TryGetConstBuffer(const IR::Inst* inst, Environment& env, const HostTranslateInfo& host_info, const IR::Block* block);
 
-bool IsFloatResult(const IR::Inst& inst) {
-    switch (inst.Type()) {
-    case IR::Type::F16: case IR::Type::F32: case IR::Type::F64:
-    case IR::Type::F16x2: case IR::Type::F16x3: case IR::Type::F16x4:
-    case IR::Type::F32x2: case IR::Type::F32x3: case IR::Type::F32x4:
-    case IR::Type::F64x2: case IR::Type::F64x3: case IR::Type::F64x4:
-        return true;
-    default:
-        return false;
-    }
-}
-
 bool IsMemoryLoad(IR::Opcode opcode) {
     switch (opcode) {
     case IR::Opcode::LoadGlobalU8: case IR::Opcode::LoadGlobalS8: case IR::Opcode::LoadGlobalU16:
@@ -412,6 +412,14 @@ bool IsMemoryLoad(IR::Opcode opcode) {
     default:
         return false;
     }
+}
+
+bool IsFloatValue(const IR::Inst& inst) {
+    constexpr IR::Type floats{IR::Type::F16 | IR::Type::F32 | IR::Type::F64 | IR::Type::F16x2 |
+                              IR::Type::F16x3 | IR::Type::F16x4 | IR::Type::F32x2 |
+                              IR::Type::F32x3 | IR::Type::F32x4 | IR::Type::F64x2 |
+                              IR::Type::F64x3 | IR::Type::F64x4};
+    return (inst.Type() & floats) != IR::Type::Void;
 }
 
 std::optional<ConstBufferAddr> Track(const IR::Value& value, Environment& env, const HostTranslateInfo& host_info, const IR::Block* block) {
@@ -435,11 +443,13 @@ std::optional<ConstBufferAddr> Track(const IR::Value& value, Environment& env, c
         if (IsMemoryLoad(inst->GetOpcode())) {
             continue;
         }
-        // (relink) Nor into a sample or float math: a handle is an integer word, and a register the
-        // light loops reuse for a handle and for a sample's result made the search follow the
-        // sample's coordinates to a float constant. With lookup tables only, so that turning them
-        // off translates as before.
-        if (host_info.support_lookup_tables && (IsTextureInstruction(*inst) || IsFloatResult(*inst))) {
+        // (Lichii bd0171f7) Nor into a texture instruction or floating-point math: no handle is
+        // made from them, while a register the program reuses for the handle and for a sample
+        // result (a Phi of both: OoT's clustered lights) would lead the search through the
+        // sample's coordinates to an unrelated word (c6[0x430], a float). With handle tables only
+        // (support_handle_table_arrays): RX_VK_HANDLE_TABLES=0 translates as before them.
+        if (host_info.support_handle_table_arrays &&
+            (IsTextureInstruction(*inst) || IsFloatValue(*inst))) {
             continue;
         }
         for (size_t arg = inst->NumArgs(); arg--;) {
@@ -456,106 +466,38 @@ std::optional<ConstBufferAddr> Track(const IR::Value& value, Environment& env, c
     return std::nullopt;
 }
 
-// (relink) Lookup tables. OoT's clustered lights read, per pixel, a light number from the pixel's
-// light list, then that light's shadow map handle from the light table (96 bytes a light, the
-// handle the first word of a 16-byte read). No single handle serves a whole draw: the sample
-// becomes an array of the table's first kLookupSlots entries, the program filling slot k with
-// entry k's handle (HandleOp::Slot standing for the light number) and the shader indexing the
-// array with the light number it read. Before this the sample got the light table's address as
-// its handle, which binds no texture: dark squares around Link on water and ice, broken shadows
-// over shards and the Royal Tomb's acid.
-constexpr u32 kLookupSlots = 64;
-
-struct LookupBuild {
-    bool allowed{};          // this build may take a table index (the retry in MakeInst)
-    bool wide_reads{};       // words of 12- and 16-byte reads are followed (lookup tables on)
-    const IR::Inst* index{}; // the per-invocation word taken as the table index
-    int load_depth{};        // how many reads' addresses are being built around this point
-    int scale_depth{};       // constant scalings since the innermost such address began
-};
-thread_local LookupBuild g_lookup;
-
-// Whether every path from the program's start to use passes def (def is computed before use
-// wherever use runs). Walks back from use's block; reaching the start without crossing def's
-// block means it does not.
-bool RunsBefore(const IR::Inst* def, const IR::Block* def_block, const IR::Inst* use,
-                const IR::Block* use_block, const IR::Block* entry) {
-    if (def_block == nullptr || use_block == nullptr) {
-        return false;
+// (Lichii 282a585a) Whether target is reachable from value without passing through a memory load.
+// A word reached only through loads is part of an address the program dereferences, never the
+// handle itself.
+bool ReachesOutsideLoads(const IR::Value& value, const IR::Inst* target, const IR::Block* block) {
+    const IR::Value start{ResolveConditionalPhi(value, block)};
+    if (target == nullptr || start.IsImmediate()) {
+        return true;
     }
-    if (def_block == use_block) {
-        for (const IR::Inst& inst : def_block->Instructions()) {
-            if (&inst == def) return true;
-            if (&inst == use) return false;
+    std::unordered_set<const IR::Inst*> visited{start.InstRecursive()};
+    std::queue<const IR::Inst*> queue;
+    queue.push(start.InstRecursive());
+    while (!queue.empty()) {
+        const IR::Inst* const inst{queue.front()};
+        queue.pop();
+        if (inst == target) {
+            return true;
         }
-        return false;
-    }
-    std::unordered_set<const IR::Block*> seen{use_block};
-    std::vector<const IR::Block*> work{use_block};
-    while (!work.empty()) {
-        const IR::Block* const at{work.back()};
-        work.pop_back();
-        if (at == entry) {
-            return false;
+        if (IsMemoryLoad(inst->GetOpcode())) {
+            continue;
         }
-        for (const IR::Block* const pred : at->ImmPredecessors()) {
-            if (pred != def_block && seen.insert(pred).second) {
-                work.push_back(pred);
+        for (size_t arg = inst->NumArgs(); arg--;) {
+            const IR::Value arg_value{ResolveConditionalPhi(inst->Arg(arg), block)};
+            if (arg_value.IsImmediate()) {
+                continue;
+            }
+            const IR::Inst* const arg_inst{arg_value.InstRecursive()};
+            if (visited.insert(arg_inst).second) {
+                queue.push(arg_inst);
             }
         }
     }
-    return true;
-}
-
-// The operand words that follow each operation of a handle program.
-u32 HandleOperandCount(HandleOp op) {
-    switch (op) {
-    case HandleOp::Cbuf:
-        return 2;
-    case HandleOp::Immediate:
-    case HandleOp::CbufDynamic:
-    case HandleOp::Storage:
-    case HandleOp::Tee:
-    case HandleOp::Load:
-        return 1;
-    default:
-        return 0;
-    }
-}
-
-// A program's last operations keeping its result in a slot keep it for nothing; without them the
-// dozens of samples of one table in a light loop share one program and one descriptor array.
-void DropFinalTees(std::vector<u32>& code) {
-    size_t keep{};
-    for (size_t pc = 0; pc < code.size();) {
-        const auto op{static_cast<HandleOp>(code[pc])};
-        pc += 1 + HandleOperandCount(op);
-        if (op != HandleOp::Tee) {
-            keep = (std::min)(pc, code.size());
-        }
-    }
-    code.resize(keep);
-}
-
-// The program the pass on this thread runs on, and the block of each of its instructions (made
-// the first time a table index is checked).
-thread_local const IR::Program* g_lookup_program{};
-thread_local std::unordered_map<const IR::Inst*, const IR::Block*> g_inst_blocks;
-
-bool IndexRunsBefore(const IR::Inst* index, const IR::Inst& sample, const IR::Block* sample_block) {
-    if (g_lookup_program == nullptr || g_lookup_program->post_order_blocks.empty()) {
-        return false;
-    }
-    if (g_inst_blocks.empty()) {
-        for (const IR::Block* const b : g_lookup_program->post_order_blocks) {
-            for (const IR::Inst& i : b->Instructions()) {
-                g_inst_blocks.emplace(&i, b);
-            }
-        }
-    }
-    const auto found{g_inst_blocks.find(index)};
-    return found != g_inst_blocks.end() &&
-           RunsBefore(index, found->second, &sample, sample_block, g_lookup_program->post_order_blocks.back());
+    return false;
 }
 
 // Builds a handle program (shader_info.h) for a value computed from constant buffer and storage
@@ -573,6 +515,21 @@ bool IsUndefined(IR::Opcode opcode) {
 thread_local std::unordered_map<const IR::Inst*, u32> g_handle_slots;
 thread_local u32 g_handle_slot_count{};
 thread_local int g_handle_depth{};
+
+// (Lichii bd0171f7) A handle read from a table at an index each invocation reads for itself (a
+// light index from a per-pixel light list: OoT's clustered lights' shadow maps) has no single
+// value for a draw. With g_handle_index_allowed, the build takes that index word as the element
+// index of a descriptor array instead (HandleOp::Index), and g_handle_index is the word, which the
+// shader then indexes the array with. Only a word read at an address no draw-wide value gives
+// (g_handle_load_depth counts the reads whose address is being built), which is scaled to a byte
+// offset (g_handle_scaled) to give the address of another read, qualifies, and one word per program.
+thread_local bool g_handle_index_allowed{};
+// HostTranslateInfo::support_handle_table_arrays of the pass running on this thread (TexturePass):
+// without it the handle builder reads no word of a 12- or 16-byte load, as before handle tables.
+thread_local bool g_handle_tables{};
+thread_local IR::Value g_handle_index{};
+thread_local int g_handle_load_depth{};
+thread_local int g_handle_scaled{};
 
 bool BuildHandleNode(const IR::Value& value, std::vector<u32>& code, int& budget,
                      const IR::Block* block);
@@ -612,14 +569,14 @@ bool BuildHandleProgram(const IR::Value& value, std::vector<u32>& code, int& bud
         g_handle_slots.emplace(inst, ~0U);
         const size_t start = code.size();
         const u32 first_slot = g_handle_slot_count;
-        const IR::Inst* const index_before{g_lookup.index};
+        const IR::Value index_before{g_handle_index};
         result = BuildHandleNode(value, code, budget, block);
         g_handle_slots.erase(inst);
         if (!result) {
             // The Tee of every value the dropped code kept goes with it: a later use of one of
-            // them (another Phi input) must build it again, not load a slot nothing wrote. A
-            // table index the dropped code took goes too.
-            g_lookup.index = index_before;
+            // them (another Phi input) must build it again, not load a slot nothing wrote. So
+            // does an index word the dropped code took.
+            g_handle_index = index_before;
             code.resize(start);
             std::erase_if(g_handle_slots, [first_slot](const auto& entry) {
                 return entry.second != ~0U && entry.second >= first_slot;
@@ -669,30 +626,28 @@ bool BuildHandleNode(const IR::Value& value, std::vector<u32>& code, int& budget
                 emit(Op::Add);
             }
         };
-        // The address a read is made at. Inside it only the first level may take the table index:
-        // the index's own address is per invocation and is never built.
-        const auto read_address = [&](const IR::Value& offset) {
-            const LookupBuild outer{g_lookup};
-            g_lookup.allowed = outer.allowed && outer.load_depth == 0;
-            g_lookup.scale_depth = 0;
-            ++g_lookup.load_depth;
+        // The read's address. One for a word that gives another read's address must be
+        // computable on its own: the word is the index word otherwise (see index_word).
+        const auto address = [&](const IR::Value& offset) {
+            const bool allowed{g_handle_index_allowed};
+            const int scaled{g_handle_scaled};
+            g_handle_index_allowed = allowed && g_handle_load_depth == 0;
+            g_handle_scaled = 0;
+            ++g_handle_load_depth;
             const bool built{BuildHandleProgram(offset, code, budget, block)};
-            const IR::Inst* const index{g_lookup.index};
-            g_lookup = outer;
-            g_lookup.index = index;
+            --g_handle_load_depth;
+            g_handle_scaled = scaled;
+            g_handle_index_allowed = allowed;
             return built;
         };
-        // A word read at an address no draw can compute: the table index, when it is scaled to a
-        // byte offset in the address of the read that gives the handle (one index a program).
-        const auto take_as_index = [&] {
-            if (!g_lookup.allowed || g_lookup.load_depth == 0 || g_lookup.scale_depth == 0) {
+        // This word as the element index of a descriptor array (g_handle_index_allowed).
+        const auto index_word = [&] {
+            if (!g_handle_index_allowed || g_handle_load_depth == 0 || g_handle_scaled == 0 ||
+                (!g_handle_index.IsEmpty() && g_handle_index.InstRecursive() != inst)) {
                 return false;
             }
-            if (g_lookup.index != nullptr && g_lookup.index != inst) {
-                return false;
-            }
-            g_lookup.index = inst;
-            emit(Op::Slot);
+            g_handle_index = IR::Value{const_cast<IR::Inst*>(inst)};
+            emit(Op::Index);
             return true;
         };
         switch (source->GetOpcode()) {
@@ -707,7 +662,7 @@ bool BuildHandleNode(const IR::Value& value, std::vector<u32>& code, int& budget
                 code.push_back(offset.U32() + extra);
                 return true;
             }
-            if (!read_address(offset)) return take_as_index();
+            if (!address(offset)) return index_word();
             add_extra();
             emit(Op::CbufDynamic);
             code.push_back(index.U32());
@@ -718,7 +673,7 @@ bool BuildHandleNode(const IR::Value& value, std::vector<u32>& code, int& budget
         case IR::Opcode::LoadStorage128: {
             const IR::Value binding{source->Arg(0)};
             if (!binding.IsImmediate()) return false;
-            if (!read_address(source->Arg(1))) return take_as_index();
+            if (!address(source->Arg(1))) return index_word();
             add_extra();
             emit(Op::Storage);
             code.push_back(binding.U32());
@@ -741,11 +696,12 @@ bool BuildHandleNode(const IR::Value& value, std::vector<u32>& code, int& budget
     case IR::Opcode::CompositeExtractU32x2:
     case IR::Opcode::CompositeExtractU32x3:
     case IR::Opcode::CompositeExtractU32x4: {
-        // (relink: a word of a 12- or 16-byte read too, with lookup tables on: the light table's
-        // shadow map handle is the first word of a 16-byte read)
+        // A word of a wider load (a handle in a table entry read 16 bytes at a time: OoT's light
+        // table, 96 bytes a light, the shadow map's handle the first word of a 16-byte load).
+        // With handle tables only (g_handle_tables).
         const IR::Value element{inst->Arg(1)};
-        const bool wide{inst->GetOpcode() != IR::Opcode::CompositeExtractU32x2};
-        if (!element.IsImmediate() || inst->Arg(0).IsImmediate() || (wide && !g_lookup.wide_reads)) {
+        if (!element.IsImmediate() || inst->Arg(0).IsImmediate() ||
+            (!g_handle_tables && inst->GetOpcode() != IR::Opcode::CompositeExtractU32x2)) {
             g_handle_failure = inst->GetOpcode();
             return false;
         }
@@ -795,14 +751,14 @@ bool BuildHandleNode(const IR::Value& value, std::vector<u32>& code, int& budget
     case IR::Opcode::ISub32: return binary(Op::Sub);
     case IR::Opcode::IMul32:
     case IR::Opcode::ShiftLeftLogical32: {
-        // A product with (or a shift by) a constant scales a table index to a byte offset.
-        const bool shift{inst->GetOpcode() == IR::Opcode::ShiftLeftLogical32};
-        const int scales{inst->Arg(1).IsImmediate() || (!shift && inst->Arg(0).IsImmediate()) ? 1 : 0};
-        g_lookup.scale_depth += scales;
+        // By a constant: an index scaled to a byte offset (see index_word).
+        const bool is_shift{inst->GetOpcode() == IR::Opcode::ShiftLeftLogical32};
+        const bool scaled{inst->Arg(1).IsImmediate() || (!is_shift && inst->Arg(0).IsImmediate())};
+        g_handle_scaled += scaled ? 1 : 0;
         const bool built{build(0) && build(1)};
-        g_lookup.scale_depth -= scales;
+        g_handle_scaled -= scaled ? 1 : 0;
         if (!built) return false;
-        emit(shift ? Op::Shl : Op::Mul);
+        emit(is_shift ? Op::Shl : Op::Mul);
         return true;
     }
     case IR::Opcode::BitwiseAnd32: return binary(Op::And);
@@ -947,6 +903,124 @@ bool BuildHandleNode(const IR::Value& value, std::vector<u32>& code, int& budget
 
 // Programs built while making the texture instructions of the pass running on this thread.
 thread_local std::vector<std::vector<u32>>* g_handle_programs{};
+
+// The operands following op in a handle program.
+size_t HandleOperands(HandleOp op) {
+    switch (op) {
+    case HandleOp::Cbuf:
+        return 2;
+    case HandleOp::Immediate:
+    case HandleOp::CbufDynamic:
+    case HandleOp::Storage:
+    case HandleOp::Tee:
+    case HandleOp::Load:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+// Drops the Tee operations ending a program (they keep the result for nothing), so that two
+// instructions reading the same handle share the program and the descriptor (a light loop samples
+// one table of shadow maps from dozens of places: one array, not dozens).
+void TrimTrailingTees(std::vector<u32>& code) {
+    using Op = HandleOp;
+    size_t end{};
+    for (size_t pc = 0; pc < code.size();) {
+        const Op op{static_cast<Op>(code[pc++])};
+        pc += HandleOperands(op);
+        if (op != Op::Tee) {
+            end = (std::min)(pc, code.size());
+        }
+    }
+    code.resize(end);
+}
+
+// Elements of the descriptor array of a handle read from a table at an index word (see
+// g_handle_index_allowed): the table entries a draw binds, larger indices taking the last one.
+constexpr u32 HANDLE_TABLE_SIZE = 64;
+
+// The block of each instruction and the immediate dominator of each block of the program the
+// pass on this thread runs on, built when a handle program first needs them (Cooper, Harvey and
+// Kennedy, over post order numbers).
+class Dominance {
+public:
+    explicit Dominance(const IR::Program& program) : order{program.post_order_blocks} {
+        for (size_t number = 0; number < order.size(); ++number) {
+            numbers.emplace(order[number], number);
+            for (const IR::Inst& inst : order[number]->Instructions()) {
+                blocks.emplace(&inst, order[number]);
+            }
+        }
+        idom.assign(order.size(), NONE);
+        if (order.empty()) {
+            return;
+        }
+        const size_t entry{order.size() - 1};
+        idom[entry] = entry;
+        const auto intersect = [this](size_t lhs, size_t rhs) {
+            while (lhs != rhs) {
+                while (lhs < rhs) lhs = idom[lhs];
+                while (rhs < lhs) rhs = idom[rhs];
+            }
+            return lhs;
+        };
+        for (bool changed = true; changed;) {
+            changed = false;
+            for (size_t number = entry; number-- > 0;) {
+                size_t dominator{NONE};
+                for (const IR::Block* const predecessor : order[number]->ImmPredecessors()) {
+                    const auto it{numbers.find(predecessor)};
+                    if (it == numbers.end() || idom[it->second] == NONE) {
+                        continue;
+                    }
+                    dominator = dominator == NONE ? it->second : intersect(it->second, dominator);
+                }
+                if (dominator != idom[number]) {
+                    idom[number] = dominator;
+                    changed = true;
+                }
+            }
+        }
+    }
+
+    /// Whether def runs before use on every path to use.
+    [[nodiscard]] bool Dominates(const IR::Inst* def, const IR::Inst* use) const {
+        const auto def_block{blocks.find(def)};
+        const auto use_block{blocks.find(use)};
+        if (def_block == blocks.end() || use_block == blocks.end()) {
+            return false;
+        }
+        if (def_block->second == use_block->second) {
+            for (const IR::Inst& inst : def_block->second->Instructions()) {
+                if (&inst == def) return true;
+                if (&inst == use) return false;
+            }
+            return false;
+        }
+        const size_t target{numbers.at(def_block->second)};
+        for (size_t number = numbers.at(use_block->second); idom[number] != NONE;) {
+            if (idom[number] == number) {
+                return false; // the entry
+            }
+            number = idom[number];
+            if (number == target) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+private:
+    static constexpr size_t NONE{~size_t{0}};
+    const IR::BlockList& order;
+    std::unordered_map<const IR::Block*, size_t> numbers;
+    std::unordered_map<const IR::Inst*, const IR::Block*> blocks;
+    std::vector<size_t> idom;
+};
+
+thread_local const IR::Program* g_program{};
+thread_local std::optional<Dominance> g_dominance;
 
 std::optional<u32> TryGetConstant(IR::Value& value, Environment& env) {
     const IR::Inst* inst = value.InstRecursive();
@@ -1112,42 +1186,72 @@ TextureInst MakeInst(Environment& env, IR::Block* block, IR::Inst& inst, const H
             int budget = 4096;
             g_handle_failure = IR::Opcode::Void;
             bool built{g_handle_programs && BuildHandleProgram(inst.Arg(0), code, budget, block)};
-            const IR::Inst* table_index{};
-            const IR::Opcode indexed{IndexedInstruction(inst)};
-            const bool sampled{!IsStorageImageOpcode(indexed) &&
+            IR::Value index{};
+            // Only sampled textures: an array of storage images would have every element taken
+            // as written.
+            const bool sampled{!IsStorageImageOpcode(IndexedInstruction(inst)) &&
                                inst.Flags<IR::TextureInstInfo>().type != TextureType::Buffer};
-            if (!built && g_handle_programs && sampled && host_info.support_lookup_tables) {
-                // (relink) Again, a word read per invocation now allowed as a table index (see
-                // kLookupSlots). The shader indexes the array with that word, so it must be
-                // computed before the sample on every path; where it isn't, the search below.
+            if (!built && g_handle_programs && sampled && host_info.support_handle_table_arrays) {
+                // (Lichii bd0171f7) Read from a table at an index each invocation reads for itself
+                // (OoT's clustered lights: a light index from the pixel's list, then that light's
+                // shadow map from the light table): a descriptor array of the table's entries,
+                // which the shader indexes with that index.
                 code.clear();
                 budget = 4096;
-                g_lookup.allowed = true;
-                g_lookup.index = nullptr;
+                g_handle_index = IR::Value{};
+                g_handle_index_allowed = true;
                 built = BuildHandleProgram(inst.Arg(0), code, budget, block);
-                table_index = built ? g_lookup.index : nullptr;
-                g_lookup.allowed = false;
-                g_lookup.index = nullptr;
-                if (built && table_index != nullptr && !IndexRunsBefore(table_index, inst, block)) {
-                    built = false;
-                    table_index = nullptr;
+                g_handle_index_allowed = false;
+                index = built ? g_handle_index : IR::Value{};
+                g_handle_index = IR::Value{};
+                // The shader indexes the array with the index word, which must be defined wherever
+                // the texture instruction runs. Where it isn't, the program would evaluate its
+                // Index as element 0 and bind table entry 0's texture to every invocation: the
+                // earlier search below instead, as without handle tables.
+                if (built && !index.IsEmpty()) {
+                    if (g_program != nullptr && !g_dominance) {
+                        g_dominance.emplace(*g_program);
+                    }
+                    if (g_program == nullptr || !g_dominance->Dominates(index.InstRecursive(), &inst)) {
+                        static std::atomic<int> told{};
+                        if (told.fetch_add(1, std::memory_order_relaxed) < 8) {
+                            LOG_WARNING(Shader, "Bindless {} handle: its table index does not dominate the sample: "
+                                                "no handle table, the earlier search instead", inst.GetOpcode());
+                        }
+                        built = false;
+                        index = IR::Value{};
+                    }
                 }
             }
             if (!built) {
                 // Not computable for a whole draw (a handle that changes in a loop): keep the
                 // earlier search through loads, which at least gives the shader a texture.
+                const IR::Inst* legacy_inst{};
                 const std::optional<ConstBufferAddr> legacy{IR::BreadthFirstSearch(inst.Arg(0),
-                    [&env, &host_info, block](const IR::Inst* candidate) {
-                        return TryGetConstBuffer(candidate, env, host_info, block);
+                    [&env, &host_info, block, &legacy_inst](const IR::Inst* candidate) {
+                        std::optional found{TryGetConstBuffer(candidate, env, host_info, block)};
+                        if (found) legacy_inst = candidate;
+                        return found;
                     }, [&](IR::Value operand) { return ResolveConditionalPhi(operand, block); })};
                 if (!legacy) {
                     throw NotImplementedException("Failed to track bindless texture constant buffer (stopped at {}, budget {})",
                                                   g_handle_failure, budget);
                 }
-                return TextureInst{.cbuf = *legacy, .inst = &inst, .block = block};
+                // (Lichii 282a585a) The word the search found may be the pointer a load reads the
+                // handle through (a light table's address): that binds no texture (vk_draw.cpp).
+                // With handle tables only: RX_VK_HANDLE_TABLES=0 binds that word's texture, as before.
+                const bool pointer_word{host_info.support_handle_table_arrays &&
+                                        !ReachesOutsideLoads(inst.Arg(0), legacy_inst, block)};
+                static std::atomic<int> warnings{};
+                if (warnings.fetch_add(1, std::memory_order_relaxed) < 32) {
+                    LOG_WARNING(Shader, "Bindless {} handle not computable per draw (stopped at {}): taking cbuf{}+{:#x}{}",
+                                inst.GetOpcode(), g_handle_failure, legacy->index, legacy->offset,
+                                pointer_word ? ", a pointer: no texture" : ", likely not the texture the shader reads");
+                }
+                return TextureInst{.cbuf = *legacy, .inst = &inst, .block = block, .pointer_word = pointer_word};
             }
-            if (host_info.support_lookup_tables) {
-                DropFinalTees(code);
+            if (host_info.support_handle_table_arrays) {   // (as before handle tables without them)
+                TrimTrailingTees(code);
             }
             auto& programs{*g_handle_programs};
             auto it{std::ranges::find(programs, code)};
@@ -1155,6 +1259,9 @@ TextureInst MakeInst(Environment& env, IR::Block* block, IR::Inst& inst, const H
                 programs.push_back(std::move(code));
                 it = programs.end() - 1;
             }
+            // An index word left here dominates the sample (checked above): an array of the
+            // table's first entries.
+            const u32 count{index.IsEmpty() ? 1U : HANDLE_TABLE_SIZE};
             addr = ConstBufferAddr{
                 .index = 0,
                 .offset = 0,
@@ -1162,9 +1269,8 @@ TextureInst MakeInst(Environment& env, IR::Block* block, IR::Inst& inst, const H
                 .secondary_index = 0,
                 .secondary_offset = 0,
                 .secondary_shift_left = 0,
-                // (a lookup table: the shader's own index word picks the slot)
-                .dynamic_offset = table_index ? IR::U32{IR::Value{const_cast<IR::Inst*>(table_index)}} : IR::U32{},
-                .count = table_index ? kLookupSlots : 1U,
+                .dynamic_offset = count > 1 ? IR::U32{index} : IR::U32{},
+                .count = count,
                 .has_secondary = false,
                 .handle_program = static_cast<u32>(it - programs.begin()),
             };
@@ -1258,7 +1364,8 @@ public:
                    desc.secondary_cbuf_offset == existing.secondary_cbuf_offset &&
                    desc.secondary_shift_left == existing.secondary_shift_left &&
                    desc.count == existing.count && desc.size_shift == existing.size_shift &&
-                   desc.handle_program == existing.handle_program;
+                   desc.handle_program == existing.handle_program &&
+                   desc.handle_is_pointer_word == existing.handle_is_pointer_word;
         })};
         // TODO: Read this from TIC
         texture_descriptors[index].is_multisample |= desc.is_multisample;
@@ -1392,13 +1499,13 @@ void TexturePass(Environment& env, IR::Program& program, const HostTranslateInfo
     }
     TextureInstVector to_replace;
     g_handle_programs = &program.info.handle_programs;
-    g_lookup = LookupBuild{.wide_reads = host_info.support_lookup_tables};
-    g_lookup_program = &program;
-    g_inst_blocks.clear();
+    g_program = &program;   // (the dominator tree a handle table's index word is checked against, made when first asked)
+    g_dominance.reset();
+    g_handle_tables = host_info.support_handle_table_arrays;
     SCOPE_EXIT {
-        g_lookup = LookupBuild{};
-        g_lookup_program = nullptr;
-        g_inst_blocks.clear();
+        g_program = nullptr;
+        g_dominance.reset();
+        g_handle_tables = false;
     };
     for (IR::Block* const block : program.post_order_blocks) {
         env.track_cache.clear();
@@ -1522,10 +1629,7 @@ void TexturePass(Environment& env, IR::Program& program, const HostTranslateInfo
             break;
         }
         u32 index;
-        // (a lookup table's index word is the slot itself: no descriptor stride to divide by)
-        const bool lookup_table{cbuf.count > 1 && cbuf.handle_program != ~0U};
-        u32 size_shift = lookup_table ? 0U
-                         : cbuf.count > 1 ? DynamicDescriptorSizeShift(cbuf.dynamic_offset) : DESCRIPTOR_SIZE_SHIFT;
+        const u32 size_shift{DescriptorSizeShift(cbuf)};
         u32 count = cbuf.count;
         switch (inst->GetOpcode()) {
         case IR::Opcode::ImageRead:
@@ -1595,7 +1699,7 @@ void TexturePass(Environment& env, IR::Program& program, const HostTranslateInfo
                     .handle_program = cbuf.handle_program,
                 });
             } else {
-                if (!lookup_table) {
+                if (cbuf.handle_program == ~0U) {   // (a handle table's array keeps its size: HANDLE_TABLE_SIZE)
                     count = std::min(count, sampled_dynamic_cap);
                 }
                 const bool is_integer{!flags.is_depth && is_texture_pixel_format_integer(cbuf)};
@@ -1615,6 +1719,7 @@ void TexturePass(Environment& env, IR::Program& program, const HostTranslateInfo
                     .size_shift = size_shift,
                     .handle_program = cbuf.handle_program,
                     .type_fixed = !type_asked,
+                    .handle_is_pointer_word = texture_inst.pointer_word,
                 });
                 flags.is_integer.Assign(is_integer ? 1 : 0);
             }
@@ -1626,9 +1731,11 @@ void TexturePass(Environment& env, IR::Program& program, const HostTranslateInfo
         if (count > 1) {
             const auto insert_point{IR::Block::InstructionList::s_iterator_to(*inst)};
             IR::IREmitter ir{*texture_inst.block, insert_point};
-            const IR::U32 slot{size_shift != 0 ? IR::U32{ir.ShiftRightLogical(cbuf.dynamic_offset, ir.Imm32(size_shift))}
-                                               : cbuf.dynamic_offset};
-            inst->SetArg(0, ir.UMin(slot, ir.Imm32(count - 1)));
+            // (a handle table's array: the index word is the element itself)
+            const IR::U32 element{size_shift != 0
+                                      ? IR::U32{ir.ShiftRightLogical(cbuf.dynamic_offset, ir.Imm32(size_shift))}
+                                      : cbuf.dynamic_offset};
+            inst->SetArg(0, ir.UMin(element, ir.Imm32(count - 1)));
         } else {
             inst->SetArg(0, IR::Value{});
         }

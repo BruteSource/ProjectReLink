@@ -179,6 +179,21 @@ struct StorageBufferDescriptor {
     auto operator<=>(const StorageBufferDescriptor&) const = default;
 };
 
+/// (relink) A simulated-turf private storage buffer (ir_opt/sim_turf_pool_pass.h): a buffer of the back end's own, found by the guest address
+/// at c0+(cbuf_offset & 0xffff), standing in for that address's records (bit 31; c0 holds 64 KiB, so no real offset has it).
+/// Bit 30: the 48-byte pool (else the 8-byte list); bit 29: the program that makes it (else one that reads it, from the game's
+/// own buffer when nothing made one)
+inline constexpr u32 kSimTurfStorageBit = 0x80000000u, kSimTurfStoragePool = 0x40000000u, kSimTurfStorageCreator = 0x20000000u;
+[[nodiscard]] constexpr u32 SimTurfStorageOffset(u32 orig, bool pool, bool creator) noexcept {
+    return kSimTurfStorageBit | (pool ? kSimTurfStoragePool : 0u) | (creator ? kSimTurfStorageCreator : 0u) | (orig & 0xffffu);
+}
+[[nodiscard]] constexpr bool IsSimTurfStorage(const StorageBufferDescriptor& d) noexcept {
+    return d.cbuf_index == 0 && d.count == 1 && (d.cbuf_offset & kSimTurfStorageBit) != 0;
+}
+[[nodiscard]] constexpr u32 SimTurfStorageOrig(const StorageBufferDescriptor& d) noexcept {
+    return IsSimTurfStorage(d) ? d.cbuf_offset & 0xffffu : d.cbuf_offset;
+}
+
 struct TextureBufferDescriptor {
     bool has_secondary;
     u32 cbuf_index;
@@ -229,13 +244,16 @@ struct TextureDescriptor {
     u32 count;
     u32 size_shift;
     /// Index in Info::handle_programs when the handle is computed at draw time (read from a
-    /// storage buffer), ~0 when it is the constant buffer word above. With a count above 1, a
-    /// lookup table: the program gives the handle of each array slot (HandleOp::Slot) and the
-    /// shader picks the slot with an index it reads for itself.
+    /// storage buffer), ~0 when it is the constant buffer word above. With a count above 1 the
+    /// program computes the handle of each element (HandleOp::Index): a handle the shader reads
+    /// from a table at an index only each invocation knows, the shader indexing the array.
     u32 handle_program{~0U};
     /// The type is the instruction's own (TEX, TLD, TXD...) and no answer about the bound texture set it.
     /// False for a size query that had to ask (TexturePass, ImageQueryDimensions), and for a descriptor it shares.
     bool type_fixed{};
+    /// (Lichii 282a585a) The constant buffer word above reaches the handle only as the address of a
+    /// load: a pointer, never a texture handle, which binds no texture (vk_draw.cpp)
+    bool handle_is_pointer_word{};
 
     auto operator<=>(const TextureDescriptor&) const = default;
 };
@@ -422,16 +440,15 @@ enum class HandleOp : u32 {
     Select, ///< condition, true value, false value
     Tee,    ///< slot: keeps the top value in the slot (shared subexpressions)
     Load,   ///< slot: the value kept there
-    Slot,   ///< the descriptor array slot being filled: a program of a lookup table gives the
-            ///< handle of each slot, the shader picking its slot per invocation
+    Index,  ///< the element of the descriptor array being computed (see TextureDescriptor)
 };
 
 /// Runs a handle program; read_cbuf(index, offset) and read_storage(binding, offset) return the
-/// words it reads, and slot is the descriptor array slot it fills (HandleOp::Slot). Returns
-/// nothing for a malformed program.
+/// words it reads, and element is the descriptor array element computed (HandleOp::Index).
+/// Returns nothing for a malformed program.
 template <typename ReadCbuf, typename ReadStorage>
 std::optional<u32> EvaluateHandleProgram(std::span<const u32> code, ReadCbuf&& read_cbuf,
-                                         ReadStorage&& read_storage, u32 slot = 0) {
+                                         ReadStorage&& read_storage, u32 element = 0) {
     std::array<u32, 64> stack{};
     std::array<u32, 256> slots{};
     size_t size = 0;
@@ -476,8 +493,8 @@ std::optional<u32> EvaluateHandleProgram(std::span<const u32> code, ReadCbuf&& r
             push(slot < slots.size() ? slots[slot] : 0U);
             continue;
         }
-        if (op == HandleOp::Slot) {
-            push(slot);
+        if (op == HandleOp::Index) {
+            push(element);
             continue;
         }
         if (op == HandleOp::Select) {

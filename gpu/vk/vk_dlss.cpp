@@ -116,11 +116,15 @@ bool upscaler_sharpen_on() {
 static const float kSharpenGain = getenv("RX_VK_UPSCALER_SHARPEN_GAIN") ? (float)atof(getenv("RX_VK_UPSCALER_SHARPEN_GAIN")) : 2.0f;
 // (how far past its neighbours a sharpened pixel may go, as a share of their spread, at the row's 100 %: dlss_out.comp)
 static const float kSharpenOver = getenv("RX_VK_UPSCALER_SHARPEN_OVER") ? (float)atof(getenv("RX_VK_UPSCALER_SHARPEN_OVER")) : 0.5f;
-/// (relink) The Upscaler's values (upscaler_rows.h): which backend, and whether the 3D is drawn at full size
-bool is_fsr(int mode) { return mode == upscaler_rows::FSR || mode == upscaler_rows::FSR_AA; }
-bool native_aa(int mode) { return mode == upscaler_rows::DLAA || mode == upscaler_rows::FSR_AA; }
+/// (relink) The Upscaler's values this file runs (upscaler_rows.h): DLSS and DLAA. FSR through AMD's runtime (vk_fsr.cpp) and
+/// No upscaling were rows of ReLink's own menu; the row's FSR 3.1, FSR 4 and Off are the temporal chain's now (vk_temporal.cpp),
+/// so those two are parked past the row's values (no row gives them) until it is known whether the chain's FSR 4 runs where
+/// AMD's runtime did
+enum { kRuntimeFsr = 100, kRuntimeFsrAa = 101, kPlain = 102 };
+bool is_fsr(int mode) { return mode == kRuntimeFsr || mode == kRuntimeFsrAa; }
+bool native_aa(int mode) { return mode == upscaler_rows::DLAA || mode == kRuntimeFsrAa; }
 /// (relink, 0.7.9.3) No upscaling: no backend, the scene shown as it is (dlss_upscale)
-bool is_plain(int mode) { return mode == upscaler_rows::NONE; }
+bool is_plain(int mode) { return mode == kPlain; }
 const char* backend_name(int mode) { return is_plain(mode) ? "No upscaling" : is_fsr(mode) ? "AMD FSR" : "NVIDIA DLSS"; }
 /// (relink) FSR's view-space units in metres (FFX's viewSpaceToMetersFactor, which scales its depth tolerances): 1, a guess
 /// from the scene camera's planes as read in the Market (0.1 to 25041: a near plane of 10 cm, as a game in metres has)
@@ -146,8 +150,9 @@ int dlss_asked() {
 int dlss_mode() {
     // (what is asked for, when it can run here: DLSS and DLAA where dlss_why() lets them, FSR where fsr_why() does)
     const int want = dlss_asked();
+    if (!upscaler_rows::is_dlss(want) && !is_fsr(want) && !is_plain(want)) return 0;   // (the chain's, or the game's own)
     if (is_plain(want)) return want;   // (no backend to ask)
-    if (is_fsr(want)) return fsr_why() == FSR_OK ? want : 0;
+    if (is_fsr(want)) return fsr_why() == FSR_RT_OK ? want : 0;
     if (dlss_why() != DLSS_OK) return 0;
     return want;
 }
@@ -1509,12 +1514,12 @@ void drop_fsr() {
 bool make_fsr(uint32_t rw, uint32_t rh, uint32_t dw, uint32_t dh, const Camera& cam, bool hdr = false) {
     State& s = st();
     const bool dynamic = opts.resolution == 0 && dw != rw;
-    // (relink: the FSR version row, opts.fsr_version 1: FSR 3.1 over the runtime's default (FSR 4 where it gives it). A change
-    // of row is a change of flags: a new upscaler. The colour given is gamma-encoded unless RX_VK_FSR_SRGB=0: FSR 4 is told at
+    // (relink: RX_VK_FSR_V31=1, FSR 3.1 over the runtime's default (FSR 4 where it gives it): the FSR version row of ReLink's
+    // own menu. Another version is a change of flags: a new upscaler. The colour given is gamma-encoded unless RX_VK_FSR_SRGB=0: FSR 4 is told at
     // its creation)
     static const bool perceptual = env_switch("RX_VK_FSR_SRGB") != 0;
     const unsigned flags = (cam.infinite ? FSR_DEPTH_INFINITE : 0u) | (dynamic ? FSR_DYNAMIC : 0u) |
-                           (opts.fsr_version == 1 && fsr31_available() ? FSR_V31 : 0u) |
+                           (env_switch("RX_VK_FSR_V31") > 0 && fsr31_available() ? FSR_V31 : 0u) |
                            (perceptual && !hdr ? FSR_PERCEPTUAL : 0u) | (hdr ? FSR_HDR : 0u);
     if (s.fsr && s.fsr_ow == dw && s.fsr_oh == dh && s.fsr_flags == flags && rw <= s.fsr_rw && rh <= s.fsr_rh) {
         s.fsr_iw = std::max(s.fsr_iw, rw), s.fsr_ih = std::max(s.fsr_ih, rh);
@@ -2494,8 +2499,9 @@ void fg_capture(VkCommandBuffer cmd, State& s, const Camera& cam, const float* b
 }  // namespace
 
 bool dlssg_asked() {
-    static const int env = env_switch("RX_VK_DLSSG");
-    return env >= 0 ? env != 0 : opts.fg_kind == 1;
+    // (the Frame generation by row: 0 DLSS FG, at a fixed multiplier; RX_VK_DLSSG or RX_VK_DLSS_FG over it)
+    static const int env = env_switch("RX_VK_DLSSG") >= 0 ? env_switch("RX_VK_DLSSG") : env_switch("RX_VK_DLSS_FG");
+    return env >= 0 ? env != 0 : opts.framegen_by == 0 && opts.framegen >= 2;
 }
 
 DlssgWhy dlssg_why() {
@@ -2676,5 +2682,61 @@ void dlssg_status(char* b, size_t n) {
              fg_stub() ? " (stub)" : "", (unsigned long long)made, (unsigned long long)missed);
     s.fg_status_frames = s.fg_frames, s.fg_status_missed = s.fg_missed;
 }
+
+// ---- (relink) The frame generation's and the menu's DLSS calls (vk_dlss.h's second half), answered by the DLSS above ----
+// DLSS and DLAA run here, never in the temporal chain (vk_temporal.cpp chain_wanted), and DLSS Frame Generation is dlssg_*
+// above: it takes its depth, motion and camera from this file's upscale of the frame, not from the chain's (dlss_fg_inputs
+// keeps nothing), and where it has none the frame generation's own methods make the frames.
+void dlss_retry() {}
+int dlss_ngx_ready() { return 0; }   // (the chain's DLSS prewarm: DLSS is not in the chain)
+bool dlss_fg_wanted() { return dlssg_asked(); }
+namespace {
+FgSkip fg_skip_of(DlssgWhy w) {
+    switch (w) {
+    case DLSSG_OK: case DLSSG_UNKNOWN: return FG_SKIP_NONE;
+    case DLSSG_NOT_BUILT: return FG_SKIP_NOT_BUILT;
+    case DLSSG_NEEDS_RTX40: return FG_SKIP_DEVICE;
+    case DLSSG_FAILED: return FG_SKIP_REFUSED;
+    default: return FG_SKIP_START;
+    }
+}
+}  // namespace
+int dlss_fg_unavailable() {
+    if (env_switch("RX_VK_DLSSG") == 0 || env_switch("RX_VK_DLSS_FG") == 0) return FG_SKIP_OFF;
+    if (dlss_why() != DLSS_OK && !fg_stub()) return FG_SKIP_DEVICE;
+    return fg_skip_of(dlssg_why());
+}
+int dlss_fg_skip(unsigned* most) {
+    if (most) *most = (unsigned)dlssg_max_frames();
+    const int u = dlss_fg_unavailable();
+    if (u != FG_SKIP_NONE) return u;
+    if (!dlssg_asked()) return FG_SKIP_OFF;
+    if (opts.framegen - 1 > dlssg_max_frames()) return FG_SKIP_TOO_MANY;
+    return dlss_wanted() ? FG_SKIP_NONE : FG_SKIP_INPUTS;
+}
+bool dlss_fg_forced() { return env_switch("RX_VK_DLSSG") > 0 || env_switch("RX_VK_DLSS_FG") > 0; }
+void dlss_fg_probe() {
+#ifdef RELINK_NGX
+    State& s = st();
+    std::lock_guard lk(s.mu);
+    if (!s.ngx_tried && !fg_stub() && dlss_why() == DLSS_OK) ngx_init();   // (fg_caps: s.fg_available)
+#endif
+}
+bool dlss_fg_holds() { return false; }
+bool dlss_fg_runs(int frames) {
+    return frames > 0 && dlssg_asked() && dlss_wanted() && dlssg_why() == DLSSG_OK && frames <= dlssg_max_frames();
+}
+int dlss_fg_most() { return dlssg_asked() && dlss_wanted() && dlssg_why() == DLSSG_OK ? dlssg_max_frames() : 0; }
+void dlss_fg_device_extensions(std::vector<const char*>&, const std::vector<VkExtensionProperties>&) {}   // (dlss_device_extensions has them)
+void dlss_fg_inputs(VkCommandBuffer, const TemporalFrame&, const float*, const float*, const float*, bool) {}
+int dlss_fg_frames(VkCommandBuffer cmd, VkImage color, VkImageView color_view, uint32_t w, uint32_t h, int count,
+                   const VkImage* out, const VkImageView* out_views, bool blend, uint64_t sequence) {
+    static uint64_t last_sequence = 0;
+    const bool cut = !blend || (last_sequence && sequence != last_sequence + 1);
+    last_sequence = sequence;
+    return std::max(0, dlssg_generate(cmd, color, color_view, out, out_views, count, w, h, cut));
+}
+void dlss_fg_idle() {}
+void dlss_fg_close() {}
 
 } // namespace mkwvk

@@ -15,6 +15,7 @@
 #endif
 #include <io.h>
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <chrono>
 #include <stdexcept>
@@ -30,9 +31,12 @@
 #include <unordered_map>
 #include <vector>
 
+#include "vk_new.h"   // (NewNothrow)
 #include "shader_recompiler/backend/spirv/mma_layout.h"
-#include "shader_recompiler/ir_opt/oot_visual_workaround.h"
 #include "shader_recompiler/ir_opt/passes.h"
+#include "shader_recompiler/ir_opt/fragment_output_guard.h"
+#include "shader_recompiler/ir_opt/sim_turf_pool_pass.h"
+#include "shader_recompiler/ir_opt/scene_tonemap_pass.h"
 #include "shader_recompiler/backend/bindings.h"
 #include "shader_recompiler/backend/spirv/emit_spirv.h"
 #include "shader_recompiler/environment.h"
@@ -51,8 +55,12 @@
 
 #include "vk_paths.h"
 #include "vk_internal.h"
+#include "flat_map.h"
 #include "vk_jobs.h"
 #include "vk_draw.h"
+#include "vk_progcache.h"
+#include "vk_menu.h"
+#include "switches.h"   // (find_gone: a removed switch is none of the stamp's)
 
 // (EvilOOT, RX_VK_PTR_DIAG) the pointer pass's counts for this thread's translations
 // (global_memory_to_storage_buffer_pass.cpp, declared by hand so no Eden header changes)
@@ -75,6 +83,8 @@ struct NvnState;
 uint32_t compute_ssbo_table(const NvnState& s, uint32_t* count, uint32_t* layout_end);   // (vk_bank.cpp)
 bool seed_cs_buffer_word(uint32_t offset);   // (vk_bank.cpp)
 bool key_listed(const char* hex, const char* var);   // (below)
+// (relink) Why a movie upscaler's network is not translated on a card that cannot run it as the console does: a trace line, not a failure
+constexpr char network_left_out[] = "a network left out on this card";
 }
 namespace {
 bool ptr_diag_on() {
@@ -93,6 +103,10 @@ void ptr_diag_log(uint64_t key, const char* kind) {
 }
 } // namespace
 #include "vk_shader.h"
+#include "mesh_mode.h"
+#ifndef RELINK_ENV_H   // (env_on: the switches' one rule)
+#include "relink_env.h"
+#endif
 
 namespace mkwvk {
 namespace {
@@ -115,8 +129,9 @@ struct Code {
     std::vector<uint8_t> c1;
     uint32_t local[3]{};
     uint32_t shared_memory = 0;   // compute: bytes from the NVN2 control section (+0x64; klimovich008's PR 91)
-    // (relink) compute: local memory, bytes a thread, from the control section (+0x68; +0x50 is the same times 32). It was never read:
-    // a compute program that spills (LDL/STL) had no local array, and the back end aborted at its first local access
+    // (relink) compute: local memory, bytes a thread, from the control section (+0x68; +0x50 is the same times 32, a warp's).
+    // It was never read: a compute program that spills (LDL/STL) had no local array, and the SPIR-V back end aborted the game
+    // at its first local access. OoT's two largest compute programs have 0xd80
     uint32_t local_memory = 0;
     uint32_t texture_bound = ~0u;   // the bank native TEX instructions name (~0: none; TEXS take the stage's own)
     bool isbe = false;              // an NVN2 task (stage 6) or mesh (stage 7) program: it writes the internal stage buffer
@@ -124,8 +139,12 @@ struct Code {
     // 31:16; +0x5f the output topology, 1 points, 3 triangles)
     uint32_t mesh_threads = 0, payload_bytes = 0, max_vertices = 0, max_primitives = 0, topology = 0;
     bool header_only = false;       // a graphics header and no code (NVN2's per-primitive output map of a mesh program)
+    // (relink) a fragment stage with the game's tone map fit's five constants in its code: a scene mapping program, which
+    // PsychoV35 may take (scene_tonemap_for)
+    bool scene_fit = false;
     uint8_t sph[sizeof(Shader::ProgramHeader)]{};
     bool ok = false;
+    std::string why;   // (relink) not ok: why, for the log ("1 failed" alone said nothing of which program, or why)
 };
 
 /// Whether this is a control section, and how much code it says there is
@@ -143,33 +162,85 @@ bool control_end(const uint8_t* ctl, uint32_t* end_out) {
 uint64_t code_key(const uint8_t* ctl, const uint8_t* area, uint32_t end) {
     return hash_bytes(area, end, hash_bytes(ctl, kControlSize));
 }
-Code parse_code(const uint8_t* ctl, const std::vector<uint8_t>& area);
+Code parse_code(const uint8_t* ctl, const std::vector<uint8_t>& area, uint64_t key);
+
+struct StageBytes {
+    std::array<uint8_t, kControlSize> control;
+    std::vector<uint8_t> area;
+    uint64_t key = 0;
+};
+
+bool read_stage_bytes(const nvn_stage_data& sd, StageBytes& bytes) {
+    uint32_t end = 0;
+    if (!sd.control || !sd.data || !host->gpu_read(sd.control, bytes.control.data(), kControlSize) ||
+        !control_end(bytes.control.data(), &end)) return false;
+    bytes.area.resize(end);
+    if (!host->gpu_read(sd.data, bytes.area.data(), end)) return false;
+    bytes.key = code_key(bytes.control.data(), bytes.area.data(), end);
+    if (const char* dir = getenv("RX_VK_DUMP_STAGES")) {
+        char path[512];
+        snprintf(path, sizeof path, "%s/%016llx.bin", dir, (unsigned long long)bytes.key);
+        if (FILE* f = fopen(path, "wb")) {
+            fwrite(bytes.control.data(), 1, kControlSize, f);
+            fwrite(bytes.area.data(), 1, end, f);
+            fclose(f);
+        }
+    }
+    return true;
+}
 
 Code read_code(const nvn_stage_data& sd) {
-    uint8_t ctl[kControlSize];
-    uint32_t end = 0;
-    if (!sd.control || !sd.data || !host->gpu_read(sd.control, ctl, sizeof ctl) || !control_end(ctl, &end)) return Code{};
-    std::vector<uint8_t> area(end);
-    if (!host->gpu_read(sd.data, area.data(), end)) return Code{};
-    if (const char* dir = getenv("RX_VK_DUMP_STAGES")) {   // (relink, RX_VK_DUMP_STAGES=<folder>: control and code as the game has them)
-        char path[512];
-        snprintf(path, sizeof path, "%s/%016llx.bin", dir, (unsigned long long)code_key(ctl, area.data(), end));
-        if (FILE* f = fopen(path, "wb")) fwrite(ctl, 1, sizeof ctl, f), fwrite(area.data(), 1, end, f), fclose(f);
+    StageBytes bytes;
+    if (!read_stage_bytes(sd, bytes)) return {};
+    return parse_code(bytes.control.data(), bytes.area, bytes.key);
+}
+
+using SharedCode = std::shared_ptr<const Code>;
+
+// The serial owns its lowered stages. This lookup keeps up to 2 MiB of code bytes to
+// recognize recent duplicates, and a weak reference so it cannot retain the lowered code.
+SharedCode read_live_code(const nvn_stage_data& sd) {
+    StageBytes bytes;
+    if (!read_stage_bytes(sd, bytes)) return {};
+    struct Slot {
+        StageBytes bytes;
+        bool native_mma = false;
+        std::weak_ptr<const Code> lowered;
+    };
+    static std::array<Slot, 32> recent;
+    auto& slot = recent[bytes.key % recent.size()];
+    static const bool dump_native = getenv("RX_VK_DUMP_NATIVE") != nullptr;
+    const bool reuse = !dump_native && bytes.area.size() <= (64u << 10);
+    if (reuse && slot.bytes.key == bytes.key && slot.native_mma == dev.native_mma) {
+        if (auto lowered = slot.lowered.lock(); lowered && slot.bytes.control == bytes.control && slot.bytes.area == bytes.area)
+            return lowered;
     }
-    return parse_code(ctl, area);
+    Code code = parse_code(bytes.control.data(), bytes.area, bytes.key);
+    if (!code.ok) return {};
+    auto lowered = std::make_shared<const Code>(std::move(code));
+    if (reuse) slot = {std::move(bytes), dev.native_mma, lowered};
+    return lowered;
 }
 
 /// A control section and its code, from the game's memory or the archives (the seed)
-Code parse_code(const uint8_t* ctl, const std::vector<uint8_t>& area) {
+Code parse_code(const uint8_t* ctl, const std::vector<uint8_t>& area, uint64_t key) {
     Code c;
     uint32_t len, c1o;
-    const uint32_t end = (uint32_t)area.size();
     uint16_t st;
     std::memcpy(&len, ctl + 0x38, 4);
     std::memcpy(&c1o, ctl + 0x40, 4);
     std::memcpy(&st, ctl + 0x56, 2);
-    c.key = code_key(ctl, area.data(), end);
+    c.key = key;
     c.stage = st;
+    if (st == 1) {
+        static constexpr float kFit[] = {2.51f, 0.03f, 2.43f, 0.59f, 0.14f};
+        c.scene_fit = true;
+        for (const float f : kFit) {
+            uint8_t bits[4];
+            std::memcpy(bits, &f, 4);
+            c.scene_fit = c.scene_fit && std::search(area.begin(), area.end(), bits, bits + 4) != area.end();
+        }
+    }
     if (st == 6 || st == 7) {
         uint32_t w58, w60;
         std::memcpy(&w58, ctl + 0x58, 4), std::memcpy(&w60, ctl + 0x60, 4);
@@ -189,11 +260,23 @@ Code parse_code(const uint8_t* ctl, const std::vector<uint8_t>& area) {
     using Shader::Ampere::Instruction;
     std::vector<Instruction> native;
     Shader::Ampere::ProgramCaptureState capture;
+    // (relink) A word the capture reads as a branch that would leave every program (to before its start, between two
+    // instructions, or past the largest program, 16 MiB: program_address_map.h) is no instruction of this one. The
+    // capture's end rules are narrower than the lowering's (a loop left only by predicated EXITs, a library function that
+    // ends the shader), so it can read on past the program's end into what follows it there. The program ends before
+    // that word: the lowering, which takes a program only to its own end with every branch inside it (an indirect one's
+    // targets when it translates), says whether it does, and only if it does not is the program refused, naming the word
+    // as before.
+    uint32_t outside = ~0u;   // (that word's instruction number)
     for (uint32_t i = 0; hdr + (i + 1) * sizeof(Instruction) <= len; i++) {
         Instruction& insn = native.emplace_back();
         std::memcpy(&insn, area.data() + hdr + i * sizeof(Instruction), sizeof insn);
         const auto r = capture.Observe(insn, i);
-        if (r == Shader::Ampere::ProgramCaptureState::Result::InvalidTarget) return c;
+        if (r == Shader::Ampere::ProgramCaptureState::Result::InvalidTarget) {
+            native.pop_back();
+            outside = i;
+            break;
+        }
         if (r == Shader::Ampere::ProgramCaptureState::Result::Complete) break;
     }
     {   // (relink, for bisecting a bad translation) RX_VK_REJECT_STAGES=<n,...> (NVN stages) and RX_VK_REJECT_KEYS=
@@ -216,28 +299,25 @@ Code parse_code(const uint8_t* ctl, const std::vector<uint8_t>& area) {
             reject = !t.empty() && !strncmp(hex, t.c_str(), t.size());
             at = e == std::string::npos ? keys.size() : e + 1;
         }
-        if (reject) return c;
+        if (reject) return c.why = "left out by RX_VK_REJECT_STAGES or RX_VK_REJECT_KEYS", c;
     }
     // (compute only: the host's cooperative matrices are, vk_coopmat.cpp)
-    // (relink) and only for the programs in RX_VK_NATIVE_MMA_KEYS (key prefixes, default the gameplay TAAU network,
-    // whose output vk_draw.cpp's stand-in replaces; "all": every one). The others take the exact expansion: with the
-    // cooperative matrices the movie upscaler lost its blue (the title's clip yellow) though the device's fragment
-    // layout passes vk_coopmat.cpp's multiply; exact, its colours are right at the same frame rate
-    // (default "all": a program left off it is expanded only with EDEN_NX2_TENSOR set, and is otherwise not lowered
-    // at all; the per-key default dropped OoT's other gameplay networks, e409733c and others)
-    static const std::string native_keys = getenv("RX_VK_NATIVE_MMA_KEYS") ? getenv("RX_VK_NATIVE_MMA_KEYS") : "all";
-    bool native_key = native_keys == "all";
-    {
-        char hex[24];
-        snprintf(hex, sizeof hex, "%016llx", (unsigned long long)c.key);
-        for (size_t at = 0; !native_key && at < native_keys.size();) {
-            const size_t e = native_keys.find(',', at);
-            const std::string t = native_keys.substr(at, e == std::string::npos ? std::string::npos : e - at);
-            native_key = !t.empty() && !strncmp(hex, t.c_str(), t.size());
-            at = e == std::string::npos ? native_keys.size() : e + 1;
+    // (relink) and for every compute program: one left without them is expanded only with EDEN_NX2_TENSOR set, and is
+    // otherwise not lowered at all (a list of programs by key dropped OoT's other gameplay networks, e409733c and others)
+    Shader::Ampere::native_matrix_multiply = dev.native_mma && !graphics;
+    {   // (super build) RX_VK_LOWER_SKIP=<key prefix,...>: those programs left unlowered, as if they did not lower (a bisection)
+        static const std::string skip = getenv("RX_VK_LOWER_SKIP") ? getenv("RX_VK_LOWER_SKIP") : "";
+        if (!skip.empty()) {
+            char hex[24];
+            snprintf(hex, sizeof hex, "%016llx", (unsigned long long)c.key);
+            for (size_t at = 0; at < skip.size();) {
+                const size_t e = skip.find(',', at);
+                const std::string t = skip.substr(at, e == std::string::npos ? std::string::npos : e - at);
+                if (!t.empty() && !strncmp(hex, t.c_str(), t.size())) return c;
+                at = e == std::string::npos ? skip.size() : e + 1;
+            }
         }
     }
-    Shader::Ampere::native_matrix_multiply = dev.native_mma && !graphics && native_key;
     const auto lowered = Shader::Ampere::LowerToMaxwell(native);
     if (lowered && lowered.register_map_words) {   // (relink) which programs run with extended registers
         static std::atomic<int> logged{0};
@@ -282,7 +362,24 @@ Code parse_code(const uint8_t* ctl, const std::vector<uint8_t>& area) {
                 }
             }
         }
+        char why[256];
+        if (outside != ~0u)   // (the code before the word the capture stopped at does not lower: refused for that word, as before)
+            snprintf(why, sizeof why, "the branch at instruction %u (+%#x) goes outside the program (%#x code bytes), and the "
+                     "code before it does not lower at +%#x: %s", outside, (unsigned)(outside * sizeof(Instruction)),
+                     len - hdr, lowered.error_offset, std::string(lowered.error).c_str());
+        else
+            snprintf(why, sizeof why, "does not lower at +%#x: %s", lowered.error_offset, std::string(lowered.error).c_str());
+        c.why = why;
         return c;
+    }
+    if (outside != ~0u) {   // (relink: each program once, up to 64: it ended before the word the capture stopped at)
+        static std::mutex mu;
+        static std::unordered_set<uint64_t> seen;
+        std::lock_guard lk(mu);
+        if (seen.size() < 64 && seen.insert(c.key).second)
+            logf("vk: NVN2 program %016llx (stage %u) ends at +%#x, before the word at +%#x that would branch outside it "
+                 "(%#x code bytes)", (unsigned long long)c.key, st, lowered.source_size,
+                 (unsigned)(outside * sizeof(Instruction)), len - hdr);
     }
     c.texture_bound = lowered.required_texture_buffer;
     c.code.assign(sizeof(Shader::ProgramHeader) / 8, 0);
@@ -310,6 +407,10 @@ Code parse_code(const uint8_t* ctl, const std::vector<uint8_t>& area) {
     }
     c.ok = true;
     return c;
+}
+
+Code parse_code(const uint8_t* ctl, const std::vector<uint8_t>& area) {
+    return parse_code(ctl, area, code_key(ctl, area.data(), (uint32_t)area.size()));
 }
 
 Shader::TextureType texture_type(int target) {
@@ -401,7 +502,7 @@ public:
             std::memcpy(&sph, reinterpret_cast<const uint8_t*>(nvn.code.data()), sizeof sph);
             local_memory = static_cast<uint32_t>(sph.LocalMemorySize()) + sph.common3.shader_local_memory_crs_size;
         } else {
-            local_memory = nvn.local_memory;   // (relink: its control section's: a compute program has no header)
+            local_memory = nvn.local_memory;   // (its control section's: a compute program has no header)
         }
         is_proprietary_driver = true;
     }
@@ -455,9 +556,8 @@ public:
     }
     u32 SharedMemorySize() const override {
         // (what the program declares, from the control section: 48 KB for every one was past an RX 9070 XT's 32 KB, and its
-        // pipelines were invalid. klimovich008, upstream PR 91. RX_VK_SHARED_48K=1: as before)
-        static const bool old = getenv("RX_VK_SHARED_48K") != nullptr;
-        return old ? 48u << 10 : nvn.shared_memory;
+        // pipelines were invalid. klimovich008, ReLink PR 91)
+        return nvn.shared_memory;
     }
     std::array<u32, 3> WorkgroupSize() const override {
         return {std::max(1u, nvn.local[0]), std::max(1u, nvn.local[1]), std::max(1u, nvn.local[2])};
@@ -468,10 +568,8 @@ public:
     // DrawIndex, right for indirect draws too. The bank had zeros there: MKW's terrain patches, which pass log2 of
     // their template grid as the base instance (4: 16 x 16, 3: 8 x 8), took a 1 x 1 grid, every vertex on a corner:
     // each patch two triangles, one of them often degenerate (the triangular holes in the far terrain).
-    // (RX_VK_NO_DRAW_PARAMS=1: as before)
     bool HasHLEMacroState() const override {
-        static const bool off = getenv("RX_VK_NO_DRAW_PARAMS") != nullptr;
-        return !off && (stage == Shader::Stage::VertexA || stage == Shader::Stage::VertexB);
+        return stage == Shader::Stage::VertexA || stage == Shader::Stage::VertexB;
     }
     bool HasNativeInstructions() const override { return true; }   // (lowered NVN2 programs: Lichii's passes ask)
     bool IsNativeProgram() const override { return true; }   // (Fritchii's storage buffer pass asks: EDEN_NX2_GM_NATIVE=0 off)
@@ -480,7 +578,7 @@ public:
     /// anything in c1, the program's own constants. Answered once per word (the pass asks per access).
     bool IsCbufStorageBufferPointer(u32 index, u32 offset) override {
         if (index == 1) return false;
-        // (#940: the seed's compute programs, before anything is bound: c0's buffer tables, as play has them)
+        // (the seed's compute programs, before anything is bound: c0's buffer tables, as play has them)
         if (seed_cs_control && stage == Shader::Stage::Compute) return index == 0 && seed_cs_buffer_word(offset);
         const uint64_t key = (uint64_t)index << 32 | offset;
         if (const auto it = pointer_answers.find(key); it != pointer_answers.end()) return it->second;
@@ -515,6 +613,40 @@ private:
     std::unordered_map<uint64_t, bool> pointer_answers;   // (IsCbufStorageBufferPointer's)
 };
 
+/// (Lichii bd0171f7) Handle tables as descriptor arrays: a texture handle the shader reads from a table at an index of its
+/// own (OoT's clustered lights: each light's shadow map, read per pixel from the light table) becomes an array of the
+/// table's first entries, which the shader indexes per pixel. Without them those samples took a constant word on their
+/// path for the handle (the light table's address), bound no texture, and the lights' shadow tests read nothing: dark
+/// and green blocks on Zora's Domain's ice and snow. Needs nonuniform sampled image array indexing (Vulkan 1.2's descriptor
+/// indexing) and room for the arrays in the descriptor limits. RX_VK_HANDLE_TABLES=0: off, the translation as without them
+/// (a test; in the cache's stamp). The log line names the check that turned them off
+bool handle_tables_on() {
+    static const bool on = [] {
+        const VkPhysicalDeviceLimits& l = dev.props.limits;
+        // (the first check that fails, with the device's value, so a tester's log says which; empty when all pass)
+        char why[160] = "";
+        const auto need = [&why](const char* what, uint64_t have, uint64_t least) {
+            if (!why[0] && have < least)
+                snprintf(why, sizeof why, "%s is %llu, under %llu", what, (unsigned long long)have, (unsigned long long)least);
+        };
+        if (!dev.vk12.shaderSampledImageArrayNonUniformIndexing)
+            snprintf(why, sizeof why, "no shaderSampledImageArrayNonUniformIndexing");
+        need("maxPerStageDescriptorSampledImages", l.maxPerStageDescriptorSampledImages, 256);
+        need("maxPerStageDescriptorSamplers", l.maxPerStageDescriptorSamplers, 256);
+        need("maxPerStageResources", l.maxPerStageResources, 256);
+        need("maxDescriptorSetSampledImages", l.maxDescriptorSetSampledImages, 512);
+        need("maxDescriptorSetSamplers", l.maxDescriptorSetSamplers, 512);
+        const bool can = !why[0];
+        const char* e = getenv("RX_VK_HANDLE_TABLES");
+        const bool want = !e || atoi(e) != 0;
+        if (!want) logf("vk: handle tables as descriptor arrays: off (RX_VK_HANDLE_TABLES=0)");
+        else if (can) logf("vk: handle tables as descriptor arrays: on");
+        else logf("vk: handle tables as descriptor arrays: off (%s)", why);
+        return want && can;
+    }();
+    return on;
+}
+
 Shader::Profile make_profile() {
     Shader::Profile p{};
     p.supported_spirv = 0x00010600;
@@ -525,79 +657,85 @@ Shader::Profile make_profile() {
     p.support_uniform_and_storage_buffer_16bit = p.support_storage_buffer_16bit = true;
     p.support_vertex_instance_id = false;
     p.support_float_controls = true;
-    p.support_separate_denorm_behavior = p.support_separate_rounding_mode = true;
-    p.support_fp32_denorm_preserve = p.support_fp32_denorm_flush = true;
-    p.support_fp16_signed_zero_nan_preserve = p.support_fp32_signed_zero_nan_preserve = true;
+    // (the float execution modes the GPU takes, VkPhysicalDeviceFloatControlsProperties: each one declared without it is invalid
+    // SPIR-V, VUID-RuntimeSpirv-shaderSignedZeroInfNanPreserveFloat32-06294 and the denorm ones. With no independence, every float
+    // type must have the same denorm mode (06290): none is declared then)
+    const auto& fc = dev.float_controls;
+    p.support_separate_denorm_behavior = fc.denormBehaviorIndependence == VK_SHADER_FLOAT_CONTROLS_INDEPENDENCE_ALL;
+    p.support_separate_rounding_mode = fc.roundingModeIndependence == VK_SHADER_FLOAT_CONTROLS_INDEPENDENCE_ALL;
+    const bool denorm_modes = fc.denormBehaviorIndependence != VK_SHADER_FLOAT_CONTROLS_INDEPENDENCE_NONE;
+    p.support_fp32_denorm_preserve = denorm_modes && fc.shaderDenormPreserveFloat32 != VK_FALSE;
+    p.support_fp32_denorm_flush = denorm_modes && fc.shaderDenormFlushToZeroFloat32 != VK_FALSE;
+    p.support_fp16_signed_zero_nan_preserve = fc.shaderSignedZeroInfNanPreserveFloat16 != VK_FALSE;
+    p.support_fp32_signed_zero_nan_preserve = fc.shaderSignedZeroInfNanPreserveFloat32 != VK_FALSE;
     p.support_vote = true;
-    p.supported_subgroup_stages = VK_SHADER_STAGE_ALL;
+    // (subgroup operations only in the stages of subgroupSupportedStages, VUID-RuntimeSpirv-None-06343; the translator's stages
+    // are bits by Shader::Stage)
+    p.supported_subgroup_stages = 0;
+    {
+        using Shader::Stage;
+        const struct { Stage stage; VkShaderStageFlags vk; } stages[] = {
+            {Stage::VertexA, VK_SHADER_STAGE_VERTEX_BIT}, {Stage::VertexB, VK_SHADER_STAGE_VERTEX_BIT},
+            {Stage::TessellationControl, VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT},
+            {Stage::TessellationEval, VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT}, {Stage::Geometry, VK_SHADER_STAGE_GEOMETRY_BIT},
+            {Stage::Fragment, VK_SHADER_STAGE_FRAGMENT_BIT}, {Stage::Compute, VK_SHADER_STAGE_COMPUTE_BIT},
+            {Stage::Task, VK_SHADER_STAGE_TASK_BIT_EXT}, {Stage::Mesh, VK_SHADER_STAGE_MESH_BIT_EXT}};
+        for (const auto& s : stages)
+            if (dev.subgroup_stages & s.vk) p.supported_subgroup_stages |= 1u << static_cast<uint32_t>(s.stage);
+    }
     p.support_viewport_index_layer_non_geometry = true;
     p.support_typeless_image_loads = true;
     p.support_demote_to_helper_invocation = true;
-    p.support_int64_atomics = true;
+    p.support_int64_atomics = dev.vk12.shaderBufferInt64Atomics != VK_FALSE;   // (VUID-RuntimeSpirv-None-06278)
+    p.support_float32_atomic_add = dev.float_atomic_add;   // (one OpAtomicFAddEXT for a float add, not a compare-exchange loop: vk_main.cpp)
     p.support_derivative_control = true;
     p.support_native_ndc = false;   // (the vertex stage converts NVN's -1..1 depth: RuntimeInfo::convert_depth_mode)
     p.support_scaled_attributes = false;   // (*_UI2F / *_I2F read as integers, converted in the shader: R32 has no scaled format)
     p.support_multi_viewport = true;
     p.support_sampled_image_array_nonuniform_indexing = true;
-    // (relink) Unpinned SPIR-V 1.6 stages can use any supported subgroup size, even when the default is 32 (AMD's drawing stages,
-    // 64 lanes: vk_main.cpp). The stage-specific profiles below (profile_pinned, profile_graphics) keep the short path only where
-    // pin_subgroup actually pins 32 lanes. RX_VK_NO_BIG_WARP=1: the short path everywhere, as before
-    p.warp_size_potentially_larger_than_guest = dev.subgroup_max > 32 && !getenv("RX_VK_NO_BIG_WARP");
+    // (storage images, image buffers and texture buffers picked by an index that can differ between invocations: NonUniform on the
+    // index and what it reaches, as for sampled images, where the GPU indexes that kind of array nonuniformly (Vulkan 1.2's
+    // descriptor indexing; vk_main.cpp creates the device with every feature it reports). Without the feature the index is taken
+    // as the same in every invocation, as before: there an index that differs is undefined. In the cache's stamp)
+    p.support_storage_image_array_nonuniform_indexing = dev.vk12.shaderStorageImageArrayNonUniformIndexing;
+    p.support_uniform_texel_buffer_array_nonuniform_indexing = dev.vk12.shaderUniformTexelBufferArrayNonUniformIndexing;
+    p.support_storage_texel_buffer_array_nonuniform_indexing = dev.vk12.shaderStorageTexelBufferArrayNonUniformIndexing;
+    // Unpinned SPIR-V 1.6 stages can use any supported subgroup size, even when the default is 32.
+    // The stage-specific profiles below keep the short path only where pin_subgroup actually pins 32 lanes.
+    // (device_policy.h warp64: a subgroup can have more than 32 lanes)
+    p.warp_size_potentially_larger_than_guest = dev.policy.warp64;
     // (RX_VK_WARP64=0 or 1, a test: the graphics stages' long warp path off or on, whatever the GPU; in the cache's stamp)
     if (const char* e = getenv("RX_VK_WARP64")) p.warp_size_potentially_larger_than_guest = e[0] == '1';
     p.lower_left_origin_mode = false;
     p.need_declared_frag_colors = false;
     // (the lanes the broadcast fallbacks walk: all of the host's when a warp may be larger than the guest's)
     p.max_subgroup_size = p.warp_size_potentially_larger_than_guest ? dev.subgroup_max : 32;
-    // (relink) AMD's Windows compiler gets fragment-stage subgroup shuffles wrong (a basket in Link's house drew as a white
-    // blob): broadcasts and selects there instead
-    p.has_broken_spirv_fragment_shuffle = dev.driver_id == VK_DRIVER_ID_AMD_PROPRIETARY;
+    // (device_policy.h frag_shuffle_fallback: AMD's Windows driver) fragment-stage subgroup shuffles through
+    // broadcasts and selects
+    p.has_broken_spirv_fragment_shuffle = dev.policy.frag_shuffle_fallback;
     // (RX_VK_FRAG_SHUFFLE_FALLBACK=0 or 1, a test: the fragment stages' shuffles native or through broadcasts, whatever the
     // driver; in the cache's stamp)
     if (const char* e = getenv("RX_VK_FRAG_SHUFFLE_FALLBACK")) p.has_broken_spirv_fragment_shuffle = e[0] == '1';
-    p.min_ssbo_alignment = storage_binding_align();
-    p.support_maximal_reconvergence = dev.max_reconvergence;
-    p.support_float32_atomic_add = dev.float_atomic_add && !getenv("EDEN_NX2_NO_FADD");   // (relink: native float adds)
-    // (relink) gathers nudged by 1/512 of a texel on AMD's and Intel's drivers, so the four texels a gather picks match Maxwell's at
-    // texel edges (2D, rect and 2D array only: Eden's translator has it, never turned on; coopmat_init decides, RX_VK_GATHER_OFFSET=0/1
-    // forces it; the flag is in disk_stamp)
-    p.need_gather_subpixel_offset = dev.gather_offset;
+    // Mesa encodes driverVersion with VK_MAKE_VERSION; an unknown version keeps the workaround on for RADV.
+    p.need_mesh_num_workgroups = dev.driver_id == VK_DRIVER_ID_MESA_RADV &&
+                                dev.props.driverVersion < VK_MAKE_VERSION(26, 2, 5);
+    // (relink) gathers nudged by 1/512 of a texel on AMD's and Intel's drivers, as Eden and Lichii have it (device_policy.h
+    // gather_offset, RX_VK_GATHER_OFFSET read there; in the cache's stamp)
+    p.need_gather_subpixel_offset = dev.policy.gather_offset;
+    p.min_ssbo_alignment = storage_binding_align();   // (at least 16: vk_internal.h)
+    p.support_maximal_reconvergence = dev.max_reconvergence;   // (relink: EDEN_NX2_MAXRECONV=1, vk_main.cpp)
     return p;
-}
-
-/// (relink) Lookup tables: a texture handle a shader reads from a table at an index it reads per pixel (OoT's clustered lights:
-/// the light's number from the pixel's light list, then that light's shadow map from the light table) is translated as an
-/// array of the table's first entries, filled per draw, which the shader indexes per pixel. Without it those shadow tests had no
-/// texture: dark squares around Link on water and ice, broken shadows on shards (issues 84, 78, 48, 31). Needs nonuniform
-/// indexing of sampled image arrays and room for 64 of them per stage. RX_VK_LOOKUP_TABLES=0: off (A/B; in the cache's stamp)
-bool lookup_tables_on() {
-    static const bool on = [] {
-        const VkPhysicalDeviceLimits& l = dev.props.limits;
-        const char* why = nullptr;
-        if (!dev.vk12.shaderSampledImageArrayNonUniformIndexing) why = "no nonuniform sampled image array indexing";
-        else if (l.maxPerStageDescriptorSampledImages < 128 || l.maxPerStageDescriptorSamplers < 128 ||
-                 l.maxPerStageResources < 128)
-            why = "too few sampled images per stage";
-        const char* e = getenv("RX_VK_LOOKUP_TABLES");
-        const bool wanted = !e || atoi(e) != 0;
-        logf("vk: shadow lookup tables: %s", !wanted ? "off (RX_VK_LOOKUP_TABLES=0)" : why ? why : "on");
-        return wanted && !why;
-    }();
-    return on;
-}
-
-/// (relink) the NVIDIA-only inlining of the Deku Tree web program's 128-bit loads (translate_into; disk_stamp)
-bool web_inline_on() {
-    static const bool on = dev.props.vendorID == 0x10DE && !getenv("RX_VK_NO_WEB_INLINE");
-    return on;
 }
 
 Shader::HostTranslateInfo host_info() {
     Shader::HostTranslateInfo h{};
+    h.support_handle_table_arrays = handle_tables_on();
     h.support_float64 = true;
     // (RX_VK_NO_F16, a test: the game's f16 math lowered to f32, as a card without f16 shaders would need (GTX 10xx, issue 98). Eden's
     // lowering made a picture of noise of Kokiri on an RTX card, so it is not used by itself)
-    h.support_float16 = !getenv("RX_VK_NO_F16");
+    // (k10) and only where the GPU runs f16 shaders: RADV gives Polaris (RX 400/500) none (shaderFloat16 false), and f16 SPIR-V
+    // there drew Kokiri Forest as coloured noise on an RX 580. Eden's lowering to f32 is what Pascal takes as well
+    h.support_float16 = !env_on("RX_VK_NO_F16") && dev.vk12.shaderFloat16;
     h.support_int64 = true;
     h.needs_demote_reorder = false;
     h.support_snorm_render_buffer = true;
@@ -605,73 +743,87 @@ Shader::HostTranslateInfo host_info() {
     h.min_ssbo_alignment = storage_binding_align();
     h.support_geometry_shader_passthrough = false;
     h.support_conditional_barrier = true;   // (barriers in loops kept: see the WebGPU renderer's 4f5e3e6)
-    h.support_lookup_tables = lookup_tables_on();
     return h;
 }
 
-/// A translated stage: its IR program (kept for the next stage's inputs) and the pools its IR lives in
-/// (relink) The three pools a translation's IR lives in. Each stage made three and freed them (their first chunks, 8192
-/// objects each, allocated and freed per stage: the start-up preparation's tens of thousands of stages, on every worker at
-/// once, spent time in the allocator and raised the peak memory). Emptied and kept for the thread's next translation instead,
-/// a few per thread. RX_VK_NO_POOL_REUSE=1: made and freed per stage, as before
-struct TranslationPools {
-    Shader::ObjectPool<Shader::IR::Inst> insts;
-    Shader::ObjectPool<Shader::IR::Block> blocks;
-    Shader::ObjectPool<Shader::Maxwell::Flow::Block> flow_blocks;
+/// The pools a translation's IR lives in, with small block chunks (the default chunk of 8192 IR::Blocks of 8 KB each
+/// committed 68 MB a stage)
+struct Pools {
+    Shader::ObjectPool<Shader::IR::Inst> insts{8192};
+    Shader::ObjectPool<Shader::IR::Block> blocks{32};
+    Shader::ObjectPool<Shader::Maxwell::Flow::Block> flow_blocks{32};
 };
-thread_local std::vector<std::unique_ptr<TranslationPools>> spare_pools;
+/// (each thread's pools of its finished translations, emptied, for its next ones: fresh pages were 20-30% of a stage's
+/// translation time. Room for three, the most alive at once: task, mesh and fragment)
+std::vector<std::unique_ptr<Pools>>& spare_pools() {
+    static thread_local std::vector<std::unique_ptr<Pools>> spare = [] {
+        std::vector<std::unique_ptr<Pools>> v;
+        v.reserve(3);
+        return v;
+    }();
+    return spare;
+}
+/// (a released pool keeps the size of the largest stage it held for the thread's life: one bigger than this is freed)
+constexpr size_t kSparePoolBytes = 8u << 20;
 
+/// A translated stage: its IR program (kept for the next stage's inputs) and the pools its IR lives in
 struct Translation {
-    std::unique_ptr<TranslationPools> pools;
-    Shader::ObjectPool<Shader::IR::Inst>& insts;
-    Shader::ObjectPool<Shader::IR::Block>& blocks;
-    Shader::ObjectPool<Shader::Maxwell::Flow::Block>& flow_blocks;
+    std::unique_ptr<Pools> pools;
     Shader::IR::Program program;
-
-    static std::unique_ptr<TranslationPools> take() {
-        static const bool off = getenv("RX_VK_NO_POOL_REUSE") != nullptr;
-        if (!off && !spare_pools.empty()) {
-            auto p = std::move(spare_pools.back());
-            spare_pools.pop_back();
-            return p;
+    Translation() {
+        auto& spare = spare_pools();
+        if (spare.empty()) {
+            pools = std::make_unique<Pools>();
+        } else {
+            pools = std::move(spare.back());
+            spare.pop_back();
         }
-        return std::make_unique<TranslationPools>();
     }
-    Translation() : pools{take()}, insts{pools->insts}, blocks{pools->blocks}, flow_blocks{pools->flow_blocks} {}
-    Translation(const Translation&) = delete;
-    Translation& operator=(const Translation&) = delete;
     ~Translation() {
-        program = {};   // (its blocks and instructions point into the pools: gone first, as the members' order had it)
-        static const bool off = getenv("RX_VK_NO_POOL_REUSE") != nullptr;
-        if (off || spare_pools.size() >= 3) return;   // (the pools freed with this Translation)
-        // (emptied in the order the members were destroyed in: the flow blocks, the blocks, then the instructions)
+        size_t bytes = program.blocks.size() * (sizeof(Shader::IR::Block) + sizeof(Shader::Maxwell::Flow::Block));
+        for (const auto* block : program.blocks) bytes += block->Instructions().size() * sizeof(Shader::IR::Inst);
+        program = {};
+        if (bytes > kSparePoolBytes) return;
         pools->flow_blocks.ReleaseContents();
         pools->blocks.ReleaseContents();
         pools->insts.ReleaseContents();
-        spare_pools.push_back(std::move(pools));
+        spare_pools().push_back(std::move(pools));
     }
 };
 
 std::unique_ptr<Translation> translate(Env& env, bool graphics, bool one_exit = false) {
     auto t = std::make_unique<Translation>();
     // (NVN2 task / mesh programs get one exit: their counts are set there, as Eden's pipeline cache does)
-    Shader::Maxwell::Flow::CFG cfg{env, t->flow_blocks,
+    Shader::Maxwell::Flow::CFG cfg{env, t->pools->flow_blocks,
                                    env.StartAddress() + (graphics ? static_cast<u32>(sizeof(Shader::ProgramHeader)) : 0u),
                                    one_exit};
-    t->program = Shader::Maxwell::TranslateProgram(t->insts, t->blocks, env, cfg, host_info());
+    t->program = Shader::Maxwell::TranslateProgram(t->pools->insts, t->pools->blocks, env, cfg, host_info());
     return t;
 }
 
-VkShaderModule make_module(const std::vector<uint32_t>& spirv) {
+} // namespace
+
+thread_local uint64_t module_program = 0;   // (translate_into's program, for make_module's callers that do not name it)
+VkShaderModule make_module(const std::vector<uint32_t>& spirv, uint64_t program, bool* busy) {
+    if (!program) program = module_program;
+    if (driver_faulted_program(program)) return VK_NULL_HANDLE;
     VkShaderModuleCreateInfo ci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
     ci.codeSize = spirv.size() * 4;
     ci.pCode = spirv.data();
     VkShaderModule m = VK_NULL_HANDLE;
-    vkCreateShaderModule(dev.device, &ci, nullptr, &m);
+    // (busy given: Intel's gate only tried, the dispatch's program_cache_complete_ask. A preparation thread's: side by side
+    // where intel_prepare_open, a module being no compute pipeline)
+    IntelDriverGate gate(busy != nullptr, true);
+    if (gate.busy) {
+        *busy = true;
+        return VK_NULL_HANDLE;
+    }
+    if (const VkResult r = extern_guarded_shader_module(&ci, &m); r != VK_SUCCESS) {
+        if (r == (VkResult)-77) driver_faulted_module(program);
+        return VK_NULL_HANDLE;
+    }
     return m;
 }
-
-} // namespace
 
 /// A word of a stage's constant bank: c0 / c2 the driver's banks, c1 its own constants, c3.. its uniform buffers
 uint32_t stage_cbuf_word(const NvnState& s, const Stage& st, uint32_t index, uint32_t offset) {
@@ -685,22 +837,32 @@ uint32_t stage_cbuf_word(const NvnState& s, const Stage& st, uint32_t index, uin
         const nvn_p_bind_buf& u = s.ubo[st.nvn_stage][index - 3];
         uint32_t v = 0;
         // (as the stream's place sees it, not the game's memory now: that may be its next frames' already, and a
-        // handle read from it sampled their textures, for one frame: MKW's shadows in bands. RX_VK_HANDLES_LIVE=1:
-        // as before)
-        static const bool live = getenv("RX_VK_HANDLES_LIVE") != nullptr;
+        // handle read from it sampled their textures, for one frame: MKW's shadows in bands)
         // (EvilOOT: and a binding of no recorded size read as far as asked, as the storage buffer descriptors had it before)
-        if (u.addr && (!u.size || (uint64_t)offset + 4 <= (uint64_t)u.size)) {
-            if (live) host->gpu_read(u.addr + offset, &v, 4);
-            else ub_read(u.addr + offset, &v, 4);
-        }
+        if (u.addr && (!u.size || (uint64_t)offset + 4 <= (uint64_t)u.size)) ub_read(u.addr + offset, &v, 4);
         return v;
     }
     return 0;
 }
 
+namespace {
+/// Storage buffer `binding` of a stage: its address, as the stage's constant bank has it (0: none)
+uint64_t stage_storage_base(const NvnState& s, const Stage& st, uint32_t binding) {
+    if (binding >= st.info.storage_buffers_descriptors.size()) return 0;
+    const auto& d = st.info.storage_buffers_descriptors[binding];
+    const uint32_t off = Shader::SimTurfStorageOrig(d);   // (a private one: the address it stands for, sim_turf_pool_pass.h)
+    return stage_cbuf_word(s, st, d.cbuf_index, off) | (uint64_t)stage_cbuf_word(s, st, d.cbuf_index, off + 4) << 32;
+}
+uint32_t stage_storage_word(uint64_t base, uint32_t offset) {
+    uint32_t v = 0;
+    if (base) ub_read(base + offset, &v, 4);   // (as the stream's place sees it: stage_cbuf_word)
+    return v;
+}
+} // namespace
+
 // (relink) A draw asks for the same handles twice (its variant's check in program_for, then its descriptors): each thread that
 // replays numbers its draws (handle_memo_next) and keeps the handles its current draw evaluated. Threads that never number theirs
-// (translation jobs) keep nothing.
+// (translation jobs) keep nothing. A table's other elements are not kept
 namespace {
 thread_local uint64_t handle_epoch = 0;
 struct HandleMemo {
@@ -710,76 +872,138 @@ struct HandleMemo {
     uint32_t program, value;
 };
 thread_local HandleMemo handle_memo[32];
-uint32_t stage_handle_eval(const NvnState& s, const Stage& st, uint32_t program, uint32_t slot = 0);
+uint32_t stage_handle_eval(const NvnState& s, const Stage& st, uint32_t program, uint32_t element);
 } // namespace
 void handle_memo_next() { handle_epoch++; }
-uint32_t stage_handle(const NvnState& s, const Stage& st, uint32_t program, uint32_t slot) {
+uint32_t stage_handle(const NvnState& s, const Stage& st, uint32_t program, uint32_t element) {
     if (program >= st.info.handle_programs.size()) return 0;
-    if (!handle_epoch || slot) return stage_handle_eval(s, st, program, slot);   // (a lookup table's other slots: not kept)
+    if (!handle_epoch || element) return stage_handle_eval(s, st, program, element);
     HandleMemo& m = handle_memo[(((uintptr_t)&st >> 4) * 31 + program) & 31];
     if (m.epoch == handle_epoch && m.st == &st && m.s == &s && m.program == program) return m.value;
-    const uint32_t v = stage_handle_eval(s, st, program);
+    const uint32_t v = stage_handle_eval(s, st, program, 0);
     m = {handle_epoch, &st, &s, program, v};
     return v;
 }
 namespace {
-uint32_t stage_handle_eval(const NvnState& s, const Stage& st, uint32_t program, uint32_t slot) {
+uint32_t stage_handle_eval(const NvnState& s, const Stage& st, uint32_t program, uint32_t element) {
     return Shader::EvaluateHandleProgram(
                st.info.handle_programs[program],
                [&](u32 index, u32 offset) -> u32 { return stage_cbuf_word(s, st, index, offset); },
-               [&](u32 binding, u32 offset) -> u32 {
-                   if (binding >= st.info.storage_buffers_descriptors.size()) return 0U;
-                   const auto& d = st.info.storage_buffers_descriptors[binding];
-                   const uint64_t base = stage_cbuf_word(s, st, d.cbuf_index, d.cbuf_offset) |
-                                         (uint64_t)stage_cbuf_word(s, st, d.cbuf_index, d.cbuf_offset + 4) << 32;
-                   uint32_t v = 0;
-                   static const bool live = getenv("RX_VK_HANDLES_LIVE") != nullptr;
-                   if (base) {
-                       if (live) host->gpu_read(base + offset, &v, 4);
-                       else ub_read(base + offset, &v, 4);
-                   }
-                   return v;
-               },
-               slot)
+               [&](u32 binding, u32 offset) -> u32 { return stage_storage_word(stage_storage_base(s, st, binding), offset); },
+               element)
         .value_or(0U);
 }
 } // namespace
 
-void stage_handles(const NvnState& s, const Stage& st, uint32_t program, uint32_t count, uint32_t* out) {
+/// (relink) A handle table's array has HANDLE_TABLE_SIZE elements, the game's table as many records as the frame needs
+/// (OoT's light table: 3 in Kokiri Forest, about 20 in Castle Town by day, 40 by night). The records behind them are
+/// leftovers of earlier frames, whose handles name slots the game has released and given to other textures since: a 3840x2160
+/// frame target, a 4096x4096 depth. No pixel asks for them (the lists a pixel's light index comes from hold only numbers
+/// under the count), but the draw fetched every element's texture, and a fetch uploads it from guest memory when a GPU
+/// buffer write has marked it: one such picture on every present or every second one, 4 to 8 GB in the 15 seconds after the
+/// pause menu closes. The elements at and behind the table's own count name nothing now.
+/// The count is taken only from a table that says it is one: records of one size from byte 16, element k's handle inside
+/// record k, word 0 the number of records and word 2 the capacity, which must be the storage buffer's size in whole records
+/// past the header, rounded down (the game's 1024-light buffer has 48 bytes over). Anything else: every element, as before.
+/// RX_VK_HANDLE_TABLE_COUNT=0: every element.
+/// off0, off1: the storage offsets elements 0 and 1 read their handles at; size: the storage buffer's; n, cap: its words 0 and 2
+uint32_t handle_table_live(uint32_t count, uint32_t off0, uint32_t off1, uint64_t size, uint32_t n, uint32_t cap) {
+    if (off1 <= off0) return count;
+    const uint64_t record = off1 - off0;
+    if (record < 4 || off0 < 16 || off0 - 16 >= record) return count;   // (the handle is not a word of record 0)
+    if (!cap || size < 16 || (size - 16) / record != cap || n > cap) return count;   // (not that header, or not that buffer)
+    return std::min(count, n);
+}
+bool handle_table_count_on() {
+    static const bool on = [] {
+        const char* e = getenv("RX_VK_HANDLE_TABLE_COUNT");
+        return !e || atoi(e) != 0;
+    }();
+    return on;
+}
+
+void stage_handles(const NvnState& s, const Stage& st, uint32_t program, uint32_t count, uint32_t* out, uint64_t key) {
     if (program >= st.info.handle_programs.size()) {
         std::fill(out, out + count, 0u);
         return;
     }
-    // (the constant words and the storage buffers' addresses are the same for every slot: read for the first, kept for the rest)
-    std::pair<uint64_t, uint32_t> words[8];
-    uint32_t nwords = 0;
-    const auto cbuf = [&](u32 index, u32 offset) -> u32 {
-        const uint64_t key = (uint64_t)index << 32 | offset;
-        for (uint32_t w = 0; w < nwords; w++)
-            if (words[w].first == key) return words[w].second;
-        const uint32_t v = stage_cbuf_word(s, st, index, offset);
-        if (nwords < 8) words[nwords++] = {key, v};
-        return v;
+    // (the constant words and storage buffer addresses the program reads are the same for every element: read once)
+    struct Word { u32 index, offset, value; };
+    std::array<Word, 16> words;
+    size_t num_words = 0;
+    const auto read_cbuf = [&](u32 index, u32 offset) -> u32 {
+        for (size_t w = 0; w < num_words; w++)
+            if (words[w].index == index && words[w].offset == offset) return words[w].value;
+        const u32 value = stage_cbuf_word(s, st, index, offset);
+        if (num_words < words.size()) words[num_words++] = {index, offset, value};
+        return value;
     };
-    uint64_t bases[Shader::Info::MAX_SSBOS];
-    uint64_t have_base = 0;
-    static const bool live = getenv("RX_VK_HANDLES_LIVE") != nullptr;
-    const auto storage = [&](u32 binding, u32 offset) -> u32 {
-        if (binding >= st.info.storage_buffers_descriptors.size() || binding >= 64) return 0U;
-        if (!(have_base >> binding & 1)) {
-            const auto& d = st.info.storage_buffers_descriptors[binding];
-            bases[binding] = cbuf(d.cbuf_index, d.cbuf_offset) | (uint64_t)cbuf(d.cbuf_index, d.cbuf_offset + 4) << 32;
-            have_base |= 1ull << binding;
-        }
-        uint32_t v = 0;
-        if (bases[binding]) {
-            if (live) host->gpu_read(bases[binding] + offset, &v, 4);
-            else ub_read(bases[binding] + offset, &v, 4);
-        }
-        return v;
+    static_assert(Shader::Info::MAX_SSBOS <= 64, "one bit a binding");
+    std::array<uint64_t, Shader::Info::MAX_SSBOS> bases;
+    uint64_t known = 0;
+    const auto storage_base = [&](u32 binding) -> uint64_t {
+        if (!(known >> binding & 1)) bases[binding] = stage_storage_base(s, st, binding), known |= uint64_t{1} << binding;
+        return bases[binding];
+    };
+    const auto read_storage = [&](u32 binding, u32 offset) -> u32 {
+        return binding < bases.size() ? stage_storage_word(storage_base(binding), offset) : 0U;
     };
     const auto& code = st.info.handle_programs[program];
-    for (uint32_t k = 0; k < count; k++) out[k] = Shader::EvaluateHandleProgram(code, cbuf, storage, k).value_or(0U);
+    // (relink) the elements behind the game's own count of its table name nothing: handle_table_live. The count first, so
+    // that only the game's elements are computed
+    uint32_t capacity = 0;
+    const uint32_t live = [&]() -> uint32_t {
+        if (count < 2 || !handle_table_count_on()) return count;
+        // (the layout: the program run with each storage read's offset for its word, so no memory is read. One storage read
+        // in each run (the program has no branches: a nested read shows as two); elements 0 and 1 give the record's size,
+        // element 2 and the last must lie on the same line, so a masked or clamped index ((k & 7) * 96 + 16, min(k, 39) * 96
+        // + 16), which would name live records from elements behind the count, is bound whole)
+        u32 table = ~0U, reads = 0;
+        const auto read_offset = [&](u32 binding, u32 offset) -> u32 {
+            table = binding, ++reads;
+            return offset;
+        };
+        const auto offset_of = [&](u32 k) -> std::optional<u32> {
+            reads = 0;
+            const auto off = Shader::EvaluateHandleProgram(code, read_cbuf, read_offset, k);
+            return reads == 1 ? off : std::nullopt;
+        };
+        const auto first = offset_of(0), second = offset_of(1);
+        if (!first || !second || *second <= *first) return count;
+        const u32 off0 = *first, off1 = *second;
+        for (const u32 k : {2U, count - 1}) {
+            if (k < 2 || k >= count) continue;
+            const auto off = offset_of(k);
+            if (!off || *off != off0 + k * (off1 - off0)) return count;
+        }
+        if (table >= st.info.storage_buffers_descriptors.size() || table >= bases.size()) return count;
+        // (the layout first, as handle_table_live asks it: for a table of another shape nothing more is read)
+        if (off0 < 16 || off0 - 16 >= off1 - off0) return count;
+        const uint64_t base = storage_base(table);
+        if (!base || (base & 15)) return count;   // (the offsets are from the address rounded down to 16)
+        const auto& d = st.info.storage_buffers_descriptors[table];
+        const uint64_t size = read_cbuf(d.cbuf_index, Shader::SimTurfStorageOrig(d) + 8);
+        // (words 0 to 2 in one read, and only from a read that succeeded: a failed one gives zeros, which would pass for an
+        // empty table and leave every element unbound)
+        uint32_t header[3]{};
+        if (!ub_read(base, header, sizeof header)) return count;
+        capacity = header[2];
+        return handle_table_live(count, off0, off1, size, header[0], capacity);
+    }();
+    for (uint32_t k = 0; k < live; k++) out[k] = Shader::EvaluateHandleProgram(code, read_cbuf, read_storage, k).value_or(0U);
+    if (live >= count) return;
+    std::fill(out + live, out + count, 0u);
+    // (once a program: which programs the count cuts, for a tester's log)
+    static thread_local uint64_t last_told = ~0ULL;
+    if (key == last_told) return;
+    last_told = key;
+    static std::mutex told_mu;
+    static std::vector<uint64_t> told;
+    std::lock_guard lk(told_mu);
+    if (told.size() >= 64 || std::find(told.begin(), told.end(), key) != told.end()) return;
+    told.push_back(key);
+    logf("vk: handle table: program %016llx: %u of its %u elements are the game's (its table's count; capacity %u): the others "
+         "name nothing (RX_VK_HANDLE_TABLE_COUNT=0: every element)", (unsigned long long)key, live, count, capacity);
 }
 
 namespace {
@@ -789,9 +1013,10 @@ namespace {
 /// a handle the shader reads from a storage buffer, its handle program's)
 uint32_t descriptor_handle(const NvnState& s, const Stage& st, const Shader::TextureDescriptor& d) {
     if (d.handle_program != ~0U) return stage_handle(s, st, d.handle_program);
-    // (relink) from any constant buffer, as vk_draw.cpp's handle_of: the driver bank alone gave 0 for the game's uniform buffers
     uint32_t h = stage_cbuf_word(s, st, d.cbuf_index, d.cbuf_offset);
-    if (d.has_secondary) h = h << d.shift_left | stage_cbuf_word(s, st, d.secondary_cbuf_index, d.secondary_cbuf_offset) << d.secondary_shift_left;
+    if (d.has_secondary)
+        h = h << d.shift_left | stage_cbuf_word(s, st, d.secondary_cbuf_index, d.secondary_cbuf_offset)
+                                    << d.secondary_shift_left;
     return h;
 }
 /// (relink) a storage image descriptor's handle word (its handle program's, read from a storage buffer)
@@ -802,17 +1027,17 @@ uint32_t descriptor_handle(const NvnState& s, const Stage& st, const Shader::Ima
 uint8_t texture_answer(uint32_t handle) {
     if (!handle) return 0xFF;
     // (by the texture slot, until a slot is registered anew: variant checks ask on every draw)
-    // (relink: a table indexed by the slot, version << 9 | 0x100 | answer, instead of an unordered_map: asked on every draw)
-    static thread_local std::vector<uint64_t> known;
+    // (relink, fps: a flat table by slot, not a hash map: every draw's variant check asks this for each texture it samples,
+    // and the map's lookups were ~16% of the back end's time on the replay thread. Slots are the texture pool's indices, ~33k in OoT)
+    struct Known { uint32_t version; uint8_t answer, set; };
+    static thread_local std::vector<Known> known;
     const uint32_t id = handle & 0xFFFFF;
     const uint32_t version = texture_slot_version((int)id);
-    if (id < known.size()) {
-        const uint64_t k = known[id];
-        if ((k & 0x100) && (uint32_t)(k >> 9) == version) return (uint8_t)k;
-    }
+    if (id >= known.size()) known.resize(std::min<size_t>(std::max<size_t>(id + 1, known.size() * 2), 1u << 20));
+    Known& k = known[id];
+    if (k.set && k.version == version) return k.answer;
     const uint8_t a = (uint8_t)((uint8_t)handle_texture_type(handle) | (handle_is_integer(handle) ? 0x80 : 0));
-    if (id >= known.size()) known.resize(std::max<size_t>((size_t)id + 1, known.size() * 2), 0);
-    known[id] = (uint64_t)version << 9 | 0x100 | a;
+    k = {version, a, 1};
     return a;
 }
 /// What the bound textures answer now, for a program whose translation asked about them
@@ -822,6 +1047,7 @@ uint8_t texture_answer(uint32_t handle) {
 // floats, which the R32UI view converted: the scene went NaN and yellow before the TAAU
 /// (relink) whether every answer names a stage of the program and a slot of that stage: answers come from the program
 /// cache and the pipeline state list, files that are passed around, and index the stages' descriptor lists
+} // namespace
 bool answers_fit(const Program& p, const std::vector<Program::Answer>& answers) {
     for (const Program::Answer& a : answers) {
         if (a.stage >= p.stages.size()) return false;
@@ -830,24 +1056,13 @@ bool answers_fit(const Program& p, const std::vector<Program::Answer>& answers) 
     }
     return true;
 }
+namespace {
 uint32_t answer_handle(const NvnState& s, const Program& p, const Program::Answer& a) {
     if (a.stage >= p.stages.size()) return 0;   // (answers_fit keeps such a program out; this is the last guard: read as unbound)
     const Stage& st = p.stages[a.stage];
     if (a.desc >= (a.image ? st.info.image_descriptors.size() : st.info.texture_descriptors.size())) return 0;
     return a.image ? descriptor_handle(s, st, st.info.image_descriptors[a.desc])
                    : descriptor_handle(s, st, st.info.texture_descriptors[a.desc]);
-}
-/// (relink, issue 79) Whether each of a program's texture answers names a stage and a descriptor the program has. An answer keeps
-/// its stage by index, and the compute fallback of a mesh program has one stage more than the mesh program (the vertex stage made
-/// for it, before the fragment), so answers noted in one mode do not fit the same program in the other: a state list or a program
-/// cache written with the fallback, then read without it, crashed the game at the first draw (read past the stages)
-bool answers_fit(const Program& p) {
-    for (const Program::Answer& a : p.answers) {
-        if (a.stage >= p.stages.size()) return false;
-        const Shader::Info& info = p.stages[a.stage].info;
-        if (a.desc >= (a.image ? info.image_descriptors.size() : info.texture_descriptors.size())) return false;
-    }
-    return true;
 }
 uint8_t answer_of(uint32_t handle, bool image) {
     return image ? (uint8_t)(handle ? texture_answer(handle) & 0x80 : 0xFF) : texture_answer(handle);
@@ -857,8 +1072,7 @@ uint8_t answer_of(uint32_t handle, bool image) {
 uint8_t canonical_answer(const Program& p, const Program::Answer& a, uint8_t type) {
     static const bool strict = [] {
         const char* capture = getenv("RX_VK_CAPTURE");
-        return getenv("RX_VK_HANDLES_LIVE") || getenv("RX_VK_REGISTER_AT_ONCE") ||
-               (capture && atoi(capture) == 0);
+        return capture && atoi(capture) == 0;
     }();
     if (strict) return type;
     const auto& info = p.stages[a.stage].info;
@@ -889,13 +1103,13 @@ uint8_t canonical_answer(const Program& p, const Program::Answer& a, uint8_t typ
     return type;
 }
 
+}  // namespace
 uint64_t answers_hash(const Program& p) {
     uint64_t h = 0;
     for (const Program::Answer& a : p.answers)
         h = (h ^ ((uint64_t)a.stage << 32 | (uint64_t)a.desc << 16 | (uint64_t)a.type << 1 | (uint64_t)a.image)) * 1099511628211ull;
     return h;
 }
-}  // namespace
 uint64_t answers_hash_of(const std::vector<Program::Answer>& answers) {   // (relink: answers no program holds)
     Program q;
     q.answers = answers;
@@ -929,6 +1143,14 @@ uint64_t portable_variant(const Program& p) {
     return generated_stage(p) == SIZE_MAX ? p.variant : answers_hash_of(answers_portable(p));
 }
 namespace {
+/// What an unbound slot answers: the type its instruction declares (record_answers; program_find_plain looks for a variant whose
+/// slots all answer it)
+uint8_t declared_answer(const Program& p, size_t stage, size_t desc, bool image) {
+    const auto& info = p.stages[stage].info;
+    if (image) return (uint8_t)(info.image_descriptors[desc].is_integer ? 0x80 : 0);
+    const auto& d = info.texture_descriptors[desc];
+    return (uint8_t)((uint8_t)d.type | (d.is_integer ? 0x80 : 0));
+}
 // (an unbound slot answers what the instruction itself says: nothing to tell the variants apart by, and a program prepared before
 // the game, with nothing bound at all, comes out as the plain variant of each of its slots)
 void record_answers(Program& p, const NvnState& s) {
@@ -946,14 +1168,13 @@ void record_answers(Program& p, const NvnState& s) {
         for (size_t i = 0; i < list.size(); i++)
             if (list[i].count == 1) {
                 const uint32_t h = descriptor_handle(s, p.stages[k], list[i]);
-                p.answers.push_back({(uint16_t)k, (uint16_t)i,
-                                     h ? texture_answer(h) : (uint8_t)((uint8_t)list[i].type | (list[i].is_integer ? 0x80 : 0))});
+                p.answers.push_back({(uint16_t)k, (uint16_t)i, h ? texture_answer(h) : declared_answer(p, k, i, false)});
             }
         const auto& images = p.stages[k].info.image_descriptors;
         for (size_t i = 0; i < images.size(); i++)
             if (images[i].count == 1) {
                 const uint32_t h = descriptor_handle(s, p.stages[k], images[i]);
-                p.answers.push_back({(uint16_t)k, (uint16_t)i, h ? answer_of(h, true) : (uint8_t)(images[i].is_integer ? 0x80 : 0), true});
+                p.answers.push_back({(uint16_t)k, (uint16_t)i, h ? answer_of(h, true) : declared_answer(p, k, i, true), true});
             }
     }
     for (Program::Answer& a : p.answers) a.type = canonical_answer(p, a, a.type);
@@ -969,9 +1190,11 @@ bool still_valid(const NvnState& s, const Program& p) {
     return true;
 }
 
+} // namespace
 std::mutex shader_mu;
 std::unordered_map<uint64_t, std::vector<std::unique_ptr<Program>>> programs;   // by the stages' code keys
-std::unordered_map<uint64_t, std::vector<Code>> codes;                          // by program serial
+namespace {
+std::unordered_map<uint64_t, std::vector<SharedCode>> codes;                          // by program serial
 const Shader::Profile& profile() {
     static const Shader::Profile p = make_profile();
     return p;
@@ -980,13 +1203,24 @@ const Shader::Profile& profile() {
 /// The profile of a stage pinned to 32 lanes (compute, and the mesh fallback's compute stages, pin_subgroup): the guest's warp
 /// is the host's there, so the short path for warp ops, as before. The long one in every compute program made their SPIR-V new
 /// and longer: the driver's cache had none of it, and AMD compiled the shaders for hours
-const Shader::Profile& profile_pinned() {
+const Shader::Profile& profile_pinned(uint64_t invocations = 64) {
+    // (the mesh fallback's task and mesh programs run as compute shaders: the compute stage's subgroups are theirs)
+    static const auto as_compute = [](Shader::Profile q) {
+        for (const Shader::Stage s : {Shader::Stage::Task, Shader::Stage::Mesh}) {
+            const uint32_t bit = 1u << static_cast<uint32_t>(s);
+            q.supported_subgroup_stages = (dev.subgroup_stages & VK_SHADER_STAGE_COMPUTE_BIT) ? q.supported_subgroup_stages | bit
+                                                                                             : q.supported_subgroup_stages & ~bit;
+        }
+        return q;
+    };
     static const Shader::Profile p = [] {
         Shader::Profile q = profile();
-        if (dev.sg32_stages & VK_SHADER_STAGE_COMPUTE_BIT) q.warp_size_potentially_larger_than_guest = false, q.max_subgroup_size = 32;
-        return q;
+        q.warp_size_potentially_larger_than_guest = false, q.max_subgroup_size = 32;
+        return as_compute(q);
     }();
-    return p;
+    static const Shader::Profile u = as_compute(profile());
+    // (a workgroup 32-lane subgroups cannot cover is not pinned, pins_32: its program takes the long path)
+    return pins_32(VK_SHADER_STAGE_COMPUTE_BIT, invocations) ? p : u;
 }
 
 /// The profile of a graphics stage: one the GPU pins to 32 lanes as well (pin_subgroup: RDNA2's and RDNA3's fragment, task
@@ -1000,21 +1234,26 @@ const Shader::Profile& profile_graphics(VkShaderStageFlags stage) {
         return q;
     }();
     static const bool forced = getenv("RX_VK_WARP64") != nullptr;
-    return !forced && (dev.sg32_stages & stage) ? pinned : profile();
+    return !forced && pins_32(stage) ? pinned : profile();
 }
 
-const std::vector<Code>& codes_of_prog(const nvn_prog& prog) {
-    auto& v = codes[prog.serial];
+const std::vector<SharedCode>& codes_of(const NvnState& s) {
+    auto& v = codes[s.prog.serial];
     if (v.empty())
-        for (uint32_t i = 0; i < prog.nstage && i < 6; i++) {
-            Code c = read_code(prog.sd[i]);
-            if (c.ok) v.push_back(std::move(c));
+        for (uint32_t i = 0; i < s.prog.nstage && i < 6; i++) {
+            if (auto code = read_live_code(s.prog.sd[i])) v.push_back(std::move(code));
         }
     return v;
 }
-const std::vector<Code>& codes_of(const NvnState& s) { return codes_of_prog(s.prog); }
 
 std::atomic<int64_t> st_translated, st_failed, st_translate_ns;
+// (relink) The "not translated" lines name 30 programs each, so that a log is not flooded; these count every program each
+// line stands for, the ones past its 30 too, and shader_fail_lines logs them after the preparation's "N failed". Each failure
+// st_failed counts is in exactly one of them: a Mac start's "70 failed" named 31 programs, and the other 39 networks left out
+// were counted nowhere
+constexpr int64_t kFailNamed = 30;
+std::atomic<int64_t> st_left_out, st_not_translated, st_mesh_not_translated, st_stage_failed;
+std::atomic<int64_t> st_translate_wait_ns;   // (the translations a draw waited for, program_pick: the performance summary's hitches)
 
 } // namespace
 
@@ -1050,8 +1289,13 @@ void written_types(const Code* fs, const uint8_t color_types[8], uint8_t out[8])
     for (int i = 0; i < 8; i++) out[i] = fs && header_of(*fs).ps.HasOutputComponents(i) ? color_types[i] : 0;
 }
 /// A vertex and fragment program's key: their code, and the vertex input and colour output types that change what they translate to
-uint64_t graphics_key(const Code& vs, const Code* fs, const uint32_t vattr[16], const uint8_t color_types[8]) {
+/// (relink) Whether this fragment stage's program is to have PsychoV35 for its scene tone map (scene_tonemap_pass.h): a scene
+/// mapping program while the Tone mapper row asks for it. Its own key, so the row's change translates only these programs
+bool scene_tonemap_for(const Code* fs) { return fs && fs->scene_fit && scene_tonemap_on(); }
+uint64_t graphics_key(const Code& vs, const Code* fs, const uint32_t vattr[16], const uint8_t color_types[8],
+                      bool tonemap = false) {
     uint64_t key = vs.key ^ (fs ? fs->key * 31 : 0);
+    if (tonemap) key = hash_bytes("psychov35", 9, key);
     for (int i = 0; i < 16; i++) {
         const auto used = header_of(vs).vtg.InputGeneric((size_t)i);
         const bool read = used[0] || used[1] || used[2] || used[3];
@@ -1122,21 +1366,6 @@ void dump_ir(const Program& p, const char* stage, const Shader::IR::Program& pro
 }
 
 /// Translates a program variant's stages into p (on a worker for graphics programs: s and the codes are copies)
-// (relink) ir_opt/oot_visual_workaround.h, on the game's programs
-void oot_visual(Shader::IR::Program& program, uint64_t key) {
-    // (EvilOOT, 11-07: off unless RX_VK_OOT_VISUAL=1. With the foliage culling, the pointer reads and the first GPU work right, the
-    // game's own fog is the soft haze with sun shafts of the console's picture at Kokiri's rock; the 0.08 factor was tuned against
-    // the white wall those bugs made, and thinned every scene's fog)
-    static const bool on = getenv("RX_VK_OOT_VISUAL") && atoi(getenv("RX_VK_OOT_VISUAL")) != 0;
-    if (!on) return;
-    static const float fog = getenv("RX_VK_OOT_FOG") ? (float)atof(getenv("RX_VK_OOT_FOG")) : 0.08f;   // (0.25, Orchid's, left a white forest once the game no longer lost its start)
-    // (1: the game's own exposure. 0.65 was for the washed-out outdoors before shaders followed pointers; with the lighting right it
-    // made scenes too dark, issue 103)
-    static const float exposure = getenv("RX_VK_OOT_EXPOSURE") ? (float)atof(getenv("RX_VK_OOT_EXPOSURE")) : 1.0f;
-    if (const size_t n = Shader::Optimization::ApplyOotVisualWorkaround(program, fog, exposure))
-        logf("vk: OoT visual workaround: %s program %016llx, %zu edits", program.stage == Shader::Stage::Compute ? "fog" : "exposure",
-             (unsigned long long)key, n);
-}
 
 // (relink) RX_VK_MESH_NOCULL=<task shader code key prefixes,...>, off unless set. OoT's meshlet
 // culling task shader walks every cell of a coarse depth grid its meshlet covers, reading four words a cell from c3 by a
@@ -1160,7 +1389,10 @@ bool mesh_nocull_wanted(uint64_t code_key) {
     return false;
 }
 
-bool reads_c3_2320_bit4(const Shader::IR::Value& v) {   // (BitwiseAnd32 of #4 and GetCbufU32 #3, through Identity)
+} // namespace
+namespace {
+
+bool reads_c3_2320_bit4(const Shader::IR::Value& v) {   // (BitwiseAnd32 of #4 and GetCbufU32 #3, #2320, through Identity)
     using namespace Shader::IR;
     const Value r = v.Resolve();
     if (r.IsImmediate()) return false;
@@ -1205,55 +1437,30 @@ void mesh_nocull(Shader::IR::Program& program, uint64_t code_key) {
              made ? "off, every meshlet drawn" : "pattern not found, left as it is");
 }
 
-// ---- (relink) The program cache, relink_programs.bin beside the executable: what translation made, by the key of the
-// stages' code and inputs. A program met for the first time stopped the frame for its translation, 9 s of it each run,
-// the long stutters when walking somewhere (replay workers in jobs_wait for up to 150 ms). The pipelines themselves were
-// already kept (mkw_vk_pipelines.bin). Written as made; good for this translator (RELINK_SHADER_STAMP) and these switches only
-// (a file made by another starts again). RX_VK_NO_PROGRAM_CACHE=1: off ----
-struct DiskRecord { int64_t at; size_t size; uint32_t kind; };
-std::mutex disk_mu;
-// (read as wanted: with every program of the game in it the file is gigabytes, and it was read into memory whole)
-FILE* disk_in = nullptr;
-std::string disk_path;   // (relink_programs.bin: the precompile opens it once a thread)
-std::unordered_map<uint64_t, std::vector<DiskRecord>> disk_records;
-// (relink) the records program_cache_load and program_cache_load_some took out of disk_records as they read them in: still in the
-// file, and still kept programs to the prediction (program_cache_each). Without them a first start's prediction saw none of the
-// programs the state list's notes name, which its own preparation had just read in: "predicted 0 pipelines" on every new build
-std::unordered_map<uint64_t, std::vector<DiskRecord>> disk_taken;
-FILE* disk_out = nullptr;
-// (the records' heads, in the file's order, in relink_programs.idx beside it: see disk_init)
-FILE* disk_idx = nullptr;
-bool disk_listing = false;
-bool disk_on = false;
-std::atomic<int64_t> st_cache_hits{0};
-constexpr uint32_t kDiskMagic = 0x31505348;
-constexpr uint32_t kIdxMagic = 0x58495048;   // ("HPIX", then a version and the cache's stamp; 20 bytes a record: key, size, kind)
-constexpr uint32_t kIdxVersion = 1;
-constexpr size_t kIdxEntry = 20;
-
-void idx_put(std::vector<uint8_t>& o, uint64_t key, uint64_t size, uint32_t kind) {
-    uint8_t e[kIdxEntry];
-    std::memcpy(e, &key, 8), std::memcpy(e + 8, &size, 8), std::memcpy(e + 16, &kind, 4);
-    o.insert(o.end(), e, e + kIdxEntry);
+// Simulated turf's renderer-owned lists and runtime caps (ir_opt/sim_turf_pool_pass.h; vk_draw.cpp sim_turf_private_binding).
+// RX_VK_SIM_TURF_POOLS=0: the game's own lists and caps, as before (high simulated-turf demand can flicker)
+bool sim_turf_pools_on() {
+    static const bool on = [] {
+        const char* e = getenv("RX_VK_SIM_TURF_POOLS");
+        return !(e && e[0] == '0');
+    }();
+    return on;
 }
-/// (disk_mu held, or at the start) the index made again whole, for these records in the file's order, and left open to add to
-void idx_write(const std::string& path, uint64_t stamp, const std::vector<std::pair<uint64_t, DiskRecord>>& order) {
-    if (disk_idx) fclose(disk_idx), disk_idx = nullptr;
-    std::vector<uint8_t> o;
-    o.reserve(16 + order.size() * kIdxEntry);
-    const uint32_t h[2] = {kIdxMagic, kIdxVersion};
-    o.insert(o.end(), (const uint8_t*)h, (const uint8_t*)h + 8);
-    o.insert(o.end(), (const uint8_t*)&stamp, (const uint8_t*)&stamp + 8);
-    for (const auto& [key, d] : order) idx_put(o, key, d.size, d.kind);
-    FILE* f = fopen(path.c_str(), "wb");
-    if (!f) return;
-    const bool ok = fwrite(o.data(), 1, o.size(), f) == o.size() && fflush(f) == 0;
-    fclose(f);
-    if (ok) disk_idx = fopen(path.c_str(), "ab");
-    else remove(path.c_str());   // (a short one would only be read as far as it goes, but the next start makes it again anyway)
+void sim_turf_pools(Shader::IR::Program& program, uint64_t code_key) {
+    if (!sim_turf_pools_on()) return;
+    const std::string what = Shader::Optimization::SimTurfPools(program, code_key);
+    if (what.empty()) return;
+    if (what.find("made larger") != std::string::npos) Shader::Optimization::DeadCodeEliminationPass(program);
+    static std::atomic<int> told{0};
+    if (told++ < 32) logf("vk: simulated turf: program %016llx: %s", (unsigned long long)code_key, what.c_str());
 }
 
-uint64_t disk_stamp() {
+// (relink) What the program cache's records are good for, as far as the translation goes: this translator (RELINK_SHADER_STAMP,
+// nx2/build.py) and what it is told of the GPU and the environment. The cache's own format and I/O are vk_progcache.cpp's, outside
+// the stamp, with a version of their own (kProgramCacheFormat): a change to how the cache is read or scheduled no longer throws
+// every player's translated programs away
+} // namespace
+uint64_t translator_stamp() {
     uint64_t h = 0xCBF29CE484222325ull;
     const auto add = [&h](const void* d, size_t n) {
         for (size_t i = 0; i < n; i++) h = (h ^ ((const uint8_t*)d)[i]) * 1099511628211ull;
@@ -1265,15 +1472,29 @@ uint64_t disk_stamp() {
     const uint32_t depth = host->depth_minus_w() != 0;   // (d3zessete's PR 54: programs made in either depth mode are kept apart)
     add(&depth, sizeof depth);
     // (and a GPU's mesh shaders: a file of native task and mesh programs is no use to the compute fallback, nor its to one)
-    const uint32_t mesh = (dev.mesh_shader ? 1u : 0u) | (dev.mesh_fallback ? 2u : 0u) | (dev.task_mesh_fallback ? 4u : 0u);
+    const uint32_t mesh = (dev.mesh_shader ? 1u : 0u) | (dev.mesh_fallback ? 2u : 0u) |
+                          (dev.task_mesh_fallback ? 4u : 0u) | (dev.mesh_only_fallback ? 8u : 0u) |
+                          (profile().need_mesh_num_workgroups ? 16u : 0u);
     add(&mesh, sizeof mesh);
     // (and what of the GPU the translator is told (make_profile): its warps' lanes and the driver's shuffle workaround, and
     // which stages it pins to 32 lanes, which keep the short path: profile_graphics. An explicit warp override bypasses
-    // the pinned graphics profile even if the base profile already has the requested width)
+    // the pinned graphics profile even if the base profile already has the requested width. The first three are the device
+    // policy's (device_policy.h warp64, frag_shuffle_fallback) with their switches over them, as the profile has them)
     const uint32_t lanes[] = {profile().warp_size_potentially_larger_than_guest ? 1u : 0u, profile().max_subgroup_size,
                               profile().has_broken_spirv_fragment_shuffle ? 1u : 0u, (uint32_t)dev.sg32_stages,
-                              getenv("RX_VK_WARP64") ? 1u : 0u};
+                              getenv("RX_VK_WARP64") ? 1u : 0u,
+                              // (and where the translation starts a storage binding: offsets are counted from there, so a cache
+                              // made on a 16-aligned GPU is no use on a 64-aligned one in the same folder, a laptop's two GPUs)
+                              (uint32_t)storage_binding_align()};
     add(lanes, sizeof lanes);
+    // (and a GPU whose 32-lane subgroups cannot cover the largest guest workgroup, 1024 invocations: its larger compute programs
+    // are not pinned, pins_32, and take the long path. Only then, so other GPUs keep their caches)
+    if (dev.sg32_stages && 32ull * dev.max_workgroup_subgroups < 1024) add(&dev.max_workgroup_subgroups, sizeof dev.max_workgroup_subgroups);
+    // (k10) f16 lowered to f32 on a GPU without f16 shaders (host_info): only then, so other GPUs keep their caches
+    if (!dev.vk12.shaderFloat16) {
+        const uint32_t no_f16 = 0x6e663136u;   // ("nf16")
+        add(&no_f16, sizeof no_f16);
+    }
     // (the records keep Shader::Info as it lies in memory: a cache written by another C++ library (the MSVC build's, then the
     // llvm-mingw one's libc++) has other layouts, and reading it crashed at start. The library and the sizes, so it starts again)
     const uint32_t abi[] = {(uint32_t)sizeof(Shader::Info), (uint32_t)sizeof(Program), (uint32_t)sizeof(std::vector<uint32_t>),
@@ -1286,513 +1507,115 @@ uint64_t disk_stamp() {
 #endif
     };
     add(abi, sizeof abi);
+    // (relink: and simulated turf's lists left as the game has them, RX_VK_SIM_TURF_POOLS=0: only then, so the default keeps one cache)
+    if (!sim_turf_pools_on()) {
+        const uint32_t no_sim_turf = 0x6e677270u;   // ("ngrp")
+        add(&no_sim_turf, sizeof no_sim_turf);
+    }
+    // (and handle tables off, host_info: only then, so the GPUs that have them keep one cache)
+    if (!handle_tables_on()) {
+        const uint32_t no_tables = 0x6e687462u;   // ("nhtb")
+        add(&no_tables, sizeof no_tables);
+    }
     {   // (the translation's per-GPU settings, set by coopmat_init at device creation: AMD/Intel's invariant positions, the colour
         // NaN guard, the matrix layout measured on this device. Without them a cache made on one GPU was used on another (a laptop's
-        // integrated and dedicated GPUs), and RX_VK_NO_INVARIANT / RX_VK_NO_NAN_GUARD did nothing for programs already cached)
+        // integrated and dedicated GPUs), and RX_VK_NO_INVARIANT / RX_VK_NAN_GUARD did nothing for programs already cached)
         using namespace Shader::Backend::SPIRV;
+        // (and the vendor fixes of the translation, device_policy.h: out-of-bounds fetches, NaN tests, the gather offset)
         const uint32_t flags = (position_invariant ? 1u : 0u) | (frag_nan_guard ? 2u : 0u) | (mma_software ? 4u : 0u) |
-                               (dev.big_warp ? 8u : 0u) | (fetch_bounds ? 16u : 0u) | (nan_bits ? 32u : 0u) |
-                               (dev.gather_offset ? 64u : 0u) | (fetch_bounds_buffers ? 128u : 0u);   // (and the vendor fixes: coopmat_init)
+                               (global_table_loop ? 8u : 0u) | (fetch_bounds ? 16u : 0u) | (nan_bits ? 32u : 0u) |
+                               (profile().need_gather_subpixel_offset ? 64u : 0u) | (fetch_bounds_buffers ? 128u : 0u) |
+                               // (and the software multiplies' form, vk_coopmat.cpp choose_software_form: 0 for the loop, as before)
+                               (mma_software ? mma_software_form << 8 | (mma_software_form && mma_software_quad ? 1024u : 0u) : 0u) |
+                               (mesh_fallback_pages ? 2048u : 0u) | (mesh_fallback_global_attributes ? 4096u : 0u) |
+                               (mesh_fallback_shared_warp ? 8192u : 0u) | (mesh_fallback_shared_warp_check ? 16384u : 0u) |
+                               (mesh_fallback_strict_fmul ? 32768u : 0u) |
+                               (mma_wmma16 ? 65536u : 0u) | (mma_wmma16_fast ? 131072u : 0u) |
+                               (mma_wmma16 && mma_wmma16_fused ? 262144u : 0u) | (uint32_t)graphics_table_loads << 19;
         add(&flags, sizeof flags);
-        const uint64_t ssbo_align = storage_binding_align();   // (relink: the translator reads storage vectors at this alignment)
-        add(&ssbo_align, sizeof ssbo_align);
-        const uint32_t web_inline = web_inline_on() ? 1u : 0u;   // (relink: NVIDIA's Deku Tree web program)
-        add(&web_inline, sizeof web_inline);
         add(mma_order_a.data(), sizeof(uint32_t) * mma_order_a.size());
         add(mma_order_b.data(), sizeof(uint32_t) * mma_order_b.size());
         add(mma_order_c.data(), sizeof(uint32_t) * mma_order_c.size());
     }
-    // (relink) "RX_VK_GP_" (RX_VK_GP_TEST), not "RX_VK_GP": that also took RX_VK_GPU_DUMP, RX_VK_GPU_UNSWIZZLE, RX_VK_GPU_PAGES,
-    // RX_VK_GPU_PROFILE and RX_VK_GPL, none of which the translation reads, and a line of them added to relink_env.txt or taken out
-    // prepared every shader again
+    {   // (and the two rules translate_into reads from the device policy by themselves: the Deku Tree web's inlined loads and
+        // the networks left out. Their rule was this file's text, so RELINK_SHADER_STAMP held it; device_policy.h is no
+        // file of that stamp, so the values are held here, or a rule changed there would leave the programs made by the old one)
+        const uint32_t policy[] = {dev.policy.inline_deku_web_loads ? 1u : 0u, dev.policy.networks_left_out ? 1u : 0u};
+        add(policy, sizeof policy);
+    }
+    // (and whether a float add is the GPU's own atomic (make_profile): a program made with OpAtomicFAddEXT is no use to a GPU
+    // without it, nor one made with RX_VK_NATIVE_FADD=0's loop wanted back once it is native again)
+    const uint32_t float_add = profile().support_float32_atomic_add ? 1u : 0u;
+    add(&float_add, sizeof float_add);
+    // (and which descriptor arrays the GPU indexes nonuniformly (make_profile): a program made with NonUniform on a storage image,
+    // image buffer or texture buffer array and that kind's capability is no use to a GPU without the feature, nor one made
+    // without them to a GPU that has it. Only when one is missing, so the GPUs that have all three keep one cache)
+    if (const uint32_t missing = (profile().support_storage_image_array_nonuniform_indexing ? 0u : 1u) |
+                                 (profile().support_uniform_texel_buffer_array_nonuniform_indexing ? 0u : 2u) |
+                                 (profile().support_storage_texel_buffer_array_nonuniform_indexing ? 0u : 4u)) {
+        const uint32_t no_nonuniform[] = {0x6e6e7561u, missing};   // ("nnua", and which)
+        add(no_nonuniform, sizeof no_nonuniform);
+    }
+    // (and the float modes, 64-bit atomics and subgroup stages the GPU lacks (make_profile): only when one is missing, so the GPUs
+    // that have them all keep their caches)
+    {
+        const Shader::Profile& p = profile();
+        // (separate denorm behaviour gates only fp16 denorm modes, which the profile never turns on: not counted. Without native
+        // mesh shaders, the fallback translates task and mesh programs with profile_pinned, the compute stage's: not counted)
+        const uint32_t task_mesh = (1u << static_cast<uint32_t>(Shader::Stage::Task)) | (1u << static_cast<uint32_t>(Shader::Stage::Mesh));
+        const uint32_t all_stages = ((1u << static_cast<uint32_t>(Shader::Stage::Mesh) << 1) - 1) & (dev.mesh_shader ? ~0u : ~task_mesh);
+        if (const uint32_t missing = (p.support_fp32_signed_zero_nan_preserve ? 0u : 1u) |
+                                     (p.support_fp16_signed_zero_nan_preserve ? 0u : 2u) | (p.support_fp32_denorm_preserve ? 0u : 4u) |
+                                     (p.support_fp32_denorm_flush ? 0u : 8u) |
+                                     (p.support_int64_atomics ? 0u : 32u) |
+                                     ((p.supported_subgroup_stages & all_stages) == all_stages ? 0u : 64u)) {
+            const uint32_t no_caps[] = {0x6e636170u, missing, p.supported_subgroup_stages};   // ("ncap", and which)
+            add(no_caps, sizeof no_caps);
+        }
+    }
+    // (RX_VK_GP_, not RX_VK_GP: that took RX_VK_GPL with it, which changes no translation, and switching the stage libraries on
+    // threw the whole program cache away. What the libraries are good for is the prepare's second stamp, vk_draw.cpp warmed_stamp)
+    // (and every other switch the translation reads: the storage buffer pass's (RX_VK_ALL_GLOBAL_PROGS) and the miss log's
+    // buffer and block counters (RX_VK_MISS_LOG, RX_VK_BLOCK_PROBE): without them a switch did nothing for the programs
+    // already cached. tests/test_program_stamp_knobs.py checks the translator's switches against this list)
+    // (not a name that is no longer a switch (switches.def's GONE rows: nothing reads it), though it begins as a family
+    // here does: a run that still sets one keeps the cache of a run that does not)
     // (relink, issue 174) taken in name order, not in the environment's: relink_env.txt's lines are set in the file's order, so
-    // the same lines in another order made another stamp and prepared every shader again. Sorted, the hash is the old one
-    // whenever the variables already came in order (and with none or one of them)
+    // the same lines in another order made another stamp and prepared every shader again
     std::vector<const char*> vars;
-    for (char** e = _environ; e && *e; e++)
-        for (const char* pre : {"RX_VK_OOT", "RX_VK_MMA", "RX_VK_NATIVE", "RX_VK_NAN", "RX_VK_TASK_CAP", "RX_VK_NETWORK", "RX_VK_GP_", "RX_VK_FOLLOW", "RX_VK_NO_FOLLOW", "RX_VK_NO_F16", "RX_VK_SHARED", "RX_VK_CONV", "RX_VK_MESH", "RX_VK_NO_INVARIANT", "RX_VK_NO_NAN_GUARD", "RX_VK_MARKERS", "RX_VK_LOOKUP", "EDEN_"})
-            if (!strncmp(*e, pre, strlen(pre))) { vars.push_back(*e); break; }
+    for (char** e = _environ; e && *e; e++) {
+        const char* const eq = strchr(*e, '=');
+        if (eq && switches::find_gone(std::string(*e, (size_t)(eq - *e)).c_str())) continue;
+        // (RX_VK_GP_TABLE: what it does is graphics_table_loads, in the flags above; by its name too, setting it to the default
+        // prepared every shader again)
+        if (!strncmp(*e, "RX_VK_GP_TABLE=", 15)) continue;
+        for (const char* pre : {"RX_VK_MMA", "RX_VK_NATIVE", "RX_VK_NAN", "RX_VK_TASK_CAP", "RX_VK_NETWORK", "RX_VK_GP_", "RX_VK_FOLLOW", "RX_VK_NO_F16", "RX_VK_MESH", "RX_VK_NO_INVARIANT", "RX_VK_MARKERS",
+                                "RX_VK_ALL_GLOBAL_PROGS", "RX_VK_MISS_LOG", "RX_VK_BLOCK_PROBE", "EDEN_"})
+            if (!strncmp(*e, pre, strlen(pre))) {
+                vars.push_back(*e);
+                break;
+            }
+    }
     std::sort(vars.begin(), vars.end(), [](const char* a, const char* b) { return strcmp(a, b) < 0; });
     for (const char* v : vars) add(v, strlen(v));
     return h;
 }
-
-void disk_init() {
-    static std::once_flag once;
-    std::call_once(once, [] {
-        if (getenv("RX_VK_NO_PROGRAM_CACHE")) return;
-        char exe[MAX_PATH];
-        const DWORD n = game_module_path(exe, MAX_PATH);
-        std::string path(exe, n);
-        path = path.substr(0, path.find_last_of("\\/") + 1) + "relink_programs.bin";
-        // (one ReLink at a time on a cache: a second one, started while the first wrote, took the record being written for one
-        // cut short and cut the file there, under the first, whose list of records then named bytes written over since. Held
-        // until the process ends)
-        {
-            uint64_t h = 0xCBF29CE484222325ull;
-            for (const char ch : path) h = (h ^ (uint8_t)tolower((unsigned char)ch)) * 1099511628211ull;
-            char name[64];
-            snprintf(name, sizeof name, "Local\\ReLinkProgramCache_%016llx", (unsigned long long)h);
-#ifdef _WIN32
-            const HANDLE held = CreateMutexA(nullptr, FALSE, name);
-            const bool taken = !held || GetLastError() == ERROR_ALREADY_EXISTS;
-#else   // (linux: a lock on a file beside the cache, let go when the process ends)
-            const int fd = open((path + ".lock").c_str(), O_CREAT | O_RDWR | O_CLOEXEC, 0644);
-            const bool taken = fd >= 0 && flock(fd, LOCK_EX | LOCK_NB) != 0;
-#endif
-            if (taken) {
-                logf("vk: program cache %s: another ReLink is using it: this one runs without it", path.c_str());
-                return;
-            }
-        }
-        const uint64_t stamp = disk_stamp();
-        // (relink_programs.idx: the records' heads, 20 bytes each, in the file's order. The records follow one another in the
-        // file, so finding them was a read of each one's head, 22000 of them over the 4 GB: seconds at every start, each a read
-        // somewhere else on the disk (and on a compressed file system a block of 128 KB unpacked for those 20 bytes). The index
-        // is taken when its stamp is the cache's, its sizes fit in the file and the last record's head in the file is the one
-        // it names; the records past it (written by a build without the index, or after a run that ended between the two
-        // writes) are read as before. Anything else: all of them read as before, and the index written again)
-        const std::string idx_path = path.substr(0, path.size() - 4) + ".idx";
-        std::vector<std::pair<uint64_t, DiskRecord>> order;   // (every record, in the file's order: for the index)
-        bool idx_whole = false;   // (the index named every record, and nothing more)
-        int64_t good = 0, whole = 0;
-        if (FILE* f = fopen(path.c_str(), "rb")) {
-            _fseeki64(f, 0, SEEK_END);
-            whole = _ftelli64(f);
-            _fseeki64(f, 0, SEEK_SET);
-            uint32_t head[2]{};
-            uint64_t kept = 0;
-            if (whole >= 16 && fread(head, 4, 2, f) == 2 && fread(&kept, 8, 1, f) == 1 && head[0] == kDiskMagic && kept == stamp) {
-                good = 16;
-                size_t idx_n = 0;
-                bool idx_short = false;   // (it named records the file does not have whole)
-                if (FILE* x = fopen(idx_path.c_str(), "rb")) {
-                    std::vector<uint8_t> idx;
-                    _fseeki64(x, 0, SEEK_END);
-                    const int64_t n = _ftelli64(x);
-                    _fseeki64(x, 0, SEEK_SET);
-                    if (n >= 16) {
-                        idx.resize((size_t)n);
-                        if (fread(idx.data(), 1, idx.size(), x) != idx.size()) idx.clear();
-                    }
-                    fclose(x);
-                    uint32_t ih[2]{};
-                    uint64_t is = 0;
-                    if (idx.size() >= 16) std::memcpy(ih, idx.data(), 8), std::memcpy(&is, idx.data() + 8, 8);
-                    if (ih[0] == kIdxMagic && ih[1] == kIdxVersion && is == stamp) {
-                        const size_t entries = (idx.size() - 16) / kIdxEntry;
-                        int64_t at = 16;
-                        for (size_t i = 0; i < entries; i++) {
-                            const uint8_t* e = idx.data() + 16 + i * kIdxEntry;
-                            uint64_t key, size;
-                            uint32_t kind;
-                            std::memcpy(&key, e, 8), std::memcpy(&size, e + 8, 8), std::memcpy(&kind, e + 16, 4);
-                            if (size > (uint64_t)whole || at + 16 + (int64_t)size > whole) {
-                                idx_short = true;
-                                break;
-                            }
-                            order.push_back({key, {at + 16, (size_t)size, kind}});
-                            at += 16 + (int64_t)size;
-                        }
-                        // (the last one's head as the file has it: an index of another file, or of this one before it was cut
-                        // or made again, is not taken)
-                        bool same = !order.empty();
-                        if (same) {
-                            const auto& [key, d] = order.back();
-                            uint64_t rec[2]{};
-                            uint32_t kind = 0;
-                            _fseeki64(f, d.at - 16, SEEK_SET);
-                            same = fread(rec, 8, 2, f) == 2 && fread(&kind, 4, 1, f) == 1 && rec[0] == key && rec[1] == d.size &&
-                                   kind == d.kind;
-                        }
-                        if (same) {
-                            idx_n = order.size();
-                            good = at;
-                            idx_whole = !idx_short && idx.size() == 16 + entries * kIdxEntry;
-                        } else {
-                            order.clear();
-                        }
-                    }
-                }
-                size_t scanned = 0;
-                while (good + 20 <= whole) {
-                    uint64_t rec[2];
-                    uint32_t kind = 0;
-                    _fseeki64(f, good, SEEK_SET);
-                    if (fread(rec, 8, 2, f) != 2 || fread(&kind, 4, 1, f) != 1) break;
-                    if (rec[1] > (uint64_t)(whole - good - 16)) break;   // (the run stopped while writing it; unsigned: no size wraps)
-                    order.push_back({rec[0], {good + 16, (size_t)rec[1], kind}});
-                    good += 16 + (int64_t)rec[1];
-                    scanned++;
-                }
-                if (scanned) idx_whole = false;
-                for (const auto& [key, d] : order) disk_records[key].push_back(d);
-                if (idx_n && !idx_whole)
-                    logf("vk: program cache index: %zu records from it, %zu more read from the cache", idx_n, scanned);
-            }
-            fclose(f);
-        }
-        if (good) {
-            if (good != whole) {   // (a record cut short: without it)
-                if (FILE* f = fopen(path.c_str(), "r+b")) _chsize_s(_fileno(f), good), fclose(f);
-            }
-            disk_out = fopen(path.c_str(), "ab");
-        } else {
-            disk_out = fopen(path.c_str(), "wb");
-            if (disk_out) {
-                const uint32_t h[2] = {kDiskMagic, 0};
-                fwrite(h, 4, 2, disk_out);
-                fwrite(&stamp, 8, 1, disk_out);
-                fflush(disk_out);
-            }
-            order.clear();
-        }
-        if (disk_out) {
-            if (idx_whole) disk_idx = fopen(idx_path.c_str(), "ab");
-            else idx_write(idx_path, stamp, order);
-        }
-        disk_in = disk_out ? fopen(path.c_str(), "rb") : nullptr;
-        disk_path = path;
-        disk_on = disk_out != nullptr && disk_in != nullptr;
-        logf("vk: program cache %s: %zu program keys kept, %lld KB", path.c_str(), disk_records.size(), (long long)(good >> 10));
-    });
-}
-
-void put_bytes(std::vector<uint8_t>& o, const void* d, size_t n) {
-    o.insert(o.end(), (const uint8_t*)d, (const uint8_t*)d + n);
-}
-template <class T> void put(std::vector<uint8_t>& o, const T& v) { put_bytes(o, &v, sizeof v); }
-template <class V> void put_list(std::vector<uint8_t>& o, const V& v) {
-    put(o, (uint64_t)v.size());
-    for (const auto& e : v) put(o, e);
-}
-// (a record is read within its own bytes: one made wrong, a count that ran past them, read on into the heap until it met an
-// unmapped page, a crash in program_cache_load. Past the end, bad is set, the gets give zeros, and the record is left out)
-struct Reader {
-    const uint8_t* p;
-    const uint8_t* end;
-    bool bad = false;
-    bool has(uint64_t n) {
-        if (!bad && n > (uint64_t)(end - p)) bad = true;
-        return !bad;
-    }
-    template <class T> T get() {
-        alignas(T) uint8_t b[sizeof(T)]{};
-        if (has(sizeof(T))) {
-            std::memcpy(b, p, sizeof(T));
-            p += sizeof(T);
-        }
-        return *(T*)b;
-    }
-    /// a count of elements of size elem, no more than the bytes left could hold (0 when bad)
-    uint64_t count(size_t elem) {
-        const uint64_t n = get<uint64_t>();
-        if (!bad && n > (uint64_t)(end - p) / (elem ? elem : 1)) bad = true;
-        return bad ? 0 : n;
-    }
-    template <class V> void list(V& v) {
-        const uint64_t n = count(sizeof(typename V::value_type));
-        v.clear();
-        v.reserve((size_t)n);
-        for (uint64_t i = 0; i < n && !bad; i++) v.push_back(get<typename V::value_type>());
-    }
-};
-
-/// (relink) A program record's head, what comes before its stages: written and read only here, so that program_cache_read and
-/// program_cache_each read the same fields. program_cache_each read only the first ones and took the mesh fallback's five words
-/// for the stage count: no kept program reached the prediction (vk_predict.cpp, "predicted 0 pipelines")
-void put_head(std::vector<uint8_t>& o, const Program& p) {
-    put(o, (uint32_t)((p.compute ? 1 : 0) | (p.mesh ? 2 : 0) | (p.fallback ? 4 : 0) | (p.fallback_task ? 8 : 0)));
-    put_list(o, p.answers);
-    put_list(o, p.questions);
-    put(o, p.workgroup);
-    put(o, p.shared_memory);
-    put(o, (uint32_t)p.fallback_topology);
-    put(o, p.fallback_vertices_per_workgroup);
-    put(o, p.fallback_record_words);
-    put(o, p.fallback_payload_words);
-    put(o, p.fallback_task_threads);
-}
-void get_head(Reader& r, Program& p) {
-    const uint32_t kind = r.get<uint32_t>();
-    p.compute = (kind & 1) != 0, p.mesh = (kind & 2) != 0, p.fallback = (kind & 4) != 0, p.fallback_task = (kind & 8) != 0;
-    r.list(p.answers);
-    r.list(p.questions);
-    p.workgroup = r.get<std::array<uint32_t, 3>>();
-    p.shared_memory = r.get<uint32_t>();
-    p.fallback_topology = (VkPrimitiveTopology)r.get<uint32_t>();
-    p.fallback_vertices_per_workgroup = r.get<uint32_t>();
-    p.fallback_record_words = r.get<uint32_t>();
-    p.fallback_payload_words = r.get<uint32_t>();
-    p.fallback_task_threads = r.get<uint32_t>();
-}
-
-/// Shader::Info is plain data but for these members (the boost containers are heap vectors here, static_vector too);
-/// they go on their own, the rest as it lies
-void put_info(std::vector<uint8_t>& o, const Shader::Info& i) {
-    put_bytes(o, &i, sizeof i);
-    put_list(o, i.constant_buffer_descriptors);
-    put_list(o, i.storage_buffers_descriptors);
-    put_list(o, i.texture_buffer_descriptors);
-    put_list(o, i.image_buffer_descriptors);
-    put_list(o, i.texture_descriptors);
-    put_list(o, i.image_descriptors);
-    put(o, (uint64_t)i.legacy_stores_mapping.size());
-    for (const auto& kv : i.legacy_stores_mapping) put(o, kv.first), put(o, kv.second);
-    put(o, (uint64_t)i.handle_programs.size());
-    for (const auto& h : i.handle_programs) put_list(o, h);
-}
-/// (relink) every descriptor array within kMaxDescriptorCount: the counts come from relink_programs.bin, and two of 2^31
-/// wrapped the layout's sum to 0 (a push layout with billions of descriptors), and one made the binds loop that often
-constexpr uint32_t kMaxDescriptorCount = 4096;
-template <class Info> bool descriptor_counts_fit(const Info& i) {
-    auto fit = [](const auto& list) {
-        for (const auto& d : list)
-            if (d.count > kMaxDescriptorCount) return false;
-        return true;
-    };
-    return fit(i.constant_buffer_descriptors) && fit(i.storage_buffers_descriptors) && fit(i.texture_buffer_descriptors) &&
-           fit(i.image_buffer_descriptors) && fit(i.texture_descriptors) && fit(i.image_descriptors);
-}
-void get_info(Reader& r, Shader::Info& i) {
-    if (!r.has(sizeof i)) return;   // (left as constructed: the record is bad, and left out)
-    alignas(Shader::Info) static thread_local uint8_t fresh[sizeof(Shader::Info)];
-    std::memcpy(fresh, (const void*)&i, sizeof i);   // (those members as constructed, here)
-    std::memcpy((void*)&i, r.p, sizeof i);
-    r.p += sizeof i;
-#define KEEP(m) std::memcpy((void*)&i.m, fresh + ((const uint8_t*)&i.m - (const uint8_t*)&i), sizeof i.m)
-    KEEP(constant_buffer_descriptors);
-    KEEP(storage_buffers_descriptors);
-    KEEP(texture_buffer_descriptors);
-    KEEP(image_buffer_descriptors);
-    KEEP(texture_descriptors);
-    KEEP(image_descriptors);
-    KEEP(legacy_stores_mapping);
-    KEEP(handle_programs);
-#undef KEEP
-    r.list(i.constant_buffer_descriptors);
-    r.list(i.storage_buffers_descriptors);
-    r.list(i.texture_buffer_descriptors);
-    r.list(i.image_buffer_descriptors);
-    r.list(i.texture_descriptors);
-    r.list(i.image_descriptors);
-    for (uint64_t n = r.count(2 * sizeof(Shader::IR::Attribute)); n && !r.bad; n--) {
-        const auto k = r.get<Shader::IR::Attribute>();
-        i.legacy_stores_mapping[k] = r.get<Shader::IR::Attribute>();
-    }
-    i.handle_programs.resize((size_t)r.count(sizeof(uint64_t)));   // (each at least its own count)
-    for (auto& h : i.handle_programs) r.list(h);
-    if (!descriptor_counts_fit(i)) r.bad = true;   // (left out, and translated again)
-}
-
-void program_cache_save(const Program& p, const std::vector<std::vector<uint32_t>>& spirv) {
-    disk_init();
-    if (!disk_on || spirv.size() != p.stages.size()) return;
-    std::vector<uint8_t> o;
-    o.reserve(256 << 10);
-    put_head(o, p);
-    put(o, (uint64_t)p.stages.size());
-    for (size_t k = 0; k < p.stages.size(); k++) {
-        const Stage& st = p.stages[k];
-        put(o, st.nvn_stage);
-        put(o, st.vk_stage);
-        put_list(o, spirv[k]);
-        put_list(o, st.c1);
-        put_info(o, st.info);
-    }
-    const uint64_t head[2] = {p.key, o.size()};
-    std::lock_guard lk(disk_mu);
-    _fseeki64(disk_out, 0, SEEK_END);
-    const int64_t at = _ftelli64(disk_out);
-    fwrite(head, 8, 2, disk_out);
-    fwrite(o.data(), 1, o.size(), disk_out);
-    fflush(disk_out);
-    if (disk_idx) {   // (after the record: an index ahead of the file would name a record it does not have)
-        std::vector<uint8_t> e;
-        idx_put(e, p.key, o.size(), *(const uint32_t*)o.data());
-        fwrite(e.data(), 1, e.size(), disk_idx);
-        fflush(disk_idx);
-    }
-    // (the precompile's: nothing holds them but the file, and the game starts on them at once)
-    if (disk_listing) disk_records[p.key].push_back({at + 16, o.size(), (uint32_t)((p.compute ? 1 : 0) | (p.mesh ? 2 : 0) | (p.fallback ? 4 : 0))});
-}
-
-/// The kept variants of key read from the file (in: a handle on it, used under mu when given) and made ready, to variants
-void program_cache_read(FILE* in, std::mutex* mu, uint64_t key, const std::vector<DiskRecord>& recs,
-                        std::vector<std::unique_ptr<Program>>& variants) {
-    for (const DiskRecord& d : recs) {
-        std::vector<uint8_t> data(16 + d.size);   // (with its head, the key and size: the index's word is checked against the file's)
-        {
-            std::unique_lock<std::mutex> lk;
-            if (mu) lk = std::unique_lock<std::mutex>(*mu);
-            _fseeki64(in, d.at - 16, SEEK_SET);
-            if (fread(data.data(), 1, data.size(), in) != data.size()) continue;
-        }
-        uint64_t head[2];
-        std::memcpy(head, data.data(), 16);
-        if (head[0] != key || head[1] != d.size) {
-            static std::atomic<int> logged{0};
-            if (logged++ < 20)
-                logf("vk: program cache: no record of program %016llx at %lld as the index said: translated again", (unsigned long long)key,
-                     (long long)d.at);
-            continue;
-        }
-        Reader r{data.data() + 16, data.data() + data.size()};
-        auto p = std::make_unique<Program>();
-        p->key = key;
-        get_head(r, *p);
-        p->variant = answers_hash(*p);
-        const uint64_t n = r.count(1);
-        bool ok = !r.bad && n <= 8;   // (a program has at most a few stages)
-        for (uint64_t k = 0; ok && k < n; k++) {
-            p->stages.emplace_back();
-            Stage& st = p->stages.back();
-            st.nvn_stage = r.get<int>();
-            st.vk_stage = r.get<VkShaderStageFlagBits>();
-            std::vector<uint32_t> spirv;
-            r.list(spirv);
-            r.list(st.c1);
-            get_info(r, st.info);
-            if (r.bad || spirv.empty()) {
-                ok = false;
-                break;
-            }
-            st.module = make_module(spirv);
-            ok = ok && st.module;
-        }
-        if (ok && !answers_fit(*p)) {   // (kept by a version that took another mode's answers: see answers_fit)
-            ok = false;
-            static std::atomic<int> told{0};
-            if (told++ < 5)
-                logf("vk: program cache: a kept variant of program %016llx has texture answers for stages it does not have "
-                     "(noted in the other mesh mode): left out, translated again", (unsigned long long)key);
-        }
-        if (!ok) {
-            static std::atomic<int> logged{0};
-            // Program owns the stage containers, but their Vulkan handles are not RAII-managed.
-            for (Stage& st : p->stages) {
-                if (st.module) {
-                    vkDestroyShaderModule(dev.device, st.module, nullptr);
-                    st.module = VK_NULL_HANDLE;
-                }
-            }
-            if (r.bad && logged++ < 20)
-                logf("vk: program cache: the record of program %016llx at %lld (%zu bytes) is not whole: left out, translated again",
-                     (unsigned long long)key, (long long)d.at, d.size);
-            continue;
-        }
-        p->ready.store(true, std::memory_order_release);
-        variants.push_back(std::move(p));
-        st_cache_hits++;
-    }
-}
-
-/// (shader_mu held) the kept variants of key go to its list, ready, once
-void program_cache_load(uint64_t key, std::vector<std::unique_ptr<Program>>& variants, bool keep = false) {
-    disk_init();
-    if (!disk_on) return;
-    std::vector<DiskRecord> recs;
-    {
-        std::lock_guard lk(disk_mu);
-        auto it = disk_records.find(key);
-        if (it == disk_records.end()) return;
-        if (keep) {   // (borrowed: still on disk for play)
-            recs = it->second;
-        } else {
-            recs = std::move(it->second);
-            disk_records.erase(it);
-            disk_taken[key].insert(disk_taken[key].end(), recs.begin(), recs.end());
-        }
-    }
-    PROF_EXACT();   // (from disk: a mesh program's too)
-    program_cache_read(disk_in, &disk_mu, key, recs, variants);
-}
-
-// (relink) Cached programs read off the replay threads. A program's first draw of a session read its records from
-// relink_programs.bin where it was drawn (ReadFile under shader_mu, then its shader modules made): as an area came in and
-// while the camera turned to things not drawn yet, the replay thread and its workers stopped for it and for each other
-// (sampled in the Market, hs2610: 11 ms of each frame over 45 ms, the workers waiting on shader_mu meanwhile; a PC with less
-// than 20 GB of RAM keeps only the compute programs from the start, so every graphics program goes this way once). A draw's
-// pick now hands the read to the background workers, each with its own handle on the file, side by side, and gets a
-// stand-in that is not ready: the draw waits for it as for a translation (where its targets already hold a picture,
-// RX_VK_PIPE_WAIT_MS a frame and then it is left out; elsewhere until it is read, on the waiting thread itself when no worker
-// has it yet) and picks again (vk_draw.cpp). Compute programs are read where they are dispatched, as before.
-// RX_VK_ASYNC_LOAD=0: every read where it is asked for, as before
-thread_local bool load_async_here = false;
-std::mutex stand_ins_mu;
-std::unordered_set<const Program*> stand_ins;
-std::vector<std::unique_ptr<Program>> stand_ins_done;   // (shader_mu: kept, a draw may still hold one)
-std::atomic<int64_t> st_async_loads{0}, st_async_ns{0}, st_async_variants{0};
-bool async_loads_on() {
-    static const bool on = !getenv("RX_VK_ASYNC_LOAD") || atoi(getenv("RX_VK_ASYNC_LOAD")) != 0;
-    return on;
-}
-FILE* own_cache_handle() {
-    static thread_local FILE* in = nullptr;
-    static thread_local bool tried = false;
-    if (!tried) {
-        tried = true;
-        if (!disk_path.empty()) in = fopen(disk_path.c_str(), "rb");
-    }
-    return in;
-}
-/// (shader_mu held) When key's records are still on disk: their read handed to a worker, and variants given the stand-in
-/// (mesh: a mesh program's, so that the mesh picks take it)
-bool program_cache_load_async(uint64_t key, std::vector<std::unique_ptr<Program>>& variants, bool mesh, bool fallback = false) {
-    if (!load_async_here || !async_loads_on()) return false;
-    disk_init();
-    if (!disk_on) return false;
-    auto recs = std::make_shared<std::vector<DiskRecord>>();
-    {
-        std::lock_guard lk(disk_mu);
-        auto it = disk_records.find(key);
-        if (it == disk_records.end()) return false;
-        *recs = std::move(it->second);
-        disk_records.erase(it);
-    }
-    auto stand_in = std::make_unique<Program>();
-    stand_in->key = key;
-    if (mesh) stand_in->mesh = !fallback, stand_in->fallback = fallback;   // (fallback: this program's, a task program on a task-only GPU too)
-    Program* raw = stand_in.get();
-    variants.push_back(std::move(stand_in));
-    {
-        std::lock_guard lk(stand_ins_mu);
-        stand_ins.insert(raw);
-    }
-    jobs_push(
-        [key, recs, raw] {
-            const auto t0 = std::chrono::steady_clock::now();
-            std::vector<std::unique_ptr<Program>> made;
-            if (FILE* in = own_cache_handle()) program_cache_read(in, nullptr, key, *recs, made);
-            else program_cache_read(disk_in, &disk_mu, key, *recs, made);
-            st_async_variants += (int64_t)made.size();
-            {
-                std::lock_guard lk(shader_mu);
-                auto& vs = programs[key];
-                auto at = std::find_if(vs.begin(), vs.end(), [raw](const std::unique_ptr<Program>& p) { return p.get() == raw; });
-                size_t pos = vs.size();
-                if (at != vs.end()) {   // (what was read takes the stand-in's place, in the order the file has it)
-                    pos = (size_t)(at - vs.begin());
-                    stand_ins_done.push_back(std::move(*at));
-                    vs.erase(at);
-                }
-                for (auto& p : made) vs.insert(vs.begin() + (ptrdiff_t)pos++, std::move(p));
-            }
-            raw->failed = true;   // (a stand-in: picked again once ready)
-            raw->ready.store(true, std::memory_order_release);
-            st_async_loads++;
-            st_async_ns += std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count();
-        },
-        true, &raw->ready);
-    return true;
-}
+namespace {
 
 void translate_into(Program& p, const NvnState& s, const Code* vsc, const Code* fsc, const Code* csc,
                     const uint8_t color_types[8]) {
     const auto t0 = std::chrono::steady_clock::now();
     QuestionsNoted noted{p};
     ptr_diag_reset();
+    struct ModuleProgram {
+        explicit ModuleProgram(uint64_t key) { module_program = key; }
+        ~ModuleProgram() { module_program = 0; }
+    } module_for{p.key};
     try {
+        // (an allocation refused in the translation fails this program (NewNothrow), rather than wait 5 s in the renderer's
+        // new_handler and stop the game: a bad shader can ask for a size no PC has)
+        const NewNothrow nothrow;
+        if (driver_faulted_program(p.key)) throw std::runtime_error("the driver faulted on this program before: not asked of it again");
         Shader::Backend::Bindings bindings{};
         int questions = 0;
         std::vector<std::vector<uint32_t>> kept;   // (each stage's SPIR-V, for the program cache)
@@ -1833,7 +1656,7 @@ void translate_into(Program& p, const NvnState& s, const Code* vsc, const Code* 
             } reset_table;
             auto t = translate(env, false);
             questions += env.texture_questions;
-            oot_visual(t->program, csc->key);
+            sim_turf_pools(t->program, p.key);
             Shader::RuntimeInfo rt{};
             dump_ir(p, "compute", t->program);   // (before the SPIR-V: the programs it fails on are the ones to read)
             if (getenv("RX_VK_IR"))
@@ -1841,7 +1664,7 @@ void translate_into(Program& p, const NvnState& s, const Code* vsc, const Code* 
                      t->program.workgroup_size[0], t->program.workgroup_size[1], t->program.workgroup_size[2],
                      t->program.shared_memory_size, t->program.local_memory_size);
             // (relink) The movie upscaler's dozen networks, on a card that cannot run them as the console does: their software matrix multiplies
-            // took minutes each for AMD's compiler (the black screen with sound, upstream issue 26: JaredEzz's analysis) and the movies ran at 10 fps
+            // took minutes each for AMD's compiler (the black screen with sound, ReLink issue 26: JaredEzz's analysis) and the movies ran at 10 fps
             // (issues 38, 43). Left out, the last pass becomes a linear upscale of the movie (upscale_stub in vk_draw.cpp): the same picture at 60
             // fps, a little softer. The gameplay TAAU network stays. RX_VK_NETWORK_KEEP=<key prefixes>, "all": every one runs
             if (t->program.info.uses_cooperative_matrix) {
@@ -1855,10 +1678,15 @@ void translate_into(Program& p, const NvnState& s, const Code* vsc, const Code* 
                     kept_one = !k.empty() && !strncmp(hex, k.c_str(), k.size());
                     at = e == std::string::npos ? keep.size() : e + 1;
                 }
-                if ((!kept_one && (Shader::Backend::SPIRV::mma_software || dev.props.vendorID != 0x10DE)) || getenv("RX_VK_NO_F16"))
-                    throw std::runtime_error("a network left out on this card");
+                // (device_policy.h networks_left_out: every vendor but NVIDIA; and where the multiplies run in software, whoever made the GPU;
+                // kept where the WMMA 16x16x16 tiles run them: Wmma16Fits, or EmitSPIRV would compile the software multiply)
+                const auto& wg = t->program.workgroup_size;
+                if ((!kept_one && (Shader::Backend::SPIRV::mma_software || (dev.policy.networks_left_out && !(Shader::Backend::SPIRV::mma_wmma16 && Shader::Backend::SPIRV::Wmma16Fits(profile_pinned(uint64_t(wg[0]) * wg[1] * wg[2]), t->program))))) || env_on("RX_VK_NO_F16") || !dev.vk12.shaderFloat16)
+                    throw std::runtime_error(network_left_out);
             }
-            const std::vector<uint32_t> spirv = Shader::Backend::SPIRV::EmitSPIRV(profile_pinned(), rt, t->program, bindings);
+            // (pinned to 32 lanes only where 32-lane subgroups cover its workgroup, as its pipeline is: pin_subgroup, pins_32)
+            const auto& wg = t->program.workgroup_size;
+            const std::vector<uint32_t> spirv = Shader::Backend::SPIRV::EmitSPIRV(profile_pinned(uint64_t(wg[0]) * wg[1] * wg[2]), rt, t->program, bindings);
             // (EvilOOT) RX_VK_DUMP_SPV=<folder>: the SPIR-V of the programs RX_VK_MISS_LOG_PROG names (all: unset), for spirv-val
             if (const char* dir = getenv("RX_VK_DUMP_SPV"); dir && Shader::Optimization::g_nvn2_miss_log_this) {
                 char path[512];
@@ -1886,18 +1714,39 @@ void translate_into(Program& p, const NvnState& s, const Code* vsc, const Code* 
             Env vs_env{s, *vsc, Shader::Stage::VertexB};
             auto vs = translate(vs_env, true);
             questions += vs_env.texture_questions;
+            std::unique_ptr<Translation> fs;
+            if (fsc) {
+                Env fs_env{s, *fsc, Shader::Stage::Fragment};
+                fs = translate(fs_env, true);
+                questions += fs_env.texture_questions;
+            }
             Shader::RuntimeInfo vrt{};
+            Shader::RuntimeInfo frt{};
             if (!vs->program.info.stores[Shader::IR::Attribute::PointSize]) vrt.fixed_state_point_size = 1.0f;
             // (an attribute the draw leaves unset: build_graphics gives it a stream of (0, 0, 0, 1). It took Disabled here, under the
             // same key)
             for (int i = 0; i < 16; i++) vrt.generic_input_types[i] = attribute_type_of(s.vattr[i]);
             vrt.previous_stage_stores.mask.set();
             vrt.convert_depth_mode = host->depth_minus_w() != 0;
-            // (relink) the Deku Tree's floor web (vertex program b449bcdb69b36a8a), NVIDIA: with the 128-bit load helper called, the
-            // compiled shader used one load's result where the SPIR-V names another's (the grid's origin for its size: a cell index out of
-            // range, a dark web). Inlined for that one program. RX_VK_NO_WEB_INLINE=1: off (a translation setting: in disk_stamp)
+            // Deku Tree web: with DontInline, NVIDIA's compiled vertex shader substitutes the grid-origin
+            // load result for the grid dimensions in the coordinate clamps. The SPIR-V names the right result.
+            // (device_policy.h inline_deku_web_loads: NVIDIA)
             constexpr uint64_t kDekuWebVertexCode = 0xb449bcdb69b36a8aull;
-            vrt.inline_global_128_loads = web_inline_on() && vsc->key == kDekuWebVertexCode;
+            vrt.inline_global_128_loads = dev.policy.inline_deku_web_loads && vsc->key == kDekuWebVertexCode;
+            // (OoT's Royal Family Tomb water writes clip.xy/clip.w as a noperspective varying. Clipping a
+            // vertex with w close to zero then makes AMD interpolate the wrong depth, whose exp2 overflows
+            // into the red dotted line. Write it times Position.w and interpolate perspective-correct in
+            // the fragment stage, where multiplying by FragCoord.w restores the screen-linear value.)
+            // Indexed fragment reads cannot undo that multiply, transform feedback would capture the
+            // scaled value, and mesh pipelines keep their existing per-primitive interpolation.
+            if (fs && !fs->program.info.loads_indexed_attributes && vrt.xfb_count == 0) {
+                for (size_t i = 0; i < fs->program.info.interpolation.size(); ++i) {
+                    if (fs->program.info.interpolation[i] == Shader::Interpolation::NoPerspective) {
+                        vrt.noperspective_outputs.set(i);
+                    }
+                }
+                frt.scaled_noperspective_inputs = vrt.noperspective_outputs.any();
+            }
             Stage v;
             v.nvn_stage = 0;
             const std::vector<uint32_t> vspirv = Shader::Backend::SPIRV::EmitSPIRV(profile_graphics(VK_SHADER_STAGE_VERTEX_BIT), vrt, vs->program, bindings);
@@ -1917,16 +1766,17 @@ void translate_into(Program& p, const NvnState& s, const Code* vsc, const Code* 
             v.vk_stage = VK_SHADER_STAGE_VERTEX_BIT;
             v.c1 = vsc->c1;
             p.stages.push_back(std::move(v));
-            if (fsc) {
-                Env fs_env{s, *fsc, Shader::Stage::Fragment};
-                auto fs = translate(fs_env, true);
-                questions += fs_env.texture_questions;
-                oot_visual(fs->program, fsc->key);
-                Shader::RuntimeInfo frt{};
+            if (fs) {
                 frt.previous_stage_stores = vs->program.info.stores;
                 for (int i = 0; i < 8; i++) frt.color_output_types[i] = static_cast<Shader::AttributeType>(color_types[i]);
-                static const bool nan_guard = !getenv("RX_VK_NAN_GUARD") || atoi(getenv("RX_VK_NAN_GUARD")) != 0;
-                if (nan_guard) {
+                if (p.scene_tonemap) {   // (the HDR tone mapper row: PsychoV35; before the NaN guard, which then guards it)
+                    const char* why = Shader::Optimization::SceneToneMapPass(fs->program);
+                    static std::atomic<int> told{0};
+                    if (told++ < 64)
+                        logf("vk: program %016llx: scene tone map %s%s", (unsigned long long)p.key, why ? "left as the game's: " : "PsychoV35",
+                             why ? why : "");
+                }
+                if (Shader::Backend::SPIRV::frag_nan_guard) {   // (RX_VK_NAN_GUARD=0: off, vk_coopmat.cpp coopmat_init)
                     uint32_t float_targets = 0;
                     for (int i = 0; i < 8; i++)
                         if (frt.color_output_types[i] == Shader::AttributeType::Float) float_targets |= 1u << i;
@@ -1955,8 +1805,10 @@ void translate_into(Program& p, const NvnState& s, const Code* vsc, const Code* 
         p.failed = true;
         const bool trial = forced && !forced->want.empty();   // (an answer seed_compute tries: it may well not translate)
         if (!trial) st_failed++;
-        static std::atomic<int> logged;
-        if (!trial && logged++ < 30) logf("vk: program %016llx not translated: %s", (unsigned long long)p.key, e.what());
+        // (a network left out on purpose is a trace line, counted apart: the dozen of them on every AMD card took the 30 lines a failure gets)
+        if (!strcmp(e.what(), network_left_out)) {
+            if (!trial && st_left_out++ < kFailNamed) logf_at(log_trace, "vk: program %016llx not translated: %s", (unsigned long long)p.key, e.what());
+        } else if (!trial && st_not_translated++ < kFailNamed) logf("vk: program %016llx not translated: %s", (unsigned long long)p.key, e.what());
     }
     st_translate_ns += std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count();
     p.ready.store(true, std::memory_order_release);
@@ -1982,10 +1834,10 @@ void miss_note(uint64_t key, const char* what, uint64_t a, uint64_t b, const Nvn
 }
 
 std::array<u32, 3> mesh_registers_of(const Code* task, const Code& mesh) {
-    // (the control section's topology in GL's numbers: 3 triangles; 1 points, not lines. OoT's four mesh programs with a 1 (the grass
+    // (the control section's topology in GL's numbers: 3 triangles; 1 points, not lines. OoT's four mesh programs with a 1 (the simulated turf
     // drawn into the 2400 x 2400 shadow map around Link) write one index byte per primitive, the primitive count = their vertex
     // count, and a point size. Read as lines, each joined vertex 2i to 2i + 1 of its meshlet: a mesh of long thin dark stripes on
-    // the ground, the water and Link around him, on AMD; upstream issue 302)
+    // the ground, the water and Link around him, on AMD)
     const uint32_t topology = mesh.topology == 3 ? 4 : mesh.topology == 1 ? 0 : mesh.topology;
     const uint32_t lines = task ? (task->payload_bytes + 127) / 128 : 0;
     // (the larger of the two for both: the control section's pair is not always vertices and primitives in that order. The door's
@@ -2015,10 +1867,13 @@ void translate_mesh_into(Program& p, const NvnState& s, const Code* task, const 
         Shader::Optimization::g_nvn2_miss_log_this = !only || !strncmp(hex, only, strlen(only));
     }
     try {
+        // (an allocation refused in the translation fails this program (NewNothrow), rather than wait 5 s in the renderer's
+        // new_handler and stop the game: a bad shader can ask for a size no PC has)
+        const NewNothrow nothrow;
         Shader::Backend::Bindings bindings{};
         std::vector<std::vector<uint32_t>> kept;   // (each stage's SPIR-V, for the program cache: mesh programs were never kept,
                                                    // so each was translated and its pipeline built in the middle of play, every run)
-        const bool fallback{p.fallback};   // (no mesh shaders, or a task program on a GPU that runs those as compute: compute stages and a generated vertex stage; set by the caller)
+        const bool fallback = p.fallback;
         std::unique_ptr<Translation> task_t;
         const std::array<u32, 3> mesh_regs = mesh_registers_of(task, mesh);
         if (task) {
@@ -2044,6 +1899,7 @@ void translate_mesh_into(Program& p, const NvnState& s, const Code* task, const 
         Env menv{s, mesh, Shader::Stage::Mesh};
         menv.set_mesh(mesh_regs, prim ? prim->sph : nullptr);
         auto mesh_t = translate(menv, true, true);
+        sim_turf_pools(mesh_t->program, mesh.key);
         dump_ir(p, "mesh", mesh_t->program, mesh.key);
         {
             static std::atomic<int> told{0};
@@ -2066,7 +1922,7 @@ void translate_mesh_into(Program& p, const NvnState& s, const Code* task, const 
         mrt.mesh_fallback = fallback;
         mrt.mesh_fallback_capacity = Shader::Backend::SPIRV::MESH_FALLBACK_CAPACITY;
         mrt.mesh_fallback_task = task_t != nullptr;
-        if (fallback && task_t) mrt.mesh_fallback_task_threads = task_t->program.workgroup_size[0];   // (issue 640: the mesh's own index)
+        mrt.mesh_fallback_task_threads = task_t ? task_t->program.workgroup_size[0] : 0;
         const std::vector<uint32_t> mspirv = Shader::Backend::SPIRV::EmitSPIRV(fallback ? profile_pinned() : profile_graphics(VK_SHADER_STAGE_MESH_BIT_EXT), mrt, mesh_t->program, bindings);
         kept.push_back(mspirv);
         Stage ms;
@@ -2136,7 +1992,7 @@ void translate_mesh_into(Program& p, const NvnState& s, const Code* task, const 
                     frt.per_primitive_generics.set(index);
             }
             // (points: a generic the fragment program reads and the mesh program never writes is the point sprite's coordinate,
-            // as the hardware replaces it. OoT's grass shadow reads its alpha mask at generic 5's (s, t): left at (0, 0, 0, 1),
+            // as the hardware replaces it. OoT's simulated-turf shadow reads its alpha mask at generic 5's (s, t): left at (0, 0, 0, 1),
             // each point was a filled square in the shadow map instead of a tuft)
             if (mesh_t->program.mesh.topology == 0)
                 for (size_t i = 0; i < Shader::IR::NUM_GENERICS; i++)
@@ -2189,8 +2045,7 @@ void translate_mesh_into(Program& p, const NvnState& s, const Code* task, const 
     } catch (const std::exception& e) {
         p.failed = true;
         st_failed++;
-        static std::atomic<int> logged;
-        if (logged++ < 30) logf("vk: mesh program %016llx not translated: %s", (unsigned long long)p.key, e.what());
+        if (st_mesh_not_translated++ < kFailNamed) logf("vk: mesh program %016llx not translated: %s", (unsigned long long)p.key, e.what());
     }
     st_translate_ns += std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count();
     p.ready.store(true, std::memory_order_release);
@@ -2200,26 +2055,26 @@ void translate_mesh_into(Program& p, const NvnState& s, const Code* task, const 
 /// there are two) and mesh programs; a header-only stage, its per-primitive outputs (shader_lock held)
 const Program* mesh_program_locked(const NvnState& s, const uint8_t color_types[8]) {
     if (!dev.mesh_shader && !dev.mesh_fallback) return nullptr;
-    const std::vector<Code>& cs = codes_of(s);
-    const Code *fsc = nullptr, *prim = nullptr, *task = nullptr, *mesh = nullptr;
-    for (const Code& c : cs) {
-        if (c.header_only) prim = &c;
-        else if (c.stage == 6) task = &c;
-        else if (c.stage == 7) mesh = &c;
-        else if (c.stage == 1) fsc = &c;
+    const auto& cs = codes_of(s);
+    SharedCode fsc, prim, task, mesh;
+    for (const auto& c : cs) {
+        if (c->header_only) prim = c;
+        else if (c->stage == 6) task = c;
+        else if (c->stage == 7) mesh = c;
+        else if (c->stage == 1) fsc = c;
     }
     static int logged;
     if (logged++ < 6) log_program_stages(s, "mesh draw");
     if (!mesh) return nullptr;
-    const uint64_t key = mesh_key(task, *mesh, fsc, prim, color_types);
+    const bool fallback = dev.uses_mesh_fallback(task != nullptr);
+    const uint64_t key = mesh_key(task.get(), *mesh, fsc.get(), prim.get(), color_types);
     auto& variants = programs[key];
-    const bool fallback = dev.uses_mesh_fallback(task != nullptr);   // (this program's path: a task program too, on a task-only GPU)
-    if (!program_cache_load_async(key, variants, true, fallback)) program_cache_load(key, variants);
+    program_cache_load(key, variants);
     const uint64_t codes[4] = {mesh->key, fsc ? fsc->key : 0, task ? task->key : 0, prim ? prim->key : 0};
     for (auto& p : variants)
         if (!p->codes[0]) std::memcpy(p->codes, codes, sizeof codes);
     for (auto& p : variants) {
-        if (p->fallback != fallback || p->mesh == fallback) continue;   // (another GPU's: native or fallback)
+        if (p->fallback != fallback || p->mesh == fallback) continue;
         if (!p->ready.load(std::memory_order_acquire)) return p.get();
         if (p->failed) return nullptr;
         if (still_valid(s, *p)) return p.get();
@@ -2227,33 +2082,31 @@ const Program* mesh_program_locked(const NvnState& s, const uint8_t color_types[
     miss_note(key, "mesh", mesh->key, fsc ? fsc->key : 0, s, color_types, variants.size());
     auto p = std::make_unique<Program>();
     p->key = key;
-    p->mesh = !fallback;   // (not a native mesh program: a fallback one is an ordinary graphics pipeline)
-    p->fallback = fallback;   // (no mesh shaders, or a task program on a task-only GPU: its stages are compute and vertex)
+    p->mesh = !fallback;
+    p->fallback = fallback;
     std::memcpy(p->codes, codes, sizeof codes);
     Program* raw = p.get();
     variants.push_back(std::move(p));
     struct Job {
         Program* p;
         NvnState s;
-        Code task, mesh, prim, fs;
-        bool has_task, has_prim, has_fs;
+        SharedCode task, mesh, prim, fs;
         uint8_t ct[8];
     };
     auto job = std::make_shared<Job>();
     job->p = raw, job->s = s;
-    job->has_task = task != nullptr, job->has_prim = prim != nullptr, job->has_fs = fsc != nullptr;
-    if (task) job->task = *task;
-    job->mesh = *mesh;
-    if (prim) job->prim = *prim;
-    if (fsc) job->fs = *fsc;
+    job->task = std::move(task);
+    job->mesh = std::move(mesh);
+    job->prim = std::move(prim);
+    job->fs = std::move(fsc);
     std::memcpy(job->ct, color_types, 8);
     jobs_push([job] {
-        translate_mesh_into(*job->p, job->s, job->has_task ? &job->task : nullptr, job->mesh,
-                            job->has_prim ? &job->prim : nullptr, job->has_fs ? &job->fs : nullptr, job->ct);
+        translate_mesh_into(*job->p, job->s, job->task.get(), *job->mesh,
+                            job->prim.get(), job->fs.get(), job->ct);
     }, false, &raw->ready, [job]() noexcept {
         job->p->failed = true;
         job->p->ready.store(true, std::memory_order_release);
-    });   // (relink, issue 97: a draw waiting on it runs it there and then instead of behind the queue; a failure completes it too)
+    });   // (a waiting draw can run the job; failure completes it too)
     return raw;
 }
 
@@ -2272,7 +2125,7 @@ struct Pick {
     const Program* p = nullptr;
     std::vector<uint32_t> handles;   // (at its answers' descriptors: their slots and the slots' versions)
 };
-thread_local std::unordered_map<uint64_t, Pick> picks;   // (each recording thread's: program_pick has its own lock)
+thread_local FlatMap<uint64_t, Pick> picks;   // (each recording thread's: program_pick has its own lock)
 uint64_t pick_inputs(const NvnState& s, const uint8_t color_types[8]) {
     uint64_t h = 0x9E37;
     for (int i = 0; i < 16; i++) h = h * 1099511628211ull ^ (uint64_t)s.vattr[i];
@@ -2325,9 +2178,10 @@ std::string program_textures(const NvnState& s, const Program& p) {
 std::string program_code_keys(const NvnState& s) {
     std::string out;
     if (!s.has_prog) return out;
-    for (const Code& c : codes_of(s)) {
+    std::lock_guard lk(shader_mu);
+    for (const auto& c : codes_of(s)) {
         char b[40];
-        snprintf(b, sizeof b, " %u:%016llx", c.stage, (unsigned long long)c.key);
+        snprintf(b, sizeof b, " %u:%016llx", c->stage, (unsigned long long)c->key);
         out += b;
     }
     return out;
@@ -2336,8 +2190,9 @@ std::string program_code_keys(const NvnState& s) {
 /// (relink) the bound compute program's code key (0: none): what "does not lower" names, for a rejected dispatch
 uint64_t compute_code_key(const NvnState& s) {
     if (!s.has_prog) return 0;
-    for (const Code& c : codes_of(s))
-        if (c.stage == 5 && !c.header_only) return c.key;
+    std::lock_guard lk(shader_mu);
+    for (const auto& c : codes_of(s))
+        if (c->stage == 5 && !c->header_only) return c->key;
     return 0;
 }
 
@@ -2396,25 +2251,30 @@ thread_local ProgFast prog_fast[2];
 const Program* program_for(const NvnState& s, ProgramKind kind, const uint8_t color_types[8]) {
     if (!s.has_prog) return nullptr;
     if (kind == ProgramKind::Mesh) return mesh_program_for(s, color_types);
+    {   // (the HDR tone mapper changed: the picks before it name the other variant of the scene mapping programs)
+        static thread_local int tonemap_seen = -1;
+        const int tonemap_now = scene_tonemap_on() ? 1 : 0;
+        if (tonemap_now != tonemap_seen) {
+            tonemap_seen = tonemap_now;
+            picks.clear();
+            prog_fast[0].on = prog_fast[1].on = false;
+        }
+    }
     const bool compute = kind == ProgramKind::Compute;
     static int64_t st_hit, st_none, st_differ, st_calls, st_by_tex;   // (logged now and then: how the cache does)
     if (++st_calls % 200000 == 0)
-        logf("vk: program picks: %lld kept (%lld by the last picks' textures, a uniform buffer bound since), %lld new, %lld with other textures (of %lld); "
-             "cached programs read by the workers: %lld (%lld variants, %.2f ms each)",
-             (long long)st_hit, (long long)st_by_tex, (long long)st_none, (long long)st_differ, (long long)st_calls,
-             (long long)st_async_loads.load(), (long long)st_async_variants.load(),
-             st_async_loads.load() ? st_async_ns.load() / 1e6 / (double)st_async_loads.load() : 0.0);
+        logf("vk: program picks: %lld kept (%lld by the last picks' textures, a uniform buffer bound since), %lld new, %lld with other textures (of %lld)",
+             (long long)st_hit, (long long)st_by_tex, (long long)st_none, (long long)st_differ, (long long)st_calls);
     const uint64_t stages = prog_stage_sig(s.prog);
     const uint64_t bind = s.bind_gen, reg = registrations_generation(), ub = ub_generation();
     // (relink) the pair of the last picks stood only while nothing at all was bound anew, and OoT binds a uniform buffer for nearly every
     // draw: a draw of the same program with the same textures found its program through the full pick (the key, the answers' handles, a
-    // compare). It stands now while the textures its answers are read from do (answer_stage_mask). RX_VK_PICK_BIND_GEN=1: as before
-    static const bool by_bind = getenv("RX_VK_PICK_BIND_GEN") != nullptr;
+    // compare). It stands now while the textures its answers are read from do (answer_stage_mask)
     for (const ProgFast& f : prog_fast) {   // (the draw before this one, and the one that took turns with it)
         if (!(f.on && f.p && f.p->ready.load(std::memory_order_acquire) && !f.p->failed)) continue;
         uint64_t fbind = f.bind;
         bool by_tex = false;
-        if (fbind != bind && !by_bind && !compute && f.amask != ~0u) {
+        if (fbind != bind && !compute && f.amask != ~0u) {
             by_tex = true;
             for (int k = 0; k < kNvnStages; k++)
                 if ((f.amask >> k & 1) && f.tex_gen[k] != s.tex_gen[k]) by_tex = false;
@@ -2427,6 +2287,9 @@ const Program* program_for(const NvnState& s, ProgramKind kind, const uint8_t co
         }
     }
     const uint64_t key = (compute ? 0x5EED : pick_inputs(s, color_types)) * 1099511628211ull ^ s.prog.serial;
+    // (held across program_pick below and written through after it, though an insert into the FlatMap picks would move it
+    // (flat_map.h): nothing in between inserts into this thread's picks. program_pick takes shader_mu, which is not recursive,
+    // so it cannot reach program_for again; a callback from it into the draw path would have to look pk up anew)
     Pick& pk = picks[key];
     auto keep = [&](const Program* p) {
         if (!p || !p->ready.load(std::memory_order_acquire) || p->failed) return p;
@@ -2468,19 +2331,20 @@ const Program* program_pick(const NvnState& s, ProgramKind kind, const uint8_t c
     PROF_EXACT();   // (the picks' slow path: a translation, a cache read; PROF_PROGRAM samples the rest)
     const bool compute = kind == ProgramKind::Compute;
     std::lock_guard lk(shader_mu);
-    const std::vector<Code>& cs = codes_of(s);
-    const Code* stage_code[8]{};
-    for (const Code& c : cs)
-        if (!c.header_only) stage_code[c.stage] = &c;
+    const auto& cs = codes_of(s);
+    SharedCode stage_code[8];
+    for (const auto& c : cs)
+        if (!c->header_only) stage_code[c->stage] = c;
     if (compute ? !stage_code[5] : !stage_code[0]) return nullptr;
     if (!compute && (stage_code[2] || stage_code[3] || stage_code[4])) {   // (geometry/tessellation: not translated)
         static int logged;
         if (logged++ < 40) log_program_stages(s, "dropped stages");
     }
     // the variants of these stages, for these vertex input types and colour output types
-    const uint64_t key = compute ? stage_code[5]->key : graphics_key(*stage_code[0], stage_code[1], s.vattr, color_types);
+    const bool tonemap = !compute && scene_tonemap_for(stage_code[1].get());
+    const uint64_t key = compute ? stage_code[5]->key : graphics_key(*stage_code[0], stage_code[1].get(), s.vattr, color_types, tonemap);
     auto& variants = programs[key];
-    if (compute || !program_cache_load_async(key, variants, false)) program_cache_load(key, variants);
+    program_cache_load(key, variants);
     const uint64_t codes[4] = {stage_code[compute ? 5 : 0]->key, !compute && stage_code[1] ? stage_code[1]->key : 0, 0, 0};
     for (auto& p : variants)
         if (!p->codes[0]) std::memcpy(p->codes, codes, sizeof codes);
@@ -2494,43 +2358,38 @@ const Program* program_pick(const NvnState& s, ProgramKind kind, const uint8_t c
     auto p = std::make_unique<Program>();
     p->key = key;
     p->compute = compute;
+    p->scene_tonemap = tonemap;
     std::memcpy(p->codes, codes, sizeof codes);
     Program* raw = p.get();
     variants.push_back(std::move(p));
-    static const bool sync = getenv("RX_VK_SYNC_SHADERS") != nullptr;
+    static const bool sync = env_on("RX_VK_SYNC_SHADERS");
     if (compute || sync) {   // (compute: dispatches are never left out, so they are translated where they are)
-        translate_into(*raw, s, stage_code[0], stage_code[1], compute ? stage_code[5] : nullptr, color_types);
+        const auto t0 = std::chrono::steady_clock::now();
+        translate_into(*raw, s, stage_code[0].get(), stage_code[1].get(), compute ? stage_code[5].get() : nullptr, color_types);
+        st_translate_wait_ns += std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count();
         return raw->failed ? nullptr : raw;
     }
     struct Job {
         Program* p;
         NvnState s;
-        Code vs, fs;
-        bool has_fs;
+        SharedCode vs, fs;
         uint8_t ct[8];
     };
     auto job = std::make_shared<Job>();
-    job->p = raw, job->s = s, job->vs = *stage_code[0], job->has_fs = stage_code[1] != nullptr;
-    if (job->has_fs) job->fs = *stage_code[1];
+    job->p = raw, job->s = s;
+    job->vs = std::move(stage_code[0]);
+    job->fs = std::move(stage_code[1]);
     std::memcpy(job->ct, color_types, 8);
-    // (relink, issue 97) with its ready flag: a draw that waits on this program (program_wait) takes the job out of the queue and
-    // runs it there and then, instead of waiting behind every translation queued before it on an area's first visit. A failure
-    // completes it too
-    jobs_push([job] { translate_into(*job->p, job->s, &job->vs, job->has_fs ? &job->fs : nullptr, nullptr, job->ct); }, false,
+    jobs_push([job] { translate_into(*job->p, job->s, job->vs.get(), job->fs.get(), nullptr, job->ct); }, false,
               &raw->ready, [job]() noexcept {
                   job->p->failed = true;
                   job->p->ready.store(true, std::memory_order_release);
-              });
+              });   // (as the mesh one: a waiting draw runs it, not every job queued before it)
     return raw;
 }
 
 void program_wait(const Program* p) {
     if (p && !p->ready.load(std::memory_order_acquire)) jobs_wait(p->ready);
-}
-void program_load_async_here(bool on) { load_async_here = on; }
-bool program_is_stand_in(const Program* p) {
-    std::lock_guard lk(stand_ins_mu);
-    return stand_ins.count(p) != 0;
 }
 
 /// (relink) Whether the environment variable var lists hex (key prefixes, comma-separated)
@@ -2544,138 +2403,6 @@ bool key_listed(const char* hex, const char* var) {
     }
     return false;
 }
-uint64_t program_cache_stamp() { return disk_stamp(); }
-/// (the precompile, before the game: vk_draw.cpp) the kept compute programs and those named, ready, each given to fn. The rest of the
-/// game's programs stay on disk until a draw asks for one
-size_t program_cache_load_some(const std::unordered_set<uint64_t>& wanted, const std::function<void(Program&)>& fn, bool computes,
-                               bool fallbacks) {
-    disk_init();
-    // (read and made on several threads, each with a handle of its own on the file: one after the other, the few hundred records
-    // (about 200 MB) were a second or more of the start before the first pipeline was built, a CPU or the disk at a time)
-    std::vector<std::pair<uint64_t, std::vector<DiskRecord>>> work;
-    if (disk_on) {
-        std::lock_guard lk(disk_mu);
-        for (auto it = disk_records.begin(); it != disk_records.end();) {
-            // (fallbacks: and every program translated for the mesh fallback (kind 4), not only those play has drawn, whatever the
-            // compute list says: their compute pipelines, made in play, took AMD up to 12 s each on first sight, the foliage and the
-            // door white until then. Only a GPU without mesh shaders has such programs)
-            if (wanted.count(it->first) ||
-                (!it->second.empty() && ((computes && (it->second[0].kind & 1)) || (fallbacks && (it->second[0].kind & 4))))) {
-                work.push_back({it->first, std::move(it->second)});
-                auto& taken = disk_taken[it->first];
-                taken.insert(taken.end(), work.back().second.begin(), work.back().second.end());
-                it = disk_records.erase(it);
-            } else {
-                ++it;
-            }
-        }
-    }
-    std::vector<std::vector<std::unique_ptr<Program>>> made(work.size());
-    std::atomic<size_t> next{0};
-    const auto worker = [&] {
-        FILE* in = fopen(disk_path.c_str(), "rb");
-        for (;;) {
-            const size_t i = next++;
-            if (i >= work.size()) break;
-            if (in) program_cache_read(in, nullptr, work[i].first, work[i].second, made[i]);
-            else program_cache_read(disk_in, &disk_mu, work[i].first, work[i].second, made[i]);
-        }
-        if (in) fclose(in);
-    };
-    {
-        const unsigned cpus = std::max(1u, std::thread::hardware_concurrency());
-        std::vector<std::thread> threads;
-        for (unsigned i = 1; i < std::min({cpus, 16u, (unsigned)work.size()}); i++) threads.emplace_back(worker);
-        worker();
-        for (std::thread& t : threads) t.join();
-    }
-    std::lock_guard lk(shader_mu);
-    size_t n = 0;
-    for (size_t i = 0; i < work.size(); i++) {
-        auto& variants = programs[work[i].first];
-        for (auto& p : made[i]) variants.push_back(std::move(p));
-        for (auto& p : variants) n++, fn(*p);
-    }
-    return n;
-}
-
-/// (relink) Program key's kept variants made for fn, then let go (modules and layouts): the records stay for play
-void program_cache_borrow(uint64_t key, const std::function<void(Program&)>& fn) {
-    std::vector<std::unique_ptr<Program>> variants;
-    program_cache_load(key, variants, true);
-    for (auto& p : variants) {
-        fn(*p);
-        for (Stage& st : p->stages)
-            if (st.module) vkDestroyShaderModule(dev.device, st.module, nullptr);
-        if (p->layout) vkDestroyPipelineLayout(dev.device, p->layout, nullptr);
-        if (p->set_layout) vkDestroyDescriptorSetLayout(dev.device, p->set_layout, nullptr);
-    }
-}
-
-/// (relink, the prepare's driver part: vk_draw.cpp warm_libraries) the key of every kept graphics and mesh program, whoever made
-/// it (the seed, a state list, play), in the file's order, from the list of records alone: program_cache_each reads every record
-/// for its list, the whole file (6.7 GB with every program of the game). *loaded: the variants read in already, whose records
-/// that list no longer names (see loaded_variants)
-std::vector<uint64_t> program_cache_keys(std::vector<Program*>* loaded) {
-    disk_init();
-    std::vector<std::pair<int64_t, uint64_t>> at;
-    if (disk_on) {
-        std::lock_guard lk(disk_mu);
-        for (const auto& kv : disk_records)
-            if (!kv.second.empty() && !(kv.second[0].kind & 1)) at.push_back({kv.second[0].at, kv.first});
-    }
-    std::sort(at.begin(), at.end());   // (file order: borrowed one after the other, the disk is read forwards)
-    std::vector<uint64_t> keys;
-    keys.reserve(at.size());
-    for (const auto& a : at) keys.push_back(a.second);
-    std::lock_guard lk(shader_mu);
-    for (const auto& kv : programs)
-        for (const auto& p : kv.second)
-            if (p->ready.load(std::memory_order_acquire) && !p->failed && !p->compute) loaded->push_back(p.get());
-    return keys;
-}
-
-/// (relink, the prediction: vk_predict.cpp) every kept graphics program variant, read without making its modules
-void program_cache_each(const std::function<void(const KeptProgram&)>& fn) {
-    disk_init();
-    if (!disk_on) return;
-    std::vector<std::pair<uint64_t, DiskRecord>> all;
-    {
-        std::lock_guard lk(disk_mu);
-        for (const auto* list : {&disk_records, &disk_taken})
-            for (const auto& kv : *list)
-                for (const DiskRecord& d : kv.second)
-                    if (!(d.kind & 1)) all.push_back({kv.first, d});
-    }
-    std::sort(all.begin(), all.end(), [](const auto& a, const auto& b) { return a.second.at < b.second.at; });   // (file order)
-    KeptProgram k;
-    for (const auto& [key, d] : all) {
-        std::vector<uint8_t> data(d.size);
-        {
-            std::lock_guard lk(disk_mu);
-            _fseeki64(disk_in, d.at, SEEK_SET);
-            if (fread(data.data(), 1, d.size, disk_in) != d.size) continue;
-        }
-        Reader r{data.data(), data.data() + data.size()};
-        Program p;
-        p.key = key;
-        get_head(r, p);   // (the whole head: reading past only part of it took the fallback's fields for the stage count)
-        k.key = key, k.variant = answers_hash(p), k.mesh = p.mesh;
-        const uint64_t n = r.count(1);
-        k.stages.resize(n <= 8 ? n : 0);
-        for (auto& [stage, spirv] : k.stages) {
-            r.get<int>();
-            stage = r.get<VkShaderStageFlagBits>();
-            r.list(spirv);
-            std::vector<uint8_t> c1;
-            r.list(c1);
-            Shader::Info info;
-            get_info(r, info);
-        }
-        if (!r.bad && !k.stages.empty()) fn(k);
-    }
-}
-
 // ---- (relink) Every shader of the game before it starts, as TotK Recomp's tools/prepare_shaders.py and totk.exe --prepare-shaders: the
 // builder writes relink_shaders.bin (nx2/shader_census.py) from the archives, each program's stages, and here each is translated
 // for the default state (nothing bound, float inputs and outputs) and kept in relink_programs.bin. What a draw then asks for is on
@@ -2703,6 +2430,12 @@ Code stage_of_seed(const SeedStage& st) {
     return parse_code(seed.blob.data() + st.control, std::vector<uint8_t>(seed.blob.begin() + (ptrdiff_t)st.code,
                                                                           seed.blob.begin() + (ptrdiff_t)st.code + st.end));
 }
+/// (relink) A seed stage that does not parse fails its program: which one, and why (the prepare's "1 failed" named nothing)
+void seed_stage_failed(const Code& c, uint64_t program) {
+    if (st_stage_failed++ < kFailNamed)
+        logf("vk: program %016llx not translated: its NVN stage %d (code %016llx) %s", (unsigned long long)program, c.stage,
+             (unsigned long long)c.key, c.why.empty() ? "does not parse" : c.why.c_str());
+}
 } // namespace
 
 std::string seed_path() { return beside_exe("relink_shaders.bin"); }
@@ -2718,6 +2451,7 @@ size_t seed_open() {
         fclose(f);
     }
     if (seed.blob.empty()) return 0;
+    static const bool seed_check = env_on("RX_VK_SEED_CHECK");
     disk_init();
     disk_listing = true;
     size_t at = 16;
@@ -2746,7 +2480,9 @@ size_t seed_open() {
             continue;
         }
         st.key = code_key(seed.blob.data() + st.control, seed.blob.data() + st.code, st.end);
-        seed_keys.insert(st.key);
+        // (only for RX_VK_SEED_CHECK, whose miss_note reads it: a seed opened in play (prepare_background) filled it while the
+        // replay's misses read it, an unordered_set rehashed under a reader)
+        if (seed_check) seed_keys.insert(st.key);
         seed.index.emplace(st.key, (uint32_t)(&st - seed.stages.data()));
         std::memcpy(st.sph, seed.blob.data() + st.code, std::min<size_t>(sizeof st.sph, st.end));
     }
@@ -2842,7 +2578,7 @@ std::unique_ptr<Program> seed_translate(const SeedStage* const by_stage[8], cons
     for (int k = 0; k < 8; k++)
         if (by_stage[k]) {
             code[k] = stage_of_seed(*by_stage[k]);
-            if (!code[k].ok) return st_failed++, nullptr;
+            if (!code[k].ok) return seed_stage_failed(code[k], key), st_failed++, nullptr;
         }
     auto blank = std::make_unique<NvnState>();
     blank->nvattr = 16;
@@ -2850,14 +2586,8 @@ std::unique_ptr<Program> seed_translate(const SeedStage* const by_stage[8], cons
     auto p = std::make_unique<Program>();
     p->key = key;
     p->compute = by_stage[5] != nullptr;
-    // (as play makes it, mesh_program_locked: on a GPU that runs these stages as compute shaders the program is a fallback one.
-    // 0.7.9.3: on every such GPU. Only the task-only ones were taken here, so with no mesh shaders at all (RX 6000 by
-    // default, GTX 10) the preparation kept each mesh program in its native form, which play then left aside ("another
-    // GPU's") and translated again at its first draw: 60 of the 63 programs translated in play in a two-area run with the
-    // fallback forced, 19/11. And the predictions built pipelines of those native programs on a device without the
-    // feature: the driver faulted in each (vk_draw.cpp fault_retry_on))
     const bool mesh = by_stage[7] != nullptr;
-    if (mesh && !dev.mesh_shader && !dev.mesh_fallback) return nullptr;   // (a GPU with neither: nothing to make it with)
+    if (mesh && !dev.mesh_shader && !dev.mesh_fallback) return nullptr;
     p->fallback = mesh && dev.uses_mesh_fallback(by_stage[6] != nullptr);
     p->mesh = mesh && !p->fallback;
     if (mesh)
@@ -2896,10 +2626,12 @@ SeedVariants seed_compute(size_t i, size_t cap, const std::function<void(Program
         std::lock_guard lk(disk_mu);
         if (auto it = disk_records.find(cs->key); it != disk_records.end())
             for (const DiskRecord& d : it->second) {
-                std::vector<uint8_t> data(d.size);
-                _fseeki64(disk_in, d.at, SEEK_SET);
-                if (fread(data.data(), 1, d.size, disk_in) != d.size) continue;
-                Reader rd{data.data(), data.data() + data.size()};
+                std::vector<uint8_t> data(d.size), plain;
+                if (_fseeki64(disk_in, d.at, SEEK_SET) || fread(data.data(), 1, d.size, disk_in) != d.size) continue;
+                const uint8_t* payload = nullptr;
+                size_t payload_size = 0;
+                if (!program_cache_payload(data.data(), data.size(), d.kind, plain, &payload, &payload_size)) continue;
+                Reader rd{payload, payload + payload_size};
                 Program q;
                 rd.get<uint32_t>();
                 rd.list(q.answers);
@@ -2909,7 +2641,7 @@ SeedVariants seed_compute(size_t i, size_t cap, const std::function<void(Program
     loaded_variants(cs->key, &variants);
     const size_t had = variants.size();
     const Code code = stage_of_seed(*cs);
-    if (!code.ok) return st_failed++, r.failed = true, r;
+    if (!code.ok) return seed_stage_failed(code, cs->key), st_failed++, r.failed = true, r;
     auto blank = std::make_unique<NvnState>();
     blank->nvattr = 16;
     seed_cs_control = seed.blob.data() + cs->control;
@@ -3020,8 +2752,10 @@ std::unique_ptr<Program> seed_program_of(const uint64_t code[3], bool mesh, cons
     if (!by_stage[want[0]]) return nullptr;
     return seed_translate(by_stage, attributes, color_types, key_out);
 }
-const Program* seed_variant_of(const uint64_t code[3], bool mesh, const uint32_t attributes[16], const uint8_t color_types[8],
-                               const std::vector<uint8_t>& questions, const std::vector<Program::Answer>& answers) {
+/// (seed_variant_of, seed_plain_of) the variant translated with the questions and answers given, or with none: nothing bound, each
+/// slot answers what its instruction declares (as seed_translate's program), and the questions asked are noted
+static const Program* seed_variant_made(const uint64_t code[3], bool mesh, const uint32_t attributes[16], const uint8_t color_types[8],
+                                        const std::vector<uint8_t>* questions, const std::vector<Program::Answer>* answers) {
     const SeedStage* by_stage[8]{};
     const int want[3] = {mesh ? 7 : 0, 1, mesh ? 6 : -1};
     for (int k = 0; k < 3; k++) {
@@ -3044,17 +2778,18 @@ const Program* seed_variant_of(const uint64_t code[3], bool mesh, const uint32_t
     blank->nvattr = 16;
     std::memcpy(blank->vattr, attributes, sizeof blank->vattr);
     auto p = std::make_unique<Program>();
+    p->scene_tonemap = !mesh && scene_tonemap_for(fs);
     p->key = mesh ? mesh_key(by_stage[6] ? &code_of[6] : nullptr, code_of[7], fs, nullptr, color_types)
-                  : graphics_key(code_of[0], fs, attributes, color_types);
+                  : graphics_key(code_of[0], fs, attributes, color_types, p->scene_tonemap);
     if (mesh && !dev.mesh_shader && !dev.mesh_fallback) return nullptr;
-    p->fallback = mesh && dev.uses_mesh_fallback(by_stage[6] != nullptr);   // (as play makes it, mesh_program_locked: a fallback one is an ordinary graphics pipeline)
+    p->fallback = mesh && dev.uses_mesh_fallback(by_stage[6] != nullptr);
     p->mesh = mesh && !p->fallback;
     p->codes[0] = code[0], p->codes[1] = code[1], p->codes[2] = code[2];
-    questions_in = &questions, questions_at = 0, answers_in = &answers;
+    if (questions) questions_in = questions, questions_at = 0, answers_in = answers;
     struct Reset { ~Reset() { questions_in = nullptr, answers_in = nullptr; } } reset;
     if (mesh) translate_mesh_into(*p, *blank, by_stage[6] ? &code_of[6] : nullptr, code_of[7], nullptr, fs, color_types);
     else translate_into(*p, *blank, &code_of[0], fs, nullptr, color_types);
-    if (p->failed || !answers_fit(*p)) {   // (answers noted in the other mesh mode: not this program's, the variant is made in play)
+    if (p->failed || !answers_fit(*p, p->answers)) {   // (relink: answers noted in the other mesh mode: made in play instead)
         for (Stage& st : p->stages)
             if (st.module) vkDestroyShaderModule(dev.device, st.module, nullptr);
         return nullptr;
@@ -3071,58 +2806,12 @@ const Program* seed_variant_of(const uint64_t code[3], bool mesh, const uint32_t
     variants.push_back(std::move(p));
     return variants.back().get();
 }
-
-// (relink, 0.7.9.3: graphics pipelines made ahead, vk_draw.cpp) A graphics program the game has just set, as the pipeline state
-// list names one: its stages' code keys (code[0] the vertex or mesh stage, [1] the fragment, [2] the task, [3] the header-only
-// stage), and its key for a record's vertex input and colour output types. The stages are read here, once a program object, as
-// its first draw would read them (codes_of). False / 0: a compute program, or stages that cannot be read
-bool program_set_codes(const nvn_prog& prog, uint64_t code[4], bool* mesh) {
-    std::lock_guard lk(shader_mu);
-    const Code* by[8]{};
-    const Code* prim = nullptr;
-    for (const Code& c : codes_of_prog(prog)) {
-        if (c.header_only) prim = &c;
-        else if (c.stage < 8) by[c.stage] = &c;
-    }
-    code[0] = code[1] = code[2] = code[3] = 0;
-    if (by[5]) return false;
-    if (by[7]) {
-        *mesh = true;
-        code[0] = by[7]->key, code[1] = by[1] ? by[1]->key : 0, code[2] = by[6] ? by[6]->key : 0, code[3] = prim ? prim->key : 0;
-        return true;
-    }
-    if (!by[0]) return false;
-    *mesh = false;
-    code[0] = by[0]->key, code[1] = by[1] ? by[1]->key : 0;
-    return true;
+const Program* seed_variant_of(const uint64_t code[3], bool mesh, const uint32_t attributes[16], const uint8_t color_types[8],
+                               const std::vector<uint8_t>& questions, const std::vector<Program::Answer>& answers) {
+    return seed_variant_made(code, mesh, attributes, color_types, &questions, &answers);
 }
-/// (relink) Key's kept variants read now where they are still on disk, as a draw's pick has them read (program_cache_load_async):
-/// a stand-in takes their place meanwhile, and a draw of the program then waits for this read instead of finding nothing and
-/// translating the program again. Returns once they are read (here, if no worker has taken the read yet)
-void program_cache_fetch(uint64_t key, bool mesh, bool fallback) {
-    const Program* stand_in = nullptr;
-    {
-        std::lock_guard lk(shader_mu);
-        auto& variants = programs[key];
-        const bool was = load_async_here;
-        load_async_here = true;
-        if (program_cache_load_async(key, variants, mesh, fallback)) stand_in = variants.back().get();
-        else if (!async_loads_on()) program_cache_load(key, variants);   // (RX_VK_ASYNC_LOAD=0: read here, as its draws read)
-        load_async_here = was;
-    }
-    if (stand_in) jobs_wait(stand_in->ready);
-}
-uint64_t program_set_key(const nvn_prog& prog, const uint32_t vattr[16], const uint8_t color_types[8]) {
-    std::lock_guard lk(shader_mu);
-    const Code* by[8]{};
-    const Code* prim = nullptr;
-    for (const Code& c : codes_of_prog(prog)) {
-        if (c.header_only) prim = &c;
-        else if (c.stage < 8) by[c.stage] = &c;
-    }
-    if (by[7]) return mesh_key(by[6], *by[7], by[1], prim, color_types);
-    if (!by[0]) return 0;
-    return graphics_key(*by[0], by[1], vattr, color_types);
+const Program* seed_plain_of(const uint64_t code[3], bool mesh, const uint32_t attributes[16], const uint8_t color_types[8]) {
+    return seed_variant_made(code, mesh, attributes, color_types, nullptr, nullptr);
 }
 
 const Program* program_find_portable(uint64_t key, uint64_t variant) {
@@ -3131,6 +2820,28 @@ const Program* program_find_portable(uint64_t key, uint64_t variant) {
     if (it == programs.end()) return nullptr;
     for (auto& p : it->second)
         if (p->ready.load(std::memory_order_acquire) && !p->failed && portable_variant(*p) == variant) return p.get();
+    return nullptr;
+}
+const Program* program_find_plain(uint64_t key) {
+    std::lock_guard lk(shader_mu);
+    auto it = programs.find(key);
+    if (it == programs.end()) return nullptr;
+    for (auto& p : it->second) {
+        if (!p->ready.load(std::memory_order_acquire) || p->failed) continue;
+        // (an answer for each slot record_answers counts, each the type its instruction declares, as record_answers makes it with
+        // nothing bound: not a variant that asked nothing, which stands for any textures)
+        size_t slots = 0;
+        for (const Stage& st : p->stages) {
+            for (const auto& d : st.info.texture_descriptors) slots += d.count == 1;
+            for (const auto& d : st.info.image_descriptors) slots += d.count == 1;
+        }
+        bool plain = p->answers.size() == slots;
+        for (size_t i = 0; plain && i < p->answers.size(); i++) {
+            const Program::Answer& a = p->answers[i];
+            plain = answers_fit(*p, {a}) && a.type == canonical_answer(*p, a, declared_answer(*p, a.stage, a.desc, a.image));
+        }
+        if (plain) return p.get();
+    }
     return nullptr;
 }
 const Program* program_find(uint64_t key, uint64_t variant) {
@@ -3147,14 +2858,127 @@ void shader_stats(int64_t* translated, int64_t* failed) {
     if (st_cache_hits.load() >= hits_logged + 500) logf("vk: %lld programs from the program cache", (long long)(hits_logged = st_cache_hits.load()));
     *translated = st_translated, *failed = st_failed;
 }
+/// (relink) After the preparation's "N failed" (vk_draw.cpp prepare_run): how many programs each "not translated" line stands
+/// for, whenever it stood for any. Those lines stop at kFailNamed programs each; these add up to N, so no failure goes uncounted.
+/// where: where those lines are, as a reader at the default level sees it (the networks' are trace lines, hidden there)
+void shader_fail_lines() {
+    const auto line = [](const char* what, int64_t n, const char* where) {
+        if (n > kFailNamed)
+            logf("vk: not translated%s: %lld programs (the first %lld named %s)", what, (long long)n, (long long)kFailNamed, where);
+        else if (n)
+            logf("vk: not translated%s: %lld program%s (named %s)", what, (long long)n, n == 1 ? "" : "s", where);
+    };
+    line(", a network left out on this card", st_left_out.load(), "at trace level");
+    line("", st_not_translated.load(), "above");
+    line(", mesh", st_mesh_not_translated.load(), "above");
+    line(", a seed stage that does not parse", st_stage_failed.load(), "above");
+}
 double shader_translate_ms() {
     return st_translate_ns.load() / 1e6;
+}
+double shader_translate_wait_ms() {
+    return st_translate_wait_ns.load() / 1e6;
 }
 
 void program_released(const nvn_prog* p) {
     if (!p) return;
     std::lock_guard lk(shader_mu);
     codes.erase(p->serial);
+}
+
+// ---- (relink) A guest program as the game makes it (nvnProgramSetShaders), before any draw: vk_programs.cpp. Its stages are
+// read from the game's memory and hashed as a draw's are (code_key), but not lowered: only what names the program (the stages'
+// code keys) and what its key is made of (graphics_key, mesh_key: the headers). Kept by the program's serial, under a lock of
+// their own: the game's thread calls this, and shader_mu is held through whole translations ----
+namespace {
+std::mutex created_mu;
+std::unordered_map<uint64_t, std::vector<Code>> created_codes;
+Code read_code_head(const nvn_stage_data& sd) {
+    Code c;
+    uint8_t ctl[kControlSize];
+    uint32_t end = 0;
+    if (!sd.control || !sd.data || !host->gpu_read(sd.control, ctl, sizeof ctl) || !control_end(ctl, &end)) return c;
+    std::vector<uint8_t> area(end);
+    if (!host->gpu_read(sd.data, area.data(), end)) return c;
+    uint32_t len;
+    uint16_t st;
+    std::memcpy(&len, ctl + 0x38, 4);
+    std::memcpy(&st, ctl + 0x56, 2);
+    c.key = code_key(ctl, area.data(), end);
+    c.stage = st;
+    if (st == 1) {   // (as parse_code: a scene mapping program's fragment stage)
+        static constexpr float kFit[] = {2.51f, 0.03f, 2.43f, 0.59f, 0.14f};
+        c.scene_fit = true;
+        for (const float f : kFit) {
+            uint8_t bits[4];
+            std::memcpy(bits, &f, 4);
+            c.scene_fit = c.scene_fit && std::search(area.begin(), area.end(), bits, bits + 4) != area.end();
+        }
+    }
+    const bool graphics = st != 5;
+    if (graphics) std::memcpy(c.sph, area.data(), std::min<size_t>(sizeof c.sph, area.size()));
+    c.header_only = graphics && len <= kAmpereHeader + 16;
+    c.ok = true;
+    return c;
+}
+struct CreatedStages {
+    const Code *vs = nullptr, *fs = nullptr, *task = nullptr, *mesh = nullptr, *prim = nullptr, *compute = nullptr;
+};
+CreatedStages created_stages(const std::vector<Code>& cs) {
+    CreatedStages o;
+    for (const Code& c : cs) {
+        if (c.header_only) o.prim = &c;
+        else if (c.stage == 0) o.vs = &c;
+        else if (c.stage == 1) o.fs = &c;
+        else if (c.stage == 5) o.compute = &c;
+        else if (c.stage == 6) o.task = &c;
+        else if (c.stage == 7) o.mesh = &c;
+    }
+    return o;
+}
+} // namespace
+
+CreatedProgram program_created_read(const nvn_prog& prog) {
+    CreatedProgram out;
+    std::vector<Code> cs;
+    for (uint32_t i = 0; i < prog.nstage && i < 6; i++) {
+        Code c = read_code_head(prog.sd[i]);
+        if (c.ok) cs.push_back(std::move(c));
+    }
+    const CreatedStages st = created_stages(cs);
+    out.stages = (int)cs.size();
+    if (st.compute) {
+        out.compute = true, out.codes[0] = st.compute->key;
+    } else if (st.mesh) {
+        out.mesh = true, out.codes[0] = st.mesh->key, out.codes[1] = st.fs ? st.fs->key : 0;
+        out.codes[2] = st.task ? st.task->key : 0, out.codes[3] = st.prim ? st.prim->key : 0;
+    } else if (st.vs) {
+        out.codes[0] = st.vs->key, out.codes[1] = st.fs ? st.fs->key : 0;
+    } else {
+        return out;
+    }
+    out.ok = true;
+    std::lock_guard lk(created_mu);
+    created_codes[prog.serial] = std::move(cs);
+    return out;
+}
+uint64_t program_created_key(uint64_t serial, const uint32_t vattr[16], const uint8_t color_types[8]) {
+    std::lock_guard lk(created_mu);
+    const auto it = created_codes.find(serial);
+    if (it == created_codes.end()) return 0;
+    const CreatedStages st = created_stages(it->second);
+    if (st.compute) return st.compute->key;
+    if (st.mesh) return mesh_key(st.task, *st.mesh, st.fs, st.prim, color_types);
+    if (!st.vs) return 0;
+    const bool tonemap = scene_tonemap_for(st.fs);
+    return graphics_key(*st.vs, st.fs, vattr, color_types, tonemap);
+}
+void program_created_forget(uint64_t serial) {
+    std::lock_guard lk(created_mu);
+    created_codes.erase(serial);
+}
+int64_t shader_translated() {
+    return st_translated.load();
 }
 
 } // namespace mkwvk

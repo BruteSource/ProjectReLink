@@ -10,7 +10,7 @@
 /* the Gameplay tab's Item wheel row: 1 the wheel, 0 the game's own item row; and its Cycle items row: 0 off, 1 Last used
    (a tap of R or L puts back the item on ZR before this one), 2 the arrows, bottles and spells, 3 and the bombs, 4 and the
    hookshot and hammer (a tap changes the ZR item within its group) */
-enum { HOS_OPT_ITEM_WHEEL = 40, HOS_OPT_CYCLE_ITEMS };
+enum { HOS_OPT_ITEM_WHEEL = 110, HOS_OPT_CYCLE_ITEMS };   /* (relink_option_ids.h: ReLink's block from 110) */
 
 /* the index of mic_name (MkwVkHost) that asks for the item wheel's state instead of a microphone's name: the answer is a
    const MkwVkWheel *, never null with the host of this build */

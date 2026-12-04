@@ -105,6 +105,9 @@ Id EmitFPMul16(EmitContext& ctx, IR::Inst* inst, Id a, Id b) {
 }
 
 Id EmitFPMul32(EmitContext& ctx, IR::Inst* inst, Id a, Id b) {
+    if (ctx.mesh_fallback && mesh_fallback_strict_fmul && inst->Flags<IR::FpControl>().no_contraction) {
+        return Decorate(ctx, inst, ctx.OpFma(ctx.F32[1], a, b, ctx.Const(-0.0f)));
+    }
     return Decorate(ctx, inst, ctx.OpFMul(ctx.F32[1], a, b));
 }
 
@@ -382,8 +385,9 @@ Id EmitFPUnordGreaterThanEqual64(EmitContext& ctx, Id lhs, Id rhs) {
     return FPUnordCompare(&EmitContext::OpFUnordGreaterThanEqual, ctx, lhs, rhs);
 }
 
-// (relink) isnan of a scalar float of that many bits. With nan_bits (AMD's proprietary shader compiler on RDNA 1/2) a test of the
-// value's bits (a NaN: exponent all ones, mantissa not 0) that the compiler's float-mode folding cannot remove; else OpIsNan
+// (relink) isnan of a scalar float of that many bits. With nan_bits (mma_layout.h: AMD's older Windows shader compiler) it is
+// a test of the value's bits, a NaN being an exponent of all ones and a mantissa that is not 0, which no float-mode setting of the
+// compiler can fold away; else OpIsNan, as before
 Id IsNan(EmitContext& ctx, Id value, u32 bits) {
     if (!nan_bits) {
         return ctx.OpIsNan(ctx.U1, value);
@@ -399,7 +403,7 @@ Id IsNan(EmitContext& ctx, Id value, u32 bits) {
                                                 ctx.OpINotEqual(ctx.U1, low, ctx.u32_zero_value)));
     }
     if (bits == 16) {
-        value = ctx.OpFConvert(ctx.F32[1], value);   // (exact: a NaN stays a NaN and nothing else becomes one)
+        value = ctx.OpFConvert(ctx.F32[1], value);   // (exact: a NaN stays a NaN, and nothing else becomes one)
     }
     const Id magnitude{ctx.OpBitwiseAnd(ctx.U32[1], ctx.OpBitcast(ctx.U32[1], value), ctx.Const(0x7fffffffu))};
     return ctx.OpUGreaterThan(ctx.U1, magnitude, ctx.Const(0x7f800000u));

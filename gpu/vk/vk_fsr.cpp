@@ -39,7 +39,7 @@
 namespace mkwvk {
 
 namespace {
-std::atomic<int> g_why{FSR_NOT_STARTED};
+std::atomic<int> g_why{FSR_RT_NOT_STARTED};
 std::string g_version;                 // (the runtime's default upscaler, as its test upscaler named it)
 std::atomic<bool> g_fsr4{false};       // (that default is FSR 4)
 std::atomic<bool> g_v31_ok{false};     // (an FSR 3.1 can be asked for beside it)
@@ -50,11 +50,11 @@ VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR g_derivatives_features{
     VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR};
 }  // namespace
 
-// (acquire: fsr_start's thread writes the entry points and g_version before it stores FSR_OK)
-FsrWhy fsr_why() { return (FsrWhy)g_why.load(std::memory_order_acquire); }
+// (acquire: fsr_start's thread writes the entry points and g_version before it stores FSR_RT_OK)
+FsrRtWhy fsr_why() { return (FsrRtWhy)g_why.load(std::memory_order_acquire); }
 const char* fsr_version() { return g_version.c_str(); }
-bool fsr4_available() { return fsr_why() == FSR_OK && g_fsr4.load(std::memory_order_relaxed); }
-bool fsr31_available() { return fsr_why() == FSR_OK && g_v31_ok.load(std::memory_order_relaxed); }
+bool fsr4_available() { return fsr_why() == FSR_RT_OK && g_fsr4.load(std::memory_order_relaxed); }
+bool fsr31_available() { return fsr_why() == FSR_RT_OK && g_v31_ok.load(std::memory_order_relaxed); }
 
 void fsr_device_extensions(std::vector<const char*>& want, const std::vector<VkExtensionProperties>& all) {
 #if defined(_WIN32) || defined(__linux__)
@@ -494,7 +494,7 @@ bool try_runtime(bool legacy, bool second, bool* was_sdk2) {
         }
     if (!api.dll) {
         if (second && failed.empty()) return false;   // (no 1.x DLL to fall back on: the first try's reason stands)
-        g_why = failed.empty() ? FSR_NO_RUNTIME : FSR_RUNTIME_FAILED;
+        g_why = failed.empty() ? FSR_RT_NO_RUNTIME : FSR_RT_RUNTIME_FAILED;
         if (failed.empty()) logf("vk: AMD FSR: not available: no amd_fidelityfx_loader_vk.dll nor amd_fidelityfx_vk.dll in %s", looked.c_str());
         else logf("vk: AMD FSR: not available: %s", failed.c_str());
         return false;
@@ -531,7 +531,7 @@ bool try_runtime(bool legacy, bool second, bool* was_sdk2) {
         failed += b;
     }
     if (!api.dll) {
-        g_why = failed.empty() ? FSR_NO_RUNTIME : FSR_RUNTIME_FAILED;
+        g_why = failed.empty() ? FSR_RT_NO_RUNTIME : FSR_RT_RUNTIME_FAILED;
         if (failed.empty()) logf("vk: AMD FSR: not available: no libamd_fidelityfx_vk.so at %s", looked.c_str());
         else logf("vk: AMD FSR: not available: %s", failed.c_str());
         return false;
@@ -543,14 +543,14 @@ bool try_runtime(bool legacy, bool second, bool* was_sdk2) {
     api.dispatch = (PfnFfxDispatch)dlsym(api.dll, "ffxDispatch");
     if (!api.create || !api.destroy || !api.configure || !api.query || !api.dispatch) {
         close_runtime();
-        g_why = FSR_RUNTIME_FAILED;
+        g_why = FSR_RT_RUNTIME_FAILED;
         logf("vk: AMD FSR: not available: %s is not AMD's FidelityFX API (an entry point is missing)", from_utf8.c_str());
         return false;
     }
 #endif
     if (!api.create || !api.destroy || !api.configure || !api.query || !api.dispatch) {
         close_runtime();
-        g_why = FSR_RUNTIME_FAILED;
+        g_why = FSR_RT_RUNTIME_FAILED;
         logf("vk: AMD FSR: not available: %s is not AMD's FidelityFX API (an entry point is missing)", from_utf8.c_str());
         return false;
     }
@@ -560,12 +560,12 @@ bool try_runtime(bool legacy, bool second, bool* was_sdk2) {
     if (api.sdk2 && env_on("RX_VK_FSR_FAIL_SDK2")) {
         logf("vk: AMD FSR: not available: %s is refused for a test (RX_VK_FSR_FAIL_SDK2)", from_utf8.c_str());
         close_runtime();
-        g_why = FSR_DEVICE;
+        g_why = FSR_RT_DEVICE;
         return false;
     }
     if (!versions(list)) {
         close_runtime();
-        g_why = FSR_NO_UPSCALER;
+        g_why = FSR_RT_NO_UPSCALER;
         logf("vk: AMD FSR: not available: %s has no upscaler for Vulkan", from_utf8.c_str());
         return false;
     }
@@ -573,7 +573,7 @@ bool try_runtime(bool legacy, bool second, bool* was_sdk2) {
     // FSR's pipelines, so a device or driver without what they need fails here, not in play. On a thread of its own: the
     // first time on a PC that takes most of a second (864 ms on an RTX 3060 Ti), which the game's start need not wait for,
     // and the driver keeps the pipelines, so the upscaler made in play takes some 15 ms. Until it ends FSR is not offered
-    // (FSR_NOT_STARTED). The device lives until the process ends: nothing destroys it under the thread. The runtime's
+    // (FSR_RT_NOT_STARTED). The device lives until the process ends: nothing destroys it under the thread. The runtime's
     // default first (FSR 4 where it gives it on this GPU), then its FSR 3.1 when that is another version: each one the FSR
     // version row can choose. A default that cannot be made with a 3.1 that can: FSR 3.1 only)
     {
@@ -591,7 +591,7 @@ bool try_runtime(bool legacy, bool second, bool* was_sdk2) {
             }
         }
         if (!test && !v31) {
-            g_why = FSR_DEVICE;
+            g_why = FSR_RT_DEVICE;
             logf("vk: AMD FSR: not available: %s (versions %s) could not make an upscaler on %s (FFX's code %u)", path.c_str(),
                  list.c_str(), dev.props.deviceName, (unsigned)r);
             close_runtime();
@@ -607,7 +607,7 @@ bool try_runtime(bool legacy, bool second, bool* was_sdk2) {
             g_v31_ok = g_fsr4 && v31;
             fsr_destroy(test);
         }
-        g_why.store(FSR_OK, std::memory_order_release);
+        g_why.store(FSR_RT_OK, std::memory_order_release);
         logf("vk: AMD FSR: available (FSR %s%s, from %s; versions here: %s; FP8 %s, compute derivatives %s; a test upscaler made on "
              "%s in %.0f ms)", g_version.c_str(), g_v31_ok.load() ? ", or 3.1 by the FSR version row" : "", path.c_str(),
              list.c_str(), g_float8 ? "yes" : "no", g_derivatives ? "yes" : "no", dev.props.deviceName, ms);
@@ -622,7 +622,7 @@ void fsr_start() {
     started = true;
     const char* off = getenv("RX_VK_FSR");
     if (off && !strcmp(off, "0")) {
-        g_why = FSR_ENV_OFF;
+        g_why = FSR_RT_ENV_OFF;
         logf("vk: AMD FSR: off for this run (RX_VK_FSR=0)");
         return;
     }
@@ -652,7 +652,7 @@ void fsr_start() {
     static bool started = false;
     if (started) return;
     started = true;
-    g_why = FSR_NOT_WINDOWS;
+    g_why = FSR_RT_NOT_WINDOWS;
     logf("vk: AMD FSR: not available: unsupported host platform");
 }
 

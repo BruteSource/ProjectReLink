@@ -8,6 +8,10 @@
 #include <string.h>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#ifdef TRACY_ENABLE
+#define HT_WRAP_LOCKS   /* (RELINK_TRACY: this file's locks that have to wait are zones) */
+#include "hos_tracy.h"
+#endif
 
 #define R_OK 0
 /* (mkw-recomp) the region of GetInfo 29/30: 128 GB at 192 GB, between the heap (up from 64 GB) and the address
@@ -15,6 +19,13 @@
 #define HOS_NX2_REGION_BASE 0x3000000000ULL
 #define HOS_NX2_REGION_SIZE 0x2000000000ULL
 #define R_INVALID_ENUM 0xF001   /* svc::ResultInvalidEnumValue */
+#define R_INVALID_COMBINATION 0xE801   /* svc::ResultInvalidCombination: an empty core mask */
+int hos_svc_set_thread_core_mask(HosThread *t, int ideal, uint64_t mask) {
+    if (!t) return 0xE401;               /* svc::ResultInvalidHandle */
+    if (!mask) return R_INVALID_COMBINATION;
+    hos_thread_affinity(t, ideal, mask);
+    return R_OK;
+}
 
 static uint64_t get_info(uint32_t id0, uint64_t id1, int *ok) {
     *ok = 1;
@@ -26,7 +37,7 @@ static uint64_t get_info(uint32_t id0, uint64_t id1, int *ok) {
     case 4: return HOS_HEAP_BASE;                          /* HeapRegionAddress */
     case 5: return HOS_SPACE_END - HOS_HEAP_BASE;          /* HeapRegionSize */
     case 6: return hos_total_memory;                       /* TotalMemorySize */
-    case 7: return hos_reported_used_memory(hos_program_size, 1);   /* UsedMemorySize */
+    case 7: return hos_used_memory(hos_program_size);      /* UsedMemorySize: + heap + mapped pages (hos_mem.c) */
     case 8: return 0;                                      /* DebuggerAttached */
     case 11: return 0x5A3C9E1F0B7D2468ULL ^ (id1 * 0x9E3779B97F4A7C15ULL);   /* RandomEntropy */
     case 12: return 0x08000000ULL;                         /* AslrRegionAddress */
@@ -42,7 +53,7 @@ static uint64_t get_info(uint32_t id0, uint64_t id1, int *ok) {
         return ctx_page;
     }
     case 21: return hos_total_memory;                      /* TotalNonSystemMemorySize */
-    case 22: return hos_reported_used_memory(hos_program_size, 1);  /* UsedNonSystemMemorySize */
+    case 22: return hos_used_memory(hos_program_size);     /* UsedNonSystemMemorySize */
     case 23: return 1;                                     /* IsApplication */
     /* the Switch 2 SDK's (ids from Eglantine's svc_types.h / svc_info.cpp) */
     case 24: return 256;                                   /* FreeThreadCount */
@@ -112,11 +123,7 @@ static void release_locked(uint64_t mutex) {
 #if (defined(__x86_64__) || defined(_M_X64)) && !defined(__EMSCRIPTEN__)
 #include <emmintrin.h>
 static int spin_for_release(uint64_t mutex, uint32_t held) {
-    static int64_t limit = -1;
-    if (limit < 0) {
-        const char *e = getenv("HOS_SPIN_US");
-        limit = (e ? atoll(e) : 20) * 1000;
-    }
+    const int64_t limit = hos_spin_ns();
     static int misses[256], tries[256];
     const unsigned slot = (unsigned)(mutex >> 3 ^ mutex >> 11) & 255;
     const int m = __atomic_load_n(&misses[slot], __ATOMIC_RELAXED);
@@ -331,13 +338,28 @@ extern const uint64_t hos_image_end;
 static void query_memory(uint64_t out, uint64_t addr) {
     uint64_t base = 0, size = 0;
     uint32_t state = 0, perm = 0;   /* Free */
-    uint64_t stack, stack_size;
+    uint64_t stack, stack_size, output, output_size;
     hos_thread_stack(hos_self(), &stack, &stack_size);
+    hos_output_boot_region(&output, &output_size);
     if (addr >= stack && addr < stack + stack_size) { base = stack; size = stack_size; state = 0x0B; perm = 3; }   /* Stack */
     else if (addr >= hos_image_base && addr < hos_image_end) { base = hos_image_base; size = hos_image_end - base; state = 0x03; perm = 5; }   /* Code */
     else if (addr >= HOS_HEAP_BASE && addr < HOS_HEAP_BASE + hos_heap_size) { base = HOS_HEAP_BASE; size = hos_heap_size; state = 0x05; perm = 3; }   /* Normal */
     else if (addr >= HOS_SYSTEM_BASE && addr < HOS_SYSTEM_END) { base = HOS_SYSTEM_BASE; size = HOS_SYSTEM_END - HOS_SYSTEM_BASE; state = 0x05; perm = 3; }
-    else { base = addr & ~0xFFFULL; size = 0x1000; }   /* Free: one page, enough for callers probing an address */
+    else if (addr >= output && addr < output + output_size) { base = output; size = output_size; state = 0x05; perm = 3; }
+    else if (addr >= HOS_GUEST_SPACE) { base = HOS_GUEST_SPACE; size = 0 - HOS_GUEST_SPACE; state = 0x10; }   /* Inaccessible: past the address space, to its end, as the kernel answers */
+    else {   /* Free: the whole gap, from the end of the region before addr to the start of the one after it, as the kernel
+                answers (free blocks are merged). A walk over the address space region by region, base + size each step,
+                reaches every mapping in a few steps; at one page a step it never got past the system region */
+        const uint64_t lo[] = {HOS_SYSTEM_BASE, hos_image_base, HOS_HEAP_BASE, stack, output};
+        const uint64_t hi[] = {HOS_SYSTEM_END, hos_image_end, HOS_HEAP_BASE + hos_heap_size, stack + stack_size, output + output_size};
+        uint64_t end = HOS_GUEST_SPACE;
+        for (size_t i = 0; i < sizeof lo / sizeof *lo; i++) {
+            if (hi[i] <= lo[i]) continue;
+            if (hi[i] <= addr && hi[i] > base) base = hi[i];
+            if (lo[i] > addr && lo[i] < end) end = lo[i];
+        }
+        size = end - base;
+    }
     memset(GP(out), 0, 0x28);
     G64(out) = base;
     G64(out + 8) = size;
@@ -354,11 +376,17 @@ void a64_svc(Ctx *c, uint32_t imm) {
     switch (imm) {
     case 0x01: { /* SetHeapSize(-, size) -> (result, heap address) */
         int hos_heap_size_fits(uint64_t size);   /* (relink, hos_mem.c: the heap stays in the guest window) */
+        if (!hos_output_page_change_begin(HOS_HEAP_BASE, c->x[1])) {
+            c->x[0] = 0xCA01;
+            return;
+        }
         if (!hos_heap_size_fits(c->x[1])) {
+            hos_output_page_change_end();
             c->x[0] = 0xCA01;   /* svc::ResultOutOfMemory */
             return;
         }
         hos_heap_size = c->x[1];
+        hos_output_page_change_end();
         c->x[0] = R_OK;
         c->x[1] = HOS_HEAP_BASE;
         return;
@@ -377,6 +405,8 @@ void a64_svc(Ctx *c, uint32_t imm) {
     case 0x07:   /* ExitProcess */
         hos_log("svcExitProcess");
         hos_log_flush();
+        void hos_crash_clean_end(void);
+        hos_crash_clean_end();
         ExitProcess(0);
         return;
     case 0x0C: { /* GetThreadPriority(-, handle) -> (result, priority) */
@@ -399,9 +429,7 @@ void a64_svc(Ctx *c, uint32_t imm) {
         return;
     }
     case 0x0F: { /* SetThreadCoreMask(handle, ideal core, mask): -1 keeps the ideal core, -2/-3 defaults */
-        HosThread *t = thread_handle((uint32_t)c->x[0]);
-        if (t) hos_thread_affinity(t, (int)c->x[1], c->x[2]);
-        c->x[0] = t ? R_OK : 0xE401;
+        c->x[0] = hos_svc_set_thread_core_mask(thread_handle((uint32_t)c->x[0]), (int)c->x[1], c->x[2]);
         return;
     }
     case 0x24:   /* GetProcessId(-, handle) -> (result, id) */
@@ -433,7 +461,11 @@ void a64_svc(Ctx *c, uint32_t imm) {
         return;
     case 0x0B: { /* SleepThread(ns) */
         void hos_sleep_logged(int64_t ns, uint64_t lr);
+        extern _Thread_local int64_t hos_slept_ns[2];   /* (hos_thread.c: the FPS counter's Breakdown, while it shows) */
+        extern volatile int hos_fps_timing;
+        const int64_t t0 = hos_fps_timing ? hos_now_ns() : 0;
         hos_sleep_logged((int64_t)c->x[0], c->x[30] | 1);
+        if (t0) hos_slept_ns[1] += hos_now_ns() - t0;
         return;
     }
     case 0x10:   /* GetCurrentProcessorNumber */
@@ -456,27 +488,41 @@ void a64_svc(Ctx *c, uint32_t imm) {
     case 0x27: { /* OutputDebugString(str, size) */
         uint64_t n = c->x[1] > 4096 ? 4096 : c->x[1];
         char buf[4097];
-        memcpy(buf, GP(c->x[0]), n);
+        const void *from = hos_guest_range(c->x[0], n);   /* (relink: guest memory only, not the host's, into the log) */
+        if (!from) n = 0;
+        else memcpy(buf, from, n);
         buf[n] = 0;
         hos_log("debug: %s", buf);
         c->x[0] = R_OK;
         return;
     }
     case 0x2C:   /* MapPhysicalMemory(address, size) */
+        if (!hos_output_page_change_begin(c->x[0], c->x[1])) {
+            c->x[0] = 0xCA01;
+            return;
+        }
         hos_commit(c->x[0], c->x[1]);
+        hos_output_page_change_end();
         if (hos_trace) hos_log("MapPhysicalMemory(%#llx, %#llx)", (unsigned long long)c->x[0], (unsigned long long)c->x[1]);
         c->x[0] = R_OK;
         return;
     case 0x2D:   /* UnmapPhysicalMemory(address, size): the pages read as zero if mapped again */
-        if (!hos_guest_range(c->x[0], c->x[1])) {   /* (relink: guest pages only) */
+        /* A zero-length MEM_DECOMMIT at the allocation base frees the entire Windows reservation. */
+        if (!c->x[1]) {
             c->x[0] = 0xCA01;
             return;
         }
-        {   /* (pages under a Vulkan import stay committed, zeroed: hos_mem.c FreeMemoryPages) */
+        if (!hos_guest_range(c->x[0], c->x[1]) || !hos_output_page_change_begin(c->x[0], c->x[1])) {
+            c->x[0] = 0xCA01;
+            return;
+        }
+        {   /* (pages under a Vulkan import stay committed, zeroed: hos_mem.c FreeMemoryPages. Zeroed and marked written
+               (hos_guest_fill): the renderer's copies of them are the old bytes until it is told) */
             extern int rx_guest_imported(uint64_t lo, uint64_t hi);
-            if (rx_guest_imported(c->x[0], c->x[0] + c->x[1])) memset(GP(c->x[0]), 0, (size_t)c->x[1]);
+            if (rx_guest_imported(c->x[0], c->x[0] + c->x[1])) hos_guest_fill(c->x[0], 0, c->x[1]);
             else VirtualFree(GP(c->x[0]), (SIZE_T)c->x[1], MEM_DECOMMIT);
         }
+        hos_output_page_change_end();
         c->x[0] = R_OK;
         return;
     case 0x1F: { /* ConnectToNamedPort(-, name) -> (result, session handle): (relink) SDK code that resolves a

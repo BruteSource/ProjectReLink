@@ -17,6 +17,7 @@ def mingw(host=False):
     """(relink) RELINK_MINGW=<llvm-mingw folder>: Windows builds with that toolchain's clang, headers and libraries (the GNU ABI
     on the UCRT), as TotK Recomp's installer does: nothing of Visual Studio or the Windows SDK is needed. Empty: the MSVC target.
     host: for a tool the build itself runs (zbic, a64emit), which a cross build makes for this PC, not for Windows"""
+    # (relink) the variable is RELINK_MINGW, as the rest of ReLink's build sets it (ReLink's was RELINK_MINGW)
     return os.environ.get("RELINK_MINGW", "") if windows() and not (host and os.name != "nt") else ""
 
 

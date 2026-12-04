@@ -10,6 +10,7 @@
 
 #include "common/common_types.h"
 #include "shader_recompiler/backend/bindings.h"
+#include "shader_recompiler/backend/spirv/mma_layout.h"
 #include "shader_recompiler/frontend/ir/program.h"
 #include "shader_recompiler/profile.h"
 #include "shader_recompiler/runtime_info.h"
@@ -52,11 +53,31 @@ static_assert(MESH_FALLBACK_BASE_PUSH_OFFSET + 4 <= sizeof(RescalingLayout));
 // (relink) the fallback's mesh workgroups a draw can run: each gets a record slot and a payload. The vertex stage draws
 // this many slots and holds the ones no mesh workgroup wrote to outside the clip volume.
 constexpr u32 MESH_FALLBACK_CAPACITY = 1024;
+// (relink, mma_layout.h mesh_fallback_shared_warp) the shared warp's words in workgroup memory: an if with a warp operation
+// inside has the lanes that entered it and those that reached it; a ballot or a vote its lanes and those that arrived; a shuffle
+// a value a lane and those that arrived, or one value where the source lane is a constant
+constexpr u32 WARP_REGION_WORDS = 2;
+constexpr u32 WARP_BALLOT_WORDS = 2;
+constexpr u32 WARP_SHUFFLE_WORDS = 33;
+constexpr u32 WARP_BROADCAST_WORDS = 2;
+constexpr u32 WARP_WAIT = 1u << 16;   // (a wait for other lanes gives up after this many reads: a wrong word, not a hung GPU)
+// (its counters, four words right past the records buffer's regular end, which vk_draw.cpp fallback_buffers_of adds and
+// clears when the shared warp or the attribute pool is on: the waits that gave up, with RX_VK_MESH_SHARED_WARP_CHECK the
+// answers compared with the subgroup's and those that differed, and the attribute pool's waits for a slot that gave up
+// (mma_layout.h mesh_fallback_global_attributes). They only grow and wrap; fallback_warp_counters logs them)
+constexpr u32 WARP_COUNTER_BYTES = 16;
+constexpr u32 WARP_COUNTER_WAITS = 0;
+constexpr u32 WARP_COUNTER_COMPARED = 4;
+constexpr u32 WARP_COUNTER_DIFFERENT = 8;
+constexpr u32 WARP_COUNTER_POOL_WAITS = 12;
 
 [[nodiscard]] std::vector<u32> EmitSPIRV(const Profile& profile, const RuntimeInfo& runtime_info, IR::Program& program, Bindings& bindings);
 [[nodiscard]] inline std::vector<u32> EmitSPIRV(const Profile& profile, IR::Program& program) {
     Bindings binding;
     return EmitSPIRV(profile, {}, program, binding);
 }
+// (relink, AMD RDNA 3/4) whether HMMA_nx2 in the program runs on the WMMA 16x16x16 tiles (mma_layout.h mma_wmma16):
+// every subgroup full and the tiles fit the shared memory of the device. Otherwise EmitSPIRV gives it the software multiply
+[[nodiscard]] bool Wmma16Fits(const Profile& profile, const IR::Program& program);
 
 } // namespace Shader::Backend::SPIRV

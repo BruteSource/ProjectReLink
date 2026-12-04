@@ -32,19 +32,19 @@ def main() -> None:
     assert "dlsym(api.dll, \"ffxCreateContext\")" in start
     assert "g_why.store(FSR_OK, std::memory_order_release)" in start
 
-    reflex = (ROOT / "gpu" / "vk" / "vk_reflex.cpp").read_text(encoding="utf-8")
-    enable = function(reflex, "void reflex_enable_implicit_layer()")
-    env_check = 'getenv("RX_VK_REFLEX")'
+    antilag = (ROOT / "gpu" / "vk" / "vk_antilag.cpp").read_text(encoding="utf-8")
+    enable = function(antilag, "void antilag_enable_implicit_layer()")
+    env_check = 'getenv("RX_VK_ANTILAG")'
     layer_enable = 'setenv("ENABLE_LAYER_MESA_ANTI_LAG", "1", 0)'
     assert enable.count(env_check) == 1
     assert enable.count(layer_enable) == 1
     assert enable.index(env_check) < enable.index(layer_enable)
     assert "atoi(e) <= 0" in enable
-    assert "!framegen_on()" in function(reflex, "bool on_amd()")
+    assert "framegen_on()" in function(antilag, "bool antilag_use_main_queue()")
 
     main_source = (ROOT / "gpu" / "vk" / "vk_main.cpp").read_text(encoding="utf-8")
     create = function(main_source, "bool create_instance()")
-    assert create.index("reflex_enable_implicit_layer();") < create.index("vkCreateInstance")
+    assert create.index("antilag_enable_implicit_layer();") < create.index("vkCreateInstance")
 
     print("vk_linux_presentation: ok")
 

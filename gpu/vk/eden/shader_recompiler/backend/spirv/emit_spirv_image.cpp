@@ -264,7 +264,7 @@ Id TextureImage(EmitContext& ctx, IR::TextureInstInfo info, const IR::Value& ind
             const Id idx{index.IsImmediate() ? ctx.Const(index.U32()) : ctx.Def(index)};
             const bool non_uniform{
                 MarkNonUniform(ctx, idx, index, NonUniformKind::UniformTexelBuffer)};
-            const Id ptr{ctx.OpAccessChain(ctx.image_buffer_type, def.id, idx)};
+            const Id ptr{ctx.OpAccessChain(def.pointer_type, def.id, idx)};
             const Id object{ctx.OpLoad(ctx.image_buffer_type, ptr)};
             if (non_uniform) {
                 DecorateNonUniform(ctx, ptr);
@@ -448,8 +448,8 @@ Id ImageGatherSubpixelOffset(EmitContext& ctx, const IR::TextureInstInfo& info, 
     case TextureType::ColorArray2D:
         return calculate_coords(3);
     default:
-        // (relink) A cube's coordinates are a direction: no texel to nudge by, and its size query has two components, not three
-        // (the cube case made invalid SPIR-V)
+        // (relink) a cube's coordinates are a direction: no texel to nudge by, and its size query has two components, not
+        // three (the cube case here made invalid SPIR-V: OpImageQuerySizeLod's result of three components on a cube)
         return coords;
     }
 }
@@ -490,12 +490,15 @@ void AddOffsetToCoordinates(EmitContext& ctx, const IR::TextureInstInfo& info, I
     }
     coords = ctx.OpIAdd(result_type, coords, offset);
 }
-
-// (relink) Whether a texel fetch of image at coords (with its level, or its sample, when it has one) is inside the image, as U1.
-// coords, lod and sample are made ones that are (a coordinate out of range 0, a level or sample past the last 0), so the fetch
-// itself never leaves the image, and the caller answers zero for it, as NVIDIA's GPUs do (the alpha of a format without one
-// reads 0 here, 1 there: the translation does not know the format). Id{}: a type left as it was: a texel buffer while
-// robustBufferAccess2 is on, and the cube types, which no fetch reads
+// (relink, mma_layout.h fetch_bounds) Whether a texel fetch of image at coords (with its level, or its sample, when it has one)
+// is inside the image, as U1; coords, lod and sample are made ones that are (a coordinate out of range 0, a level or sample past
+// the last 0), so that the fetch itself never leaves the image, and the caller answers zero for it. NVIDIA's GPUs answer an
+// out-of-bounds fetch with zero (measured on an RTX 3090 with robustness off: every texture type, past each edge, past the last
+// level and the last sample; the alpha of a format without one is 1 there, as in range, and 0 here: the translation does not
+// know the format). Vulkan leaves such a fetch undefined without robustImageAccess, and on AMD the ground fog's depth reads at
+// points projected off screen took the other branch: a pale box at the screen's edges (found by Ocarina of Lain's author on
+// an RX 9070). Id{}: a type left as it was: a texel buffer while robustBufferAccess2 is on (on by default: the Robust buffers
+// row), which answers its out-of-bounds reads with zero already (fetch_bounds_buffers), and the cube types, which no fetch reads
 Id FetchInBounds(EmitContext& ctx, const IR::TextureInstInfo& info, Id image, Id& coords, Id& lod, Id& sample) {
     u32 dims{};
     switch (info.type) {
@@ -781,7 +784,7 @@ Id EmitImageFetch(EmitContext& ctx, IR::Inst* inst, const IR::Value& index, Id c
         // This image is multisampled, lod must be implicit
         lod = Id{};
     }
-    if (fetch_bounds) {   // (relink) out of bounds answers zero: FetchInBounds
+    if (fetch_bounds) {   // (relink: FetchInBounds)
         const Id image{TextureImage(ctx, info, index)};
         const Id in_bounds{FetchInBounds(ctx, info, image, coords, lod, ms)};
         const ImageOperands operands(lod, ms);

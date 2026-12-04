@@ -1,4 +1,4 @@
-/* The game's window (Windows): the renderer's surface (gpu/render/, WebGPU). The native NVN layer (nvn_native.c)
+/* The game's window (Windows): the renderer's surface (the Vulkan back end, gpu/vk). The native NVN layer (nvn_native.c)
    presents the game's window textures into it (rx_nvn_present). The title bar carries live numbers.
    TOTKPort's hos/display.c, without its emulated-GPU fallback (the window buffer read from guest memory): MKW has
    no emulated GPU, so the renderer is the only way to a picture.
@@ -11,18 +11,26 @@
    while one of the game's own menus is open (host/oot_menu.c: hos_mouse_game_menu each frame it runs), its clicks and
    wheel for that menu (hos_mouse_game_pointer). */
 #include "hos.h"
+void hos_input_clear_toggles(void);
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include "hos_paths.h"   /* (hos_game_title: the game's own name, from its folder) */
 #include "../gpu/render/rx.h"
 void rx_close_asked(void);   /* host/rx_backend.c */
 #include "../gpu/vk/vk_api.h"
 #include "display_pointer.h"
+#include "fullscreen_monitor.h"
+#ifndef RELINK_ENV_H   /* (env_on: the switches' one rule) */
+#include "../gpu/vk/compat/relink_env.h"
+#endif
 
 void hos_relaunch_ask(void);        /* (host/hos_relaunch.c) */
 void hos_window_closed_exit(void);
+int hos_text_focus(void);          /* (host/rx_backend.c: the Insert menu's text fields, MkwVkHost.take_text) */
+void hos_text_put(uint32_t c);
 #ifndef WM_DPICHANGED
 #define WM_DPICHANGED 0x02E0
 #endif
@@ -105,19 +113,33 @@ static int esc_had_capture;
 /* the game's own menus: open while one of their screens runs with the mouse (stamped each frame on the
    game's thread), their clicks */
 static int game_menu_open;
+/* (one of them has the mouse, the Insert menu closed: read on the game's thread, where the mouse's side buttons, which no
+   menu takes, stay their controls'. host/nn_hid.c mouse_buttons_arm) */
+static volatile LONG game_menu_mouse;
+int hos_mouse_in_game_menu(void) { return (int)game_menu_mouse; }
 static volatile LONG64 game_menu_seen_ns;
 static HosPointer game_pointer = HOS_POINTER_INIT;
-/* The cursor over the game's menus is hidden until the mouse is used (moved or a button pressed) and again once the
-   pads or the keys are (nn_hid.c: hos_player_input_ns): a player on a controller never sees it, and a mouse at rest
-   takes no part (no pointing or clicks while hidden). The wheel works hidden too, and does not show it: a button held
-   (R, for the item choice) counts as the pad in use, and hid the cursor again at each notch */
+/* The cursor over the game's window, in play and in the game's menus (not the Insert menu), is shown until the pads or
+   the keys are used (nn_hid.c: hos_player_input_ns) and again once the mouse is (moved or a button pressed): a player on
+   a controller sees it only until the first input, and a mouse at rest takes no part in the menus (no pointing or clicks
+   while hidden). The wheel works hidden too, and does not show it: a button held (R, for the item choice) counts as the
+   pad in use, and hid the cursor again at each notch. gm_mx, gm_my: the last point a move counted at, in screen
+   coordinates */
 int64_t hos_player_input_ns(void);
-static volatile LONG gm_shown, gm_mx = -1, gm_my = -1;
+static volatile LONG gm_shown = 1, gm_mx = -1, gm_my = -1;
 static volatile LONG64 gm_mouse_ns;
 static void gm_mouse_used(void) { InterlockedExchange64(&gm_mouse_ns, (LONG64)hos_now_ns()); InterlockedExchange(&gm_shown, 1); }
 static int gm_cursor_shown(void) {
     if (gm_shown && hos_player_input_ns() > InterlockedCompareExchange64(&gm_mouse_ns, 0, 0)) InterlockedExchange(&gm_shown, 0);
     return (int)gm_shown;
+}
+/* Whether a move to (x, y) is the mouse used, from the last point one counted at (ax, ay). While the cursor is shown any
+   other point is. While it is hidden only one more than slack pixels away: a bumped desk or a sensor's noise does not
+   bring it back in a cutscene. In screen coordinates, so the WM_MOUSEMOVE Windows sends when the window moves or
+   resizes under a cursor at rest (F11, a DPI change: its client point changes, its screen point does not) is no move */
+static int gm_move_counts(int shown, LONG x, LONG y, LONG ax, LONG ay, LONG slack) {
+    const LONG dx = x > ax ? x - ax : ax - x, dy = y > ay ? y - ay : ay - y;
+    return shown ? dx || dy : dx > slack || dy > slack;
 }
 
 int hos_mouse_pointer(MkwVkPointer *out) { return hos_pointer_take(&pointer, out); }
@@ -161,33 +183,122 @@ static void pointer_update(HWND w, uint32_t pressed, int wheel) {
 static HANDLE renderer_up;
 static int fullscreen;
 static WINDOWPLACEMENT windowed_place;
+static MkwVkMonitor window_monitors[HOS_MONITOR_MAX];
+static HMONITOR window_monitor_handles[HOS_MONITOR_MAX];
+static int window_monitor_count;
+static void
+mouse_capture(HWND w,int on);
+
+/* The monitor driver's DeviceString can be "Generic PnP Monitor" even when EDID supplies a model.
+   Match the target's interface path, never its model name or current enumeration ordinal. */
+static int monitor_friendly_name(const WCHAR *id,char *out,int size) {
+    for (int attempt=0;attempt<3;attempt++) {
+        UINT32 paths=0,modes=0;
+        if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS,&paths,&modes)!=ERROR_SUCCESS || !paths) return 0;
+        DISPLAYCONFIG_PATH_INFO *p=calloc(paths,sizeof *p);
+        DISPLAYCONFIG_MODE_INFO *m=calloc(modes?modes:1,sizeof *m);
+        if (!p || !m) { free(p); free(m); return 0; }
+        LONG status=QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS,&paths,p,&modes,m,NULL);
+        if (status==ERROR_INSUFFICIENT_BUFFER) { free(p); free(m); continue; }
+        int found=0;
+        if (status==ERROR_SUCCESS) for (UINT32 i=0;i<paths;i++) {
+            DISPLAYCONFIG_TARGET_DEVICE_NAME target={0};
+            target.header.type=DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+            target.header.size=sizeof target;
+            target.header.adapterId=p[i].targetInfo.adapterId;
+            target.header.id=p[i].targetInfo.id;
+            if (DisplayConfigGetDeviceInfo(&target.header)==ERROR_SUCCESS &&
+                !lstrcmpiW(id,target.monitorDevicePath) && target.monitorFriendlyDeviceName[0]) {
+                found=WideCharToMultiByte(CP_UTF8,0,target.monitorFriendlyDeviceName,-1,out,size,NULL,NULL)!=0;
+                break;
+            }
+        }
+        free(p); free(m);
+        return found;
+    }
+    return 0; /* Display hotplug kept changing the required buffers. */
+}
+
+static BOOL CALLBACK collect_monitor(HMONITOR mon,HDC dc,LPRECT rect,LPARAM data) {
+    (void)dc; (void)rect; (void)data;
+    if (window_monitor_count==HOS_MONITOR_MAX) return FALSE;
+    MONITORINFOEXW mi={0}; DISPLAY_DEVICEW device={0};
+    mi.cbSize=sizeof mi; device.cb=sizeof device;
+    if (!GetMonitorInfoW(mon,(MONITORINFO *)&mi)) return TRUE;
+    /* EDD_GET_DEVICE_INTERFACE_NAME returns a monitor interface path, not DISPLAY1's current ordinal. */
+    if (!EnumDisplayDevicesW(mi.szDevice,0,&device,1) || !device.DeviceID[0]) return TRUE;
+    MkwVkMonitor item={0};
+    if (!WideCharToMultiByte(CP_UTF8,0,device.DeviceID,-1,item.id,sizeof item.id,NULL,NULL)) return TRUE;
+    if (!monitor_friendly_name(device.DeviceID,item.name,sizeof item.name) &&
+        !WideCharToMultiByte(CP_UTF8,0,device.DeviceString,-1,item.name,sizeof item.name,NULL,NULL)) return TRUE;
+    item.width=mi.rcMonitor.right-mi.rcMonitor.left; item.height=mi.rcMonitor.bottom-mi.rcMonitor.top;
+    item.flags=(mi.dwFlags&MONITORINFOF_PRIMARY)?HOS_MONITOR_PRIMARY:0;
+    if (hwnd && mon==MonitorFromWindow(hwnd,MONITOR_DEFAULTTONEAREST)) item.flags|=HOS_MONITOR_CURRENT;
+    window_monitor_handles[window_monitor_count]=mon;
+    window_monitors[window_monitor_count++]=item;
+    return TRUE;
+}
+static void refresh_monitors(void) {
+    window_monitor_count=0;
+    EnumDisplayMonitors(NULL,NULL,collect_monitor,0);
+    hos_monitor_publish(window_monitors,window_monitor_count,hwnd!=NULL);
+}
+void hos_monitor_prepare(void) { hos_monitor_load(); refresh_monitors(); }
+static HMONITOR fullscreen_target(HWND w) {
+    char wanted[512]; hos_monitor_wanted(wanted);
+    int pick=hos_monitor_find(window_monitors,window_monitor_count,wanted);
+    return pick>=0?window_monitor_handles[pick]:MonitorFromWindow(w,MONITOR_DEFAULTTONEAREST);
+}
 
 static void set_fullscreen(HWND w, int on) {
-    if (on == fullscreen) return;
+    if (!on && !fullscreen) return;
     const LONG style = GetWindowLongA(w, GWL_STYLE);
     if (on) {
         MONITORINFO mi;
         mi.cbSize = sizeof mi;
-        windowed_place.length = sizeof windowed_place;
-        if (!GetWindowPlacement(w, &windowed_place) ||
-            !GetMonitorInfoA(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), &mi))
+        if (!GetMonitorInfoA(fullscreen_target(w), &mi)) return;
+        RECT current;
+        if (fullscreen && GetWindowRect(w,&current) && EqualRect(&current,&mi.rcMonitor)) return;
+        if (!fullscreen) {
+            windowed_place.length = sizeof windowed_place;
+            if (!GetWindowPlacement(w,&windowed_place)) return;
+        }
+        SetWindowLongA(w,GWL_STYLE,style&~WS_OVERLAPPEDWINDOW);
+        if (GetWindowLongA(w,GWL_STYLE)!=(style&~WS_OVERLAPPEDWINDOW)) {
+            hos_log("display: fullscreen style request failed");
             return;
-        fullscreen = 1;
-        SetWindowLongA(w, GWL_STYLE, style & ~WS_OVERLAPPEDWINDOW);
-        SetWindowPos(w, HWND_TOP, mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right - mi.rcMonitor.left,
-                     mi.rcMonitor.bottom - mi.rcMonitor.top, SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+        }
+        const int was_fullscreen=fullscreen;
+        fullscreen=1; /* re-entrant WM_DPICHANGED must not apply a windowed suggested rectangle */
+        if (!SetWindowPos(w,HWND_TOP,mi.rcMonitor.left,mi.rcMonitor.top,mi.rcMonitor.right-mi.rcMonitor.left,
+                          mi.rcMonitor.bottom-mi.rcMonitor.top,SWP_NOOWNERZORDER|SWP_FRAMECHANGED)) {
+            SetWindowLongA(w,GWL_STYLE,style);
+            fullscreen=was_fullscreen;
+            hos_log("display: fullscreen monitor request failed (%lu)",(unsigned long)GetLastError());
+            return;
+        }
+        fullscreen=1;
     } else {
-        fullscreen = 0;
         SetWindowLongA(w, GWL_STYLE, style | WS_OVERLAPPEDWINDOW);
-        SetWindowPlacement(w, &windowed_place);
-        SetWindowPos(w, NULL, 0, 0, 0, 0,
-                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+        fullscreen=0;
+        if (GetWindowLongA(w,GWL_STYLE)!=(style|WS_OVERLAPPEDWINDOW) || !SetWindowPlacement(w,&windowed_place)) {
+            SetWindowLongA(w,GWL_STYLE,style);
+            fullscreen=1;
+            hos_log("display: restoring window placement failed (%lu)",(unsigned long)GetLastError());
+            return;
+        }
+        fullscreen=0;
+        if (!SetWindowPos(w, NULL, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED))
+            hos_log("display: refreshing restored window frame failed (%lu)",(unsigned long)GetLastError());
     }
+    if (mouse_captured) { mouse_capture(w,0); mouse_capture(w,1); }
+    refresh_monitors();
     hos_log("display: %s", on ? "fullscreen (F11 for a window)" : "windowed");
 }
 
 static void dpi_aware_thread(void) {
-    if (getenv("HOS_DPI_UNAWARE")) return;
+    if (env_on("HOS_DPI_UNAWARE")) return;
     typedef void *(WINAPI * SetCtx)(void *);
     SetCtx set = (SetCtx)(void *)GetProcAddress(GetModuleHandleA("user32.dll"), "SetThreadDpiAwarenessContext");
     if (set) set((void *)(intptr_t)-4);
@@ -200,7 +311,18 @@ static UINT window_dpi(HWND w) {
     return dpi ? dpi : 96;
 }
 
+/* WM_MOUSEMOVE, also under the Insert menu: a click that closes it leaves the cursor shown. 4 pixels of slack at 96 dpi */
+static void gm_mouse_moved(HWND w) {
+    const DWORD at = GetMessagePos();
+    const LONG x = (short)LOWORD(at), y = (short)HIWORD(at);
+    if (!gm_move_counts(gm_cursor_shown(), x, y, gm_mx, gm_my, MulDiv(4, (int)window_dpi(w), 96))) return;
+    gm_mx = x, gm_my = y;
+    gm_mouse_used();
+}
+
 static void mouse_capture(HWND w, int on) {
+    int rx_option(int id, int otherwise);
+    if (on && rx_option(6, 0) == 2) return;   /* (Mouse camera Off: the mouse plays no part) */
     if (on == (int)mouse_captured) return;
     mouse_captured = on;
     InterlockedExchange(&mouse_dx, 0);
@@ -236,14 +358,15 @@ static void gm_cursor_off(HWND w) {
    back, if the window still has the focus */
 static void menus_mouse(HWND w, int insert_open, int game_open) {
     const int was = menu_open || game_menu_open, now = insert_open || game_open, game_was = game_menu_open;
+    if ((insert_open && !menu_open) || (game_open && !game_was)) hos_input_clear_toggles();
     menu_open = insert_open, game_menu_open = game_open;
+    InterlockedExchange(&game_menu_mouse, game_open && !insert_open);
     /* (hidden till used; a menu back within a second, a moment between its screens, keeps the cursor as it was) */
     static int64_t game_closed_ns;
     if (!game_open && game_was) game_closed_ns = hos_now_ns();
     if (game_open && !game_was && (!game_closed_ns || hos_now_ns() - game_closed_ns > 1000000000LL)) {
         POINT at = {0};
         GetCursorPos(&at);
-        ScreenToClient(w, &at);
         InterlockedExchange(&gm_shown, 0), gm_mx = at.x, gm_my = at.y;
     }
     if (now && !was) {
@@ -260,8 +383,10 @@ static void menus_mouse(HWND w, int insert_open, int game_open) {
     hos_pointer_reset(&game_pointer);
     pointer_update(w, 0, 0);
 }
-static void menu_mouse(HWND w, int open) {
-    if (open != menu_open) menus_mouse(w, open, game_menu_open);
+static void menu_mouse(HWND w, int open, int opened_by_escape) {
+    if (open == menu_open) return;
+    if (!opened_by_escape) esc_had_capture = 0;
+    menus_mouse(w, open, game_menu_open);
 }
 
 /* (host/oot_menu.c, the game's thread) one of the game's menus ran this frame */
@@ -363,6 +488,23 @@ static void menu_press(HWND w, LPARAM lp, LONG bit) {   /* (a click while the me
     SetCapture(w);   /* a drag past the window edge still reaches it */
     pointer_publish_at(w, at, (uint32_t)bit, 0);
 }
+/* (relink) the clipboard's first line into the Insert menu's text field that has the keyboard (Ctrl+V, Shift+Insert, or the
+   menu's own Paste: WM_APP + 14), as typed: its characters as code points, a pair of UTF-16 halves as one */
+static void paste_clipboard(HWND w) {
+    if (!hos_text_focus() || !OpenClipboard(w)) return;
+    HANDLE data = GetClipboardData(CF_UNICODETEXT);
+    const WCHAR *t = data ? (const WCHAR *)GlobalLock(data) : NULL;
+    for (size_t i = 0; t && t[i] && t[i] != '\r' && t[i] != '\n'; i++) {
+        uint32_t c = t[i];
+        if (c >= 0xD800 && c < 0xDC00 && t[i + 1] >= 0xDC00 && t[i + 1] < 0xE000) c = 0x10000 + ((c - 0xD800) << 10) + (t[++i] - 0xDC00);
+        hos_text_put(c);
+    }
+    if (t) GlobalUnlock(data);
+    CloseClipboard();
+}
+void hos_display_paste(void) {
+    if (hwnd) PostMessageA(hwnd, WM_APP + 14, 0, 0);   /* (relink: WM_APP + 12 and 13 are the game's menus) */
+}
 
 /* (relink, issue 3: "not even the keyboard is recognized in the game ... I can press F1 to bring up the settings ... I can
    press ESC to cancel changing a control, but I can't press any keyboard key")
@@ -420,10 +562,7 @@ static LRESULT CALLBACK wndproc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         const int x = (short)LOWORD(lp), y = (short)HIWORD(lp);
         /* (relink: the item wheel's hidden pointer shows once the mouse has moved 5 pixels) */
         if (wheel_open_now && wheel_cursor_hidden && (abs(x - wheel_mx) > 4 || abs(y - wheel_my) > 4)) wheel_cursor(0);
-        if (game_menu_open && !menu_open && (x != gm_mx || y != gm_my)) {   /* (a move: not a repeat at rest) */
-            gm_mx = x, gm_my = y;
-            gm_mouse_used();
-        }
+        gm_mouse_moved(w);
         if (!pointer_tracking) {
             TRACKMOUSEEVENT t = {sizeof t, TME_LEAVE, w, 0};
             pointer_tracking = TrackMouseEvent(&t) != 0;
@@ -458,7 +597,7 @@ static LRESULT CALLBACK wndproc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         wheel_mouse(w, (int)wp);
         return 0;
     case WM_APP + 8:   /* (the Insert menu opened or closed: gpu/vk/vk_menu.cpp) */
-        menu_mouse(w, (int)wp);
+        menu_mouse(w, (int)wp, wp && lp);
         return 0;
     case WM_APP + 12:   /* (a game menu opened: hos_mouse_game_menu) */
         if (!game_menu_open) menus_mouse(w, menu_open, 1);
@@ -467,6 +606,15 @@ static LRESULT CALLBACK wndproc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         if (game_menu_open) menus_mouse(w, menu_open, 0);
         return 0;
     case WM_TIMER: {
+        static DWORD monitor_poll;
+        static char previous_monitor[512];
+        char wanted_monitor[512]; hos_monitor_wanted(wanted_monitor);
+        DWORD monitor_now=GetTickCount();
+        if (monitor_now-monitor_poll>=1000 || strcmp(previous_monitor,wanted_monitor)) {
+            monitor_poll=monitor_now; strcpy(previous_monitor,wanted_monitor);
+            refresh_monitors();
+            if (fullscreen) set_fullscreen(w,1); /* selection/hotplug changes, on the window thread */
+        }
         pointer_update(w, 0, 0);
         keep_awake_check(w);   /* (the display kept on while the window is the active one: keep_awake_check, above) */
         /* (the game's menus closed: no frame of one for 300 ms) */
@@ -474,7 +622,8 @@ static LRESULT CALLBACK wndproc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         if (game_menu_open && seen && (LONG64)hos_now_ns() - seen > 300000000LL &&
             InterlockedCompareExchange64(&game_menu_seen_ns, 0, seen) == seen)
             menus_mouse(w, menu_open, 0);
-        if (game_menu_open && !menu_open && !gm_cursor_shown()) gm_cursor_off(w);   /* (hidden by the pads or keys: at once) */
+        /* (hidden by the pads or keys: at once, not at the next move's WM_SETCURSOR) */
+        if (!menu_open && !gm_cursor_shown() && GetForegroundWindow() == w) gm_cursor_off(w);
         return 0;
     }
     case WM_SYSCOMMAND:
@@ -512,13 +661,36 @@ static LRESULT CALLBACK wndproc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         {   /* (relink) the Gameplay tab's Fullscreen key row (F11 by default, 0: none); F11 before the renderer answers. Not
                with Shift, Ctrl or Alt held: those are other programs' shortcuts */
             int rx_option(int id, int otherwise);
-            const int full_key = rx_option(73, VK_F11);   /* (HOS_OPT_KEY_FULLSCREEN, gpu/vk/vk_menu.h) */
+            const int full_key = rx_option(113, VK_F11);   /* (HOS_OPT_KEY_FULLSCREEN, gpu/vk/relink_option_ids.h) */
             const int mod = (GetKeyState(VK_SHIFT) | GetKeyState(VK_CONTROL) | GetKeyState(VK_MENU)) & 0x8000;
             if (full_key && (int)wp == full_key && !(lp & (1 << 30)) && !mod) set_fullscreen(w, !fullscreen);
         }
+        if (hos_text_focus()) {   /* (a text field of the Insert menu has the keyboard: its editing keys, repeats too, and paste) */
+            if ((wp == 'V' && GetKeyState(VK_CONTROL) < 0) || (wp == VK_INSERT && GetKeyState(VK_SHIFT) < 0)) {
+                if (!(lp & (1 << 30))) paste_clipboard(w);
+            }
+            else if (wp == VK_LEFT || wp == VK_RIGHT || wp == VK_HOME || wp == VK_END || wp == VK_BACK || wp == VK_DELETE ||
+                     wp == VK_RETURN || wp == VK_ESCAPE)
+                hos_text_put(HOS_TEXT_KEY | (uint32_t)wp);
+        }
+        return 0;
+    }
+    case WM_CHAR: {   /* (relink) a character typed, for the Insert menu's text fields (TranslateMessage, by the keyboard's
+                         layout). The window is an ANSI one: a byte of the code page, ASCII as itself, which is what a field
+                         takes; a double-byte character's two (a lead byte, then its trail) are left out together */
+        static int trail;
+        const BYTE c = (BYTE)wp;
+        if (trail) trail = 0;
+        else if (IsDBCSLeadByte(c)) trail = 1;
+        else if (c >= 0x20 && c != 0x7F) hos_text_put(c);   /* (Backspace, Enter, Esc and Ctrl+letters: WM_KEYDOWN above) */
         return 0;
     }
     case WM_SYSKEYDOWN:   /* Alt+Enter, as on Linux (display_sdl.c); other Alt keys (Alt+F4) go on to Windows */
+        if (wp == VK_F10 && !(lp & (1 << 29))) {
+            extern void hos_vk_note_key_press(unsigned key);
+            if (!(lp & (1 << 30))) hos_vk_note_key_press(VK_F10);
+            return 0;
+        }
         if (wp == VK_RETURN && (lp & (1 << 29))) {
             if (!(lp & (1 << 30))) set_fullscreen(w, !fullscreen);
             return 0;
@@ -528,7 +700,11 @@ static LRESULT CALLBACK wndproc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == '\r') return 0;
         break;
     case WM_APP + 7:   /* (the Insert menu's row) */
+        refresh_monitors();
         set_fullscreen(w, (int)wp);
+        return 0;
+    case WM_APP + 14:   /* (relink: the Insert menu's Paste, MkwVkHost.take_text) */
+        paste_clipboard(w);
         return 0;
     case WM_DPICHANGED:
         if (!fullscreen) {
@@ -546,12 +722,14 @@ static LRESULT CALLBACK wndproc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         break;
     case WM_KILLFOCUS:
     case WM_CANCELMODE:
+        hos_input_clear_toggles();
+        esc_had_capture = 0;
         mouse_capture(w, 0);
         hos_pointer_reset(&pointer);
         hos_pointer_reset(&game_pointer);
         break;
     case WM_SETCURSOR:
-        if ((mouse_captured || (game_menu_open && !menu_open && !gm_cursor_shown())) && LOWORD(lp) == HTCLIENT) {
+        if ((mouse_captured || (!menu_open && !gm_cursor_shown())) && LOWORD(lp) == HTCLIENT) {
             SetCursor(NULL);
             return TRUE;
         }
@@ -589,6 +767,8 @@ static void display_start_failed(const char *operation) {
     const DWORD error = GetLastError();
     hos_log("display: %s failed (error %lu)", operation, (unsigned long)error);
     hos_log_flush();
+    void hos_crash_clean_end(void);
+    hos_crash_clean_end();
     ExitProcess(1);
 }
 
@@ -619,7 +799,7 @@ static DWORD WINAPI display_main(void *p) {
     }
     RECT r = {0, 0, win_w, win_h};
     AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
-    const int noactivate = getenv("HOS_WINDOW_NOACTIVATE") != NULL;
+    const int noactivate = env_on("HOS_WINDOW_NOACTIVATE");
     hwnd = CreateWindowA("ProjectReLink", HOS_GAME_TITLE, WS_OVERLAPPEDWINDOW, CW_USEDEFAULT,
                          CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, NULL, NULL, wc.hInstance, NULL);
     if (!hwnd) display_start_failed("CreateWindowA");
@@ -629,17 +809,31 @@ static DWORD WINAPI display_main(void *p) {
         AdjustWindowRect(&s, WS_OVERLAPPEDWINDOW, FALSE);
         SetWindowPos(hwnd, NULL, 0, 0, s.right - s.left, s.bottom - s.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
+    {   /* the game's own name for the window (host/hos_paths.h hos_game_title), as Unicode: the class is an ANSI one */
+        wchar_t title[256];
+        if (MultiByteToWideChar(CP_UTF8, 0, hos_game_title(HOS_GAME_TITLE), -1, title, 256))
+            DefWindowProcW(hwnd, WM_SETTEXT, 0, (LPARAM)title);
+    }
     /* (no activate: shown at the bottom of the z-order, so a game in front keeps its focus) */
     if (noactivate)
         SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     else
         ShowWindow(hwnd, SW_SHOW);
-    if (getenv("HOS_FULLSCREEN") && atoi(getenv("HOS_FULLSCREEN"))) set_fullscreen(hwnd, 1);
+    hos_monitor_load();
+    refresh_monitors();
+    if (hos_monitor_start_fullscreen()) set_fullscreen(hwnd, 1);
     RAWINPUTDEVICE rid = {1, 2, 0, hwnd};   /* generic desktop mouse: WM_INPUT while the window is in front */
     RegisterRawInputDevices(&rid, 1, sizeof rid);
     pointer_update(hwnd, 0, 0);
     renderer = rx_start(hwnd);
-    if (!renderer) hos_log("display: no WebGPU device: the window stays black");
+    if (!renderer) {   /* (relink) the game ends at once, as on Linux (host/posix/display_sdl.c renderer_main): behind a black
+                          window it played on until the player closed it. The window after it reads this line */
+        hos_log("display: the renderer did not start: the game ends, and the window after it says why");
+        hos_log_flush();
+        void hos_crash_clean_end(void);
+        hos_crash_clean_end();
+        ExitProcess(1);
+    }
     SetEvent(renderer_up);
     SetTimer(hwnd, 1, 250, NULL);
     MSG m;
@@ -654,13 +848,17 @@ static DWORD WINAPI display_main(void *p) {
    shaders were being prepared (80 s on a first start) was lost: that run had no ambient light, black foliage and dark characters. The
    game itself goes on starting as it did: held at the start instead, it left holes in the ground */
 void hos_renderer_wait(void) {
-    { const char *e = getenv("HOS_NO_RENDERER_WAIT"); if (e && atoi(e) != 0) return; }   /* (=0: the wait, as without it) */   /* (a test: the game's first GPU work no longer waits for the renderer, as before lighting-fix) */
+    if (env_on("HOS_NO_RENDERER_WAIT")) return;   /* (=0: the wait, as without it) */   /* (a test: the game's first GPU work no longer waits for the renderer, as before lighting-fix) */
     if (renderer_up) WaitForSingleObject(renderer_up, INFINITE);
 }
 
 void hos_display_start(void) {
-    if (getenv("HOS_HEADLESS")) {   /* no window: the renderer still draws, offscreen (screenshots, frame dumps) */
+    if (env_on("HOS_HEADLESS")) {   /* no window: the renderer still draws, offscreen (screenshots, frame dumps) */
         rx_start(NULL);
+        /* The renderer's startup may attach/free a console, which resets Windows' console handlers.
+           Install the stop route afterwards; it needs neither a rendered frame nor the game's input loop. */
+        int hos_windows_stop_start(void);
+        if (!hos_windows_stop_start()) hos_log("stop: windowless stop route unavailable; use the control bridge");
         return;
     }
     renderer_up = CreateEventA(NULL, TRUE, FALSE, NULL);

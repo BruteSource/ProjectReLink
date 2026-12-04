@@ -19,6 +19,9 @@
 #include "vk_internal.h"
 #include "vk_texture.h"
 #include "vk_state.h"
+#ifndef RELINK_ENV_H   // (env_on: the switches' one rule)
+#include "relink_env.h"
+#endif
 
 namespace mkwvk {
 // (relink) the seed's compute programs (vk_shader.cpp seed_program) have no bound program to read their layout from. Translated
@@ -47,6 +50,13 @@ std::unordered_set<uint64_t> prefetch_seen;
 std::atomic<uint64_t> reg_gen{1};   // (bumped by every texture registration: resolved handles go stale)
 std::atomic<uint64_t> samp_gen{1};  // (bumped when a sampler registration's contents change: sampler_for's cache, vk_draw.cpp)
 // (and a version a slot: caches of what a slot resolves to check theirs, not every registration's)
+// The order of the two bumps is part of what their readers rely on: a writer changes the slot, bumps the slot's version,
+// and bumps reg_gen LAST, all under reg_mu. The readers (program_for in vk_shader.cpp, the descriptor reuse in vk_draw.cpp)
+// read reg_gen first, without the lock, then check or resolve the slots, and keep the result under the reg_gen they read.
+// So a reader that saw the new reg_gen finds every slot version already new and resolves the new contents, and one that
+// saw the old reg_gen looks again once it changes. With reg_gen bumped first, a reader between the two bumps would read
+// the new reg_gen and the slot's old version, take what it had cached for that version (texture_answer, a pick's handles)
+// as checked, and keep it under the new reg_gen: nothing would make it look again until the next registration.
 constexpr int kSlotVersions = 1 << 20;
 std::unique_ptr<std::atomic<uint32_t>[]> slot_versions{new std::atomic<uint32_t>[kSlotVersions]()};
 // (relink, RX_VK_SAMPLER_CACHE: the same for sampler ids, so what a sampler id resolves to can be cached and checked
@@ -89,7 +99,7 @@ CsLayout cs_layout(const NvnState& s) {
         host->gpu_read(s.prog.sd[i].control + 0x56, &st, 2);
         if (magic != 0x98761234 || st != 5) continue;
         l = cs_layout_of(c);
-        static const bool log_cs = getenv("RX_VK_LOG_CS") != nullptr;   // (relink) the control bytes 0xb0..0xbf
+        static const bool log_cs = env_on("RX_VK_LOG_CS");   // (relink) the control bytes 0xb0..0xbf
         if (log_cs) {
             char hex[700];
             int k = 0;
@@ -117,11 +127,11 @@ uint32_t compute_ssbo_table(const NvnState& s, uint32_t* count, uint32_t* layout
     return l.ssbo_at();
 }
 
-/// (relink, #940) For the seed's compute programs (vk_shader.cpp seed_compute), whether c0+offset holds a buffer's address in play:
+/// (relink) For the seed's compute programs (vk_shader.cpp seed_compute), whether c0+offset holds a buffer's address in play:
 /// the address word of an entry of the uniform or storage buffer table its control section lays out. Nothing is bound before the
 /// game, so the storage buffer pass's port (EDEN_NX2_GM_LEGACY=0), which binds an access to a pointer only when that pointer is
-/// mapped (Env::IsCbufStorageBufferPointer), found none and left every access to the run-time search, under the key play then used
-/// the program by. Answered from the layout, the prepared program comes out as play translates it
+/// mapped (Env::IsCbufStorageBufferPointer), would find none and leave every access to the run-time search, under the key play then
+/// uses the program by. Answered from the layout, the prepared program comes out as play translates it
 bool seed_cs_buffer_word(uint32_t offset) {
     if (!seed_cs_control || (offset & 15)) return false;
     const CsLayout l = cs_layout_of(seed_cs_control + 0x58);
@@ -133,16 +143,9 @@ const void* descriptor_ok(const void* p, size_t n) {
     if (!p) return nullptr;
     const uintptr_t q = (uintptr_t)p, base = (uintptr_t)host->guest_base();
     if (q >= base && q + n <= base + host->guest_size()) return p;
-    // (relink) a registration's pointer is never a GPU address, so host->gpu_ptr() is not asked: with the native NVN layer every value
-    // from 16 MB to 512 GB counts as a guest address there, and a kept copy on the heap in that range was read from guest memory (all
-    // zeros: sampler 258 nearest, empty texture slots, blocky light halos). Outside the guest window it is the host's own copy, read
-    // when the memory is committed and readable (registrations made before the renderer started, kept by host/rx_backend.c).
-    // RX_VK_REG_GPU_PTR=1: asked first, as before
-    static const bool ask_gpu = getenv("RX_VK_REG_GPU_PTR") && atoi(getenv("RX_VK_REG_GPU_PTR")) != 0;
-    if (ask_gpu) {
-        uint64_t avail = 0;
-        if (const uint8_t* h = host->gpu_ptr((uint64_t)q, &avail); h && avail >= n) return h;
-    }
+    // (the host's own copies: registrations made before the renderer started, kept by host/rx_backend.c. A registration's
+    // pointer is a host pointer, never a GPU address: asked as one (host->gpu_ptr), a heap address between 16 MB and 512 GB,
+    // as Windows gives them, names guest memory, and the registration would be copied from there, all zero: blocky halos)
     MEMORY_BASIC_INFORMATION mi{};
     if (VirtualQuery(p, &mi, sizeof mi) == sizeof mi && mi.State == MEM_COMMIT &&
         (mi.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY)) && !(mi.Protect & PAGE_GUARD) &&
@@ -202,7 +205,7 @@ void register_texture_copy(int id, const nvn_tex& tex, const nvn_view* v) {
     static const bool note_first = getenv("RX_VK_LOG_PREFETCH") != nullptr;
     if (note_first && first_reg_frame.size() < (1u << 20)) first_reg_frame.try_emplace(t->gpu, texture_frame_no());
     slot_versions[id].fetch_add(1, std::memory_order_acq_rel);
-    reg_gen++;
+    reg_gen++;   // (after the slot's version: the note at reg_gen)
 }
 // (relink, diagnostic) the frame each texture storage was first registered in (by GPU address): how long before its
 // first draw the game made a texture known, i.e. whether its image could be made ahead (vk_texture.cpp logs it at bursts)
@@ -267,7 +270,7 @@ void texture_released(uint64_t serial) {
     if (it == regs_by_serial.end()) return;
     for (int id : it->second)
         if (id >= 0 && (size_t)id < tex_regs.size()) tex_regs[id].released = true, slot_versions[id].fetch_add(1);
-    reg_gen++;
+    reg_gen++;   // (after the slots' versions: the note at reg_gen)
 }
 bool texture_of(int id, nvn_tex* t, nvn_view* v, bool* has_view) {
     std::lock_guard lk(reg_mu);

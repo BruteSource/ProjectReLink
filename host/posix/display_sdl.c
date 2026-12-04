@@ -10,6 +10,7 @@
    While the Insert menu is open the mouse is free (the cursor shown, for the menu's clicks: hos_mouse_pointer) and
    the game gets none of it; the capture it had comes back when the menu closes. */
 #include "../hos.h"
+void hos_input_clear_toggles(void);
 #include "../hos_sdl.h"
 
 /* (the window's app id: the applications menu's entry names it as its StartupWMClass, builder/linux/relink_builder.py) */
@@ -18,10 +19,15 @@
 #include <stdlib.h>
 #include <string.h>
 #include <windows.h>
+#include "../hos_paths.h"   /* (the game folder: its title and icon) */
 #include "../../gpu/vk/vk_api.h"
 #include "../display_pointer.h"
+#include "../fullscreen_monitor.h"
 #include <math.h>
 #include <limits.h>
+#ifndef RELINK_ENV_H   /* (env_on: the switches' one rule) */
+#include "../../gpu/vk/compat/relink_env.h"
+#endif
 
 int rx_start(void *hwnd);
 void rx_resize(int width, int height);
@@ -29,6 +35,9 @@ void rx_close_asked(void);
 void hos_sdl_pads_pump(void);   /* host/pad_sdl.c: controllers, on this thread, as SDL's queue wants */
 void hos_relaunch_ask(void);        /* (host/hos_relaunch.c: the Insert menu's Restart now) */
 void hos_window_closed_exit(void);
+int hos_text_focus(void);           /* (host/rx_backend.c: the Insert menu's text fields, MkwVkHost.take_text) */
+void hos_text_put(uint32_t c);
+void hos_text_put_utf8(const char *s, int first_line);
 
 volatile LONG64 hos_present_count;   /* (nvn_native.c: the game's presents) */
 __attribute__((visibility("default"))) volatile uint8_t hos_posix_keys[256];
@@ -42,6 +51,9 @@ int hos_mouse_take(int32_t *dx, int32_t *dy) {
 }
 int hos_mouse_test_on(void) { return 0; }   /* (relink: a test's own mouse, HOS_MOUSE_TEST, is display.c's on Windows) */
 int hos_key_down(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }   /* (relink: this window's own table of keys, win32_posix.c) */
+
+/* (nn_hid.c) the game's menus do not take the mouse here: its capture, and with it its buttons, stay the game's */
+int hos_mouse_in_game_menu(void) { return 0; }
 
 /* (mouse_native.c) motion taken and not used, put back for the next taker (the player camera's) */
 void hos_mouse_give_back(int32_t dx, int32_t dy) {
@@ -112,10 +124,40 @@ static void keys_update(void) {
     for (int i = 0; i < 256; i++) hos_posix_keys[i] = v[i];
 }
 
+/* ---- (relink) typed text, for the Insert menu's text field that has the keyboard (MkwVkHost.take_text): SDL's text input on
+   only while one has it (hos_text_focus), so no input method opens over the game; its editing keys, repeats too; paste ---- */
+static volatile int paste_asked;
+void hos_display_paste(void) { __atomic_store_n(&paste_asked, 1, __ATOMIC_RELEASE); }   /* (the menu's Paste: on this thread) */
+static void paste_clipboard(void) {   /* (the clipboard's first line, as typed) */
+    char *t = hos_sdl_clipboard();
+    hos_text_put_utf8(t, 1);
+    hos_sdl_free(t);
+}
+static void text_key(const HosSdlEvent *e) {
+    static const struct { int scancode, vk; } keys[] = {{80, VK_LEFT}, {79, VK_RIGHT}, {74, VK_HOME}, {77, VK_END}, {42, VK_BACK},
+                                                       {76, VK_DELETE}, {40, VK_RETURN}, {88, VK_RETURN}, {41, VK_ESCAPE}};
+    if ((e->key == 'v' && (e->mod & 0xC0)) || (e->scancode == 73 && (e->mod & 3))) {   /* (Ctrl+V, Shift+Insert) */
+        if (!e->repeat) paste_clipboard();
+        return;
+    }
+    for (size_t i = 0; i < sizeof keys / sizeof keys[0] && !(e->mod & 0x300); i++)   /* (not with Alt: Alt+Enter is fullscreen) */
+        if (e->scancode == keys[i].scancode) hos_text_put(HOS_TEXT_KEY | (uint32_t)keys[i].vk);
+}
+
 /* ---- the window ---- */
 static volatile int renderer;   /* the renderer presents into the window */
+int rx_start_failure_claim(void);   /* rx_backend.c: coordinate with every close path */
 static HANDLE renderer_up;   /* (set once rx_start has returned, ready or not: hos_renderer_wait) */
 static int fullscreen;
+static MkwVkMonitor window_monitors[HOS_MONITOR_MAX];
+static uint32_t window_monitor_tokens[HOS_MONITOR_MAX];
+static int window_monitor_count;
+static void refresh_monitors(void) {
+    window_monitor_count=hos_sdl_monitor_list(window,window_monitors,window_monitor_tokens,HOS_MONITOR_MAX);
+    hos_monitor_publish(window_monitors,window_monitor_count,window!=NULL);
+}
+/* On Linux the SDL/main thread publishes the snapshot before starting the game's thread. */
+void hos_monitor_prepare(void) { hos_monitor_load(); }
 
 static int create_surface(void *w, void *instance, void *surface) { return hos_sdl_vulkan_surface(w, instance, surface); }
 static void drawable_size(void *w, int *width, int *height) {
@@ -125,12 +167,20 @@ static void drawable_size(void *w, int *width, int *height) {
 /* (SDL's display calls belong on this thread: the loop asks every second, the renderer reads what it found) */
 static volatile int refresh_now;
 static int refresh_mhz(void *w) { (void)w; return __atomic_load_n(&refresh_now, __ATOMIC_RELAXED); }
-static MkwVkWindow vk_window = {MKWVK_WINDOW_VERSION, create_surface, drawable_size, NULL, refresh_mhz};
+/* (the desktop's size in pixels, read on this thread once the window is made: the Quality preset Auto (this PC)) */
+static volatile int desktop_w, desktop_h;
+static void desktop_size(void *w, int *width, int *height) {
+    (void)w;
+    *width = __atomic_load_n(&desktop_w, __ATOMIC_RELAXED), *height = __atomic_load_n(&desktop_h, __ATOMIC_RELAXED);
+}
+static MkwVkWindow vk_window = {MKWVK_WINDOW_VERSION, create_surface, drawable_size, NULL, refresh_mhz, desktop_size};
 
 /* Esc let the captured mouse go just before it opened the Insert menu (Menu shortcut "Insert, F1 or Esc"):
    the capture that comes back when the menu closes. Spent by the next capture or menu */
 static int esc_had_capture;
 static void mouse_capture(int on) {
+    int rx_option(int id, int otherwise);
+    if (on && rx_option(6, 0) == 2) return;   /* (Mouse camera Off: the mouse plays no part) */
     if (on == (int)mouse_captured) return;
     mouse_captured = on;
     InterlockedExchange(&mouse_dx, 0);
@@ -139,17 +189,34 @@ static void mouse_capture(int on) {
     hos_sdl_relative_mouse(window, on);
 }
 static void set_fullscreen(int on) {
-    if (on == fullscreen) return;
-    fullscreen = on;
-    hos_posix_window[3] = on;
-    hos_sdl_fullscreen(window, on);
-    hos_log("display: %s", on ? "fullscreen (F11 for a window)" : "windowed");
+    static int failed_logged;
+    char wanted[512]; hos_monitor_wanted(wanted);
+    int pick=hos_monitor_find(window_monitors,window_monitor_count,wanted);
+    uint32_t token=pick>=0?window_monitor_tokens[pick]:UINT32_MAX;
+    if (on==fullscreen && (!on || token==UINT32_MAX || token==hos_sdl_window_display(window))) return;
+    if (!hos_sdl_fullscreen_target(window,on,token)) {
+        if (!failed_logged) hos_log("display: fullscreen monitor request failed: %s",hos_sdl_error());
+        failed_logged=1;
+        return;
+    }
+    failed_logged=0;
+    fullscreen=hos_sdl_is_fullscreen(window); hos_posix_window[3]=fullscreen;
+    refresh_monitors();
+    hos_log("display: %s", fullscreen ? "fullscreen (F11 for a window)" : "windowed");
 }
 
 static DWORD WINAPI renderer_main(void *p) {
     (void)p;
     const int ok = rx_start(&vk_window);
-    if (!ok) hos_log("display: the renderer did not start: the window stays black");
+    if (!ok) {   /* (relink) the game ends at once: behind a black window it played on with its sound until the player closed
+                    it, and only then did the window after it (host/hos_crash_dialog.c) say why. That window reads this line */
+        if (!rx_start_failure_claim()) return 0;
+        hos_log("display: the renderer did not start: the game ends, and the window after it says why");
+        hos_log_flush();
+        void hos_crash_clean_end(void);
+        hos_crash_clean_end();
+        ExitProcess(1);
+    }
     renderer = ok;
     if (ok) {   /* (a size change while it started) */
         int w = 0, h = 0;
@@ -163,7 +230,7 @@ static DWORD WINAPI renderer_main(void *p) {
 /* (relink) host/display.c's: the game's first work for the GPU waits for the renderer (nvn_native.c), so nothing it submits while
    the shaders are prepared is lost. Without a window the renderer starts on the game's own thread, before this is asked */
 void hos_renderer_wait(void) {
-    { const char *e = getenv("HOS_NO_RENDERER_WAIT"); if (e && atoi(e) != 0) return; }
+    if (env_on("HOS_NO_RENDERER_WAIT")) return;
     if (renderer_up) WaitForSingleObject(renderer_up, INFINITE);
 }
 
@@ -176,19 +243,23 @@ static volatile int quit_asked;              /* (the Insert menu's Quit game: li
 /* PostMessageA to the window (host/posix/win32_posix.c): WM_APP + 7, the Insert menu's Fullscreen row, WM_APP + 8 the
    menu opened or closed, WM_APP + 9 its Restart now, WM_APP + 10 or WM_CLOSE its Quit game (host/display.c's) */
 __attribute__((visibility("default"))) void hos_posix_post_message(uint32_t msg, uintptr_t wp, intptr_t lp) {
-    (void)lp;
     if (msg == WM_APP + 7) __atomic_store_n(&fullscreen_asked, wp ? 1 : 0, __ATOMIC_RELEASE);
-    if (msg == WM_APP + 8) __atomic_store_n(&menu_asked, wp ? 1 : 0, __ATOMIC_RELEASE);
+    if (msg == WM_APP + 8) {
+        /* Keep the opening reason in the same atomic as the requested state. */
+        __atomic_store_n(&menu_asked, !wp ? 0 : 1 + (lp != 0), __ATOMIC_RELEASE);
+    }
     if (msg == WM_APP + 9) __atomic_store_n(&restart_asked, 1, __ATOMIC_RELEASE);
     if (msg == WM_APP + 10 || msg == WM_CLOSE) __atomic_store_n(&quit_asked, 1, __ATOMIC_RELEASE);
 }
 /* the menu opened: the mouse let go (its capture kept for later); closed: the capture back, if the window still has the focus */
 static int captured_before_menu;
-static void menu_mouse(int open) {
+static void menu_mouse(int request) {
+    const int open = request != 0;
     if (open == menu_open) return;
     menu_open = open;
     if (open) {
-        captured_before_menu = (int)mouse_captured || esc_had_capture;   /* (opened by Esc, which let it go) */
+        hos_input_clear_toggles();
+        captured_before_menu = (int)mouse_captured || (request == 2 && esc_had_capture);   /* (opened by Esc, which let it go) */
         esc_had_capture = 0;
         mouse_capture(0);
         hos_pointer_reset(&pointer);
@@ -203,14 +274,21 @@ int hos_display_owns_sdl(void) { return sdl_ready; }   /* (controllers stay on t
 
 /* main(), before the game: SDL's video on this, the main, thread; the screen's size for GetSystemMetrics.
    Returns 1 when ready, 0 for explicit headless, -1 for startup failure. */
+static const char *window_title(const char *fallback) {
+    const char *e = getenv("HOS_WINDOW_TITLE");
+    return (e && e[0]) ? e : fallback;
+}
+
 int hos_display_init(void) {
-    if (getenv("HOS_HEADLESS")) return 0;
+    if (env_on("HOS_HEADLESS")) return 0;
     if (!hos_sdl_load()) {
         hos_log("display: no SDL: no window");
         fprintf(stderr, "display: no SDL: no window\n");
         return -1;
     }
-    hos_sdl_identity("ReLink", HOS_APP_ID);
+    const char *env_class = getenv("HOS_WM_CLASS");
+    const char *app_id = (env_class && env_class[0]) ? env_class : HOS_APP_ID;
+    hos_sdl_identity(window_title("ReLink"), app_id);
     hos_sdl_hint("SDL_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR", "0");
     hos_sdl_hint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
     /* (bundled SDL tries x11 before wayland. NVIDIA's X11 surface has no mailbox, and an immediate
@@ -233,13 +311,16 @@ int hos_display_init(void) {
     }
     int w, h;
     if (hos_sdl_desktop_size(&w, &h)) hos_posix_window[1] = w, hos_posix_window[2] = h;
+    hos_monitor_load();
+    refresh_monitors();
+    if (hos_monitor_screen_size(&w,&h)) hos_posix_window[1]=w,hos_posix_window[2]=h;
     sdl_ready = 1;
     return 1;
 }
 
 /* the game's thread, when NVN is up (hos_main.c): the window is made on the main thread, which waits for this */
 void hos_display_start(void) {
-    if (getenv("HOS_HEADLESS") || !sdl_ready) {   /* no window: the renderer still draws, offscreen (screenshots) */
+    if (env_on("HOS_HEADLESS") || !sdl_ready) {   /* no window: the renderer still draws, offscreen (screenshots) */
         rx_start(NULL);
         return;
     }
@@ -261,40 +342,68 @@ void hos_display_loop(void) {
         int w = 0, h = 0;
         if (sscanf(getenv("HOS_WINDOW_SIZE"), "%dx%d", &w, &h) == 2 && w >= 64 && h >= 64) win_w = w, win_h = h;
     }
-    window = hos_sdl_window(HOS_GAME_TITLE, win_w, win_h);
+    window = hos_sdl_window(window_title(hos_game_title(HOS_GAME_TITLE)), win_w, win_h);   /* (the game's own name: host/hos_paths.h) */
     if (!window) {
         hos_log("display: SDL_CreateWindow: %s: no window", hos_sdl_error());
         fprintf(stderr, "display: SDL_CreateWindow: %s: no window\n", hos_sdl_error());
         hos_log_flush();
+        void hos_crash_clean_end(void);
+        hos_crash_clean_end();
         ExitProcess(1);
     }
     vk_window.window = window;
     hos_posix_window[0] = 1;
-    {   /* the window's icon: relink.png beside the game (make_game.py puts it there), for X11 and the compositors that
-           take one from the window; the others find it through the menu entry */
+    {   /* the window's icon: relink.png in the game folder (make_game.py puts it there: the game's own icon, else ReLink's),
+           for X11 and the compositors that take one from the window; the others find it through the menu entry. (The folder, not
+           the exe's: the game's exe is in bin/ of a packaged builder's folder, and the icon was looked for in bin/) */
         char png[MAX_PATH];
-        DWORD n = GetModuleFileNameA(NULL, png, MAX_PATH);
+        DWORD n = hos_game_path_a(png, MAX_PATH);
         while (n && png[n - 1] != '/') n--;
         snprintf(png + n, sizeof png - n, "relink.png");
         hos_sdl_icon(window, png);
     }
-    if (getenv("HOS_FULLSCREEN") && atoi(getenv("HOS_FULLSCREEN"))) set_fullscreen(1);
+    refresh_monitors();
+    if (hos_monitor_start_fullscreen()) set_fullscreen(1);
     __atomic_store_n(&refresh_now, hos_sdl_refresh_mhz(window), __ATOMIC_RELAXED);
+    {   /* (the desktop's size, before the renderer starts: the Quality preset Auto (this PC) reads it once, desktop_size) */
+        int dw, dh;
+        if (hos_monitor_screen_size(&dw, &dh))
+            __atomic_store_n(&desktop_w, dw, __ATOMIC_RELAXED), __atomic_store_n(&desktop_h, dh, __ATOMIC_RELAXED);
+    }
     pointer_update(0, 0);
     CloseHandle(CreateThread(NULL, 0, renderer_main, NULL, 0, NULL));
     DWORD refresh_asked = GetTickCount();
+    int text_on = 0;
+    hos_sdl_text_input(window, 0);   /* (SDL2 starts with it on: off until a text field of the menu has the keyboard) */
     for (;;) {
         hos_sdl_pads_pump();
         if (GetTickCount() - refresh_asked >= 1000) {   /* (the window may have moved to another display) */
             refresh_asked = GetTickCount();
+            fullscreen=hos_sdl_is_fullscreen(window); hos_posix_window[3]=fullscreen;
+            refresh_monitors();
+            if (fullscreen) set_fullscreen(1);
+            int dw,dh;
+            if (hos_monitor_screen_size(&dw,&dh)) {
+                __atomic_store_n(&desktop_w,dw,__ATOMIC_RELAXED);
+                __atomic_store_n(&desktop_h,dh,__ATOMIC_RELAXED);
+                hos_posix_window[1]=dw; hos_posix_window[2]=dh;
+            }
             __atomic_store_n(&refresh_now, hos_sdl_refresh_mhz(window), __ATOMIC_RELAXED);
+        }
+        { /* Renderer requests are resolved/applied here, never on the renderer's thread. */
+            static char last_wanted[512];
+            char wanted[512]; hos_monitor_wanted(wanted);
+            if (strcmp(wanted,last_wanted)) {
+                strcpy(last_wanted,wanted); refresh_monitors();
+                if (fullscreen) set_fullscreen(1);
+            }
         }
         if (hos_sdl_wait_event(&e, 4)) {
             do {
                 switch (e.type) {
                 case HOS_SDL_EV_QUIT:
                 case HOS_SDL_EV_CLOSE:
-                    rx_close_asked();   /* (a start still preparing the shaders keeps what it made) */
+                    rx_close_asked();
                     hos_window_closed_exit();
                 case HOS_SDL_EV_RESIZED:
                     pointer_update(0, 0);   /* publish pixels before waking the renderer's size consumer */
@@ -308,7 +417,9 @@ void hos_display_loop(void) {
                     hos_posix_window[0] = 1;
                     break;
                 case HOS_SDL_EV_FOCUS_LOST:
+                    hos_input_clear_toggles();
                     hos_posix_window[0] = 0;
+                    esc_had_capture = 0;
                     mouse_capture(0);
                     ptr_in = 0, ptr_held = 0;
                     break;
@@ -329,6 +440,7 @@ void hos_display_loop(void) {
                         mouse_capture(0);
                     }
                     if (!e.repeat && ((scancode == 68 && !(mod & 0x0FC3)) || (scancode == 40 && (mod & 0x300)))) set_fullscreen(!fullscreen);   /* F11, Alt+Enter */
+                    if (hos_text_focus()) text_key(&e);   /* (a text field of the Insert menu has the keyboard) */
                     break;
                 }
                 case HOS_SDL_EV_MOUSE_DOWN:
@@ -354,10 +466,15 @@ void hos_display_loop(void) {
                         InterlockedExchangeAdd(&mouse_dy, dy);
                     }
                     break;
+                case HOS_SDL_EV_TEXT:
+                    hos_text_put_utf8(e.text, 0);
+                    break;
                 }
                 pointer_update(0, 0);
             } while (hos_sdl_poll_event(&e));
         }
+        if (hos_text_focus() != text_on) hos_sdl_text_input(window, text_on = hos_text_focus());
+        if (__atomic_exchange_n(&paste_asked, 0, __ATOMIC_ACQ_REL)) paste_clipboard();
         const int asked = __atomic_exchange_n(&fullscreen_asked, -1, __ATOMIC_ACQ_REL);
         if (asked >= 0) set_fullscreen(asked);
         const int menu = __atomic_exchange_n(&menu_asked, -1, __ATOMIC_ACQ_REL);

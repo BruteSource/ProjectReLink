@@ -745,7 +745,7 @@ static void wheel_tick(Ctx *c, uint64_t screen, int opened) {
    (owned, usable at Link's age). (relink) 4, Last used: a tap of R or L puts back the item that was on ZR before this one,
    whatever it is (two taps: back to the first): a quick switch.
    The game's calls (the lifted addresses, and the item numbers, PouchMgr's AssignableItem: 0 DekuStick .. 53 NormalLure)
-   are those PR #2151 (item assignable buttons) found: PouchMgr::getAssignableItem and setAssignableItem, and the walk of
+   are those the item assignable buttons found: PouchMgr::getAssignableItem and setAssignableItem, and the walk of
    the pouch the quick-switch makes its list with. The change is made on the game's thread, on the HUD screen's update */
 #define CY_POUCH_SLOT 0x84e98e28ULL      /* PouchMgr::sInstance */
 #define CY_UI_SLOT 0x84e9cfa8ULL         /* game::ui::UIModule: +0x5c0 bit 0 set for the child */
@@ -784,7 +784,7 @@ static int in_play(int64_t now) {
     return hud && now - hud < 100000000LL && (!pause || now - pause > 150000000LL);
 }
 
-/* a call of a game function on the game's thread: x[0..n) in, x0 out; the Ctx put back as it was (PR #2151's ib_guest) */
+/* a call of a game function on the game's thread: x[0..n) in, x0 out; the Ctx put back as it was */
 static uint64_t cy_guest(Ctx *c, uint64_t fn, int n, const uint64_t *x) {
     A64Fn f = a64_lookup(fn);
     if (!f || n < 0 || n > 8) return 0;

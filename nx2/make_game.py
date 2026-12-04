@@ -46,7 +46,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-PY = [sys.executable, "-I", "-u", "-X", "utf8"]   # (utf8: every step's output in UTF-8 whatever the console's code page: lift.py crashed on a letter, #180)   # (-u: the steps' output as it comes, not in 8 KB blocks minutes apart)
+PY = [sys.executable, "-I", "-u", "-X", "utf8"]   # (utf8: every step's output in UTF-8 whatever the console's code page: lift.py crashed on a letter)   # (-u: the steps' output as it comes, not in 8 KB blocks minutes apart)
 BUILD_ID = "e0f3ccfa"   # (the version the patches, the hot list and the profile were made from)
 STARTED = time.time()   # (the build's total time, kept in build_times.json and said as @@times)
 sys.path[:0] = [HERE, os.path.join(ROOT, "third_party", "a64-kit", "tools")]   # (python -I leaves the script folder off)
@@ -57,7 +57,7 @@ import disk as _disk
 LINUX, CROSS = not _toolchain.windows(), _toolchain.windows() and os.name != "nt"
 # (SDL2.dll is sdl2-compat: it loads SDL3.dll from beside the exe. Left out of bin\ since v2.0.0, it said "Failed loading SDL3
 # library" three times and no controller worked: Discord #bug-reporting, 11-08)
-BESIDE = ["relink", "relink_vk.so", "libSDL2-2.0.so.0"] if LINUX else ["relink-game.exe", "relink_vk.dll", "SDL2.dll", "SDL3.dll", "wgpu_native.dll", "amd_fidelityfx_loader_vk.dll", "amd_fidelityfx_upscaler_vk.dll", "amd_fidelityfx_vk.dll", "LICENSE-FidelityFX.txt"]
+BESIDE = ["relink", "relink_vk.so", "libSDL2-2.0.so.0", "renhdrum.so"] if LINUX else ["relink-game.exe", "relink_vk.dll", "SDL2.dll", "SDL3.dll", "renhdrum.dll", "wgpu_native.dll", "amd_fidelityfx_loader_vk.dll", "amd_fidelityfx_upscaler_vk.dll", "amd_fidelityfx_vk.dll", "LICENSE-FidelityFX.txt"]
 LANGUAGES = [("en-US", "English (US)"), ("en-GB", "English (UK)"), ("fr", "French (France)"), ("fr-CA", "French (Canada)"), ("de", "German"),
              ("it", "Italian"), ("es", "Spanish (Spain)"), ("es-419", "Spanish (Latin America)"), ("pt-BR", "Portuguese (Brazil)"), ("nl", "Dutch"),
              ("pl", "Polish"), ("ru", "Russian"), ("ja", "Japanese"), ("ko", "Korean"), ("zh-Hans", "Chinese (Simplified)"),
@@ -1778,12 +1778,6 @@ def game_data(bg, files_job, romfs, out):
     elif run(PY + [os.path.join(HERE, "prompt_assets.py"), "--romfs", romfs, "--out", prompts], check=False, output=sys.stderr):
         out_line("the button prompts of other controllers were not made: the labels' font or the game's own icons")
         shutil.rmtree(prompts, ignore_errors=True)
-    # (relink, issues 34, 63, 68, 20) the button prompts' fonts: the game's own button font with ReLink's Xbox and PlayStation
-    # labels, and where the host patches them for the bindings (nx2/button_glyphs.py, host/prompts.c). Without them (and without
-    # the faces' files above) the game shows the Switch's buttons whatever the Button prompts row says
-    if run(PY + [os.path.join(HERE, "button_glyphs.py"), "--romfs", romfs, "--out", os.path.join(out, "prompts")], check=False,
-           output=sys.stderr):
-        out_line("the button prompts' fonts were not made: the game shows the Switch's buttons")
 
 
 def spinning_disk(folder):
@@ -1972,20 +1966,10 @@ def main(a=None):
         shutil.rmtree(kept, ignore_errors=True)
         shutil.copytree(exefs, kept)
     check_supported_build(exefs)
-    # (exefs mods) the code patches in the folder's mods (nx2/exefs_mods.py), applied to a copy of the modules: every step after
-    # this reads that copy (code), the lift first, so a changed set of patches translates the game again and the same set does
-    # not. The game's own copy (exefs, and .relink_exefs kept in the folder) stays as it is. Without a patch, code is exefs
-    import exefs_mods
-    mods_root = exefs_mods.mods_root(out)
-    try:
-        patched = exefs_mods.prepare(exefs, mods_root, work, say=lambda line: print(line, flush=True))
-    except (OSError, ValueError) as e:
-        fail("The code patches (exefs) in %s could not be applied: %s. Take them out of the mods folder, or put _ before the mod's "
-             "folder name, and build again." % (mods_root, e))
-    code = patched.exefs
+    code = exefs
     say("progress", "1")
     # (relink) what the game makes from its own files, beside the lift and the compile once they are in place (Background): it
-    # reads only the RomFS and writes only these data files. Started after the exefs mods were read (the dump repair writes a mod)
+    # reads only the RomFS and writes only these data files. Started after the mods' patches were read (the dump repair writes a mod)
     data_job = Background("game data", lambda bg, wait_for=files_job: game_data(bg, wait_for, romfs, out))
 
     # (made once on the development PC: lists of addresses and counts, no game code)
@@ -2000,12 +1984,29 @@ def main(a=None):
     if os.path.exists(src):
         copy_writable(src, os.path.join(work, "image", "chunks.txt"))
     env = {"OOT_WORK": work, "OOT_EXEFS": code, "OOT_ROMFS": romfs, "OOT_DUMP": out, "RX_RELEASE": "1", "A64_HOT_CHUNK": "1"}
-    if patched.description:   # (only with patches applied: a build without them has the environment, and so the lift key, it had)
-        env["OOT_EXEFS_PATCHES"] = patched.description
     if os.path.exists(os.path.join(work, "hot_funcs.txt")):
         env["A64_HOT_FUNCS"] = os.path.join(work, "hot_funcs.txt")
     if os.path.exists(os.path.join(work, "relink_pieces.prof")) and profile_readable(os.path.join(work, "relink_pieces.prof")):
         env["RX_PGO"] = os.path.join(work, "relink_pieces.prof")
+
+    # the mods' ExeFS patches (nx2/exefs_patches.py): the lift writes them into main before it translates it, so they are part of
+    # its key; none (no mods, or none with ExeFS patches for this version): the lift and its key as without mods
+    import exefs_patches
+    patch_files = exefs_patches.collect(exefs, out, user=None)   # (mods.json: exefs_patches.list_file)
+    patches_json = os.path.join(work, "exefs_patches.json")
+    if any(f["kind"] in ("code", "data") for f in patch_files):
+        with open(patches_json, "w", encoding="utf-8") as f:
+            json.dump(patch_files, f)
+        env[exefs_patches.ENV] = patches_json
+        with open(patches_json, "rb") as f:
+            env[exefs_patches.ENV + "_SHA1"] = hashlib.sha1(f.read(), usedforsecurity=False).hexdigest()
+    elif os.path.exists(patches_json):
+        os.remove(patches_json)
+    built_list = os.path.join(work, "exefs_patches.txt")   # (put in the game folder once the build is in: below)
+    if patch_files:
+        exefs_patches.write_list(patch_files, built_list)
+    elif os.path.exists(built_list):
+        os.remove(built_list)
 
     say("stage", "lift", "Translating the game to PC code")
     # (the same game, tools and settings as the lift before: its C is what this lift would write, and nothing recompiles from it. A
@@ -2036,10 +2037,7 @@ def main(a=None):
                         except OSError as e:
                             fail("Could not remove earlier translated file %s: %s. The new translation has not started." %
                                  (os.path.join(gen_dir, f), e))
-            stop = os.path.join(gen_dir, exefs_mods.LIFT_STOP)
-            if os.path.exists(stop):
-                os.remove(stop)
-            run(PY + ["nx2/lift.py", "--standalone", "--write", "--exefs", code, "--work", work], env, plain_stop=stop)
+            run(PY + ["nx2/lift.py", "--standalone", "--write", "--exefs", code, "--work", work], env)
             if os.path.isfile(os.path.join(gen_dir, "code_hot.c")):
                 run(PY + ["nx2/split_hot.py", gen_dir], env)   # (eight files side by side: ~6 minutes, not 79)
             # (the key again, from the files this lift loaded (.lift_sources): what the next build computes. The one above may have
@@ -2187,17 +2185,12 @@ def main(a=None):
         except PermissionError:
             fail("Could not replace %s. Close any running copy of ReLink and check that the file and folder are writable, then retry. "
                  "Staged replacements remain beside the installed files; the compiled source remains at %s." % (dst, src))
-    # (exefs mods) what this game was built with, beside it: the hash the game and the launcher compare with the mods folder's
-    # patch files, then a line for each patch applied or left out and what the lift found (nx2/exefs_mods.py). Written only
-    # now, with the new game in place: a build that stopped leaves the old game's record
-    lift_notes = []
-    if patched.description:
-        try:
-            with open(os.path.join(work, "sa", "gen", exefs_mods.LIFT_NOTES), encoding="utf-8") as f:
-                lift_notes = [l.rstrip("\n") for l in f if l.strip()]
-        except OSError:
-            pass
-    exefs_mods.write_report(out, patched, lift_notes)
+    # which of the mods' ExeFS patch files this game was built with (host/mods.c: the Mods tab says which wait for a build)
+    patch_list = os.path.join(out, "exefs_patches.txt")
+    if os.path.exists(built_list):
+        shutil.copyfile(built_list, patch_list)
+    elif os.path.exists(patch_list):
+        os.remove(patch_list)
     if launcher:   # (a folder built before the launcher: its libraries left the folder for bin\; relink is the launcher now)
         stale = [] if LINUX else sorted(f for f in os.listdir(out) if f.endswith(".dll") and f.startswith(("av", "sw")))
         for n in BESIDE + stale + ["relink-game.map", "relink-game.exe"]:
@@ -2241,11 +2234,10 @@ def main(a=None):
                 if os.environ.get("RELINK_BUILDER_ARGS"):
                     f.write("builder_args=%s\n" % os.environ["RELINK_BUILDER_ARGS"])
     # (the game's code as read: written again by every build, so not left behind in the work folder. The translated code (sa\gen)
-    # and the compiled objects stay: the next build skips the lift when nothing it reads changed (#428) and compiles only what
+    # and the compiled objects stay: the next build skips the lift when nothing it reads changed and compiles only what
     # changed; the builder says how much stays and lets it go. Kept in a development checkout)
     if os.path.normcase(work) != os.path.normcase(os.path.abspath(os.path.join(ROOT, "work"))):
         shutil.rmtree(exefs, ignore_errors=True)
-        shutil.rmtree(os.path.join(work, exefs_mods.COPY), ignore_errors=True)   # (the patched copy, made again by every build)
         # (players asked for the space back: the translated code and the compiled objects (4 GB and more) go too once the game is
         # ready, on Windows and Linux alike. The next update translates and compiles again, about as long as a first build.
         # RELINK_KEEP_BUILD_FILES=1 keeps them for quick updates, as before)

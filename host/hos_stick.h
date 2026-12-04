@@ -1,10 +1,9 @@
 /* (relink) The sticks' dead zone, for every controller path (host/pad_sdl.c, host/nn_hid.c's XInput).
    It was a square, per-axis cut at XInput's 7849 (24%): a stick that drifts past it walks Link on its own, a diagonal
    push lost one axis near the centre, and the value jumped from 0 to 24% as it left the zone.
-   Here the dead zone is a circle of the Controls tab's Left / Right stick dead zone (percent of the stick's travel;
-   24 by default, the old cut), and what is past it is scaled so that it starts just past the game's own dead zone
+   Here the dead zone is a circle of the Insert menu's Stick dead zone (24% by default, the old cut), and what is past it is scaled so that it starts just past the game's own dead zone
    (HOS_STICK_FLOOR, 20% by default: the mouse look's measured floor, nn_hid.c) and still reaches the edge at full tilt.
-   HOS_STICK_DEADZONE_L / _R=<percent> override the menu's rows. */
+   HOS_STICK_DEADZONE=<percent> overrides the menu's row. */
 #ifndef HOS_STICK_H
 #define HOS_STICK_H
 #include <math.h>
@@ -22,16 +21,25 @@ static inline double hos_stick_floor(void) {
     return floor_v;
 }
 
-/* the dead zone in percent: the environment's when set, else the menu's row (rx_option), else 24 */
-static inline int hos_stick_deadzone_percent(int right) {
-    static int env[2] = {-2, -2};
-    if (env[right] == -2) {
-        const char *e = getenv(right ? "HOS_STICK_DEADZONE_R" : "HOS_STICK_DEADZONE_L");
-        env[right] = e && *e ? atoi(e) : -1;
+/* the dead zone in percent: HOS_STICK_DEADZONE=<percent> when set, else the Insert menu's Stick dead zone row (zone, option 11:
+   0 XInput's own 24%, 1 to 5 5%, 10%, 15%, 20%, 30%) */
+static inline int hos_stick_zone_percent(int zone) {
+    static int env = -2;
+    if (env == -2) {
+        const char *e = getenv("HOS_STICK_DEADZONE");
+        env = e && *e ? atoi(e) : -1;
     }
-    int rx_option(int id, int otherwise);
-    int p = env[right] >= 0 ? env[right] : rx_option(right ? 11 : 10, 24);   /* (HOS_OPT_DEADZONE_L / _R: gpu/vk/vk_menu.h) */
+    static const int pct[6] = {24, 5, 10, 15, 20, 30};
+    const int p = env >= 0 ? env : zone >= 100 ? zone - 100 : pct[(unsigned)zone < 6 ? zone : 0];
     return p < 0 ? 0 : p > 90 ? 90 : p;
+}
+
+/* (relink) a stick's zone for the two above: its own Left / Right stick dead zone row in percent (HOS_OPT_DEADZONE_L / _R,
+   114 and 115: gpu/vk/relink_option_ids.h) as 100 + the percent, else (-1) the Stick dead zone row's 0 to 5 */
+static inline int hos_stick_zone(int right) {
+    int rx_option(int id, int otherwise);
+    const int own = rx_option(right ? 115 : 114, -1);
+    return own >= 0 ? 100 + (own > 90 ? 90 : own) : rx_option(11, 0);
 }
 
 /* x, y: the stick as the controller reports it (-32768..32767); out: the same direction, 0 inside the dead zone */

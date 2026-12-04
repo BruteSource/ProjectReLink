@@ -11,6 +11,11 @@ heapType SegmentHeap (Windows 10 2004 and newer; older ones ignore it): the proc
 AMD's Windows driver compiles shaders on several threads that all allocate through that heap, and they queued on its lock:
 the start-up's shader preparation used a few CPUs whatever the worker count (the AMD players' hours-long first start).
 
+heapType SegmentHeap (Windows 10 2004 and newer; older ones ignore it): the process heap is the segment heap, not the NT heap.
+The shader preparation's workers compile in the graphics driver, and AMD's compiler allocates and frees through the process heap
+from all of them at once: on the NT heap they queued on its one lock, and more workers ran slower. gpu/vk/prepare_workers.h has
+the measurements, and gives the first part of the preparation more workers when this heap is the one in use.
+
     python nx2/win_manifest.py [out.res]
 """
 import os

@@ -15,6 +15,9 @@
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(__x86_64__) || defined(_M_X64)
+#include <emmintrin.h>
+#endif
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #ifdef _WIN32
@@ -22,6 +25,9 @@
 #endif
 #include <libavcodec/avcodec.h>
 #include <libswscale/swscale.h>
+#ifndef RELINK_ENV_H   /* (env_on: the switches' one rule) */
+#include "../gpu/vk/compat/relink_env.h"
+#endif
 
 #define RESULT_NO_OUTPUT 0x2a1ca   /* (a failure: "no picture yet"; the library polls again) */
 #define POOL_MAGIC 0x4c4f4f50u     /* 'POOL' */
@@ -29,15 +35,31 @@
 #define PREF_MAGIC 0x46455250u     /* 'PREF' */
 #define MAX_SLOTS 16
 #define MAX_QUEUE 8
+/* (relink) The decoder's input limit. The console's decoder takes only so much compressed data at a time: a submission
+   it has no room for fails with RESULT_INPUT_FULL (module 111 is Codec in switchbrew's table of error codes; the game takes
+   this description as "not now": it keeps the data, goes on with its pictures and submits again later), and its
+   submission-ready event is clear until there is room. Here every submission was taken, so OoT's movie player put a
+   whole movie in at once, and the thread that does it is also the one that takes the pictures: while it was busy
+   submitting (about 5 s for a 99 s movie, in step with the movie's length) it took a picture only every ~105 ms, and
+   the catch-up dropped the 4-6 that had come due meanwhile. The frames were on time; the movie showed 10 pictures a
+   second at its start (about 245 pictures of the first movie skipped in its first 5 s, about 100 at the second's start).
+   Now a submission is refused while INPUT_LIMIT of them wait (not decoded, or decoded and not taken): twice the most
+   the AV1 decoder's eight frame threads can hold back before a picture comes out, so the next Acquire finds one (with
+   fewer waiting than the decoder holds, it would wait), and a quarter of a second of movie for the catch-up to skip
+   through at a time. In OoT's movies limits of 4, 8 and 12 played as well. The stream's last submission
+   is always taken. HOS_VIDEO_INPUT_LIMIT=<n>: another limit, 0: none, as before */
+#define RESULT_INPUT_FULL 0x1c266f   /* (module 111, description 3603) */
+#define INPUT_LIMIT 16
 
 static int video_log(void) {   /* HOS_VIDEO_LOG=1: submissions and acquisitions */
     static int on = -1;
-    if (on < 0) on = getenv("HOS_VIDEO_LOG") != NULL;
+    if (on < 0) on = env_on("HOS_VIDEO_LOG");
     return on;
 }
 
 void hos_system_event_init(uint64_t key, int autoclear);   /* nn_os_sync.c */
 void hos_system_event_signal(uint64_t key);
+void hos_system_event_clear(uint64_t key);
 
 /* an image pool: its pictures, w x h, as RGBA and as NV12 (both kept: the reader asks for either) */
 typedef struct {
@@ -56,7 +78,7 @@ typedef struct { uint8_t *rgba, *nv12; int w, h; int64_t pts; int last; } Pictur
 /* a submission waiting to be decoded (pkt NULL: the stream's end) */
 typedef struct Pending { AVPacket *pkt; struct Pending *next; } Pending;
 #ifdef _WIN32
-/* (relink, issue 380) once, when Windows has no AV1 decoder: OoT's movies are AV1, and Windows decodes it only with
+/* (relink) once, when Windows has no AV1 decoder: OoT's movies are AV1, and Windows decodes it only with
    Microsoft's free "AV1 Video Extension" (preinstalled on most PCs, not all). Yes opens its Store page */
 static DWORD WINAPI av1_notice(LPVOID unused) {
     (void)unused;
@@ -73,10 +95,39 @@ void *mf_av1_open(int w, int h);
 void mf_av1_decode(void *m, const uint8_t *data, size_t n, int64_t pts, mf_av1_picture_fn fn, void *user);
 void mf_av1_flush(void *m);
 void mf_av1_close(void *m);
+/* (relink) an AV1 decoder of our own, when FFmpeg has none: dav1d (host/dav1d_av1.c, when the build has it), else
+   Media Foundation. The same calls for both */
+typedef struct {
+    const char *name;
+    void *(*open)(int w, int h);
+    void (*decode)(void *m, const uint8_t *data, size_t n, int64_t pts, mf_av1_picture_fn fn, void *user);
+    void (*flush)(void *m);
+    void (*close)(void *m);
+} Av1Decoder;
+#ifdef RELINK_DAV1D
+void *dav1d_av1_open(int w, int h);
+void dav1d_av1_decode(void *m, const uint8_t *data, size_t n, int64_t pts, mf_av1_picture_fn fn, void *user);
+void dav1d_av1_flush(void *m);
+void dav1d_av1_close(void *m);
+#endif
+static const Av1Decoder av1_decoders[] = {
+#ifdef RELINK_DAV1D
+    {"dav1d", dav1d_av1_open, dav1d_av1_decode, dav1d_av1_flush, dav1d_av1_close},
+#endif
+    {"Media Foundation", mf_av1_open, mf_av1_decode, mf_av1_flush, mf_av1_close},
+};
+
+static int64_t movie_totals[5];   /* (relink) the performance summary's: hos_movie_stats, below */
 
 typedef struct {
     AVCodecContext *ctx;
-    void *mf;                        /* (relink) an AV1 decoder on Media Foundation instead of ctx */
+    void *mf;                        /* (relink) an AV1 decoder of our own instead of ctx (av1: which one) */
+    const Av1Decoder *av1;
+    int64_t decode_ns, decode_worst_ns, decoded, skipped;   /* (relink) the movie's decoding, logged when it stops */
+    int64_t held;      /* (relink) acquires that showed the last picture again, the next one early (dec_acquire) */
+    int shown_slot;    /* (relink) 1 + the buffer the last picture handed out is in, 0 none yet */
+    int64_t recent_ns;   /* (relink) the recent pictures' decode time, for the catch-up (dec_acquire) */
+    int64_t first_pts, end_pts;
     AVPacket *pkt;
     AVFrame *frame;
     struct SwsContext *sws;
@@ -88,15 +139,21 @@ typedef struct {
     Picture queue[MAX_QUEUE];
     int qhead, qn;
     int eos;                         /* the last submission is in and decoded: an empty queue is the end */
+    int stopped;                     /* (relink) Stop or Flush since the last submission: no picture is coming (dec_acquire) */
     Pending *phead, *ptail;          /* submissions not decoded yet, oldest first */
     int64_t submits, acquires;
     int clock_set;                   /* (relink) the movie's clock: the picture at clock_pts was due at clock_ns */
     int64_t clock_ns, clock_pts;
     int64_t last_pts;                /* the pts of the last picture handed out */
-    int64_t skipped, held;           /* (relink) pictures skipped to keep up with the clock; acquires the end was held for */
-    int last_slot;                   /* (relink) the buffer the last picture handed out went into */
+    int64_t end_held;                /* (relink) acquires the movie's end was held for (end_hold_left) */
     int end_hold;                    /* (relink) this movie's end is held back (end_hold_left) */
     int64_t log_submits;             /* (HOS_VIDEO_LOG) submissions still to log, after a flush or the end */
+    int npending;                    /* (relink) submissions not decoded yet (the list's length): the input limit's count */
+    int64_t refused;                 /* submissions refused while the decoder was full, logged when the movie stops */
+    uint64_t ready;                  /* its submission-ready event (0: not asked for); ready_clear: clear now, the decoder full */
+    int ready_clear;
+    int64_t out_ns, gap_worst_ns;    /* when the last picture was handed out; the longest time between two, for the report */
+    int64_t gaps[2][4];              /* (HOS_VIDEO_LOG) those times, the movie's first 5 s and after: under 20 ms, 20-50, 50-90, over */
     SRWLOCK lock;
 } Dec;
 
@@ -126,8 +183,7 @@ static void set_host(uint64_t obj, uint32_t magic, void *p) {
         if (i == nhost_objs) {
             if (nhost_objs == cap_host_objs) {
                 cap_host_objs = cap_host_objs ? cap_host_objs * 2 : 16;
-                host_objs = (HostObj *)realloc(host_objs, cap_host_objs * sizeof *host_objs);
-                if (!host_objs) hos_fatal(NULL, "video: out of memory");
+                host_objs = (HostObj *)hos_xrealloc(host_objs, cap_host_objs * sizeof *host_objs, "video: decoder table");
             }
             nhost_objs++;
         }
@@ -163,13 +219,12 @@ HLE(_ZN2nn5codec31CalculateDecoderImagePoolBufferEPmS1_RKNS0_27VideoDecoderImage
 /* InitializeDecoderImagePool(pool, void* memory, size, Preference const&, u32 count) */
 HLE(_ZN2nn5codec26InitializeDecoderImagePoolEPNS0_25VideoDecoderImagePoolTypeEPvmRKNS0_27VideoDecoderImagePreferenceEj) {
     const Pref *p = (const Pref *)GP(ARG(3));
-    Pool *o = (Pool *)calloc(1, sizeof *o);
-    if (!o) hos_fatal(NULL, "video: out of memory for an image pool");
+    Pool *o = (Pool *)hos_xcalloc(1, sizeof *o, "video: image pool");
     o->w = p->magic == PREF_MAGIC && p->w ? p->w : 1280, o->h = p->magic == PREF_MAGIC && p->h ? p->h : 720;
     o->format = p->magic == PREF_MAGIC ? (int)p->format : 2;
     o->count = (int)ARG(4) > 0 ? (int)ARG(4) : 1;
     o->rgba = (uint8_t *)calloc((size_t)o->count, (size_t)o->w * o->h * 4);
-    /* (relink, issue 342: an allocation that failed went on as a NULL picture, and the movie thread read address 0) */
+    /* (relink: an allocation that failed must not go on as a NULL picture, which the movie thread would read at address 0) */
     o->nv12 = (uint8_t *)calloc((size_t)o->count, (size_t)o->w * o->h * 3 / 2);
     /* (relink) video black, not zeros. A buffer the game takes before the decoder's first picture is shown as it is
        (dec_acquire: "nothing decoded, the buffer again", up to ~100 ms into a movie's start), and NV12 zeros are bright
@@ -291,16 +346,17 @@ static void dec_init_sized(Ctx *c, enum AVCodecID id, const char *what, int w, i
     InitializeSRWLock(&d->lock);
     if (codec) {
         d->ctx = avcodec_alloc_context3(codec);
-        d->ctx->thread_count = id == AV_CODEC_ID_AV1 ? 4 : 2;   /* (1080p AV1 in software) */
+        d->ctx->thread_count = id == AV_CODEC_ID_AV1 ? 8 : 4;   /* (1080p AV1 in software) */
         if (avcodec_open2(d->ctx, codec, NULL) < 0) avcodec_free_context(&d->ctx);
     }
-    if (!d->ctx && id == AV_CODEC_ID_AV1) d->mf = mf_av1_open(w, h);
+    for (size_t i = 0; !d->ctx && !d->mf && id == AV_CODEC_ID_AV1 && i < sizeof av1_decoders / sizeof av1_decoders[0]; i++)
+        if ((d->mf = av1_decoders[i].open(w, h))) d->av1 = &av1_decoders[i];
 #ifdef _WIN32
-    if (!d->ctx && !d->mf && id == AV_CODEC_ID_AV1) {   /* (issue 380: no AV1 decoder in Windows: the movies were black, with sound) */
+    if (!d->ctx && !d->mf && id == AV_CODEC_ID_AV1) {   /* (no AV1 decoder in Windows: the movies would be black, with sound) */
         static volatile LONG told;
         if (!InterlockedExchange(&told, 1)) {
             hos_log("video: no AV1 decoder: install Microsoft's free AV1 Video Extension for the movies");
-            if (!getenv("HOS_HEADLESS") && !getenv("RELINK_NO_AV1_NOTICE"))
+            if (!env_on("HOS_HEADLESS") && !env_on("RELINK_NO_AV1_NOTICE"))
                 CreateThread(NULL, 0, av1_notice, NULL, 0, NULL);
         }
     }
@@ -310,9 +366,30 @@ static void dec_init_sized(Ctx *c, enum AVCodecID id, const char *what, int w, i
     set_host(ARG(0), DEC_MAGIC, d);
     static int logged;
     if (logged++ < 4)
-        hos_log("video: %s decoder %s (%dx%d)", what, d->ctx ? "ready" : d->mf ? "ready on Media Foundation" :
-                "not available in this FFmpeg", w, h);
+        hos_log("video: %s decoder %s%s (%dx%d)", what, d->ctx || d->mf ? "ready on " : "not available in this FFmpeg",
+                d->ctx ? d->ctx->codec->name : d->mf ? d->av1->name : "", w, h);
     RET(0);
+}
+/* (relink) the input limit (above) */
+static int input_limit(void) {
+    static int n = -1;
+    if (n < 0) {
+        const char *e = getenv("HOS_VIDEO_INPUT_LIMIT");
+        n = e && *e ? atoi(e) : INPUT_LIMIT;
+        if (n < 0) n = 0;
+    }
+    return n;
+}
+/* the rule: full with `limit` submissions waiting, not decoded (pending) or decoded and not taken (queued); never with
+   no limit */
+static int input_full(int pending, int queued, int limit) { return limit > 0 && pending + queued >= limit; }
+/* the decoder's submission-ready event follows the rule: clear while it is full, signalled once there is room (an
+   Acquire took a picture or decoded on, a Flush or Stop emptied it). Holding d->lock */
+static void input_room(Dec *d) {
+    if (!d->ready) return;
+    const int full = input_full(d->npending, d->qn, input_limit());
+    if (full && !d->ready_clear) d->ready_clear = 1, hos_system_event_clear(d->ready);
+    else if (!full && d->ready_clear) d->ready_clear = 0, hos_system_event_signal(d->ready);
 }
 static void picture_free(Picture *p) {
     free(p->rgba), free(p->nv12);
@@ -326,55 +403,84 @@ static void pending_free(Dec *d) {
         free(n);
     }
     d->ptail = NULL;
+    d->npending = 0;
 }
+static void movie_report(Dec *d);
+static void ready_event_give_back(uint64_t event);
 static void dec_finalize(Ctx *c) {
     Dec *d = (Dec *)host_of(ARG(0), DEC_MAGIC);
     if (!d) return;
+    movie_report(d);
     pending_free(d);
+    ready_event_give_back(d->ready);
     for (int i = 0; i < d->qn; i++) picture_free(&d->queue[(d->qhead + i) % MAX_QUEUE]);
     if (d->sws) sws_freeContext(d->sws);
     avcodec_free_context(&d->ctx);
-    mf_av1_close(d->mf);
+    if (d->mf) d->av1->close(d->mf);
     av_packet_free(&d->pkt);
     av_frame_free(&d->frame);
     free(d);
     set_host(ARG(0), DEC_MAGIC, NULL);
 }
-/* a decoded frame into the queue, as RGBA and NV12 (the oldest dropped when the reader falls behind) */
+/* a decoded frame into the queue as NV12, deferring RGBA to pool_rgba() unless eager conversion is forced */
 static void queue_frame(Dec *d, const AVFrame *f) {
     const int w = f->width, h = f->height;
     if (w <= 0 || h <= 0) return;
-    if (f->format != AV_PIX_FMT_NV12 && (!d->sws || d->sws_w != w || d->sws_h != h || d->sws_fmt != f->format)) {
+    const int nv12_src = f->format == AV_PIX_FMT_NV12;
+    const int yuv420 = f->format == AV_PIX_FMT_YUV420P || f->format == AV_PIX_FMT_YUVA420P;
+    const char *rgba_env = getenv("HOS_VIDEO_RGBA");
+    const int force_rgba = rgba_env && !env_value_off(rgba_env);
+    const int lazy_rgba = !force_rgba && (nv12_src || yuv420);
+    if (!lazy_rgba && (!d->sws || d->sws_w != w || d->sws_h != h || d->sws_fmt != f->format)) {
         if (d->sws) sws_freeContext(d->sws);
         d->sws = sws_getContext(w, h, (enum AVPixelFormat)f->format, w, h, AV_PIX_FMT_RGBA, SWS_BILINEAR, NULL, NULL, NULL);
         d->sws_w = w, d->sws_h = h, d->sws_fmt = f->format;
     }
     Picture p = {0};
     p.w = w, p.h = h, p.pts = f->pts;
-    const int nv12 = f->format == AV_PIX_FMT_NV12;   /* (relink: Media Foundation's pictures, kept as NV12 alone) */
-    p.rgba = nv12 ? NULL : (uint8_t *)malloc((size_t)w * h * 4);
-    p.nv12 = nv12 ? (uint8_t *)malloc((size_t)w * h * 3 / 2) : (uint8_t *)calloc(1, (size_t)w * h * 3 / 2);
-    if (!p.nv12 || (!nv12 && !p.rgba)) {   /* (out of memory: this frame is dropped, not written through NULL; issue 342) */
+    const size_t nv12_size = (size_t)w * h * 3 / 2;
+    p.rgba = lazy_rgba ? NULL : (uint8_t *)malloc((size_t)w * h * 4);
+    p.nv12 = (uint8_t *)malloc(nv12_size);
+    if (!p.nv12 || (!lazy_rgba && !p.rgba)) {   /* (out of memory: this frame is dropped, not written through NULL) */
         static volatile LONG told;
+        __atomic_add_fetch(&movie_totals[1], 1, __ATOMIC_RELAXED);
         if (InterlockedIncrement(&told) <= 4) hos_log("video: no memory for a %dx%d frame: dropped", w, h);
         free(p.rgba), free(p.nv12);
         return;
     }
+    if ((w | h) & 1) memset(p.nv12, 0, nv12_size);
     uint8_t *dst[4] = {p.rgba, NULL, NULL, NULL};
     int dst_stride[4] = {w * 4, 0, 0, 0};
     if (d->sws && p.rgba) sws_scale(d->sws, (const uint8_t *const *)f->data, f->linesize, 0, h, dst, dst_stride);
-    if (nv12) {
+    if (nv12_src) {   /* (relink: Media Foundation's pictures) */
         for (int y = 0; y < h; y++) memcpy(p.nv12 + (size_t)y * w, f->data[0] + (size_t)y * f->linesize[0], (size_t)w);
         for (int y = 0; y < h / 2; y++)
             memcpy(p.nv12 + (size_t)w * h + (size_t)y * w, f->data[1] + (size_t)y * f->linesize[1], (size_t)w);
-    } else if (f->format == AV_PIX_FMT_YUV420P || f->format == AV_PIX_FMT_YUVA420P) {   /* (planar 4:2:0 -> NV12) */
+    } else if (yuv420) {   /* (planar 4:2:0 -> NV12) */
         for (int y = 0; y < h; y++) memcpy(p.nv12 + (size_t)y * w, f->data[0] + (size_t)y * f->linesize[0], (size_t)w);
         uint8_t *uv = p.nv12 + (size_t)w * h;
-        for (int y = 0; y < h / 2; y++)
-            for (int x = 0; x < w / 2; x++) {
-                uv[(size_t)y * w + 2 * x] = f->data[1][(size_t)y * f->linesize[1] + x];
-                uv[(size_t)y * w + 2 * x + 1] = f->data[2][(size_t)y * f->linesize[2] + x];
+        const uint8_t *u_src = f->data[1], *v_src = f->data[2];
+        const int u_stride = f->linesize[1], v_stride = f->linesize[2];
+        for (int y = 0; y < h / 2; y++) {
+            const uint8_t *u_row = u_src + (size_t)y * u_stride;
+            const uint8_t *v_row = v_src + (size_t)y * v_stride;
+            uint8_t *uv_row = uv + (size_t)y * w;
+            int x = 0;
+#if defined(__x86_64__) || defined(_M_X64)
+            for (; x + 16 <= w / 2; x += 16) {
+                __m128i u16 = _mm_loadu_si128((const __m128i *)(u_row + x));
+                __m128i v16 = _mm_loadu_si128((const __m128i *)(v_row + x));
+                _mm_storeu_si128((__m128i *)(uv_row + 2 * x), _mm_unpacklo_epi8(u16, v16));
+                _mm_storeu_si128((__m128i *)(uv_row + 2 * x + 16), _mm_unpackhi_epi8(u16, v16));
             }
+#endif
+            for (; x < w / 2; x++) {
+                uv_row[2 * x] = u_row[x];
+                uv_row[2 * x + 1] = v_row[x];
+            }
+        }
+    } else {
+        memset(p.nv12, 0, nv12_size);
     }
     if (d->qn == MAX_QUEUE) {
         picture_free(&d->queue[d->qhead]);
@@ -411,13 +517,20 @@ static void decode_next(Dec *d) {
         Pending *n = d->phead;
         d->phead = n->next;
         if (!d->phead) d->ptail = NULL;
+        if (d->npending > 0) d->npending--;
+        const int64_t t0 = hos_now_ns();
+        const int picture = n->pkt != NULL;
+        if (n->pkt) {
+            if (!d->decoded++) d->first_pts = n->pkt->pts;
+            d->end_pts = n->pkt->pts;
+        }
         if (d->mf) {   /* (relink) */
             if (n->pkt) {
                 d->eos = 0;
-                mf_av1_decode(d->mf, n->pkt->data, (size_t)n->pkt->size, n->pkt->pts, mf_picture, d);
+                d->av1->decode(d->mf, n->pkt->data, (size_t)n->pkt->size, n->pkt->pts, mf_picture, d);
                 av_packet_free(&n->pkt);
             } else {
-                mf_av1_decode(d->mf, NULL, 0, 0, mf_picture, d);
+                d->av1->decode(d->mf, NULL, 0, 0, mf_picture, d);
                 d->eos = 1;
                 d->log_submits = 8;   /* (data after the end: a restart, worth seeing) */
                 if (d->qn) d->queue[(d->qhead + d->qn - 1) % MAX_QUEUE].last = 1;
@@ -438,12 +551,54 @@ static void decode_next(Dec *d) {
             if (d->qn) d->queue[(d->qhead + d->qn - 1) % MAX_QUEUE].last = 1;
             avcodec_flush_buffers(d->ctx);   /* (a stream after it starts again) */
         }
+        const int64_t ns = hos_now_ns() - t0;
+        d->decode_ns += ns;
+        __atomic_add_fetch(&movie_totals[3], ns, __ATOMIC_RELAXED);   /* (the performance summary's: hos_movie_stats) */
+        if (ns > d->decode_worst_ns) d->decode_worst_ns = ns;
+        if (picture) d->recent_ns = d->recent_ns ? (d->recent_ns * 7 + ns) / 8 : ns;   /* (about the last 8) */
         free(n);
     }
+}
+/* (relink) every movie's totals this session, for the performance summary (hos_perf_info, gpu/vk/perf_report.cpp): pictures
+   shown (taken by the game), skipped to keep up with the sound (and dropped for want of memory), shown late (50 ms or more
+   after the one before), decoding time in ns, decoders that did not start. Added as each happens, so a movie still playing
+   at a summary counts too (movie_totals: above) */
+void hos_movie_stats(int64_t out[5]) {
+    for (int i = 0; i < 5; i++) out[i] = __atomic_load_n(&movie_totals[i], __ATOMIC_RELAXED);
+}
+void hos_movie_fallback(void) { __atomic_add_fetch(&movie_totals[4], 1, __ATOMIC_RELAXED); }
+/* (relink) one line when a movie stops: its decoder, the time it took for each submission against the time
+   between the movie's pictures, and the pictures the catch-up skipped. A decoder slower than the movie leaves the picture
+   behind the sound, whatever the catch-up does: the line says which it was in a report's relink_log.txt */
+static void movie_report(Dec *d) {
+    if (d->decoded > 1) {
+        const double each = (double)d->decode_ns / d->decoded / 1e6,
+                     every = (double)(d->end_pts - d->first_pts) / (d->decoded - 1) / 1e6;   /* (pts in ns) */
+        hos_log("video: a movie of %lld pictures on %s: %.1f ms to decode each (worst %.1f), one shown every %.1f ms%s; "
+                "%lld skipped to keep up with its sound; %lld submissions put off while %d waited; %lld times the last "
+                "shown again, the next ahead of its clock", (long long)d->decoded,
+                d->ctx ? d->ctx->codec->name : d->mf ? d->av1->name : "no decoder", each, (double)d->decode_worst_ns / 1e6,
+                every, each > every ? " (slower than it plays)" : "", (long long)d->skipped, (long long)d->refused,
+                input_limit(), (long long)d->held);
+        /* (relink) the pictures' pace as the game took them: a movie that shows ten pictures a second while the frames
+           are on time (the player busy elsewhere) has long waits here and nothing in the frame times */
+        hos_log("video: the longest wait between two of its pictures %.0f ms", (double)d->gap_worst_ns / 1e6);
+        if (video_log())
+            hos_log("video: time between pictures, the first 5 s: under 20 ms %lld, 20-50 %lld, 50-90 %lld, over %lld; after: "
+                    "%lld, %lld, %lld, %lld; at the end the picture was %.3f s behind the movie's clock",
+                    (long long)d->gaps[0][0], (long long)d->gaps[0][1], (long long)d->gaps[0][2], (long long)d->gaps[0][3],
+                    (long long)d->gaps[1][0], (long long)d->gaps[1][1], (long long)d->gaps[1][2], (long long)d->gaps[1][3],
+                    d->clock_set && d->out_ns ? (double)((d->out_ns - d->clock_ns) - (d->last_pts - d->clock_pts)) / 1e9 : 0.0);
+    }
+    d->out_ns = d->gap_worst_ns = 0;
+    memset(d->gaps, 0, sizeof d->gaps);
+    d->decode_ns = d->decode_worst_ns = d->decoded = d->skipped = d->refused = d->recent_ns = d->held = 0;
+    d->shown_slot = 0;
 }
 static void pending_push(Dec *d, AVPacket *pkt) {
     Pending *n = (Pending *)calloc(1, sizeof *n);
     n->pkt = pkt;
+    d->npending++;
     if (d->ptail) d->ptail->next = n;
     else d->phead = n;
     d->ptail = n;
@@ -515,8 +670,23 @@ static uint64_t submitted(void) {   /* a submission: every handle given out befo
     return id;
 }
 
+/* (relink) 1 when the decoder has no room for a submission now (the input limit, above): it is counted, the ready
+   event cleared, and nothing else changes: the caller answers RESULT_INPUT_FULL. Never the stream's last submission:
+   the end is always taken. It returns at once and waits for nothing, so a game that submits from the thread that also
+   takes the pictures (OoT's does) goes on to its Acquire, which makes the room */
+static int submit_refused(Dec *d, int last) {
+    AcquireSRWLockExclusive(&d->lock);
+    const int full = !last && input_full(d->npending, d->qn, input_limit());
+    if (full) {
+        d->refused++;
+        input_room(d);
+    }
+    ReleaseSRWLockExclusive(&d->lock);
+    return full;
+}
 static void dec_submit(Ctx *c) {
     Dec *d = (Dec *)host_of(ARG(1), DEC_MAGIC);
+    if (d && (d->ctx || d->mf) && submit_refused(d, (int)(ARG(5) & 1))) { RET(RESULT_INPUT_FULL); return; }
     const uint64_t id = submitted();
     if (ARG(0)) G64(ARG(0)) = id;
     if (!d || (!d->ctx && !d->mf)) { RET(0); return; }
@@ -537,12 +707,14 @@ static void dec_submit(Ctx *c) {
         }
     }
     d->submits++;
+    d->stopped = 0;   /* (relink: pictures are coming again: dec_acquire waits for one as before) */
     if (ARG(5) & 1) pending_push(d, NULL);
     const int logged_one = d->log_submits > 0;
     if (logged_one) d->log_submits--;
     if (video_log() && (d->submits <= 8 || (ARG(5) & 1) || logged_one))
         hos_log("video: submit %lld (%llu bytes, pts %lld%s)", (long long)d->submits, (unsigned long long)ARG(3),
                 (long long)ARG(4), (ARG(5) & 1) ? ", last" : "");
+    input_room(d);
     ReleaseSRWLockExclusive(&d->lock);
     RET(0);
 }
@@ -555,15 +727,18 @@ static void dec_flush(Ctx *c, const char *what) {
                     (long long)d->acquires, d->qn, d->eos ? "at the end" : d->phead ? "submissions left" : "none left",
                     (unsigned long long)c->x[30]);
         d->log_submits = 8;
+        movie_report(d);
         if (d->ctx) avcodec_flush_buffers(d->ctx);
-        else mf_av1_flush(d->mf);
+        else d->av1->flush(d->mf);
         pending_free(d);
         for (int i = 0; i < d->qn; i++) picture_free(&d->queue[(d->qhead + i) % MAX_QUEUE]);
         d->qhead = d->qn = 0;
         d->eos = 0;
         d->clock_set = 0;
-        d->skipped = d->held = 0;
+        d->skipped = d->held = d->end_held = 0;
+        d->stopped = 1;   /* (relink: until the next submission, dec_acquire has nothing to wait for) */
         for (int i = 0; i < MAX_SLOTS; i++) d->slot_last[i] = 0;
+        input_room(d);   /* (emptied: there is room again) */
         ReleaseSRWLockExclusive(&d->lock);
     }
     RET(0);
@@ -604,7 +779,7 @@ static int end_hold_mode(void) {
     if (mode == -2) mode = getenv("HOS_VIDEO_END_HOLD") ? atoi(getenv("HOS_VIDEO_END_HOLD")) != 0 : -1;
     return mode;   /* (-1: the credits' last movie) */
 }
-static int end_hold_left(const Dec *d) { return d->end_hold && d->held < d->skipped; }
+static int end_hold_left(const Dec *d) { return d->end_hold && d->end_held < d->skipped; }
 /* AcquireXDecoderOutputBuffer(u32* index, NativeSyncHandle*, decoder): the oldest picture into a free buffer */
 static void dec_acquire(Ctx *c) {
     Dec *d = (Dec *)host_of(ARG(2), DEC_MAGIC);
@@ -612,10 +787,23 @@ static void dec_acquire(Ctx *c) {
     if (!d) { RET(RESULT_NO_OUTPUT); return; }
     InterlockedExchange64(&last_acquire_ns, hos_now_ns());
     /* (the library aborts on any failure here: the hardware call waits for a picture. Up to ~100 ms for one decoded
-       by another thread's submission; then a free buffer as it was, so the caller is never refused) */
+       by another thread's submission. Then a free buffer as it was, so the caller is never refused) */
+    /* (relink) and no virtual core held through it: the decoding blocks (dav1d waits for its own frame
+       threads), and with the core held the movie thread would keep it 100-270 ms while a thread waiting for that core
+       ran without one. It is taken again only once d->lock is let go, as in hos_cv_sleep: waiting for a core while
+       holding the lock could stall a thread that holds a core and waits for the lock (dec_submit) */
+    const int away = hos_vcore_away();
     AcquireSRWLockExclusive(&d->lock);
     decode_pending(d);
-    for (int tries = 0; !d->qn && !d->eos && tries < 50; tries++) {
+    /* (relink) The wait is for a picture another thread's submission is about to bring. It was 50 tries of a
+       2 ms sleep, and such a sleep takes 4-5 ms: 245-257 ms, on the thread a movie's end joins (title to game: the game's main
+       thread in hos_thread_join for a frame of ~250 ms, every start). Now by the clock, ~100 ms, and none after a Stop or a Flush
+       with nothing submitted since: no picture is coming then. Not longer for the first: decode_pending above has decoded
+       what was submitted already, so a longer wait only held the first frame back. HOS_VIDEO_ACQUIRE_TRIES=1: 50 tries */
+    static int by_tries = -1;
+    if (by_tries < 0) by_tries = env_on("HOS_VIDEO_ACQUIRE_TRIES");
+    const int64_t wait_until = hos_now_ns() + 100000000;
+    for (int tries = 0; !d->qn && !d->eos && (by_tries ? tries < 50 : !d->stopped && hos_now_ns() < wait_until); tries++) {
         ReleaseSRWLockExclusive(&d->lock);
         hos_sleep_ns(2000000);
         AcquireSRWLockExclusive(&d->lock);
@@ -626,6 +814,7 @@ static void dec_acquire(Ctx *c) {
         if (d->slots[i] && !d->busy[i] && host_of(d->slots[i], POOL_MAGIC)) slot = i;
     if (slot < 0) {
         ReleaseSRWLockExclusive(&d->lock);
+        if (away) hos_vcore_back();
         RET(RESULT_NO_OUTPUT);
         return;
     }
@@ -635,9 +824,10 @@ static void dec_acquire(Ctx *c) {
         /* (relink, 0.7.9.3: the end held back, see end_hold_left) */
         const int hold = d->eos && end_hold_left(d);
         if (hold) {   /* (the movie's last picture into this buffer too: the two buffers take turns on the screen) */
-            d->held++;
+            d->end_held++;
             Pool *o = (Pool *)host_of(d->slots[slot], POOL_MAGIC);
-            const Pool *s = d->last_slot >= 0 && d->last_slot != slot ? (const Pool *)host_of(d->slots[d->last_slot], POOL_MAGIC) : NULL;
+            const int last_slot = d->shown_slot - 1;
+            const Pool *s = last_slot >= 0 && last_slot != slot ? (const Pool *)host_of(d->slots[last_slot], POOL_MAGIC) : NULL;
             if (o && s && o->w == s->w && o->h == s->h && o->nv12 && s->nv12) {
                 memcpy(o->nv12, s->nv12, (size_t)o->w * o->h * 3 / 2);
                 if (o->rgba && s->rgba && !s->rgba_stale) memcpy(o->rgba, s->rgba, (size_t)o->w * o->h * 4);
@@ -653,25 +843,32 @@ static void dec_acquire(Ctx *c) {
         const int idle = !d->eos && !d->phead;   /* (nothing will come into this buffer: its sync is not reached) */
         if (idle && ARG(1))
             G64(ARG(1)) = SYNC_IDLE_TAG | ((uint64_t)InterlockedCompareExchange64(&submissions, 0, 0) & SYNC_IDLE_MASK);
-        if (hold && d->held == d->skipped) hos_log("video: the movie's end told after %lld frames held", (long long)d->held);
+        if (hold && d->end_held == d->skipped) hos_log("video: the movie's end told after %lld frames held", (long long)d->end_held);
         if (video_log()) hos_log("video: acquire %lld: nothing decoded%s, buffer %d again", (long long)d->acquires,
                                  hold ? " (the end, held)" : d->eos ? " (the end)" : idle ? " (idle: its sync not reached)" : "", slot);
         else if (d->acquires == 1 && !d->eos)   /* (the start: the frame shows the buffer as it was, black since the pool's fill) */
             hos_log("video: the first buffer went out before the first picture was decoded (shown black)");
+        input_room(d);   /* (relink: the pending ones were decoded on) */
         ReleaseSRWLockExclusive(&d->lock);
+        if (away) hos_vcore_back();
         if (ARG(0)) G32(ARG(0)) = (uint32_t)slot;
         RET(0);
         return;
     }
-    {   /* (relink) The game takes one picture a frame, and the sound plays on: under 60 fps the movie fell behind its
-           sound (the intro "slow motion, audio ahead", issues 146 and 179). Pictures behind the movie's clock are skipped:
-           the next ones decoded, as the whole movie is submitted at once. HOS_VIDEO_NO_CATCHUP=1: as before */
+    {   /* (relink) The game takes one picture a frame, and the sound plays on: under 60 fps the movie would fall behind
+           its sound. Pictures already decoded are skipped.
+           Decoding the next one in order to skip it is not, when that decode takes longer than the gap between
+           pictures: the clock gains the decode and the picture is thrown away, so the next acquire is further behind
+           (Windows, Intel UHD, 19.5 ms a picture against 16.7, skipped 1933 of 2221). The decode time is the recent
+           pictures' (recent_ns), not the movie's mean, which the slow first decode held high: a decoder that keeps up
+           now decodes ahead again, and a picture late for another reason is made up. At most one picture's time of
+           decoding ahead in an acquire, so the frame that takes it waits no longer. HOS_VIDEO_NO_CATCHUP=1: nothing skipped */
         static int off = -1;
-        if (off < 0) off = getenv("HOS_VIDEO_NO_CATCHUP") != NULL;
+        if (off < 0) off = env_on("HOS_VIDEO_NO_CATCHUP");
         const int64_t now = hos_now_ns(), late = 25000000;   /* (a frame and a half at 60 fps) */
         Picture *h = &d->queue[d->qhead];
         if (!d->clock_set || h->pts < d->clock_pts) {   /* (a start, a loop) */
-            d->clock_set = 1, d->clock_ns = now, d->clock_pts = h->pts, d->skipped = d->held = 0;
+            d->clock_set = 1, d->clock_ns = now, d->clock_pts = h->pts, d->skipped = d->held = d->end_held = 0;
             d->end_hold = end_hold_mode() >= 0 ? end_hold_mode() : strstr(hos_last_movie, "Dm_StaffCredit_0005") != NULL;
         }
         int skipped = 0;
@@ -680,6 +877,8 @@ static void dec_acquire(Ctx *c) {
             if (d->queue[d->qhead].pts + late >= due) break;
             if (d->qn < 2) {
                 if (!d->phead) break;
+                const int64_t spacing = d->decoded > 1 ? (d->end_pts - d->first_pts) / (d->decoded - 1) : 0;
+                if (spacing > 0 && (d->recent_ns > spacing || hos_now_ns() - now >= spacing)) break;
                 decode_next(d);
                 continue;
             }
@@ -688,67 +887,112 @@ static void dec_acquire(Ctx *c) {
             skipped++;
         }
         d->skipped += skipped;
+        __atomic_add_fetch(&movie_totals[1], skipped, __ATOMIC_RELAXED);
         if (skipped && video_log()) hos_log("video: %d pictures skipped to catch up with the movie's clock", skipped);
     }
-    Picture *p = &d->queue[d->qhead];
-    Pool *o = (Pool *)host_of(d->slots[slot], POOL_MAGIC);
-    /* (the picture at the pool's size: rows and columns past either are left out) */
-    const int ok = o->nv12 != NULL && p->nv12 != NULL;   /* (an allocation that failed: nothing copied; issue 342) */
-    const int w = !ok ? 0 : p->w < o->w ? p->w : o->w, h = !ok ? 0 : p->h < o->h ? p->h : o->h;
-    for (int y = 0; y < h; y++) {
-        if (p->rgba && o->rgba) memcpy(o->rgba + (size_t)y * o->w * 4, p->rgba + (size_t)y * p->w * 4, (size_t)w * 4);
-        memcpy(o->nv12 + (size_t)y * o->w, p->nv12 + (size_t)y * p->w, (size_t)w);
-    }
-    for (int y = 0; y < h / 2; y++)
-        memcpy(o->nv12 + (size_t)o->w * o->h + (size_t)y * o->w, p->nv12 + (size_t)p->w * p->h + (size_t)y * p->w,
-               (size_t)w);
-    o->rgba_stale = !p->rgba;
-    /* (relink) and into the pool's guest memory, as the hardware decoder leaves it (NV12, pitch = width, chroma right
-       after the luma rows; RGBA when the memory has room for it and the pool's format is not NV12's). Not once the
-       game reads the pool through ReadDecoderOutputImageNv12 / Rgba, as OoT's movie library does: its pools are
-       format 3, so each 1080p picture was made RGBA and copied there for nothing (the movie is the same without it) */
-    if (o->mem && o->mem_size && !o->read_by_api) {
-        const size_t nv12_size = (size_t)o->w * o->h * 3 / 2, rgba_size = (size_t)o->w * o->h * 4;
-        const int rgba = o->format != 0 && o->mem_size >= rgba_size;   /* (VideoDecoderOutputFormat 0: NV12) */
-        const size_t need = rgba ? rgba_size : nv12_size;
-        void *to = hos_guest_range(o->mem, need);   /* (relink: only into guest memory) */
-        if (o->mem_size >= need && ok && to && (rgba ? o->rgba != NULL : 1)) {
-            if (rgba && o->rgba_stale) pool_rgba(o);
-            memcpy(to, rgba ? o->rgba : o->nv12, need);
-            HOS_WRITTEN(to, need);
-        }
-    }
-    d->slot_pts[slot] = d->last_pts = p->pts;
-    d->last_slot = slot;
-    d->slot_last[slot] = p->last && !end_hold_left(d);   /* (the end told later, by a buffer of the branch above) */
-    if (p->last && end_hold_left(d))
-        hos_log("video: the movie's end held back for the %lld frames its skipped pictures made it short by (%lld taken)",
-                (long long)(d->skipped - d->held), (long long)d->acquires);
-    d->busy[slot] = 1;
-    {   /* (relink) HOS_VIDEO_LOG: the picture's time against this decoder's movie clock, to see it fall behind the sound */
-        if (video_log() && d->acquires % 60 == 0) {
-            const int64_t now = hos_now_ns();
-            hos_log("video: acquire %lld: picture at %.2f s, wall clock %.2f s (behind by %.2f s), %d decoded ahead", (long long)d->acquires,
-                    (double)(p->pts - d->clock_pts) / 1e9, (double)(now - d->clock_ns) / 1e9,
-                    (double)(now - d->clock_ns - (p->pts - d->clock_pts)) / 1e9, d->qn);
-        }
-    }
-    if (video_log() && (d->acquires <= 8 || p->last || d->acquires % 300 == 0)) {
-        uint64_t sum = 0, n = 0;   /* (the picture's mean luma and RGB, sampled: a black or garbage decode shows) */
-        uint64_t rgb[3] = {0, 0, 0};
-        for (int y = 0; y < p->h; y += 37)
-            for (int x = 0; x < p->w; x += 41, n++) {
-                sum += p->nv12[(size_t)y * p->w + x];
-                for (int k = 0; k < 3 && p->rgba; k++) rgb[k] += p->rgba[((size_t)y * p->w + x) * 4 + k];
+    int held = 0;
+    {   /* (relink, issue 1964) and none ahead of it. The game takes the next picture when its count of the movie's 60ths
+           says so (hos_movie_frames, host/nn_vi.c), and while a movie plays the frames are paced at 240 and the count
+           follows their time, not the clock: on an RTX 3080 at ~226 fps the opening's picture ran ahead, 0.2 s after 6 s
+           and 0.73 s at its end, while its sound kept the clock (heard as the sound coming late). A picture more than
+           `late` ahead waits in the queue, and the buffer handed out shows the last picture again: copied into it from
+           the buffer that has it, both read through ReadDecoderOutputImage* (OoT's). Not a movie's first picture, nor its
+           last (the end is the game's to see). HOS_VIDEO_NO_HOLD=1: every picture handed out when asked */
+        static int no_hold = -1;
+        if (no_hold < 0) no_hold = env_on("HOS_VIDEO_NO_HOLD");
+        const int64_t early = 25000000;   /* (the late side's frame and a half) */
+        const Picture *h = &d->queue[d->qhead];
+        Pool *to = (Pool *)host_of(d->slots[slot], POOL_MAGIC);
+        const int from_slot = d->shown_slot - 1;
+        const Pool *from = from_slot >= 0 && from_slot < MAX_SLOTS && d->slot_pts[from_slot] == d->last_pts
+                               ? (const Pool *)host_of(d->slots[from_slot], POOL_MAGIC) : NULL;
+        if (!no_hold && d->clock_set && d->out_ns && !h->last && h->pts - d->clock_pts > hos_now_ns() - d->clock_ns + early &&
+            to && from && to->read_by_api && from->read_by_api && to->w == from->w && to->h == from->h && to->nv12 && from->nv12) {
+            if (to != from) {
+                memcpy(to->nv12, from->nv12, (size_t)to->w * to->h * 3 / 2);
+                const int rgba = from->rgba && to->rgba && !from->rgba_stale;
+                if (rgba) memcpy(to->rgba, from->rgba, (size_t)to->w * to->h * 4);
+                to->rgba_stale = !rgba;
             }
-        hos_log("video: acquire %lld: %dx%d pts %lld%s into buffer %d (mean Y %llu, RGB %llu %llu %llu)",
-                (long long)d->acquires, p->w, p->h, (long long)p->pts, p->last ? " (last)" : "", slot,
-                (unsigned long long)(n ? sum / n : 0), (unsigned long long)(n ? rgb[0] / n : 0),
-                (unsigned long long)(n ? rgb[1] / n : 0), (unsigned long long)(n ? rgb[2] / n : 0));
+            d->slot_pts[slot] = d->last_pts, d->slot_last[slot] = 0, d->busy[slot] = 1, d->shown_slot = slot + 1;
+            d->held++;
+            held = 1;
+            if (video_log())
+                hos_log("video: acquire %lld: the next picture is %.0f ms ahead of the movie's clock: buffer %d shows the last again",
+                        (long long)d->acquires, (double)(h->pts - d->clock_pts - (hos_now_ns() - d->clock_ns)) / 1e6, slot);
+        }
     }
-    picture_free(p);
-    d->qhead = (d->qhead + 1) % MAX_QUEUE, d->qn--;
+    if (!held) {
+        Picture *p = &d->queue[d->qhead];
+        Pool *o = (Pool *)host_of(d->slots[slot], POOL_MAGIC);
+        /* (the picture at the pool's size: rows and columns past either are left out) */
+        const int ok = o->nv12 != NULL && p->nv12 != NULL;   /* (an allocation that failed: nothing copied) */
+        const int w = !ok ? 0 : p->w < o->w ? p->w : o->w, h = !ok ? 0 : p->h < o->h ? p->h : o->h;
+        for (int y = 0; y < h; y++) {
+            if (p->rgba && o->rgba) memcpy(o->rgba + (size_t)y * o->w * 4, p->rgba + (size_t)y * p->w * 4, (size_t)w * 4);
+            memcpy(o->nv12 + (size_t)y * o->w, p->nv12 + (size_t)y * p->w, (size_t)w);
+        }
+        for (int y = 0; y < h / 2; y++)
+            memcpy(o->nv12 + (size_t)o->w * o->h + (size_t)y * o->w, p->nv12 + (size_t)p->w * p->h + (size_t)y * p->w,
+                   (size_t)w);
+        o->rgba_stale = !p->rgba;
+        /* (relink) and into the pool's guest memory, as the hardware decoder leaves it (NV12, pitch = width, chroma right
+           after the luma rows; RGBA when the memory has room for it and the pool's format is not NV12's). Not once the
+           game reads the pool through ReadDecoderOutputImageNv12 / Rgba, as OoT's movie library does: its pools are
+           format 3, so each 1080p picture was made RGBA and copied there for nothing (the movie is the same without it) */
+        if (o->mem && o->mem_size && !o->read_by_api) {
+            const size_t nv12_size = (size_t)o->w * o->h * 3 / 2, rgba_size = (size_t)o->w * o->h * 4;
+            const int rgba = o->format != 0 && o->mem_size >= rgba_size;   /* (VideoDecoderOutputFormat 0: NV12) */
+            const size_t need = rgba ? rgba_size : nv12_size;
+            void *to = hos_guest_range(o->mem, need);   /* (relink: only into guest memory) */
+            if (o->mem_size >= need && ok && to && (rgba ? o->rgba != NULL : 1)) {
+                if (rgba && o->rgba_stale) pool_rgba(o);
+                memcpy(to, rgba ? o->rgba : o->nv12, need);
+                HOS_WRITTEN(to, need);
+            }
+        }
+        d->slot_pts[slot] = d->last_pts = p->pts;
+        d->slot_last[slot] = p->last && !end_hold_left(d);   /* (relink: the end told later, by a buffer of the branch above) */
+        if (p->last && end_hold_left(d))
+            hos_log("video: the movie's end held back for the %lld frames its skipped pictures made it short by (%lld taken)",
+                    (long long)(d->skipped - d->end_held), (long long)d->acquires);
+        d->shown_slot = slot + 1;
+        d->busy[slot] = 1;
+        {   /* (relink) HOS_VIDEO_LOG: the picture's time against this decoder's movie clock, to see it fall behind the sound */
+            if (video_log() && d->acquires % 60 == 0) {
+                const int64_t now = hos_now_ns();
+                hos_log("video: acquire %lld: picture at %.2f s, wall clock %.2f s (behind by %.2f s), %d decoded ahead", (long long)d->acquires,
+                        (double)(p->pts - d->clock_pts) / 1e9, (double)(now - d->clock_ns) / 1e9,
+                        (double)(now - d->clock_ns - (p->pts - d->clock_pts)) / 1e9, d->qn);
+            }
+        }
+        if (video_log() && (d->acquires <= 8 || p->last || d->acquires % 300 == 0)) {
+            uint64_t sum = 0, n = 0;   /* (the picture's mean luma and RGB, sampled: a black or garbage decode shows) */
+            uint64_t rgb[3] = {0, 0, 0};
+            for (int y = 0; y < p->h; y += 37)
+                for (int x = 0; x < p->w; x += 41, n++) {
+                    sum += p->nv12[(size_t)y * p->w + x];
+                    for (int k = 0; k < 3 && p->rgba; k++) rgb[k] += p->rgba[((size_t)y * p->w + x) * 4 + k];
+                }
+            hos_log("video: acquire %lld: %dx%d pts %lld%s into buffer %d (mean Y %llu, RGB %llu %llu %llu)",
+                    (long long)d->acquires, p->w, p->h, (long long)p->pts, p->last ? " (last)" : "", slot,
+                    (unsigned long long)(n ? sum / n : 0), (unsigned long long)(n ? rgb[0] / n : 0),
+                    (unsigned long long)(n ? rgb[1] / n : 0), (unsigned long long)(n ? rgb[2] / n : 0));
+        }
+        picture_free(p);
+        d->qhead = (d->qhead + 1) % MAX_QUEUE, d->qn--;
+    }
+    {   /* (relink) the time since the buffer before it, including repeated pictures */
+        const int64_t now = hos_now_ns(), gap = d->out_ns ? now - d->out_ns : 0;
+        if (gap > d->gap_worst_ns) d->gap_worst_ns = gap;
+        if (d->out_ns) d->gaps[now - d->clock_ns >= 5000000000ll][gap < 20000000 ? 0 : gap < 50000000 ? 1 : gap < 90000000 ? 2 : 3]++;
+        d->out_ns = now;
+        __atomic_add_fetch(&movie_totals[0], 1, __ATOMIC_RELAXED);   /* (shown: a picture the game took) */
+        if (gap >= 50000000) __atomic_add_fetch(&movie_totals[2], 1, __ATOMIC_RELAXED);   /* (and late) */
+    }
+    input_room(d);   /* (relink: a picture taken, the skipped ones gone: the game may submit again) */
     ReleaseSRWLockExclusive(&d->lock);
+    if (away) hos_vcore_back();
     if (ARG(0)) G32(ARG(0)) = (uint32_t)slot;
     RET(0);
 }
@@ -779,13 +1023,45 @@ static void dec_properties(Ctx *c) {
     }
     RET(0);
 }
-static uint64_t ready_event(void) {
-    static uint64_t event;
+/* (relink) GetXDecoderSubmissionReadyEvent(decoder): the decoder's own event, signalled while it has room (input_room).
+   It was one event for all, signalled for ever. The events are never freed (hos_sys_alloc), so a decoder that ends
+   gives its event back, signalled, for the next one: a game still holding it sees "ready", as before */
+static SRWLOCK ready_lock = SRWLOCK_INIT;
+static uint64_t ready_spare[8];
+static int nready_spare;
+static void ready_event_give_back(uint64_t event) {
+    if (!event) return;
+    hos_system_event_signal(event);
+    AcquireSRWLockExclusive(&ready_lock);
+    if (nready_spare < (int)(sizeof ready_spare / sizeof ready_spare[0])) ready_spare[nready_spare++] = event;
+    ReleaseSRWLockExclusive(&ready_lock);
+}
+static uint64_t ready_event_new(void) {
+    AcquireSRWLockExclusive(&ready_lock);
+    uint64_t event = nready_spare ? ready_spare[--nready_spare] : 0;
+    ReleaseSRWLockExclusive(&ready_lock);
     if (!event) {
         event = hos_sys_alloc(0x40, 16);
         hos_system_event_init(event, 0);
-        hos_system_event_signal(event);
     }
+    hos_system_event_signal(event);
+    return event;
+}
+static uint64_t ready_event(Ctx *c) {
+    Dec *d = (Dec *)host_of(ARG(0), DEC_MAGIC);
+    if (!d) {   /* (a decoder this file does not know: an event that is always ready, as before) */
+        static uint64_t event;
+        if (!event) event = ready_event_new();
+        return event;
+    }
+    AcquireSRWLockExclusive(&d->lock);
+    if (!d->ready) {
+        d->ready = ready_event_new();
+        d->ready_clear = 0;
+        input_room(d);
+    }
+    const uint64_t event = d->ready;
+    ReleaseSRWLockExclusive(&d->lock);
     return event;
 }
 
@@ -798,7 +1074,7 @@ HLE(_ZN2nn5codec26UnregisterVp9DecoderBufferEPNS0_14Vp9DecoderTypeEj) { dec_unre
 HLE(_ZN2nn5codec15StartVp9DecoderEPNS0_14Vp9DecoderTypeE) { RET(0); }
 HLE(_ZN2nn5codec14StopVp9DecoderEPNS0_14Vp9DecoderTypeE) { dec_flush(c, "Stop"); }
 HLE(_ZN2nn5codec15FlushVp9DecoderEPNS0_14Vp9DecoderTypeE) { dec_flush(c, "Flush"); }
-HLE(_ZN2nn5codec33GetVp9DecoderSubmissionReadyEventEPNS0_14Vp9DecoderTypeE) { RET(ready_event()); }
+HLE(_ZN2nn5codec33GetVp9DecoderSubmissionReadyEventEPNS0_14Vp9DecoderTypeE) { RET(ready_event(c)); }
 HLE(_ZN2nn5codec27SubmitVp9DecoderInputBufferEPmPNS0_14Vp9DecoderTypeEPKvmNS_8TimeSpanEb) { dec_submit(c); }
 HLE(_ZN2nn5codec36SubmitEncryptedVp9DecoderInputBufferEPmPNS0_14Vp9DecoderTypeEPKNS0_18EncryptionPropertyEPKvmNS_8TimeSpanEb) {
     const uint64_t id = submitted();
@@ -809,7 +1085,8 @@ HLE(_ZN2nn5codec29AcquireVp9DecoderOutputBufferEPjPNS_2gs16NativeSyncHandleEPNS0
 HLE(_ZN2nn5codec29ReleaseVp9DecoderOutputBufferEPNS0_14Vp9DecoderTypeEjNS_2gs16NativeSyncHandleE) { dec_release(c); }
 HLE(_ZN2nn5codec35GetVp9DecoderOutputBufferPropertiesEPtS1_S1_S1_PNS_8TimeSpanEPbPNS0_14Vp9DecoderTypeEj) { dec_properties(c); }
 
-/* (relink) AV1: OoT's movies. FFmpeg's AV1 decoder if the build has one, else Media Foundation (host/mf_av1.c).
+/* (relink) AV1: OoT's movies. FFmpeg's AV1 decoder if the build has one, else dav1d (host/dav1d_av1.c) when the build has
+   it, else Media Foundation (host/mf_av1.c).
    Initialize...ByTransferMemory(decoder, memory, size, ?, u16 width, u16 height, ...), ...ByRemoteMemory(decoder,
    size, u16 width, u16 height, ...) */
 HLE(_ZN2nn5codec36InitializeAv1DecoderByTransferMemoryEPNS0_14Av1DecoderTypeEPvmmttjNS0_23VideoDecoderInputFormatENS0_24VideoDecoderOutputFormatENS0_22VideoDecoderOutputModeE) {
@@ -823,7 +1100,7 @@ HLE(_ZN2nn5codec24RegisterAv1DecoderBufferEPNS0_14Av1DecoderTypeEjPNS0_25VideoDe
 HLE(_ZN2nn5codec15StartAv1DecoderEPNS0_14Av1DecoderTypeE) { RET(0); }
 HLE(_ZN2nn5codec14StopAv1DecoderEPNS0_14Av1DecoderTypeE) { dec_flush(c, "Stop"); }
 HLE(_ZN2nn5codec15FlushAv1DecoderEPNS0_14Av1DecoderTypeE) { dec_flush(c, "Flush"); }
-HLE(_ZN2nn5codec33GetAv1DecoderSubmissionReadyEventEPNS0_14Av1DecoderTypeE) { RET(ready_event()); }
+HLE(_ZN2nn5codec33GetAv1DecoderSubmissionReadyEventEPNS0_14Av1DecoderTypeE) { RET(ready_event(c)); }
 HLE(_ZN2nn5codec27SubmitAv1DecoderInputBufferEPmPNS0_14Av1DecoderTypeEPKvmNS_8TimeSpanEb) { dec_submit(c); }
 HLE(_ZN2nn5codec29AcquireAv1DecoderOutputBufferEPjPNS_2gs16NativeSyncHandleEPNS0_14Av1DecoderTypeE) { dec_acquire(c); }
 HLE(_ZN2nn5codec29ReleaseAv1DecoderOutputBufferEPNS0_14Av1DecoderTypeEjNS_2gs16NativeSyncHandleE) { dec_release(c); }
@@ -838,7 +1115,7 @@ HLE(_ZN2nn5codec26UnregisterVp8DecoderBufferEPNS0_14Vp8DecoderTypeEj) { dec_unre
 HLE(_ZN2nn5codec15StartVp8DecoderEPNS0_14Vp8DecoderTypeE) { RET(0); }
 HLE(_ZN2nn5codec14StopVp8DecoderEPNS0_14Vp8DecoderTypeE) { dec_flush(c, "Stop"); }
 HLE(_ZN2nn5codec15FlushVp8DecoderEPNS0_14Vp8DecoderTypeE) { dec_flush(c, "Flush"); }
-HLE(_ZN2nn5codec33GetVp8DecoderSubmissionReadyEventEPNS0_14Vp8DecoderTypeE) { RET(ready_event()); }
+HLE(_ZN2nn5codec33GetVp8DecoderSubmissionReadyEventEPNS0_14Vp8DecoderTypeE) { RET(ready_event(c)); }
 HLE(_ZN2nn5codec27SubmitVp8DecoderInputBufferEPmPNS0_14Vp8DecoderTypeEPKvmNS_8TimeSpanEb) { dec_submit(c); }
 HLE(_ZN2nn5codec29AcquireVp8DecoderOutputBufferEPjPNS_2gs16NativeSyncHandleEPNS0_14Vp8DecoderTypeE) { dec_acquire(c); }
 HLE(_ZN2nn5codec29ReleaseVp8DecoderOutputBufferEPNS0_14Vp8DecoderTypeEjNS_2gs16NativeSyncHandleE) { dec_release(c); }

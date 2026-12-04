@@ -12,19 +12,19 @@
 
 namespace mkwvk {
 
-/// Why FSR cannot be chosen here (the Insert menu's Upscaler row says it); FSR_OK when it can. Known once fsr_start ran
-enum FsrWhy {
-    FSR_OK,
-    FSR_NOT_STARTED,      // (the device is not made yet)
-    FSR_NOT_WINDOWS,      // (AMD's runtime is a Windows DLL)
-    FSR_ENV_OFF,          // (RX_VK_FSR=0)
-    FSR_NO_RUNTIME,       // (no amd_fidelityfx_loader_vk.dll nor amd_fidelityfx_vk.dll in the game folder nor beside the exe)
-    FSR_RUNTIME_FAILED,   // (it is there but did not load, or is not AMD's FidelityFX API)
-    FSR_NO_UPSCALER,      // (it has no upscaler for Vulkan)
-    FSR_DEVICE,           // (it could not make an upscaler on this device)
-    FSR_WHY_COUNT
+/// Why FSR cannot be chosen here (the Insert menu's Upscaler row says it); FSR_RT_OK when it can. Known once fsr_start ran
+enum FsrRtWhy {
+    FSR_RT_OK,
+    FSR_RT_NOT_STARTED,      // (the device is not made yet)
+    FSR_RT_NOT_WINDOWS,      // (AMD's runtime is a Windows DLL)
+    FSR_RT_ENV_OFF,          // (RX_VK_FSR=0)
+    FSR_RT_NO_RUNTIME,       // (no amd_fidelityfx_loader_vk.dll nor amd_fidelityfx_vk.dll in the game folder nor beside the exe)
+    FSR_RT_RUNTIME_FAILED,   // (it is there but did not load, or is not AMD's FidelityFX API)
+    FSR_RT_NO_UPSCALER,      // (it has no upscaler for Vulkan)
+    FSR_RT_DEVICE,           // (it could not make an upscaler on this device)
+    FSR_RT_WHY_COUNT
 };
-FsrWhy fsr_why();
+FsrRtWhy fsr_why();
 /// The device's extensions AMD's runtime takes by name (vkGetDeviceProcAddr gives nothing for one not enabled), and those
 /// FSR 4's programs use where the GPU has them (VK_EXT_shader_float8 on RDNA 4, VK_KHR_compute_shader_derivatives), added to
 /// `want` when the device has them (all: what it has)

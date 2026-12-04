@@ -16,6 +16,13 @@ licenses that work with the GPL (Sirit, the Vulkan Memory Allocator, SDL, Opus, 
 Libertinus fonts (SIL Open Font License 1.1) and Kenney's Input Prompts fonts (CC0)); each
 keeps its copyright notices and license in its files and folders.
 
+With Longshot's later changes it also includes ReShade's FX compiler (`third_party/reshade_fx`, BSD-3-Clause), the Tracy
+profiler's client (`third_party/tracy`, BSD-3-Clause), stb_image (`third_party/stb_image`, MIT or public domain), RenHDrum
+(`third_party/renhdrum`, MIT OR Apache-2.0), RenoDX's tone mapping (`LICENSE-renodx.md`, MIT), the texture decoders of
+`gpu/vk/texdecode` (MIT, `LICENSE-MIT`), Kenney's Input Prompts keyboard font (`third_party/kenney_input_keyboard`, CC0)
+and four CRT shaders from libretro's slang-shaders (`third_party/crt_shaders`: public domain, MIT and GPL-2.0-or-later,
+as its `PROVENANCE.md` lists them); each keeps its copyright notices and license in its folder.
+
 The Travel page's list of places (`gpu/vk/oot_tp_places.h`) follows the destination list of the Fast Travel mod
 (https://github.com/afiaka87/oots2-release), released under the MIT License:
 
@@ -41,8 +48,7 @@ The Travel page's list of places (`gpu/vk/oot_tp_places.h`) follows the destinat
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
 
-The menu's, the launcher's and the loading screen's typeface is Rubik (`assets/fonts`), embedded in the game and the
-launcher and used under the SIL Open Font License, Version 1.1, whose full text is in `assets/fonts/OFL-Rubik.txt`:
+The launcher's typeface is Rubik (`assets/fonts`), embedded in the launcher and used under the SIL Open Font License, Version 1.1, whose full text is in `assets/fonts/OFL-Rubik.txt`:
 
     Copyright 2015 The Rubik Project Authors (https://github.com/googlefonts/rubik)
 
