@@ -30,6 +30,7 @@ build's last step, the shaders' preparation, was skipped or failed and is left t
 import argparse
 import contextlib
 import filecmp
+import glob
 import hashlib
 import importlib.util
 import json
@@ -1422,12 +1423,25 @@ def lift_key(exefs, work, env):
     if sources is not None:
         h.update(("\n".join(sorted(sources)) + "\n").encode())
     files += [(work, os.path.join(work, "hot_funcs.txt")), (work, os.path.join(work, "image", "chunks.txt"))]
+    # (relink, T7) the game's sites, which the lift writes into the C (nx2/sites.py): the tables, and what places them (the
+    # builder's sites crate and the crates it reads with, or the placement's executable, RELINK_SITES_EXE)
+    site_tops = [os.path.join(ROOT, "game", "sites")] + sorted(glob.glob(os.path.join(ROOT, "game", "mods", "*")))
+    site_tops += [os.path.join(ROOT, "builder", "crates", c) for c in ("sites", "cfg", "image", "a64")]
+    site_tops += [os.path.join(ROOT, "game", "crates", "site-table")]
+    for top in site_tops:
+        for d, dirs, fs in os.walk(top):
+            dirs[:] = sorted(x for x in dirs if x not in ("target", "__pycache__"))
+            files += [(ROOT, os.path.join(d, f)) for f in sorted(fs) if f.endswith((".toml", ".rs"))]
+    if os.environ.get("RELINK_SITES_EXE"):
+        files.append((os.path.dirname(os.environ["RELINK_SITES_EXE"]), os.environ["RELINK_SITES_EXE"]))
     for base, f in files:
         if os.path.isfile(f):
             h.update(os.path.relpath(f, base).replace(os.sep, "/").encode() + bytes(1))
             with open(f, "rb") as src:
                 h.update(hashlib.sha1(src.read(), usedforsecurity=False).digest())
     lift_env = dict(env, **{k: v for k, v in os.environ.items() if k.startswith(("A64_", "OOT_", "RX_"))})
+    # (relink, T7) the lift's own switches: nx2's C edits, the sites (nx2/lift.py)
+    lift_env.update({k: os.environ[k] for k in ("RELINK_NX2_EDITS", "RELINK_SITES") if k in os.environ})
     # (relink) the profiles are the compile's (build.py), not the lift's: a profile made, changed or taken away does not lift again
     # (a profile cycle lifted three times for the same C, 8 minutes each)
     lift_env = {k: v for k, v in lift_env.items() if k not in ("RX_PGO", "RX_VK_PGO", "RX_VK_PGO_FILE")}

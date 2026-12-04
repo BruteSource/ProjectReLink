@@ -1,8 +1,8 @@
 """(relink, T7) The game's hook sites (game/sites/sites.toml, game/mods/*/sites.toml) written into nx2's lifted C.
 
 The sites are read, resolved and placed by the builder's own crate (builder/crates/sites: its reader, its signatures and
-anchors, its checks), run over the image nx2 writes by its example placement_json (RELINK_SITES_EXE, or cargo builds it:
-builder/crates/sites/examples/placement_json.rs): JSON, a site a line. This module checks each placed site again against
+anchors, its checks), run over the image nx2 writes by its example placement_json (built beforehand, named by
+RELINK_SITES_EXE: builder/crates/sites/examples/placement_json.rs): JSON, every placed site. This module checks each placed site again against
 nx2's own functions, then records its hook for the emit, as the builder's edits crate turns it into code
 (builder/crates/edits/src/site.rs and rules.rs), here as C:
 
@@ -72,15 +72,16 @@ def enabled():
 
 
 def tool_command(img_dir, out):
-    """the placement's command: RELINK_SITES_EXE (a built placement_json), or cargo's run of the example"""
+    """the placement's command: RELINK_SITES_EXE, the built placement_json (built with the game's Rust, as cargo builds it
+    there: its registry, target and linker; a cargo run from here would take cargo's defaults, and may fetch crates)"""
     args = ["--image", img_dir, "--tables", os.path.join(ROOT, "game"), "--out", out]
     exe = os.environ.get("RELINK_SITES_EXE", "").strip()
-    if exe:
-        return [exe] + args
-    return (["cargo", "run", "--quiet", "--release", "-p", "sites", "--example", "placement_json",
-             "--manifest-path", os.path.join(ROOT, "Cargo.toml")]
-            + (["--target", os.environ["RELINK_SITES_TARGET"]] if os.environ.get("RELINK_SITES_TARGET") else [])
-            + ["--"] + args)
+    if not exe or not os.path.isfile(exe):
+        raise SitesError("hooks: RELINK_SITES_EXE is %s: the sites are placed by builder/crates/sites's example "
+                         "placement_json (cargo build --release -p sites --example placement_json, with the game's Rust "
+                         "toolchain), named by RELINK_SITES_EXE; RELINK_SITES=0 lifts without the sites"
+                         % ("%r, not a file" % exe if exe else "unset"))
+    return [exe] + args
 
 
 def start(img_dir, out):

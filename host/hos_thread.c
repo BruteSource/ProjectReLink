@@ -400,7 +400,8 @@ static const char *log_level_tag(int level) {
 }
 
 static void hos_vlog(int level, const char *fmt, va_list ap) {
-    char buf[1024], line[1100];
+    /* (relink) 4 KB: the game side's measurement lines (HOS_FRAME_COST's sites, 40 a line) run past 1 KB */
+    char buf[4096], line[4200];
     vsnprintf(buf, sizeof buf, fmt, ap);
     if (!strncmp(buf, HOS_REPORT_DEVICE_LOST_PREFIX, sizeof HOS_REPORT_DEVICE_LOST_PREFIX - 1))
         hos_crash_record_fatal(NULL, HOS_CRASH_REASON_DEVICE_LOST);
