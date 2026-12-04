@@ -71,13 +71,100 @@ int hos_gpu_guest_ranges(uint64_t (*out)[2], int max);
 /* The soft write watch's marks (rt/a64.h A64_MARK, hos_mark_written) over the GPU-visible ranges, read and cleared:
    the Vulkan back end's own collection (gpu/render's rx_collect_written works only with the WebGPU renderer started).
    One consumer: with Vulkan the WebGPU renderer never runs. */
+#if defined(__SSE2__) || defined(_M_X64)
+#include <emmintrin.h>
+/* (relink, 23/11) The marks of pages lo..p1 read and cleared 256 pages a step while none is marked (16 SSE2 loads OR-ed),
+   then 16 at a time, the marked ones taken with an exchange as before. OoT's main thread scans the GPU-visible window at
+   each of its submits: collect_in was 4.6 % of its samples on 4 cores (Kakariko, ~0.55 ms a frame, a thread wholly on the
+   frame's critical path). Offline on 2 M pages (scratchpad scanbench.c, same pages found): 57.6 -> 32.1 us with 500
+   marked, 186.7 -> 151.8 us with 5000, 822 -> 377 us with 30 000. Returns the new count; out grows as needed. */
+static size_t collect_wide(uint64_t p, uint64_t p1, uint32_t **outp, size_t n, size_t *cap) {
+    const __m128i zero = _mm_setzero_si128();
+    while (p < p1) {
+        while (!(p & 255) && p + 256 <= p1) {
+            const __m128i *v = (const __m128i *)&a64_dirty[p];
+            const __m128i a = _mm_or_si128(_mm_or_si128(_mm_loadu_si128(v + 0), _mm_loadu_si128(v + 1)),
+                                           _mm_or_si128(_mm_loadu_si128(v + 2), _mm_loadu_si128(v + 3)));
+            const __m128i b = _mm_or_si128(_mm_or_si128(_mm_loadu_si128(v + 4), _mm_loadu_si128(v + 5)),
+                                           _mm_or_si128(_mm_loadu_si128(v + 6), _mm_loadu_si128(v + 7)));
+            const __m128i c = _mm_or_si128(_mm_or_si128(_mm_loadu_si128(v + 8), _mm_loadu_si128(v + 9)),
+                                           _mm_or_si128(_mm_loadu_si128(v + 10), _mm_loadu_si128(v + 11)));
+            const __m128i d = _mm_or_si128(_mm_or_si128(_mm_loadu_si128(v + 12), _mm_loadu_si128(v + 13)),
+                                           _mm_or_si128(_mm_loadu_si128(v + 14), _mm_loadu_si128(v + 15)));
+            const __m128i x = _mm_or_si128(_mm_or_si128(a, b), _mm_or_si128(c, d));
+            if (_mm_movemask_epi8(_mm_cmpeq_epi8(x, zero)) != 0xFFFF) break;
+            p += 256;
+        }
+        if (p >= p1) break;
+        const uint64_t stop = (p + 256) & ~(uint64_t)255, end = stop < p1 ? stop : p1;
+        while (p < end) {
+            if (!(p & 15) && p + 16 <= end) {
+                int m = _mm_movemask_epi8(_mm_cmpeq_epi8(_mm_loadu_si128((const __m128i *)&a64_dirty[p]), zero)) ^ 0xFFFF;
+                while (m) {
+                    const int i = __builtin_ctz((unsigned)m);
+                    m &= m - 1;
+                    if (__atomic_exchange_n(&a64_dirty[p + i], 0, __ATOMIC_ACQUIRE)) {
+                        if (n == *cap) *outp = realloc(*outp, (*cap *= 2) * sizeof **outp);
+                        (*outp)[n++] = (uint32_t)(p + i);
+                    }
+                }
+                p += 16;
+                continue;
+            }
+            if (__atomic_load_n(&a64_dirty[p], __ATOMIC_RELAXED) && __atomic_exchange_n(&a64_dirty[p], 0, __ATOMIC_ACQUIRE)) {
+                if (n == *cap) *outp = realloc(*outp, (*cap *= 2) * sizeof **outp);
+                (*outp)[n++] = (uint32_t)p;
+            }
+            p++;
+        }
+    }
+    return n;
+}
+#define HAVE_COLLECT_WIDE 1
+#endif
+/* HOS_COLLECT_STATS=1 (diagnostic): every 5 s, the collections a second, pages scanned and found, time each */
+static void collect_stats(int64_t ns, uint64_t scanned, size_t found) {
+    static int on = -1;
+    if (on < 0) on = getenv("HOS_COLLECT_STATS") != NULL;
+    if (!on) return;
+    static SRWLOCK lk = SRWLOCK_INIT;
+    static int64_t calls, tns, last;
+    static uint64_t sc, fd;
+    AcquireSRWLockExclusive(&lk);
+    calls++, tns += ns, sc += scanned, fd += found;
+    const int64_t now = hos_now_ns();
+    if (!last) last = now;
+    if (now - last > 5000000000LL) {
+        const double s = (now - last) / 1e9;
+        hos_log("collect: %.0f a second, %.0f pages scanned and %.0f found each, %.1f us each, %.2f ms a second", calls / s,
+                (double)sc / calls, (double)fd / calls, tns / 1e3 / calls, tns / 1e6 / s);
+        calls = tns = 0, sc = fd = 0, last = now;
+    }
+    ReleaseSRWLockExclusive(&lk);
+}
 static int64_t collect_in(const uint64_t (*ranges)[2], int nranges, uint32_t **pages) {
     size_t n = 0, cap = 4096;
     uint32_t *out = malloc(cap * sizeof *out);
+    const int64_t t0 = hos_now_ns();
+    uint64_t scanned = 0;
+#ifdef HAVE_COLLECT_WIDE
+    static int old = -1;   /* HOS_COLLECT_OLD=1: the scan as before */
+    if (old < 0) old = getenv("HOS_COLLECT_OLD") != NULL;
+#else
+    const int old = 1;
+    (void)old;
+#endif
     for (int r = 0; r < nranges; r++) {
         const uint64_t lo = ranges[r][0], hi = ranges[r][1] < hos_guest_size() ? ranges[r][1] : hos_guest_size();
         uint64_t p1 = (hi + 4095) >> 12;
         if (p1 > A64_DIRTY_PAGES) p1 = A64_DIRTY_PAGES;
+        if ((lo >> 12) < p1) scanned += p1 - (lo >> 12);
+#ifdef HAVE_COLLECT_WIDE
+        if (!old) {
+            n = collect_wide(lo >> 12, p1, &out, n, &cap);
+            continue;
+        }
+#endif
         for (uint64_t p = lo >> 12; p < p1;) {
             if (!(p & 31) && p + 32 <= p1) {   /* (32 pages at a time while none is marked) */
                 uint64_t w[4];
@@ -102,6 +189,7 @@ static int64_t collect_in(const uint64_t (*ranges)[2], int nranges, uint32_t **p
             p++;
         }
     }
+    collect_stats(hos_now_ns() - t0, scanned, n);
     *pages = out;
     return (int64_t)n;
 }

@@ -3151,6 +3151,22 @@ void barrier_stats(int64_t* made, int64_t* left_out) {
 // (vk_work.h counts them), orders nothing the first did not: left out. The game's own barrier (end of a pass), then the next pass's
 // start barrier, then a dispatch's, were two or three in a row. RX_VK_BARRIER_DEDUPE_OFF=1: all recorded, as before.
 void full_barrier(VkCommandBuffer cmd, const char* why) {
+    {   // (relink, 23/11, DIAGNOSTIC: the picture can be wrong) RX_VK_TEST_NO_BARRIERS=1: no full barrier recorded at all; =2: only the
+        // ones inside a frame left out (a pass's start, a dispatch's, the game's nvnCommandBufferBarrier, the stand-ins', overlapping
+        // inline writes), the recordings' start and end, the write-backs' and a burst's next submit's kept. The ceiling of
+        // precise barriers (the GPU's idle gaps that every full barrier makes) before writing them
+        // (or a list of kinds: pass,dispatch,game,standin,overlap,other: those left out only)
+        static const char* env = getenv("RX_VK_TEST_NO_BARRIERS");
+        static const int test = env ? atoi(env) : 0;
+        if (test == 1) return;
+        const bool k_pass = why && strstr(why, "pass start"), k_disp = why && strstr(why, "(dispatch)"),
+                   k_game = why && strstr(why, "nvnCommandBufferBarrier"), k_stand = why && strstr(why, "stand-in"),
+                   k_over = why && strstr(why, "overlapping"), k_other = why && !strcmp(why, "barrier (other)");
+        if (test == 2 && (k_pass || k_disp || k_game || k_stand || k_over || k_other)) return;
+        if (env && !test && ((k_pass && strstr(env, "pass")) || (k_disp && strstr(env, "dispatch")) || (k_game && strstr(env, "game")) ||
+                             (k_stand && strstr(env, "standin")) || (k_over && strstr(env, "overlap")) || (k_other && strstr(env, "other"))))
+            return;
+    }
     static const bool off = getenv("RX_VK_BARRIER_DEDUPE_OFF") != nullptr;
     const bool dedupe = !off && !par_active.load(std::memory_order_relaxed);   // (a parallel replay's threads share command buffers and the count)
     if (dedupe && cmd == last_barrier_cmd && work_epoch.load(std::memory_order_relaxed) == last_barrier_epoch) {

@@ -6744,6 +6744,14 @@ bool fallback_batch(VkCommandBuffer cmd, Program& p, uint32_t b) {
     // compaction below), and those read the payload their task wrote. The compaction's arguments: x counted from 0, and for a
     // direct batch the slots it looks at
     const VkDeviceSize compact_at = ((VkDeviceSize)kMeshSplitHeadWords + (VkDeviceSize)kFallbackBatches * kMeshSplitBatchWords) * 4;
+    {   // (relink, 23/11, experiment) RX_VK_FB_CLEAR_PAYLOAD=1: the payloads cleared at each batch again, as before 0.7.9.4
+        // (the one-frame sparkle band at loads on this path: whether stale payload words or started flags are read)
+        static const bool clear_payload = getenv("RX_VK_FB_CLEAR_PAYLOAD") && atoi(getenv("RX_VK_FB_CLEAR_PAYLOAD")) != 0;
+        if (clear_payload && f->payload && p.fallback_task) {
+            GprofSpan gp(cmd, "fbfill payloads");
+            vkCmdFillBuffer(cmd, f->payload, 0, VK_WHOLE_SIZE, 0);
+        }
+    }
     if (p.fallback_task) {
         GprofSpan gp(cmd, "fbfill compaction");
         vkCmdFillBuffer(cmd, f->args, compact_at, 12, 0);
@@ -6842,7 +6850,60 @@ bool fallback_record(VkCommandBuffer cmd, Program& p, const DrawArgs& d) {
         const BufferRef src = gpu_buffer_bind(d.indirect, 4, false);
         if (!src) return false;
         host->gpu_read(d.indirect, &hint, 4);   // (the count as the CPU sees it, a frame or so old: a quarter more, and a batch)
-        const uint64_t want = (uint64_t)hint + hint / 4 + plan.per_batch;
+        // (relink, 23/11, issues 190 193 195: grass flickering on the RX 6000, which draw through this path) The count the CPU
+        // reads is sometimes far under the one the GPU's culling writes (cleared and not yet written back, at a frame's
+        // start): the draw then had one batch, most of the grass was not drawn that frame, and it came back the next. On a
+        // 3060 Ti with the fallback forced, Kokiri standing: 95 one-frame flashes in 50 s (0 on the mesh path), the ground's
+        // grass missing in each. RX_VK_FB_HINT_HOLD=1 plans from the largest count this address had lately (it lets go by
+        // 1/32 a draw): never under what it was a few frames ago; 66 -> 0 flashes. OPT-IN (the user's choice, 23/11): the
+        // batches past the GPU's real count dispatch nothing but each costs its pass break and barriers, -8 % in Kakariko and
+        // -15 % in Kokiri on that path here. Off: the CPU's count alone, as before. RX_VK_FB_HINT_LOG=1 (diagnostic): the drops
+        static const bool hold = getenv("RX_VK_FB_HINT_HOLD") && atoi(getenv("RX_VK_FB_HINT_HOLD")) != 0;
+        static const bool hint_log = getenv("RX_VK_FB_HINT_LOG") && atoi(getenv("RX_VK_FB_HINT_LOG")) != 0;
+        // (held by count address: one address serves several programs' draws in a frame, and an early one reads 0 where a
+        // later one reads the GPU's count. RX_VK_FB_HINT_KEY=prog (experiment): by address and program, which left 6 flashes
+        // and cost the same. RX_VK_FB_HINT_TRACE=<n> (diagnostic): the first n reads logged)
+        static const bool by_addr = !(getenv("RX_VK_FB_HINT_KEY") && !strcmp(getenv("RX_VK_FB_HINT_KEY"), "prog"));
+        static const int trace = getenv("RX_VK_FB_HINT_TRACE") ? atoi(getenv("RX_VK_FB_HINT_TRACE")) : 0;
+        bool from_hold = false;
+        if (trace > 0) {
+            static std::atomic<int> traced{0};
+            if (traced++ < trace)
+                logf("vk: fallback: count trace: frame %llu, %016llx at %#llx read %u", (unsigned long long)texture_frame_no(),
+                     (unsigned long long)p.key, (unsigned long long)d.indirect, hint);
+        }
+        {
+            // (1024 slots, four probed: a key finds its own, else takes a free one; with all four taken by others it
+            // shares the first one's hold, which can only make it larger, never take it from the other key)
+            static std::atomic<uint64_t> keys[1024], held[1024];
+            const uint64_t key = (by_addr ? d.indirect : d.indirect ^ (p.key * 0xD6E8FEB86659FD93ull)) | 1;
+            const size_t home = (size_t)((key >> 4) * 0x9E3779B97F4A7C15ull >> 54);
+            size_t slot = home;
+            for (size_t i = 0; i < 4; i++) {
+                const size_t s = (home + i) & 1023;
+                uint64_t k = keys[s].load(std::memory_order_relaxed);
+                if (k == key) { slot = s; break; }
+                if (!k && keys[s].compare_exchange_strong(k, key, std::memory_order_relaxed)) { slot = s; held[s].store(0, std::memory_order_relaxed); break; }
+                if (k == key) { slot = s; break; }   // (another thread took it for the same address)
+            }
+            uint64_t h = held[slot].load(std::memory_order_relaxed);
+            const uint64_t decayed = h - h / 32;
+            if (hint_log && h >= 64 && hint < h / 2) {
+                static std::atomic<uint64_t> drops{0}, draws_seen{0};
+                const uint64_t k = ++drops;
+                if (k <= 12 || k % 500 == 0)
+                    logf("vk: fallback: indirect count of %016llx at %#llx read %u, held %llu (%llu drops so far)", (unsigned long long)p.key,
+                         (unsigned long long)key, hint, (unsigned long long)h, (unsigned long long)k);
+                (void)draws_seen;
+            }
+            held[slot].store(std::max<uint64_t>(hint, decayed), std::memory_order_relaxed);
+            if (hold && decayed > hint) hint = (uint32_t)std::min<uint64_t>(decayed, 0xFFFFFFFFu), from_hold = true;
+        }
+        // (a held count is already the most this address had lately: without the read's quarter more. Each batch past the GPU's
+        // count still costs its pass break and barriers: on the fallback forced, Kokiri, the hold with the quarter ran ~47 %
+        // more batches, +1.5 ms of GPU, most nearly empty. RX_VK_FB_HELD_MARGIN=1: the quarter on held counts too)
+        static const bool held_margin = getenv("RX_VK_FB_HELD_MARGIN") && atoi(getenv("RX_VK_FB_HELD_MARGIN")) != 0;
+        const uint64_t want = (uint64_t)hint + (from_hold && !held_margin ? 0 : hint / 4) + plan.per_batch;
         plan.batches = (uint32_t)std::clamp<uint64_t>((want + plan.per_batch - 1) / plan.per_batch, 1, kFallbackBatches);
         end_pass(cmd);
         full_barrier(cmd);   // (the count's writer before the copy, and the last draw's reads of the arguments)
@@ -7874,6 +7935,22 @@ void draw(VkCommandBuffer cmd, NvnState& s, const DrawArgs& d) {
         FINE_N(FC_MESH_COUNTED, d.count_addr != 0);
         FINE_N(FC_MESH_FIRST, d.first_task != 0);
         if (p.fallback) {   // (relink: the generated vertex stage reads the records; one vertex a corner)
+            {   // (relink, 23/11, diagnostic) RX_VK_FB_LOG_PROGS=1: each fallback mesh program's first draw, with the frame
+                static const bool log_progs = getenv("RX_VK_FB_LOG_PROGS") && atoi(getenv("RX_VK_FB_LOG_PROGS")) != 0;
+                if (log_progs) {
+                    static std::mutex lm;
+                    static std::unordered_set<uint64_t> seen_progs;
+                    bool first;
+                    {
+                        std::lock_guard l(lm);
+                        first = seen_progs.insert(p.key).second;
+                    }
+                    if (first)
+                        logf("vk: fallback: first draw of %016llx at frame %llu (%s%s, %u batches)", (unsigned long long)p.key,
+                             (unsigned long long)texture_frame_no(), d.indirect ? "indirect" : "direct", p.fallback_task ? ", task" : "",
+                             fallback_plan.batches);
+                }
+            }
             // (issue 640: batch by batch, each batch's dispatches out of the pass, then its draw in it. The graphics pipeline and
             // descriptors stay bound across the passes; the push constants, which the dispatches set, are set again. The draw's
             // occlusion query ends with the first batch's pass: a query cannot span two)
