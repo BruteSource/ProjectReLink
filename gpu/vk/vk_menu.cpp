@@ -4099,6 +4099,7 @@ void menu_restart_game() {
     if (const HWND window = app_window()) PostMessageA(window, WM_APP + 9, 0, 0);
 }
 void menu_quit_game() {
+    logf("menu: quit");
     if (const HWND window = app_window()) PostMessageA(window, WM_CLOSE, 0, 0);
 }
 bool menu_on_tab(const char* tab) { return open_now.load() && page == 0 && !strcmp(kTabIds[cur_tab], tab); }
@@ -5202,6 +5203,9 @@ void menu_tick() {
             for (const auto& k : edit_keys)
                 if (editing && !strcmp(key, k.name)) scripted.push_back(HOS_TEXT_KEY | (uint32_t)k.vk);
             for (int i = 0; i < 12; i++) press[i] |= *names[i] && !strcmp(key, names[i]);
+            // (relink: the test runs read this to tell a key that never fired from a menu that did not answer it)
+            logf("menu: script: %s at %.1f s (menu %s, tab %d, row %d)", key, (prof_now() - start) / 1e9,
+                 open_now.load() ? "open" : "closed", (int)cur_tab, (int)tab_selected[cur_tab]);
             static const char* pads[] = {"PADS", "PADE", "PADW", "PADN"};
             for (int p = 0; p < 4; p++)
                 if (!strcmp(key, pads[p]) && open_now.load() && listening != 1) {
@@ -5299,6 +5303,7 @@ void menu_tick() {
     } else if (press[0] || press[6] || esc_opens) {
         quick_debug = false;
         open_now = !open_now.load(), changed = true;
+        logf("menu: %s", open_now.load() ? "opened" : "closed");
         if (open_now.load()) tune_mode = tune_down;
         else tune_mode = false;
         page = 0, listening = 0;
@@ -5715,9 +5720,13 @@ void menu_tick() {
             }
             Row& r = rows[tab_row_to_global(cur_tab, selected)];
             const bool confirm_selected = r.setting && r.setting->confirm;   // (Restart, Quit: gpu/vk/menu/session.cpp)
-            if (pending && (pending != &r || !mine)) pending = nullptr, changed = true;
+            // (relink: a run driven by RX_VK_MENU_SCRIPT never has the focus; its presses count as the player's here, or its
+            // Quit was cancelled at once and never asked)
+            static const bool scripted_run = getenv("RX_VK_MENU_SCRIPT") != nullptr;
+            const bool own = mine || scripted_run;
+            if (pending && (pending != &r || !own)) pending = nullptr, changed = true;
             if (press[7] && confirm_selected) {
-                if (mine && !press[5]) {
+                if (own && !press[5]) {
                     if (pending != &r) {
                         pending = &r, changed = true;
                     } else {   // (as Restart now: saved first, as the window's own close does not force the pipeline cache)

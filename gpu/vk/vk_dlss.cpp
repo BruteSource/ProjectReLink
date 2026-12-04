@@ -130,6 +130,8 @@ const char* backend_name(int mode) { return is_plain(mode) ? "No upscaling" : is
 /// from the scene camera's planes as read in the Market (0.1 to 25041: a near plane of 10 cm, as a game in metres has)
 constexpr float kFsrMeters = 1.0f;
 }  // namespace
+// (the same test as out_pass's: the upscaler that runs is DLSS or DLAA)
+bool up_sharpness_row() { return upscaler_sharpen_on() && upscaler_rows::is_dlss(dlss_mode()); }
 
 // (what is known of DLSS on this device: -1 not yet, else a DlssWhy. Set once the device is made and when NGX answers)
 std::atomic<int> g_why{-1};

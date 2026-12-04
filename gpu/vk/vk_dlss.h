@@ -88,6 +88,9 @@ void dlss_idle();
 /// (relink, 0.7.9.3) the Sharpness row sharpened the upscaler's 3D picture under the HUD in the last frames: the window's pass
 /// leaves its own sharpening out
 bool upscaler_sharpens();
+/// (relink) which Sharpness row is the one in use now: DLSS's and DLAA's own (opts.up_sharpness, upscaler_sharpness in the
+/// options file), which sharpens their picture under the HUD (out_pass), or the window's (opts.sharpness)
+bool up_sharpness_row();
 
 /// For the renderer's status line (vk_replay.cpp status_tick): while an upscaler draws, its details since the last call
 /// into b ("; DLSS: jitter ..., actor motion ..., its images ... MB") and its dlss_mode() (1 to 4); else 0 and b left alone

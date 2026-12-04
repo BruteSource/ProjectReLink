@@ -95,9 +95,9 @@ sealed class Settings
                GameSpeed = 0, Handheld = 0, Ultrawide = 0, FpsCounter = 0,
                Upscaler = 0,   // (the game's Upscaler row, saved as dlss: 0 the game's own, 1 NVIDIA DLSS, 2 NVIDIA DLAA, 3 AMD FSR 3.1, 4 AMD FSR 4, 5 AMD FSR 4 native AA, 6 none, 7 Intel XeSS, 8 Intel XeSS native AA)
                FsrVersion = 0,   // (the game's FSR version row: 0 Auto, FSR 4 where the GPU runs it; 1 FSR 3.1)
-               UpSharpness = 40;   // (relink, 0.7.9.3: the game's Sharpness row while DLSS, DLAA or FSR draws, saved as upscaler_sharpness)
-    /// The Sharpness the game uses with the chosen Upscaler: DLSS's, DLAA's and FSR's own, else the game's own upscaler's (and None's)
-    public bool UpSharpened => Upscaler is 1 or 2 or 3 or 4 or 5 or 7 or 8;
+               UpSharpness = 40;   // (relink, 0.7.9.3: the game's Sharpness row while DLSS or DLAA draws, saved as upscaler_sharpness)
+    /// The Sharpness the game uses with the chosen Upscaler: DLSS's and DLAA's own, else the window's (every other upscaler's)
+    public bool UpSharpened => Upscaler is 1 or 2;   // (DLSS and DLAA: the game's upscaler_sharpness row; the others use sharpness)
     public int ShownSharpness
     {
         get => UpSharpened ? UpSharpness : Sharpness;

@@ -299,6 +299,17 @@ const char* hn_sharpness(int v, int variant) {
     if (variant > 1) return nullptr;
     return with_dlss ? dlss : v == 0 ? "Off: the picture as it is." : nullptr;
 }
+/// (relink, 0.7.9.3) Sharpness while DLSS or DLAA draws: what the amounts do, as measured (vk_menu.h up_sharpness)
+const char* hn_up_sharpness(int v, int variant) {
+    static const char* const t[] = {
+        "Off: as soft as the upscaler leaves it, a little softer than the 3D drawn at full size.",
+        "Less than the default: around 20% is about as crisp as the 3D drawn at full size.",
+        "The default: about as crisp as the game's own upscaler.",
+        "Crisper than the game's own upscaler; edges get halos as it goes up.",
+    };
+    if (variant >= 0) return variant < 4 ? t[variant] : nullptr;
+    return t[v == 0 ? 0 : v < 40 ? 1 : v == 40 ? 2 : 3];
+}
 /// (a row with nothing to choose here: its line now says why)
 const char* fixed_by_line(bool fixed, const char* line) { return fixed ? (line ? line : "") : nullptr; }
 #endif
@@ -395,8 +406,21 @@ MENU_MODULE(upscaler) {
               .value = &opts.sharpness,
               .lo = 0, .hi = 100, .step = 10,
               .wraps = true,   // (100% goes round to 0%, as it always has: tests/test_menu_slider_ends.py)
+              .shown = MENU_HOOK([] { return !up_sharpness_row(); }),
               .text = menu_text::percent,
-              .hint = MENU_HOOK(hn_sharpness)}, menu::after("handheld_profile").order(50));
+              .hint = MENU_HOOK(hn_sharpness)}, menu::after("handheld_profile").order(50))
+        // (relink, 0.7.9.3) Sharpness while DLSS or DLAA draws, in the same place: their 3D picture sharpened under the
+        // HUD (vk_dlss.cpp out_pass), 40% by default, saved apart from the window's (upscaler_sharpness)
+        .row({.key = "upscaler_sharpness",
+              .label = "Sharpness",
+              .help = "Sharpens the 3D under the HUD. 40% by default; too much shows halos.",
+              .kind = menu::Kind::Slider,
+              .value = &opts.up_sharpness,
+              .lo = 0, .hi = 100, .step = 10,
+              .wraps = true,
+              .shown = MENU_HOOK([] { return up_sharpness_row(); }),
+              .text = menu_text::percent,
+              .hint = MENU_HOOK(hn_up_sharpness)}, menu::after("handheld_profile").order(51));
 }
 
 } // namespace mkwvk
