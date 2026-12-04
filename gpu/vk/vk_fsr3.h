@@ -59,7 +59,7 @@ struct Inputs {
 /// now (a new history), 0 an image could not be made (try again later), -1 the passes cannot run here (for good).
 /// vk_fsr3.cpp's engine of the temporal chain calls it from its prepare
 [[nodiscard]] int prepare_sizes(uint32_t render_width, uint32_t render_height, uint32_t upscale_width, uint32_t upscale_height);
-/// (longshot) The render size the images now made take at most (0 before the first, and after release): the inputs the chain
+/// (relink) The render size the images now made take at most (0 before the first, and after release): the inputs the chain
 /// gives the engine are made at it, so a dynamic-resolution step does not make them again
 [[nodiscard]] uint32_t max_render_width();
 [[nodiscard]] uint32_t max_render_height();

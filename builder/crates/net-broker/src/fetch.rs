@@ -210,7 +210,7 @@ fn request(
         req.push_str("\r\n");
     }
     if !has("user-agent") {
-        req.push_str("User-Agent: Longshot\r\n");
+        req.push_str("User-Agent: ReLink\r\n");
     }
     if !has("accept") {
         req.push_str("Accept: */*\r\n");

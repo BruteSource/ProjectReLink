@@ -187,7 +187,7 @@ pub fn locations_c(locs: &[Named]) -> String {
     let mut pairs: Vec<(&str, u64)> = locs.iter().map(|l| (l.name.as_str(), l.address)).collect();
     pairs.sort_unstable();
     let mut s = String::from(
-        "/* Written by longshot-builder: the build's named locations, each one's guest address (game/sites/\n   \
+        "/* Written by relink-builder: the build's named locations, each one's guest address (game/sites/\n   \
          sites.toml's [[location]] tables, each one's builds entry for the build; game/crates/game-core's Location reads them\n   \
          through host_sys::locations). */\n\
          #include <stdint.h>\n\

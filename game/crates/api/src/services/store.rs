@@ -1,6 +1,6 @@
-//! The generated traits of the services the first pass ported, wired as thin calls: `longshot/storage` (the `Store`
-//! interface of each scope, `storage.save.slot`, `storage.save.flags`), `longshot/settings` and
-//! `longshot/permissions`.
+//! The generated traits of the services the first pass ported, wired as thin calls: `relink/storage` (the `Store`
+//! interface of each scope, `storage.save.slot`, `storage.save.flags`), `relink/settings` and
+//! `relink/permissions`.
 
 use std::sync::Arc;
 
@@ -162,7 +162,7 @@ impl StorageSavesApi for Services {
         let (mut names, newer) = crate::profiles::read_names(&*self.disk, base);
         if newer {
             return Err(ApiError::context(format!(
-                "{} is a newer Longshot's, kept as it is: the name cannot be changed here",
+                "{} is a newer ReLink's, kept as it is: the name cannot be changed here",
                 crate::profiles::NAMES_FILE
             )));
         }

@@ -1,5 +1,5 @@
 //! How the loader runs script mods without depending on an interpreter: the `script` crate implements
-//! [`ScriptHost`], and `longshot-game` hands it to the runtime.
+//! [`ScriptHost`], and `relink-game` hands it to the runtime.
 
 use game_sites::MainThread;
 
@@ -187,7 +187,7 @@ pub trait ScriptHost {
         let _ = (id, cb);
     }
 
-    /// A hook site's filter listener (`longshot/hooks`, a serial filter told in place) called now with `draft` (a
+    /// A hook site's filter listener (`relink/hooks`, a serial filter told in place) called now with `draft` (a
     /// record of the site's named arguments) sealed and `answer`, the answer so far, as its second argument, under the
     /// callback budget (`at` names it in a fault): the draft as the listener left it, and its answer (`None`: it
     /// returned nothing or null, passing the answer on). `None` when it is gone, threw, ran out of time, or left a
@@ -289,7 +289,7 @@ pub trait ScriptHost {
 /// One export's call, as the together step hands it to the engine.
 #[derive(Debug, Clone, Copy)]
 pub struct ExportCall<'a> {
-    /// The mod that calls (`longshot/mods` `caller()` while the export runs).
+    /// The mod that calls (`relink/mods` `caller()` while the export runs).
     pub caller: &'a ModId,
     /// The mod whose export it is.
     pub callee: &'a ModId,
@@ -330,7 +330,7 @@ pub struct Stop {
 pub struct FaultStop {
     /// Its faults in that minute.
     pub count: u32,
-    /// Where the last one was (`longshot/ui flush`, `the frame`).
+    /// Where the last one was (`relink/ui flush`, `the frame`).
     pub at: String,
     /// What the last one was.
     pub what: String,

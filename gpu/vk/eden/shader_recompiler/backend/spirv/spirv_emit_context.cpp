@@ -1221,7 +1221,7 @@ void EmitContext::DefineGlobalMemoryFunctions(const Info& info) {
         const Id page_index{OpSelect(U64, in_a, OpShiftRightLogical(U64, offset_a, Const(12U)), OpSelect(U64, in_b, page_b, page_c))};
         return std::pair{OpLogicalOr(U1, in_a, OpLogicalOr(U1, in_b, in_c)), page_index};
     };
-    // (longshot, guest_page_fast32.h; RX_VK_GP_FAST32, from #2515's) the same lookup in 32-bit words: whether addr is in a window,
+    // (relink, guest_page_fast32.h; RX_VK_GP_FAST32, from #2515's) the same lookup in 32-bit words: whether addr is in a window,
     // its entry's byte in the table (entries < 2^23, so 8 bytes each fit in 32 bits) and its byte in the page. Exactly
     // fast32_lookup's operations; GCN has no 64-bit add or compare, and its 64-bit shift is a slow one
     static const bool fast32{!getenv("RX_VK_GP_FAST32") || atoi(getenv("RX_VK_GP_FAST32")) != 0};

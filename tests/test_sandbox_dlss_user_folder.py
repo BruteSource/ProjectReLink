@@ -1,8 +1,8 @@
-"""The confined Windows game looks for DLSS's runtimes in the player's own %LOCALAPPDATA%\\Longshot\\ngx.
+"""The confined Windows game looks for DLSS's runtimes in the player's own %LOCALAPPDATA%\\ReLink\\ngx.
 
-Inside its AppContainer Windows gives the game another %LOCALAPPDATA% (...\\Packages\\longshot.game\\AC), so a file the player
+Inside its AppContainer Windows gives the game another %LOCALAPPDATA% (...\\Packages\\relink.game\\AC), so a file the player
 or the Launcher put in the real one (DLSS 5's, above all) was not found. The builder, which grants that folder, names it in
-LONGSHOT_SANDBOX_NGX. This cuts the renderer's two folder lists out of the source (vk_dlss.cpp runtime_dirs, NGX's and
+RELINK_SANDBOX_NGX. This cuts the renderer's two folder lists out of the source (vk_dlss.cpp runtime_dirs, NGX's and
 DLSS 5's; vk_dlssg.cpp dlss_runtime_folders, Streamline's) and compiles their Windows side with a stand-in environment.
 
 python -I -B tests/test_sandbox_dlss_user_folder.py [--cxx g++]
@@ -46,12 +46,12 @@ template <class T> static bool holds(const std::vector<T>& v, const std::string&
     return false;
 }
 int main() {
-    env = {{L"LOCALAPPDATA", L"/AC"}, {L"LONGSHOT_SANDBOX_NGX", L"/real/Longshot/ngx"}};
-    expect(holds(runtime_dirs(fs::path("/game")), "/real/Longshot/ngx"), "NGX's folders lack the player's own, confined");
-    expect(holds(dlss_runtime_folders(L"/game"), "/real/Longshot/ngx"), "Streamline's folders lack the player's own, confined");
+    env = {{L"LOCALAPPDATA", L"/AC"}, {L"RELINK_SANDBOX_NGX", L"/real/ReLink/ngx"}};
+    expect(holds(runtime_dirs(fs::path("/game")), "/real/ReLink/ngx"), "NGX's folders lack the player's own, confined");
+    expect(holds(dlss_runtime_folders(L"/game"), "/real/ReLink/ngx"), "Streamline's folders lack the player's own, confined");
     env = {{L"LOCALAPPDATA", L"/home"}};
-    expect(holds(runtime_dirs(fs::path("/game")), "/home/Longshot/ngx"), "NGX's folders lack LOCALAPPDATA's, unconfined");
-    expect(holds(dlss_runtime_folders(L"/game"), "/home/Longshot/ngx"), "Streamline's folders lack LOCALAPPDATA's, unconfined");
+    expect(holds(runtime_dirs(fs::path("/game")), "/home/ReLink/ngx"), "NGX's folders lack LOCALAPPDATA's, unconfined");
+    expect(holds(dlss_runtime_folders(L"/game"), "/home/ReLink/ngx"), "Streamline's folders lack LOCALAPPDATA's, unconfined");
     if (!failed) std::printf("PASS: the player's DLSS folder is found, confined and not\n");
     return failed;
 }

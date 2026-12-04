@@ -7,7 +7,7 @@ cache of the pack's images. Then vk_texture.cpp's pack_attach, pack_detach, pack
 are, and the same numbers four ways (the header's full hash and signature, texture_ahead's signature, reuse_upload's blocks
 hash) on the same bytes, across a 64 MB piece. Then the call sites in vk_texture.cpp, vk_draw.cpp, vk_api.h and
 host/rx_backend.c, by their text. No game data: every byte here is made up. (The game side's numbers for a pack's
-textures are game/crates/longshot-game's, checked there.)
+textures are game/crates/relink-game's, checked there.)
 
     python -I tests/test_texture_pack.py [--cxx g++]
 """

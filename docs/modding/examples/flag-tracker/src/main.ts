@@ -4,11 +4,11 @@
 // On a game build that cannot read flags, it says so once and does nothing more, rather than keeping itself off
 // (which "requires": ["game.flags"] in mod.toml would do).
 
-import { has } from "longshot";
-import { flags, update } from "longshot/game";
-import log from "longshot/log";
+import { has } from "relink";
+import { flags, update } from "relink/game";
+import log from "relink/log";
 
-// The flags to follow. These names are made up for the example: a real tracker takes its names from Longshot's
+// The flags to follow. These names are made up for the example: a real tracker takes its names from ReLink's
 // flag name list (spec 9.2), and this one only shows how.
 const GOALS = ["example.first-goal", "example.second-goal", "example.third-goal"];
 

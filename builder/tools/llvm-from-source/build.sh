@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A smaller Linux compiler for longshot-builder: clang and lld (as ld.lld) from LLVM 23.1.5, the X86 target only, in
+# A smaller Linux compiler for relink-builder: clang and lld (as ld.lld) from LLVM 23.1.5, the X86 target only, in
 # the layout and file list of tools.lock's llvm (linux-x64) package (builder/tools/linux-x64/llvm.sh).
 #
 #   build-llvm-x86.sh <work folder> [stage ...]     stages, in order (default: all of them)
@@ -14,7 +14,7 @@
 # 23.1.5 release. The training runs compile LLVM's own sources only: no game files.
 #
 # Not byte-reproducible: parallel training runs give slightly different profiles each time. So it is not one of make.sh's
-# recipes and Release's Longshot tools workflow does not make it: its archive is uploaded by hand
+# recipes and Release's ReLink tools workflow does not make it: its archive is uploaded by hand
 # (docs/dev/reference/releases.md, "Bumping a tool").
 set -euo pipefail
 

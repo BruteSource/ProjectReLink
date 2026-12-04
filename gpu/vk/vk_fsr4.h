@@ -11,7 +11,7 @@ struct TemporalEngine;
 
 /// FSR 4's network model: Auto lets AMD pick (the default), Lite forces ffxProvider_FSR4Lite_Int8
 enum Fsr4Model { FSR4_MODEL_AUTO = 0, FSR4_MODEL_LITE = 1 };
-/// The model the engine asks for next: the FSR 4 model row's (the run's LONGSHOT_SET or --set over it, in the game's value)
+/// The model the engine asks for next: the FSR 4 model row's (the run's RELINK_SET or --set over it, in the game's value)
 Fsr4Model fsr4_model();
 /// Whether this GPU/library has a Lite provider and its vtables are hooked (the menu row)
 bool fsr4_lite_available();

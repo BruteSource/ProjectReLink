@@ -29,7 +29,7 @@ fn int_arg(args: &[Value], i: usize) -> i64 {
 }
 
 pub(super) fn load(s: &Services, cx: &mut CallCx<'_>, args: &[Value]) -> ApiResult<Value> {
-    let id = text_arg(args, 0, "longshot/mods load(): the mod's id")?;
+    let id = text_arg(args, 0, "relink/mods load(): the mod's id")?;
     s.together_load(cx, id)
 }
 
@@ -40,12 +40,12 @@ pub(super) fn call(s: &Services, cx: &mut CallCx<'_>, args: &[Value]) -> ApiResu
 }
 
 pub(super) fn listen(s: &Services, cx: &mut CallCx<'_>, args: &[Value]) -> ApiResult<Value> {
-    let full = text_arg(args, 0, "longshot/mods event(): the event's name")?;
+    let full = text_arg(args, 0, "relink/mods event(): the event's name")?;
     s.together_listen(cx, full, bool_arg(args, 1))
 }
 
 pub(super) fn emit(s: &Services, cx: &mut CallCx<'_>, args: &[Value]) -> ApiResult<Value> {
-    let local = text_arg(args, 0, "longshot/mods emit(): the event's name")?;
+    let local = text_arg(args, 0, "relink/mods emit(): the event's name")?;
     s.together_emit(cx, local, value_arg(args, 1))
 }
 
@@ -70,14 +70,14 @@ pub(super) fn reg_watch(s: &Services, cx: &mut CallCx<'_>, args: &[Value]) -> Ap
 }
 
 pub(super) fn net_connect(s: &Services, cx: &mut CallCx<'_>, args: &[Value]) -> ApiResult<Value> {
-    let url = text_arg(args, 0, "longshot/net connect(): the URL")?;
+    let url = text_arg(args, 0, "relink/net connect(): the URL")?;
     s.net_connect(cx, url, value_arg(args, 1))
 }
 
 pub(super) fn net_fetch(s: &Services, cx: &mut CallCx<'_>, args: &[Value]) -> ApiResult<Value> {
-    let url = text_arg(args, 0, "longshot/net fetch(): the URL")?;
-    let method = text_arg(args, 1, "longshot/net fetch(): the method")?;
-    let timeout = number_arg(args, 4, "longshot/net fetch(): the timeout").unwrap_or(api::services::net::TIMEOUT_S);
+    let url = text_arg(args, 0, "relink/net fetch(): the URL")?;
+    let method = text_arg(args, 1, "relink/net fetch(): the method")?;
+    let timeout = number_arg(args, 4, "relink/net fetch(): the timeout").unwrap_or(api::services::net::TIMEOUT_S);
     s.net_fetch(cx, url, method, value_arg(args, 2), value_arg(args, 3), timeout)
 }
 
@@ -95,7 +95,7 @@ pub(super) fn net_close(s: &Services, cx: &mut CallCx<'_>, args: &[Value]) -> Ap
 }
 
 pub(super) fn ipc_connect(s: &Services, cx: &mut CallCx<'_>, args: &[Value]) -> ApiResult<Value> {
-    let endpoint = text_arg(args, 0, "longshot/ipc connect(): the endpoint")?;
+    let endpoint = text_arg(args, 0, "relink/ipc connect(): the endpoint")?;
     s.ipc_connect(cx, endpoint)
 }
 

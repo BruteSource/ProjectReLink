@@ -89,7 +89,7 @@ pub enum SettingType {
     Color,
     /// A button of a native mod's: no value (`null`), an action when pressed.
     Button,
-    /// A control of the Controls page (Longshot's own `system/controls`): `true` or `false`, its Toggle column; its
+    /// A control of the Controls page (ReLink's own `system/controls`): `true` or `false`, its Toggle column; its
     /// inputs are the host's lines (`api::settings::SettingKind::Binding`).
     Binding {
         /// It takes gamepad inputs (`"pad": true`).
@@ -160,7 +160,7 @@ pub struct SettingSpec {
     pub restart: bool,
     /// Its default, in its canonical JSON form ([`json_of`] of it).
     pub default: J,
-    /// Where its value is kept: `"store"` (`"options"`: `longshot_options.ini` under its id; `"run"`: for the run
+    /// Where its value is kept: `"store"` (`"options"`: `relink_options.ini` under its id; `"run"`: for the run
     /// alone), else its scope's storage ([`Store::Global`], [`Store::Profile`], [`Store::Save`]).
     pub store: Store,
     /// Its row's place in the Insert menu (`"place"`: tab, section, after or before a key, order); `None` for the mod's
@@ -187,7 +187,7 @@ pub struct SettingSpec {
     /// Its ids before (`"renamedFrom"`: one id or a list, newest first): a value kept under an old id and none under this
     /// one is read as this setting's, and written back under this id alone.
     pub renamed_from: Vec<String>,
-    /// (Longshot's own area mods only) who reads it natively and how it is written: [`NativeUse`].
+    /// (ReLink's own area mods only) who reads it natively and how it is written: [`NativeUse`].
     pub native: NativeUse,
 }
 
@@ -219,7 +219,7 @@ impl SettingSpec {
     }
 }
 
-/// The names a keybind's key may have (the menu's keybind rows' and `longshot/ui`'s Keybind's): `key_names`', the one
+/// The names a keybind's key may have (the menu's keybind rows' and `relink/ui`'s Keybind's): `key_names`', the one
 /// table (A to Z, 0 to 9, F1 to F24, Num0 to Num9, and the named ones, the mouse's buttons too).
 #[must_use]
 pub fn key_ok(k: &str) -> bool {
@@ -484,7 +484,7 @@ pub(crate) fn place_of(p: &J) -> Result<crate::settings::Section, String> {
     })
 }
 
-/// The `"type"`s a setting may have, by name (`button` and `binding`: Longshot's own built-in mods only).
+/// The `"type"`s a setting may have, by name (`button` and `binding`: ReLink's own built-in mods only).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Ty {
     Toggle,
@@ -571,7 +571,7 @@ impl Fields<'_> {
 }
 
 /// One entry of `"settings"` read and checked as `settings.md` says; why not (the field at fault is `"settings"`).
-/// `system`: Longshot's own system mod's manifest, which alone may name a `legacyId` (until input
+/// `system`: ReLink's own system mod's manifest, which alone may name a `legacyId` (until input
 /// movies name settings by key: the clean break) and have a `"button"`.
 pub fn read(x: &J, system: bool) -> Result<SettingSpec, String> {
     let Some(obj) = x.as_object() else { return Err("an entry that is not an object".into()) };
@@ -606,7 +606,7 @@ fn read_fields(f: &Fields, system: bool, store: Option<Store>, id: String) -> Re
     }
     let ty = match f.get("type").and_then(J::as_str).and_then(Ty::by_name) {
         Some(t @ (Ty::Button | Ty::Binding)) if !system => {
-            return Err(format!("\"{}\" is for Longshot's own built-in mods", t.name()));
+            return Err(format!("\"{}\" is for ReLink's own built-in mods", t.name()));
         }
         Some(t) => t,
         None => return Err("\"type\" is one of toggle, choice, slider, number, text, keybind, color".into()),
@@ -670,7 +670,7 @@ fn read_fields(f: &Fields, system: bool, store: Option<Store>, id: String) -> Re
     };
     let legacy_id = match f.get("legacyId") {
         None => None,
-        Some(_) if !system => return Err("\"legacyId\" is for Longshot's own built-in mods".into()),
+        Some(_) if !system => return Err("\"legacyId\" is for ReLink's own built-in mods".into()),
         Some(v) => Some(
             v.as_u64()
                 .and_then(|v| u16::try_from(v).ok())
@@ -947,7 +947,7 @@ fn headings_of(v: &J, options: usize) -> Result<Vec<(String, i64)>, String> {
     Ok(out)
 }
 
-/// The fields of [`NativeUse`] (Longshot's own system mods only: a player's mod refused any of them).
+/// The fields of [`NativeUse`] (ReLink's own system mods only: a player's mod refused any of them).
 fn native_of(f: &Fields, system: bool, spec: &SettingSpec) -> Result<NativeUse, String> {
     const FIELDS: [&str; 30] = [
         "switchScale",
@@ -984,7 +984,7 @@ fn native_of(f: &Fields, system: bool, spec: &SettingSpec) -> Result<NativeUse, 
     let mut n = NativeUse::default();
     if !system {
         return match FIELDS.iter().find(|field| f.has(field)) {
-            Some(field) => Err(format!("\"{field}\" is for Longshot's own built-in mods")),
+            Some(field) => Err(format!("\"{field}\" is for ReLink's own built-in mods")),
             None => Ok(n),
         };
     }
@@ -1110,10 +1110,10 @@ fn native_of(f: &Fields, system: bool, spec: &SettingSpec) -> Result<NativeUse, 
     n.choice_top = one_of("choiceTop", 32, crate::settings::decl::CHOICE_TOPS)?;
     n.switch = f.short("switch", 64)?;
     if let Some(name) = &n.switch {
-        let ok = ["RX_", "HOS_", "LONGSHOT_"].iter().any(|p| name.starts_with(p))
+        let ok = ["RX_", "HOS_", "RELINK_"].iter().any(|p| name.starts_with(p))
             && name.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_');
         if !ok {
-            return Err("\"switch\" is an environment switch's name (RX_..., HOS_... or LONGSHOT_...)".into());
+            return Err("\"switch\" is an environment switch's name (RX_..., HOS_... or RELINK_...)".into());
         }
     }
     if let Some(l) = f.get("switchValues") {

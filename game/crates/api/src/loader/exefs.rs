@@ -66,7 +66,7 @@ pub fn modules_note(m: &[ModuleState], enabled: bool) -> String {
         let said = match s.state {
             ModuleBuilt::Built if enabled => "built in".to_owned(),
             ModuleBuilt::Built => "built in; it stays in the game until it is built again".to_owned(),
-            ModuleBuilt::Waits if enabled => "waits for a build (Longshot Builder)".to_owned(),
+            ModuleBuilt::Waits if enabled => "waits for a build (ReLink Builder)".to_owned(),
             ModuleBuilt::Waits => "not built in while its mod is off".to_owned(),
             ModuleBuilt::Left => format!("left out: {}", s.note),
         };
@@ -170,7 +170,7 @@ fn kind(k: EntryKind) -> code_mods::Kind {
 
 /// A folder mod's code files (`code_mods::code_files` of its folder on `disk`: its `sites.toml`, and with `exefs`
 /// its ExeFS patches and code modules), by name in the order of their bytes. [`code_hash`] of them is what the
-/// player's acceptance (the trust file's `"accepted"`) is of: the loader, `Longshot.exe mod` and the builder read them
+/// player's acceptance (the trust file's `"accepted"`) is of: the loader, `ReLink.exe mod` and the builder read them
 /// by the same rule.
 #[must_use]
 pub fn folder_code_files(disk: &dyn Disk, dir: &Path, exefs: bool) -> Vec<(String, Vec<u8>)> {
@@ -317,7 +317,7 @@ pub fn exefs_note(e: &Exefs, enabled: bool) -> String {
     } else if e.waiting > 0 {
         let one = e.waiting == 1;
         n.push_str(&format!(
-            "{} ExeFS patch file{} {} not in the game yet: build the game again (Longshot Builder) to apply {}. ",
+            "{} ExeFS patch file{} {} not in the game yet: build the game again (ReLink Builder) to apply {}. ",
             e.waiting,
             if one { "" } else { "s" },
             if one { "is" } else { "are" },
@@ -381,7 +381,7 @@ mod tests {
         assert_eq!(detail, "A mod of the emulators' layout: ExeFS: 3 patch files, some built into the game.");
         assert_eq!(
             note,
-            "1 ExeFS patch file is not in the game yet: build the game again (Longshot Builder) to apply it. ExeFS: a write falls outside main."
+            "1 ExeFS patch file is not in the game yet: build the game again (ReLink Builder) to apply it. ExeFS: a write falls outside main."
         );
         let (_, note) = l.texts(l.row("local/old").unwrap(), None);
         assert_eq!(note, "Its ExeFS patches stay in the game until it is built again.");

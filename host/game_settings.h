@@ -7,7 +7,7 @@
 #pragma once
 #include "../game/game.h"   /* (LsSettings, game/settings_abi.h, through the game's one header) */
 
-const LsSettings *game_settings(void);       /* game/crates/longshot-game settings_now.rs: NULL until the game owns them */
+const LsSettings *game_settings(void);       /* game/crates/relink-game settings_now.rs: NULL until the game owns them */
 
 const LsRendererStatus *rx_status(void);     /* host/rx_backend.c: what the renderer does now, NULL with none */
 

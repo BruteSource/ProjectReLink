@@ -3,8 +3,8 @@
 // drops one. Nothing of the game is in this file: the actors it copies are named, and the game's own copies of them, on
 // the player's PC, are what the new ones are made of.
 
-import { actor, item, place } from "longshot/content";
-import log from "longshot/log";
+import { actor, item, place } from "relink/content";
+import log from "relink/log";
 
 // A copy of the blue rupee (worth 5): the game's rupees are one model whose colour is a frame of its colour animation
 // (green 0, blue 1, red 2, purple 3), and a rupee worth more than one is a bundle of green ones.

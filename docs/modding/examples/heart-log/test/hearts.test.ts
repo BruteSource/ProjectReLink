@@ -1,7 +1,7 @@
-// Heart Log's tests, run with `Longshot.exe mod test` on the game's engine over a fake game (it compiles them, and src/, on the fly). Map
+// Heart Log's tests, run with `ReLink.exe mod test` on the game's engine over a fake game (it compiles them, and src/, on the fly). Map
 // names are made up: tests hold no game data.
 
-import type { FakeGame, Tests } from "longshot/testing";
+import type { FakeGame, Tests } from "relink/testing";
 
 const hearts = (game: FakeGame): string[] => game.logs.filter((l) => l.text.startsWith("hearts:")).map((l) => l.text);
 
@@ -36,6 +36,6 @@ export default {
 
   "cannot subscribe without state.read": async (game, assert) => {
     game.revoke("state.read");
-    await assert.rejects(game.start(), /PermissionError: longshot\/game update\.on\(\) needs the permission "state\.read"/);
+    await assert.rejects(game.start(), /PermissionError: relink\/game update\.on\(\) needs the permission "state\.read"/);
   },
 } satisfies Tests;

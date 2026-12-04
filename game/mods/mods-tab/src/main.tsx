@@ -1,11 +1,11 @@
 // The Mods tab, a system mod (system/mods-tab): the loader's list of mods, each mod's page, the lines across mods, the
-// cheats folders bring and the permission prompt (longshot/mods-host), drawn with longshot/ui in the menu's Mods tab (it
+// cheats folders bring and the permission prompt (relink/mods-host), drawn with relink/ui in the menu's Mods tab (it
 // fills the slot "mods" of system/menu, which the menu hosts as its body). A mod's own page (its "settings" root) is
 // drawn on its page here through a ModPage. The tab is read with useHost: again when the game says it changed, what did
 // not change keeping its objects, so a mod's line (ModLine, memo's) is drawn again only when its own row changed.
 // Its texts are the old drawing's (gpu/vk/vk_menu.cpp draw_mods) and the loader's (src/view.ts).
 //
-// Pages: the list (Reload the map, Restart now, Keybinds, the player's mods, then Longshot's own in a Built-in section
+// Pages: the list (Reload the map, Restart now, Keybinds, the player's mods, then ReLink's own in a Built-in section
 // shut by default, each a link to its page with its state as its value; a mod
 // picked up to move shows Move up, Move down and Put down; the cheats of no mod's; Across mods: Commands, HUD
 // layout; in a safe start, "Started without mods (safe start)" last, nothing to press); a mod's page (its switch, its code's warning and Accept, Permissions, its
@@ -15,14 +15,14 @@
 // Back up a page focuses the line that opened it. Read-only (a Safe start): the tab says why and changes nothing.
 // TSX, compiled by the game as it loads it.
 
-import { Box, ModPage, Text, memo, mount, styles, useHost, useRef, useState } from "longshot/ui";
-import type { UiNode } from "longshot/ui";
+import { Box, ModPage, Text, memo, mount, styles, useHost, useRef, useState } from "relink/ui";
+import type { UiNode } from "relink/ui";
 import { BuiltinTheme, Button, Checkbox, Choice, Column, Fact, Field, Keybind, Link, Note, Pages, Row, Section, Slider, SubPage,
- TextInput } from "longshot/ui/kit";
-import * as host from "longshot/mods-host";
-import type { ModsHostArg, ModsHostMod, ModsHostPermission, ModsHostSetting, ModsHostTab } from "longshot/mods-host";
-import log from "longshot/log";
-import { lang as langNow, t } from "longshot/i18n";
+ TextInput } from "relink/ui/kit";
+import * as host from "relink/mods-host";
+import type { ModsHostArg, ModsHostMod, ModsHostPermission, ModsHostSetting, ModsHostTab } from "relink/mods-host";
+import log from "relink/log";
+import { lang as langNow, t } from "relink/i18n";
 import { LIST, about, join, listStatus, modHelp, modName, nameOf, placeLabel, reloadLine, restartLine, riskMark, rowIdOf,
   safeLine, statusText, up } from "./view.ts";
 import type { Page } from "./view.ts";
@@ -92,7 +92,7 @@ interface Cx {
   readonly st: State;
   readonly set: (next: State) => void;
   readonly writable: boolean;
-  /** The menu's language (longshot/i18n lang). */
+  /** The menu's language (relink/i18n lang). */
   readonly lang: string;
 }
 
@@ -242,7 +242,7 @@ function List({ cx }: { cx: Cx }) {
         onPress={() => settle("restart", host.restartToApply())} /> : null}
       {tab.keybinds.length ? <OpenLine cx={cx} focus="@keybinds" name={t("Keybinds")} page={{ kind: "keybinds" }}
         value={clashes > 0 ? t("{n} share a key", { n: clashes }) : t("{n} keys", { n: tab.keybinds.length })} /> : null}
-      {/* (the player's own mods, then Longshot's own in a section shut until the player opens it) */}
+      {/* (the player's own mods, then ReLink's own in a section shut until the player opens it) */}
       {mine.length ? mine.map(line) : <Note tone="muted">{t("No mods of your own yet.")}</Note>}
       {builtIn.length ? (
         <Section id="@builtin" title={t("Built-in")} shut>
@@ -261,7 +261,7 @@ function List({ cx }: { cx: Cx }) {
         </Section>
       ) : null}
       {tab.safeStart !== 0 ? (
-        // (a safe start is the builder's (LONGSHOT_SAFE_START) or the game's: nothing to press, a line for its help)
+        // (a safe start is the builder's (RELINK_SAFE_START) or the game's: nothing to press, a line for its help)
         <Row align="center" style={look.line}>
           <Text style={look.grow}>{safe.label}</Text>
           <Button focusKey="@safe" help={safe.help} disabled><Text style={look.muted}>{safe.value}</Text></Button>
@@ -579,7 +579,7 @@ function Prompt({ tab }: { tab: ModsHostTab }) {
   // (in the built-in theme: no mod's theme can hide or dress up what is asked)
   return (
     <BuiltinTheme>
-      {/* (its id beside its name: a name is the mod's own to choose, and may be another's, "Longshot" even) */}
+      {/* (its id beside its name: a name is the mod's own to choose, and may be another's, "ReLink" even) */}
       <Section title={`${p.modName} ${p.version}`}>
         <Note>{t(says, { name: `${p.modName} (${p.modId})` })}</Note>
         {p.asked.map((a) => (

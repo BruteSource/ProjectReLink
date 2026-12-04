@@ -3,7 +3,7 @@
 Remembers, for each save, the frame at which each of a few goals (made-up flag names) was first done, and across every
 save on this PC how many times each goal has been first done. It is the example of [storage](../../storage.md):
 
-- `save` (of `longshot/storage`) keeps `firstDone` with the save slot: committed when the game saves, back to the last
+- `save` (of `relink/storage`) keeps `firstDone` with the save slot: committed when the game saves, back to the last
   save when the game loads it again, copied and deleted with the slot;
 - `global` keeps `times` for all play on this PC (it does not go back with a reload: a goal done, reloaded away and
   done again counts twice);
@@ -19,7 +19,7 @@ Its tests ([test/tally.test.ts](test/tally.test.ts)) drive the fake game's save 
 (`new FakeGame({ storage: game.storageSnapshot() })`).
 
 ```sh
-Longshot.exe mod test docs/modding/examples/save-tally
+ReLink.exe mod test docs/modding/examples/save-tally
 ```
 
 It is TypeScript, laid out as [the guide](../../scripting.md#getting-started) says:

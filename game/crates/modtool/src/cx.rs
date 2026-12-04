@@ -1,6 +1,6 @@
 //! What the builder hands `mod`: its context ([`BuilderCx`]), the same for every command.
 //!
-//! The builder parses its own flags (`--profile`, `--output`; the cache is LONGSHOT_CACHE's) before the command's and
+//! The builder parses its own flags (`--profile`, `--output`; the cache is RELINK_CACHE's) before the command's and
 //! passes the rest through untouched; it finds the profile, the game input and the version folder its usual way. `mod run` plays
 //! through [`BuilderCx::play`], the builder's normal play path (the fast check, an update when needed, the start,
 //! crash and restart handling), with the mod's folder linked in as a dev mod.
@@ -24,7 +24,7 @@ pub enum OutputMode {
 pub struct PlayRequest {
     /// The profile to play (`None`: the builder's own).
     pub profile: Option<PathBuf>,
-    /// Mod folders the game takes as dev mods, beside the profile's (through `LONGSHOT_DEV_MODS`).
+    /// Mod folders the game takes as dev mods, beside the profile's (through `RELINK_DEV_MODS`).
     pub extra_mod_dirs: Vec<PathBuf>,
     /// Arguments for the game.
     pub game_args: Vec<OsString>,
@@ -52,7 +52,7 @@ pub struct BuilderCx<'a> {
     pub game_input: Option<PathBuf>,
     /// The game version's folder (the built game).
     pub version_dir: Option<PathBuf>,
-    /// The builder's cache folder (LONGSHOT_CACHE): the mods installed from sources live in its `mods/` (fetched again by
+    /// The builder's cache folder (RELINK_CACHE): the mods installed from sources live in its `mods/` (fetched again by
     /// their hash when missing), with the sources' indexes and the media. A profile's manual mods are its own
     /// `mods/` folder, never here.
     pub cache_dir: PathBuf,

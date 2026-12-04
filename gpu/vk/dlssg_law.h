@@ -1,10 +1,10 @@
-// (longshot) NVIDIA DLSS Frame Generation through NVIDIA Streamline: reading the law NVIDIA's driver meters DLSS-G's presents
+// (relink) NVIDIA DLSS Frame Generation through NVIDIA Streamline: reading the law NVIDIA's driver meters DLSS-G's presents
 // by. The DLSS-G plugin presents each game frame as a batch: the made image with VK_NV_present_metering's structure
 // (VkSetPresentConfigNV, for 2 images), then the game's own right after. The driver shows the two by one of two laws: an
 // even one (L1 here), and one (L2) whose images reach the screen unevenly; a screen left a little over 20 ms without a new
 // image changes the law, so the game holds one present that long when L2 is read (dlssg_pace.h, the toggle).
 //
-// The rule, from what Longshot's layer under Streamline (vk_dlssg_layer.cpp) sees: the first_pixel_out time
+// The rule, from what ReLink's layer under Streamline (vk_dlssg_layer.cpp) sees: the first_pixel_out time
 // VK_EXT_present_timing gives for batch j's second present follows the screen time of one of batch j-1's images. So
 //   x = that time, less the call of batch j-1's first present
 // is steady under L1 and spread under L2. Which image it follows is the driver's state, not the game's: the made one

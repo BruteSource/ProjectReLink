@@ -17,7 +17,7 @@
 // Format 1 kept the words in spirv.pack and spirv.idx. Those files are left as they are for the builds that read them: such a
 // build takes a head of another version for damage and makes the store again, so this format has names of its own.
 //
-// Appended to during play. Several Longshots may write at once (a build preparing while another plays): an append takes the
+// Appended to during play. Several ReLinks may write at once (a build preparing while another plays): an append takes the
 // store's lock (a lock on spirv.lock, which the system lets go when a ReLink ends), first reads what the others added to the
 // index since, and writes the blob, then its index entry. A blob is read by its place (its bytes' offset in spirv.zpack) and
 // the hash the record naming it keeps: only when its head has that hash and the words as read hash to it. So whatever lies
@@ -131,8 +131,8 @@ inline std::string default_dir() {
 /// The copies of prepared program caches beside the store (vk_progcache.cpp seed_path: spirv.pack.programs-<stamp> and
 /// spirv.idx.programs-<stamp>, one pair per translator, several hundred MB each): `stamp`'s pair kept, and the `others` newest
 /// pairs of other stamps by when their pack was written; every older pair removed, and every copy's temporary
-/// (`*.programs-*.new*`, vk_progcache.cpp fresh_name) an hour old, which a Longshot stopped while copying left. Run under the
-/// store's lock (Store::with_lock), so no Longshot is opening one meanwhile. How many pairs were removed.
+/// (`*.programs-*.new*`, vk_progcache.cpp fresh_name) an hour old, which a ReLink stopped while copying left. Run under the
+/// store's lock (Store::with_lock), so no ReLink is opening one meanwhile. How many pairs were removed.
 inline int prune_program_copies(const std::string& folder, uint64_t stamp, size_t others) {
     namespace fs = std::filesystem;
     static const std::string pack = "spirv.pack.programs-", idx = "spirv.idx.programs-";
@@ -144,7 +144,7 @@ inline int prune_program_copies(const std::string& folder, uint64_t stamp, size_
     const auto hour_ago = fs::file_time_type::clock::now() - std::chrono::hours(1);
     for (fs::directory_iterator it(fs::path(folder), ec), end; !ec && it != end; it.increment(ec)) {
         const std::string name = it->path().filename().string();
-        // (a copy's temporary: one being written now is younger than an hour, one a stopped Longshot left is not)
+        // (a copy's temporary: one being written now is younger than an hour, one a stopped ReLink left is not)
         if ((!name.compare(0, pack.size(), pack) || !name.compare(0, idx.size(), idx)) && name.find(".new") != std::string::npos) {
             std::error_code t, gone;
             const auto when = fs::last_write_time(it->path(), t);
@@ -213,7 +213,7 @@ private:
         return true;
     }
 public:
-    /// f() run under the store's lock (this process's threads and the other Longshots'), for files kept beside the store's
+    /// f() run under the store's lock (this process's threads and the other ReLinks'), for files kept beside the store's
     /// own that two of them must not write and read at once (vk_progcache.cpp's copy of a prepared program cache). false,
     /// f not run: the lock not had within a minute
     template <class F>
@@ -253,7 +253,7 @@ public:
             catch_up();
             if (const int64_t at = kept(h, n); at >= 0) return at;
         }
-        // (compressed with the lock let go: the preparation's threads and the other Longshots do not wait for it)
+        // (compressed with the lock let go: the preparation's threads and the other ReLinks do not wait for it)
         const void* bytes = w;
         size_t stored = n * 4;
 #ifndef SPIRV_PACK_NO_ZSTD

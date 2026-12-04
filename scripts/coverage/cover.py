@@ -50,8 +50,8 @@ COMPILER_S = 6478.0   # (the lifted C's -O1 compiler-seconds: nightly-34's first
 # ---- the toolchain ------------------------------------------------------------------------------------------------------
 def tool_dirs():
     local = os.environ.get("LOCALAPPDATA", "")
-    # (what a release's longshot-builder unpacked into its cache: build-driver's sources.rs)
-    cache = os.environ.get("LONGSHOT_CACHE") or os.path.join(local, "Longshot", "Builder")
+    # (what a release's relink-builder unpacked into its cache: build-driver's sources.rs)
+    cache = os.environ.get("RELINK_CACHE") or os.path.join(local, "ReLink", "Builder")
     return sorted(glob.glob(os.path.join(cache, "sources", "*", "tools", "llvm-mingw", "bin")),
                   key=os.path.getmtime, reverse=True)
 
@@ -180,7 +180,7 @@ def read_cover(path):
     return start, list(struct.unpack_from("<%dI" % n, data, 24)), seen
 
 
-GAME_EXE = "longshot-game.exe"   # (the Windows game, build_core::game_layout::program_name)
+GAME_EXE = "relink-game.exe"   # (the Windows game, build_core::game_layout::program_name)
 
 
 def run(a):

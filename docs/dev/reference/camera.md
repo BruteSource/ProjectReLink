@@ -1,6 +1,6 @@
 # Camera
 
-How `longshot/camera`, `game.pause` and `longshot/ui`'s `hideGameHud()` work inside the game: where the view is read,
+How `relink/camera`, `game.pause` and `relink/ui`'s `hideGameHud()` work inside the game: where the view is read,
 how a mod's view replaces the game's, how a rig turns the player camera, and how the game is held still. What a mod
 sees is [Camera](../../modding/camera.md) in the modding docs.
 
@@ -152,7 +152,7 @@ tests a row's bit.
 `game.pause()` takes `DebugPause`, the developers' own type: it stops the actors and the timers and keeps the 3D drawn.
 It also stops the game's camera, which would leave an override nothing to write into, so while a mod holds it
 `DebugPause`'s `Camera` row bit is cleared in the manager's copy of the row and put back after the release (as the
-game's own `ClickPause` has it). `longshot/game`'s `paused` event reads the same manager: the pause menu's types
+game's own `ClickPause` has it). `relink/game`'s `paused` event reads the same manager: the pause menu's types
 (`PreGamePause`, `GamePause`, `PostGamePause`) and the game over screen's are what its `game` means.
 
 ### The HUD

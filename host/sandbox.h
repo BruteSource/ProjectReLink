@@ -1,4 +1,4 @@
-/* (longshot) The process sandbox (docs/dev/reference/sandbox.md): Linux's in host/sandbox_linux.c (Landlock and seccomp, in this
+/* (relink) The process sandbox (docs/dev/reference/sandbox.md): Linux's in host/sandbox_linux.c (Landlock and seccomp, in this
    process), Windows' in host/sandbox_windows.c (the builder starts the game in an AppContainer and serves it what the container
    keeps from it). Every run of the game confines itself by default, where the platform allows it. HOS_SANDBOX: unset or 1 confine,
    0 never, strict always and refusing to start unconfined */

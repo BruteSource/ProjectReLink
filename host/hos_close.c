@@ -1,4 +1,4 @@
-/* (longshot) The game's close: the window's (host/display.c's WM_CLOSE, host/posix/display_sdl.c's quit), the control
+/* (relink) The game's close: the window's (host/display.c's WM_CLOSE, host/posix/display_sdl.c's quit), the control
    bridge's quit and relaunch (host/control.c) and the game's own quit (hos_quit) end here. The Insert menu's Restart now
    (gpu/vk/vk_menu.cpp) saves its options and asks the window to close for a restart (WM_APP + 9: hos_restart_ask); the
    window closes as when the player closes it, and at its end the game asks the builder that started it to start it again
@@ -25,7 +25,7 @@ int hos_restart_now(void) {
 void hos_close_finish(void) {
     void hos_input_movie_close(void);   /* (input_movie.c: an input recording's last run, and a playback's count) */
     hos_input_movie_close();
-    void hos_pad_speaker_shutdown(void);   /* (longshot) host/pad_speaker.c: the DualSense's sound goes back to its jack */
+    void hos_pad_speaker_shutdown(void);   /* (relink) host/pad_speaker.c: the DualSense's sound goes back to its jack */
     hos_pad_speaker_shutdown();
     void hos_fs_wait_writes(void);   /* (nn_fs.c: a file the game is writing, up to 3 s) */
     hos_fs_wait_writes();
@@ -33,18 +33,18 @@ void hos_close_finish(void) {
     hos_fs_hold_saves();
     void hos_sdl_vibration_shutdown(void);
     hos_sdl_vibration_shutdown();
-    void game_shutdown(void);   /* (longshot) game/game.h: the mods' stores written */
+    void game_shutdown(void);   /* (relink) game/game.h: the mods' stores written */
     game_shutdown();
-    void hos_net_finish(void);   /* (longshot) host/net_link.c: the mods' network link closed, its engine waited for (2 s) */
+    void hos_net_finish(void);   /* (relink) host/net_link.c: the mods' network link closed, its engine waited for (2 s) */
     hos_net_finish();
     hos_log("stop: close work done (a file being written and a save being committed waited for, at most 3 s each)");
-    hos_ab_end();   /* (longshot) HOS_AB: the sides' sums in the log (host/hos_ab.c) */
+    hos_ab_end();   /* (relink) HOS_AB: the sides' sums in the log (host/hos_ab.c) */
     hos_log_flush();
     void hos_crash_clean_end(void);
     hos_crash_clean_end();
 }
 
-/* (longshot) The game quits with an exit code (game_host.h's hos_quit: the game's test mode's end, game/crates/longshot-game/
+/* (relink) The game quits with an exit code (game_host.h's hos_quit: the game's test mode's end, game/crates/relink-game/
    src/mod_tests.rs): as the control bridge's quit, on a thread of its own, since the close waits for work of the main
    thread's, from which the game side asks. Once */
 static volatile LONG quit_asked;

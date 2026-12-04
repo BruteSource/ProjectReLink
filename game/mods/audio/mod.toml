@@ -1,9 +1,9 @@
-#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+#:schema https://raw.githubusercontent.com/pixl27/ProjectReLink/main/website/public/schemas/mod.schema.json
 id = "system/audio"
 name = "Audio"
 version = "1.0.0"
 description = "The sound settings: volume, the output device and speaker layout, the microphone and the controller's speaker."
-author = "Longshot"
+author = "ReLink"
 license = "GPL-3.0-or-later"
 api = "0.1"
 permissions = []
@@ -79,7 +79,7 @@ step = 10
 default = 100
 unit = "%"
 label = "Microphone gain"
-help = "Adjust capture for Longshot only; system volume is unchanged. Use the microphone test to see live levels while adjusting gain. Changes apply to new samples."
+help = "Adjust capture for ReLink only; system volume is unchanged. Use the microphone test to see live levels while adjusting gain. Changes apply to new samples."
 store = "options"
 presetExempt = true
 abi = ["host"]

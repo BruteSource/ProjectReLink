@@ -1,4 +1,4 @@
-// (longshot) The world layer's math with no Vulkan in it (vk_world_layer.cpp draws; tests/world_layer_test.cpp runs this):
+// (relink) The world layer's math with no Vulkan in it (vk_world_layer.cpp draws; tests/world_layer_test.cpp runs this):
 // what the renderer makes of the host's list (gpu/vk/mod_world.h) on the CPU, and the vertex and fragment shaders'
 // arithmetic, mirrored here line for line so a test can check it (shaders/world.vert, shaders/world.frag: keep them equal).
 //

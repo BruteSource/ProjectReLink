@@ -39,7 +39,7 @@ fn on_lens(rt: &Arc<Sites>, f: impl FnOnce(&mut dyn FnMut(f32, u64) -> f32)) {
 fn a_handler_changes_its_draft_with_the_snapshot_and_keeps_scratch() {
     host_sys::fake::reset();
     let (c, snap) = code(
-        r#"import { handle } from "longshot/sites";
+        r#"import { handle } from "relink/sites";
 handle("camera.lens", (a: { angle: number }, snap: { fov: number }, scratch: { n?: number }) => {
   scratch.n = (scratch.n ?? 0) + 1;
   a.angle = a.angle * snap.fov + scratch.n;
@@ -64,7 +64,7 @@ handle("camera.lens", (a: { angle: number }, snap: { fov: number }, scratch: { n
 fn a_handler_that_throws_or_runs_past_its_budget_leaves_the_hit_untouched_then_is_switched_off() {
     host_sys::fake::reset();
     let (c, snap) = code(
-        r#"import { handle } from "longshot/sites";
+        r#"import { handle } from "relink/sites";
 handle("camera.lens", (a: { angle: number }) => {
   a.angle = 1;
   if (a.angle > 0) throw new Error("no");
@@ -81,7 +81,7 @@ handle("camera.lens", (a: { angle: number }) => {
     });
     rt.retire();
     let (c, _) = code(
-        r#"import { handle } from "longshot/sites";
+        r#"import { handle } from "relink/sites";
 handle("camera.lens", (a: { angle: number }) => { a.angle = 5; for (;;) {} });
 "#,
         false,
@@ -100,7 +100,7 @@ fn fields_are_drafted_for_a_mod_that_may_reach_them_only() {
     host_sys::fake::reset();
     host_sys::fake::map(0x9400_0000, 0x100);
     host_sys::fake::write_u32(0x9400_0010, 7);
-    let src = r#"import { handle, fields } from "longshot/sites";
+    let src = r#"import { handle, fields } from "relink/sites";
 handle("camera.lens", (a: { camera: number }) => {
   fields!.set(a.camera + 0x10, "u32", fields!.get(a.camera + 0x10, "u32")! * 3);
 });
@@ -128,7 +128,7 @@ fn the_code_is_checked_when_it_is_read() {
     assert!(Sites::new(&c).unwrap_err().contains("imports only"));
     let (c, _) = code("export const a = 1;\n", false);
     assert!(Sites::new(&c).unwrap_err().contains("exports nothing"));
-    let (c, _) = code("import { handle } from \"longshot/sites\";\nhandle(\"no.such\", () => {});\n", false);
+    let (c, _) = code("import { handle } from \"relink/sites\";\nhandle(\"no.such\", () => {});\n", false);
     assert!(Sites::new(&c).unwrap_err().contains("no hook site"));
     let (c, _) = code("const a = 1;\n", false);
     assert!(Sites::new(&c).unwrap_err().contains("handles no site"));

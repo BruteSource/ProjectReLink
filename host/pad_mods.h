@@ -1,8 +1,8 @@
 /* The mods' controller, the host's own side (host/pad_mods.c): what the game's reads of the controller (host/nn_hid.c
    npad_states) and the mouse look (nn_hid.c mouse_stick, host/mouse_native.c) ask of it. What the game side sets is
    host/game_host.h's hos_pad_* and hos_pointer_*. Not for the game: game/ reaches the host through game_host.h alone. */
-#ifndef LONGSHOT_PAD_MODS_H
-#define LONGSHOT_PAD_MODS_H
+#ifndef RELINK_PAD_MODS_H
+#define RELINK_PAD_MODS_H
 #include <stdint.h>
 
 /* (any thread that reads the controller) The player's read (buttons and sticks after the player's own settings, before

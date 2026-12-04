@@ -1,4 +1,4 @@
-// (longshot) How the renderer's own overlays look (vk_menu.cpp's FPS counter, menu/reshade.cpp's comparison bar; the menu's
+// (relink) How the renderer's own overlays look (vk_menu.cpp's FPS counter, menu/reshade.cpp's comparison bar; the menu's
 // frame and pages are the game side's, game-ui): in the style of the game's own pause and options screens, drawn on the
 // painter's lists (vk_paint.h; no texture, icon or ornament of the game's). The font is the game's own menu font from the
 // player's files, else Libertinus (vk_paint.cpp). Sizes are points of a 720-line window times the unit (unit()). Every text

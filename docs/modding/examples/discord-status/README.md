@@ -1,14 +1,14 @@
 # Discord Splits
 
 Puts the run's split in the player's Discord status: "Speedrun: split 3" over the area it is in, with Discord's clock
-counting from the split's start. Back on the title screen it clears its status, and Longshot's own (the place and the
+counting from the split's start. Back on the title screen it clears its status, and ReLink's own (the place and the
 hearts) shows again.
 
 What it shows:
 
-- another mod's API used as a library: Longshot's built-in [Discord status](../../system-mods.md#the-discord-status)
+- another mod's API used as a library: ReLink's built-in [Discord status](../../system-mods.md#the-discord-status)
   (`system/discord`) exports `setActivity` and `clearActivity`, imported with `import { setActivity } from
-  "mod:system/discord"`; its types are in the API's `longshot.d.ts`, so nothing is installed or downloaded for it;
+  "mod:system/discord"`; its types are in the API's `relink.d.ts`, so nothing is installed or downloaded for it;
 - a system mod as a dependency ([mods together](../../mods-together.md#system-mods-as-libraries)):
   `"? system/discord >= 0.3.0"`, optional, so this mod runs with the Discord status switched off too, and an optional
   dependency on a system mod is imported like a required one; while it is off, each call is refused with
@@ -23,7 +23,7 @@ What it shows:
 
 Its tests ([test/splits.test.ts](test/splits.test.ts)) run this checkout's `system/discord` beside it, as the game
 runs the one it ships, with a fake Discord client answering at Discord's endpoint
-(`game/mods/discord/test/fake-discord.js`): the split shown over Longshot's status, the next split, cleared on the
+(`game/mods/discord/test/fake-discord.js`): the split shown over ReLink's status, the next split, cleared on the
 title, dropped when the mod is turned off, Discord not running, the Discord status switched off by the player
 (`game.systemMod("discord", { off: true })`), and mods not allowed to set the status (as it is until the player turns
 **Let mods set my Discord status** on; the tests turn it on with `game.systemMod("discord").setSetting("modsMaySet",
@@ -31,13 +31,13 @@ true)`).
 
 It is written in TypeScript: [src/main.ts](src/main.ts), tests in `test/*.test.ts`, the
 [recommended tsconfig.json](../../scripting.md#typescript-settings), for
-`Longshot.exe mod check --types`. There is nothing to build: the game compiles `src/` as it loads
+`ReLink.exe mod check --types`. There is nothing to build: the game compiles `src/` as it loads
 it, as the fake game does in the tests.
 
 In this folder:
 
 ```sh
-Longshot.exe mod test            # the tests, headless on the game's own engine over a fake game
-Longshot.exe mod check --types   # mod.toml, lint, sites, assets, and the types with tsgo
-Longshot.exe mod pack            # mod.toml and src/ into local.discord-status_0.1.0.lsmod
+ReLink.exe mod test            # the tests, headless on the game's own engine over a fake game
+ReLink.exe mod check --types   # mod.toml, lint, sites, assets, and the types with tsgo
+ReLink.exe mod pack            # mod.toml and src/ into local.discord-status_0.1.0.lsmod
 ```

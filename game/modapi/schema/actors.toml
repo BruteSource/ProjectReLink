@@ -1,4 +1,4 @@
-# The module "longshot/actors": the game's live actors (spec 9.3), over the actor service (game_core::actors;
+# The module "relink/actors": the game's live actors (spec 9.3), over the actor service (game_core::actors;
 # api::services::actors). What the game gives and how sure each part is: docs/dev/reference/actors.md. Writes (actors.write: life,
 # position, rotation, velocity, visibility) are queued at the call and made by the game's own thread for that actor, at
 # its next update (the site actors.write), each through the game's own setter; scale is not offered. Spawning
@@ -175,7 +175,7 @@ is its own: `remove` takes it away, and all of it goes when the mod stops or rel
 as it removes its own actors, and by its own rules (an enemy defeated). A mod has at most 64 actors spawned or waiting \
 at once and asks for at most 32 in 60 frames (LimitError past either); all mods together 128. In a co-op room spawning is \
 NotAvailableError for now: there it becomes a shared-world event, made in every member's game, when co-op lands \
-([#68](https://git.magicbean.dev/MagicBeanDev/Longshot/pulls/68))."""
+([#68](https://github.com/pixl27/ProjectReLink/pulls))."""
 params = [{ name = "actor", type = "ActorSpawn", doc = "Its type and place: `{ type, position, rotation? }`." }]
 returns = { type = "value", async = true, doc = "Its key once the game made it, or null." }
 throws = ["LimitError", "NotAvailableError"]
@@ -599,7 +599,7 @@ phase = "acquire"
 order = 11
 payload = "ActorDamage"
 filter = "ActorFilter"
-doc = """An actor was hit since the last frame: once a hit, with its size after the mods' damage rules (`longshot/rules`) \
+doc = """An actor was hit since the last frame: once a hit, with its size after the mods' damage rules (`relink/rules`) \
 and the life it left. Seen where the game lowers an actor's life for the frame's hits (the same place as the damage \
 rules), noted on the game's own thread and told at the next frame, after `died`: an actor the list does not have yet is \
 left out. Who dealt it: its kind (`sourceKind`), the actor that hit (`sourceKey`, `sourceType`: a projectile, or the attacker) and who \

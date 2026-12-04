@@ -1,4 +1,4 @@
-# Types shared by the modules (docs/modding/api-schema.md#types), exported by "longshot" in the TypeScript types. A
+# Types shared by the modules (docs/modding/api-schema.md#types), exported by "relink" in the TypeScript types. A
 # type is one of the value model's: bool, int (a whole number within +-2^53, so every language holds it exactly),
 # number (a finite double: never NaN or an infinity; -0 may read back as 0), string (UTF-8), bytes, value (any of
 # these, for log), feature (a string naming a feature of this API version), list<T>, a unit, a record or an enum
@@ -149,10 +149,10 @@ fields = [
 [[record]]
 name = "Version"
 since = "0.1"
-doc = "Which API, which Longshot and which game build are running, so one mod can support several."
+doc = "Which API, which ReLink and which game build are running, so one mod can support several."
 fields = [
-  { name = "api", type = "string", doc = "The API version this Longshot implements, as `major.minor`." },
-  { name = "longshot", type = "string", doc = "The Longshot release, such as `0.9.0`." },
+  { name = "api", type = "string", doc = "The API version this ReLink implements, as `major.minor`." },
+  { name = "relink", type = "string", doc = "The ReLink release, such as `0.9.0`." },
   { name = "gameBuild", type = "string", doc = "The game build's id, as lower-case hex: the id the site table and emulator mods' folders use." },
 ]
 
@@ -172,7 +172,7 @@ doc = "The game's state as a whole, in one game frame. Frozen."
 fields = [
   { name = "frame", type = "int", doc = "The game frame it was read in (`Frame.frame`)." },
   { name = "mode", type = "GameMode", doc = "What the game is doing." },
-  { name = "map", type = "string?", doc = "The current map's name: the game's own name of it until Longshot's name list exists; null on the title screen." },
+  { name = "map", type = "string?", doc = "The current map's name: the game's own name of it until ReLink's name list exists; null on the title screen." },
   { name = "age", type = "Age?", doc = "Link's age; null on the title screen." },
   { name = "timeOfDay", type = "Hours?", doc = "The time of day in the game; null on the title screen.", feature = "game.state.timeOfDay" },
   { name = "loading", type = "bool", doc = """The game's own flag that a map loads, on the title screen too: a save's load from the file \
@@ -299,7 +299,7 @@ name = "SongSource"
 since = "0.1"
 doc = "How an ocarina song was played."
 values = [
-  { name = "buttons", doc = "On the note buttons (the controller's, the keyboard's, Longshot's note controls, or a mod's presses): at least one note of the try went down on one." },
+  { name = "buttons", doc = "On the note buttons (the controller's, the keyboard's, ReLink's note controls, or a mod's presses): at least one note of the try went down on one." },
   { name = "microphone", doc = "Heard: sung or played on an instrument through the game's own microphone option, with no note button pressed during the try." },
 ]
 
@@ -334,7 +334,7 @@ fields = [
 its text archive, as `content.text` and `read.text` name a file).""" },
   { name = "label", type = "string", doc = "The message's label in that file." },
   { name = "text", type = "string", doc = """The text as the game would show it, UTF-8, its control codes (colours, \
-button icons, page breaks, the player's name) written as tags, as `content.text` takes them: a tag Longshot names by \
+button icons, page breaks, the player's name) written as tags, as `content.text` takes them: a tag ReLink names by \
 its name (`{page}`), any other by its numbers (`{tag:<group>.<type>:<hex>}`), `{{` and `}}` for braces. What the filters \
 leave here is shown in its place, its tags made the game's codes again; a text whose tags do not read is left as the \
 game had it, and the mod is told why in the log.""" },
@@ -481,7 +481,7 @@ fields = []
 name = "ItemReason"
 since = "0.1"
 doc = """Why an item reached the inventory, in this API's own words: the game gives a reason with every change of the \
-pouch, and Longshot maps each to one of these (game_core::items); `learned` for a song. A reason the API has no word \
+pouch, and ReLink maps each to one of these (game_core::items); `learned` for a song. A reason the API has no word \
 for reads `unknown`."""
 values = [
   { name = "pickedUp", doc = "Link took it: an item on the ground, a drop, a chest's item, a gift handed over." },
@@ -770,7 +770,7 @@ fields = [
 [[enum]]
 name = "AttachMode"
 since = "0.1"
-doc = """How an attached actor follows its parent's bone, in this API's own words: Longshot maps each to one of the \
+doc = """How an attached actor follows its parent's bone, in this API's own words: ReLink maps each to one of the \
 game's bind types (game_core::attach). The game's bind of several bones is not offered."""
 values = [
   { name = "follow", doc = "The bone's position and rotation (what the game's own bind action uses)." },
@@ -964,7 +964,7 @@ fields = [
   { name = "visible", type = "bool?", doc = "Whether its model is shown (the flag `setVisible` sets); null for an actor without a model." },
   { name = "lift", type = "LiftState?", doc = "What it is doing as a liftable thing; null for an actor that cannot be lifted." },
   { name = "target", type = "Actor?", feature = "actors.info.target", doc = "Who it has in its sights (an enemy's battle target, likely Link once he is near): its target component's first slot, while the game marks that slot as holding one; null for an actor without one, with an empty slot, or whose target the list does not have. Preview: read from the game's code, not confirmed by a run yet (whether the first slot is the battle target is a run's)." },
-  { name = "behaviour", type = "string?", feature = "actors.info.behaviour", doc = "What its behaviour is doing now: the action its behaviour state machine runs, by the game's own name for it (asked of the game while it runs, never a list of Longshot's); null for an actor without one. Names are the game's and may differ between game builds: compare them with what a run shows, not with a list. Preview: read from the game's code, not confirmed by a run yet." },
+  { name = "behaviour", type = "string?", feature = "actors.info.behaviour", doc = "What its behaviour is doing now: the action its behaviour state machine runs, by the game's own name for it (asked of the game while it runs, never a list of ReLink's); null for an actor without one. Names are the game's and may differ between game builds: compare them with what a run shows, not with a list. Preview: read from the game's code, not confirmed by a run yet." },
   { name = "frame", type = "int", doc = "The game frame this snapshot is of." },
 ]
 
@@ -1675,7 +1675,7 @@ values = [
   { name = "beforeUpscale", doc = "On the 3D scene at the render size, before the upscaler (DLSS, FSR, XeSS, the game's own) takes it: what the upscaler then sharpens and keeps from frame to frame. Not reached where the scene is kept in a format the renderer cannot write back (some Render resolution shares, a GPU whose upscale network does not translate): `info()` says so." },
   { name = "afterUpscale", doc = "On the upscaled picture at the output size, before the game draws its HUD over it. The default." },
   { name = "beforeHud", doc = "The last moment before the game's HUD: in this game the HUD is drawn right after the upscale, so this is afterUpscale's moment, after the afterUpscale effects." },
-  { name = "output", doc = "At present, on the finished picture with the HUD and frame generation's made frames, before Longshot's overlays: an output effect's (`gfx.outputEffect`). `gfx.effect` does not take it." },
+  { name = "output", doc = "At present, on the finished picture with the HUD and frame generation's made frames, before ReLink's overlays: an output effect's (`gfx.outputEffect`). `gfx.effect` does not take it." },
   { name = "afterDraw", doc = "On a program's colour target after each of its draws: an effect of `gfx.programs.afterDraw`'s. `gfx.effect` does not take it." },
 ]
 
@@ -1748,7 +1748,7 @@ contexts = ["mod"]
 doc = """An output effect's before/after on the live frame, from the next frame: with a share of the width (0 to 1), \
 the picture is shown as it was given to the effect left of that line and with the effect right of it; null shows \
 the effect over the whole picture again (the default). Costs nothing more than the effect: its last pass is drawn \
-right of the line, a copy of the picture left of it. The `longshot/ui` `Compare` divider drives it (docs/modding/ui.md). \
+right of the line, a copy of the picture left of it. The `relink/ui` `Compare` divider drives it (docs/modding/ui.md). \
 An ArgumentError for an effect of `gfx.effect`, or a value outside 0 to 1."""
 ts = "setSplit(split: number | null): void"
 params = [{ name = "split", type = "value", doc = "The line, a share of the width from the left; null: none." }]
@@ -1958,7 +1958,7 @@ doc = """Makes the shape follow an actor: from the next frame its points are off
 moves it every frame with no script running (a box around an enemy: points from -0.5 to 0.5). A model turns with the \
 actor too: its offset and its rotation are from the actor's own facing (a hat on Link). While the actor is gone, or \
 before it was ever seen, the shape is not drawn."""
-params = [{ name = "actor", type = "Actor", doc = "The actor (from `longshot/actors`)." }]
+params = [{ name = "actor", type = "Actor", doc = "The actor (from `relink/actors`)." }]
 
 [[handle.function]]
 name = "unfollow"
@@ -2000,7 +2000,7 @@ params = [{ name = "rule", type = "DamageRule", doc = "The rule: what it does to
 returns = { type = "Rule", doc = "The rule, to remove later (`remove()`, or `using`)." }
 throws = ["LimitError"]
 
-# ---- the unsafe tier: longshot/memory, longshot/romfs, longshot/hooks (docs/modding/unsafe.md) ----
+# ---- the unsafe tier: relink/memory, relink/romfs, relink/hooks (docs/modding/unsafe.md) ----
 
 [[enum]]
 name = "MemoryKind"
@@ -2038,7 +2038,7 @@ fields = [
 [[enum]]
 name = "PlayerStat"
 since = "0.1"
-doc = "A number about Link a mod gives Longshot (`player.provideStat`), for what Longshot cannot read from the game alone."
+doc = "A number about Link a mod gives ReLink (`player.provideStat`), for what ReLink cannot read from the game alone."
 values = [
   { name = "heartContainers", doc = "The boss heart containers Link has taken, 0 to 8: with his most life and the pieces he holds it makes `state()`'s `heartPieces` (the system mod Heart containers gives it, from the containers' placement flags)." },
 ]
@@ -2104,7 +2104,7 @@ name = "SoundState"
 since = "0.1"
 doc = "Where a sound's file is on its way to being played: it is decoded off the game's thread, so it is ready a little later."
 values = [
-  { name = "loading", doc = "Read and decoded on Longshot's audio thread now. A voice played now starts when it is ready." },
+  { name = "loading", doc = "Read and decoded on ReLink's audio thread now. A voice played now starts when it is ready." },
   { name = "ready", doc = "Decoded: it plays at once." },
   { name = "failed", doc = "It could not be read or decoded, or it is over the mod's limits: `failure()` says why. It plays nothing." },
 ]
@@ -2159,7 +2159,7 @@ options = true
 doc = """The options of `audio.load`: each may be left out. A field this version does not have is an ArgumentError."""
 fields = [
   { name = "stream", type = "bool", doc = """Keep the file as it is and decode it while it plays, a block at a time, on \
-Longshot's audio thread, rather than whole at the load: for long music, which then costs its file's bytes and 1.5 s of \
+ReLink's audio thread, rather than whole at the load: for long music, which then costs its file's bytes and 1.5 s of \
 decoded sound for each voice, not its whole length. An Ogg Vorbis file only (`.ogg`), of at most 32 MB; at most 8 voices \
 of streamed sounds a mod at once. Left out, false.""" },
 ]
@@ -2483,7 +2483,7 @@ fields = [
   { name = "event", type = "string", doc = "The one-shot event, by the game's own name (as a sequence asks for it: `Opening_Introduction`); 1 to 79 bytes of letters, digits and `_`." },
 ]
 
-# ---- longshot/stats (#2434): the renderer's frame statistics, the FPS counter's numbers ----
+# ---- relink/stats (#2434): the renderer's frame statistics, the FPS counter's numbers ----
 
 [[enum]]
 name = "StatsDetail"
@@ -2590,7 +2590,7 @@ name = "SystemInfo"
 since = "0.1"
 doc = """What this PC renders with (`stats.system`), as the FPS counter's footer shows it. Frozen."""
 fields = [
-  { name = "version", type = "string", doc = "Longshot's version, as the menu's banner says it." },
+  { name = "version", type = "string", doc = "ReLink's version, as the menu's banner says it." },
   { name = "cpu", type = "string", doc = "The processor's name (\"\" not known)." },
   { name = "gpu", type = "string", doc = "The GPU's name." },
   { name = "driver", type = "string", doc = "The GPU's driver." },

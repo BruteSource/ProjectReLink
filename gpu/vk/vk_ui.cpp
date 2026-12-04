@@ -1,5 +1,5 @@
-// (longshot) UI's drawer (vk_ui.h; the contract docs/dev/reference/ui-draw-list.md, the frame's layout gpu/vk/ui_draw.h).
-// The mods' UI: the game side's UI thread (game/crates/ui) lays out and paints the mods' longshot/ui trees
+// (relink) UI's drawer (vk_ui.h; the contract docs/dev/reference/ui-draw-list.md, the frame's layout gpu/vk/ui_draw.h).
+// The mods' UI: the game side's UI thread (game/crates/ui) lays out and paints the mods' relink/ui trees
 // into a draw list each present; the renderer only uploads what changed and draws it.
 //
 // Each present, ui_tick (menu_tick, first) gathers the input (the mouse through MkwVkHost.pointer, read once a present

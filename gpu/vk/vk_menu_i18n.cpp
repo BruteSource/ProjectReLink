@@ -1,5 +1,5 @@
 // (relink) The Insert menu's languages (vk_menu_i18n.h): the Menu language row's list and the game's language. The
-// translations are the menu system mod's (game/mods/menu/strings/<lang>.json, longshot/i18n): the renderer gives every
+// translations are the menu system mod's (game/mods/menu/strings/<lang>.json, relink/i18n): the renderer gives every
 // text in English and the language's code (LsRendererStatus.menu_lang), so tr is the text itself
 // here.
 #include "vk_menu_i18n.h"
@@ -111,7 +111,7 @@ std::string played_code(std::string v) {
 /// profile), when it is one of the game's; "" otherwise (none chosen, or a game language a mod adds: played_language)
 std::string settings_language() {
     // (the game's setting as the run started: its place in the game's languages plus one, 0 none chosen; the same order as
-    // kGameLangs, longshot-game options_store.rs GAME_LANGUAGES)
+    // kGameLangs, relink-game options_store.rs GAME_LANGUAGES)
     const int v = settings_start().game_language;
     // (past them, a game language a mod adds, the row keeps as it is: the language it is played in is the host's,
     // played_language)

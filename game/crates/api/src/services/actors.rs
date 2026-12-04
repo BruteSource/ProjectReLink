@@ -1,4 +1,4 @@
-//! `longshot/actors` (actors.c, attach.c, spawn.c): the game's live actors through game-core's actor list, their events,
+//! `relink/actors` (actors.c, attach.c, spawn.c): the game's live actors through game-core's actor list, their events,
 //! the writes made at each actor's next update, lighting bombs, attaching one actor to another's bone, the mods'
 //! answers to the game's behaviour queries, spawning and despawning; posing and holding actors (poses.rs); animations
 //! and faces (animations.rs).
@@ -633,7 +633,7 @@ impl Services {
                         continue;
                     }
                     asked += 1;
-                    let at = format!("longshot/actors answer() hook ({})", query_name(q));
+                    let at = format!("relink/actors answer() hook ({})", query_name(q));
                     match scripts.call_kept(main, self, &owner, cb, &[info.to_value()], &at) {
                         Some(Value::Bool(v)) => {
                             got.push(game_core::queries::QueryAnswer { actor: a.address, value: v })

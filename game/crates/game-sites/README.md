@@ -11,7 +11,7 @@ The hook-site runtime: what runs where the lifted game calls out to the game sid
 
 ## Used by / uses
 
-Used by `api`, `game-core`, `script`, `longshot-game`, `modtool` and the native system mods. Uses `guest`, `host-sys` and `site-table`.
+Used by `api`, `game-core`, `script`, `relink-game`, `modtool` and the native system mods. Uses `guest`, `host-sys` and `site-table`.
 
 ## Tests
 

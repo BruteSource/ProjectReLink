@@ -1,8 +1,8 @@
 # Input: the controller, for mods
 
-`longshot/input` lets a mod take input of its own (actions the player binds), read the controller as the game reads it,
+`relink/input` lets a mod take input of its own (actions the player binds), read the controller as the game reads it,
 change what the game reads (a filter), press buttons for the player, rumble the controller, and take the mouse for its own
-window or camera. The design is the spec's 9.9; [the reference](reference.md#longshotinput) has every member;
+window or camera. The design is the spec's 9.9; [the reference](reference.md#relinkinput) has every member;
 [`turbo-remap`](examples/turbo-remap) and [`photo-mode`](examples/photo-mode) are worked
 examples. How it works inside the game is [docs/dev/reference/mods-input.md](../dev/reference/mods-input.md).
 
@@ -29,7 +29,7 @@ pad = "zl+zr"
 ```
 
 ```js
-import { action } from "longshot/input";
+import { action } from "relink/input";
 
 const turbo = action("turbo");                    // an Action handle
 turbo.pressed.on((e) => log.info("down at", e.frame));
@@ -43,22 +43,22 @@ if (turbo.held()) { /* ... */ }
   has at most 16 actions at once, and the mods 64 together (`LimitError`).
 - `pressed` and `released` fire once a frame at the most, after `update`, on the frame the action changed.
 - `action("turbo", { consume: true })` (needs `input.write`) keeps the chord's buttons from the game while the chord
-  holds the action, so ZL+ZR for turbo does not also make Link do something. The key never reaches the game either way: Longshot's
+  holds the action, so ZL+ZR for turbo does not also make Link do something. The key never reaches the game either way: ReLink's
   own bindings come first, so pick a key the game's controls do not use.
 - The game's log names each action's key and chord as the action is made (`mods: you/turbo: action turbo on key T and
   pad zl+zr`) and its first press (`action turbo pressed, its first time (by key T)`): when a key seems to do nothing,
   the log says whether it reached your mod.
 - An action is a handle: `turbo.release()`, or the end of a `using` block, ends it.
 - Two mods (or one) whose keys or chords are the same both act on them. The Mods tab's **Keybinds** page lists every
-  running mod's keybind settings side by side, with Longshot's own keys (the menu's, the game's keyboard controls), marks
+  running mod's keybind settings side by side, with ReLink's own keys (the menu's, the game's keyboard controls), marks
   those that share a key or a chord, and rebinds each mod's in place; a key the mod binds another way joins the list as
   an entry of the registry `keybinds`
-  ([Longshot's own registries](mods-together.md#longshots-own-registries)).
+  ([ReLink's own registries](mods-together.md#relinks-own-registries)).
 
 ## Reading the controller
 
 ```js
-import { pad } from "longshot/input";
+import { pad } from "relink/input";
 
 update.on(() => {
   const s = pad.state();          // the same frozen object within a frame
@@ -115,7 +115,7 @@ pad.intercept((draft) => {
 ## Pressing buttons for the player
 
 ```js
-import { press } from "longshot/input";
+import { press } from "relink/input";
 press("a");                        // a tap: 0.1 seconds
 press("zl", { seconds: 2 });       // held for two seconds
 ```
@@ -128,7 +128,7 @@ its presses (and its rumble) with it.
 ## Rumble
 
 ```js
-import { rumble } from "longshot/input";
+import { rumble } from "relink/input";
 rumble({ strength: 0.4, seconds: 0.15 });
 ```
 
@@ -139,7 +139,7 @@ dropped, not refused.
 ## The mouse: pointer capture
 
 ```js
-import { pointer } from "longshot/input";
+import { pointer } from "relink/input";
 const mouse = pointer.capture();
 mouse.moved.on((m) => { yaw -= m.dx * 0.003; pitch -= m.dy * 0.003; });
 // ... mouse.release();

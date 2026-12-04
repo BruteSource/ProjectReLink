@@ -1,6 +1,6 @@
 # launcher-profile
 
-A launcher profile's folder: what one player's profile plays with (`profile.json`, `settings.ini`, `saves/`, `mods/`), given whole to the builder and the game (`LONGSHOT_PROFILE`). It owns the folder's layout and `profile.json` read and written, keeping every key it does not know.
+A launcher profile's folder: what one player's profile plays with (`profile.json`, `settings.ini`, `saves/`, `mods/`), given whole to the builder and the game (`RELINK_PROFILE`). It owns the folder's layout and `profile.json` read and written, keeping every key it does not know.
 
 ## Main parts
 

@@ -1,5 +1,5 @@
 """Runs one check as `python -I -B <check> <arguments>` would, with its compiler calls through the compile cache
-(tests/check_cache.py). tests/run_all.py starts each check this way unless LONGSHOT_CHECK_CACHE=0.
+(tests/check_cache.py). tests/run_all.py starts each check this way unless RELINK_CHECK_CACHE=0.
 
     python -I -B tests/check_cache_boot.py <check.py> [arguments...]
 """

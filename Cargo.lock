@@ -3273,102 +3273,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
-name = "longshot-builder"
-version = "0.1.0"
-dependencies = [
- "a64",
- "build-assets",
- "build-compile",
- "build-core",
- "build-driver",
- "build-tools",
- "cfg",
- "crash",
- "edits",
- "flate2",
- "game-files",
- "gen-shaders",
- "image 0.1.0",
- "launcher-profile",
- "lift",
- "llvm",
- "lzma-rs",
- "mir",
- "passes",
- "profile",
- "release",
- "ruzstd 0.8.3",
- "serde",
- "serde_json",
- "sha2",
- "sites",
- "tracing",
- "tracing-subscriber",
- "ui",
-]
-
-[[package]]
-name = "longshot-game"
-version = "0.1.0"
-dependencies = [
- "api",
- "binds",
- "build-core",
- "build-driver",
- "cloth",
- "content",
- "effect-compiler",
- "game-core",
- "game-sites",
- "game-ui",
- "guest",
- "host-sys",
- "key-names",
- "libc",
- "occ-raster",
- "profile-mods",
- "schema",
- "script",
- "serde_json",
- "sysmod-camera-centering",
- "sysmod-cheats",
- "sysmod-grass",
- "sysmod-hdr",
- "sysmod-prompts",
- "sysmod-scene",
- "sysmod-shadows",
- "sysmod-sprint-walk",
- "sysmod-voice-language",
- "sysmod-widescreen",
- "thiserror 2.0.21",
- "toml 1.2.2+spec-1.1.0",
-]
-
-[[package]]
-name = "longshot-packager"
-version = "0.1.0"
-dependencies = [
- "build-compile",
- "build-core",
- "build-driver",
- "crash",
- "crc32fast",
- "release",
- "ruzstd 0.8.3",
- "serde",
- "serde_json",
- "sha2",
-]
-
-[[package]]
-name = "longshot-rs"
-version = "0.1.0"
-dependencies = [
- "game-core",
- "longshot-game",
-]
-
-[[package]]
 name = "lyon_algorithms"
 version = "1.0.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5449,6 +5353,102 @@ dependencies = [
  "ruzstd 0.8.3",
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "relink-builder"
+version = "0.1.0"
+dependencies = [
+ "a64",
+ "build-assets",
+ "build-compile",
+ "build-core",
+ "build-driver",
+ "build-tools",
+ "cfg",
+ "crash",
+ "edits",
+ "flate2",
+ "game-files",
+ "gen-shaders",
+ "image 0.1.0",
+ "launcher-profile",
+ "lift",
+ "llvm",
+ "lzma-rs",
+ "mir",
+ "passes",
+ "profile",
+ "release",
+ "ruzstd 0.8.3",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sites",
+ "tracing",
+ "tracing-subscriber",
+ "ui",
+]
+
+[[package]]
+name = "relink-game"
+version = "0.1.0"
+dependencies = [
+ "api",
+ "binds",
+ "build-core",
+ "build-driver",
+ "cloth",
+ "content",
+ "effect-compiler",
+ "game-core",
+ "game-sites",
+ "game-ui",
+ "guest",
+ "host-sys",
+ "key-names",
+ "libc",
+ "occ-raster",
+ "profile-mods",
+ "schema",
+ "script",
+ "serde_json",
+ "sysmod-camera-centering",
+ "sysmod-cheats",
+ "sysmod-grass",
+ "sysmod-hdr",
+ "sysmod-prompts",
+ "sysmod-scene",
+ "sysmod-shadows",
+ "sysmod-sprint-walk",
+ "sysmod-voice-language",
+ "sysmod-widescreen",
+ "thiserror 2.0.21",
+ "toml 1.2.2+spec-1.1.0",
+]
+
+[[package]]
+name = "relink-packager"
+version = "0.1.0"
+dependencies = [
+ "build-compile",
+ "build-core",
+ "build-driver",
+ "crash",
+ "crc32fast",
+ "release",
+ "ruzstd 0.8.3",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
+name = "relink-rs"
+version = "0.1.0"
+dependencies = [
+ "game-core",
+ "relink-game",
 ]
 
 [[package]]

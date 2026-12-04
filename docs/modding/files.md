@@ -1,12 +1,12 @@
 # Files in a mod: the RomFS layers
 
-This page is for mod authors. It says how Longshot serves the files of the mods that are on, and what happens when
+This page is for mod authors. It says how ReLink serves the files of the mods that are on, and what happens when
 several mods have the same file. [The mods reference](../dev/reference/mods.md) has the rest of the file contract: where mods live, the
 list and its order, the size table and the code mods.
 
 ## Layers
 
-The game's data is a read-only file system, the RomFS. Longshot serves it as layers:
+The game's data is a read-only file system, the RomFS. ReLink serves it as layers:
 
 - **Layer 0** is the game's own RomFS, extracted from your dump. A mod never ships it.
 - **Each mod that is on is a layer above it**, in the order of the Insert menu's Mods tab (the profile's `profile.json`). The mod lowest
@@ -14,7 +14,7 @@ The game's data is a read-only file system, the RomFS. Longshot serves it as lay
 - A path that no mod has is the game's own file.
 
 Which files your game has (its models, textures, sound archives and streams, tables, maps, text archives) is in the
-reference your game makes on your PC, [`Longshot.exe mod data`](tools.md#data): each row names its file in the RomFS.
+reference your game makes on your PC, [`ReLink.exe mod data`](tools.md#data): each row names its file in the RomFS.
 - A path that several mods have is served **the last layer's copy** (the mod lowest in the list), whole. The Mods tab
   says how many of a mod's files are taken by a mod lower in the list.
 - An **archive** that several mods ship whole (a `.zs` file that is a SARC archive in the game: an actor pack, a text
@@ -70,7 +70,7 @@ mods/
   of the pack are made one, the copy that changed the member decides, not the lowest copy.
 - A member file whose archive no mod and not the game has goes nowhere; the Mods tab says so.
 
-Longshot writes each changed pack on your PC, in `modcache/files/`, and serves it in the game's pack's place. The first
+ReLink writes each changed pack on your PC, in `modcache/files/`, and serves it in the game's pack's place. The first
 start after a change looks into the game's packs once to find which carry the members (a few seconds), and keeps what it
 found in `modcache/members.txt`. A start with the same files makes nothing again.
 
@@ -78,7 +78,7 @@ found in `modcache/members.txt`. A start with the same files makes nothing again
 
 Most balance and behaviour changes are a few values in a parameter file (`.bgyml`, `.byml`). Shipping the whole file
 means shipping the game's file, and two mods that change different values of it fight over the whole file. A typed patch
-names only the keys it changes, and Longshot applies it to your own copy of the file at the start.
+names only the keys it changes, and ReLink applies it to your own copy of the file at the start.
 
 Put patch files in a `patches` folder beside your mod's `romfs` folder, at any path, ending in `.json`:
 
@@ -130,7 +130,7 @@ not apply, the other's; when a mod lower still serves the whole file, that file'
 one array are not a conflict: both are added. A mod lower in the list that ships the whole file (or the whole member,
 or the whole pack with its own change of the member) wins over the patches of mods above it, as layers do.
 
-The patched file is written on your PC by Longshot's own writer and kept in `modcache/files/`; the game's parser only
+The patched file is written on your PC by ReLink's own writer and kept in `modcache/files/`; the game's parser only
 ever sees a well-formed file. Nothing of the game's file is in your mod: share the patch file freely.
 
 ### Rows, placements, texts, flags and rails
@@ -237,7 +237,7 @@ tag does not apply, and the log names the tag. `"create": true` makes the messag
 that name (a mod's own: [`messages`](content.md#new-message-files) writes these). `"replace": true` changes only the
 labels the file has: a set of a label it lacks does not apply (the log names it) rather than adding one, as a
 [game language](i18n.md#game-languages)'s texts are applied. One patch file is one language: a
-content module writes one for every language the game has. Where no mod serves the archive, the patch applies to the one Longshot's build reworded for
+content module writes one for every language the game has. Where no mod serves the archive, the patch applies to the one ReLink's build reworded for
 the PC (the microphone hint), so that wording stays.
 
 **Flags** (`"flags"`): the game's flag list (`GameData/GameDataList.Product.<n>.byml.zs`) keeps its flags in a list for
@@ -308,13 +308,13 @@ so the mod ships no part of the game's file:
   what the ones before it made. They are never a conflict: each mod's events are its own.
 
 To see a flow's events and their names, read your own copy of the file with any BFEVFL reader (the
-[evfl](https://github.com/leoetlino/evfl) library prints them). The patched flow is written by Longshot's own writer,
+[evfl](https://github.com/leoetlino/evfl) library prints them). The patched flow is written by ReLink's own writer,
 keeping every byte of the game's file as it is and adding the new events after it
 (`game/crates/content/src/evfl.rs` has how).
 
 ## The merged-file cache
 
-Everything Longshot makes from the game's files and the mods' (merged archives, packs with members put in, patched
+Everything ReLink makes from the game's files and the mods' (merged archives, packs with members put in, patched
 files, the size table) stays on your PC, in the game folder's `modcache/`. It is never shipped. Each made file is named by the content of
 what it was made of, so switching back to a set of mods you used before finds its files made already. Files no mod that
 is on uses are removed, oldest first, at each start while `modcache/files/` holds more than about 1 GiB (the log says how
@@ -327,7 +327,7 @@ The game sizes the memory it loads a file into from its entry in the resource si
 (`System/Resource/ResourceSizeTable.*.rsizetable.zs`). A file larger than the game's own needs a larger entry, and a file
 the game does not have needs one of its own, or the game can wait at a loading screen for ever.
 
-**Do not count on shipping a table.** Longshot computes the table from the final files at each start that needs it: the
+**Do not count on shipping a table.** ReLink computes the table from the final files at each start that needs it: the
 game's entries, each served file's entry raised to fit its size, and each file inside a pack (`Pack/.../*.pack.zs`) the
 same. A table a mod ships is still read: its entries are a floor (the larger entry wins), so an emulator mod made with
 its own table keeps working. A table for another game version gives only the entries of its own mod's files.

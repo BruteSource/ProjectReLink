@@ -47,11 +47,11 @@ static void copy_text(char *out, size_t cap, const char *s) {
 
 void hos_crash_record_start(const char *version) {
     if (block) return;
-    const char *v = getenv("LONGSHOT_CRASH_BLOCK");
+    const char *v = getenv("RELINK_CRASH_BLOCK");
     if (!v || !*v) return;
     char *end = NULL;
 #ifdef _WIN32
-    /* (LONGSHOT_CRASH_BLOCK=<mapping>,<request>,<done>: three handles the builder passed) */
+    /* (RELINK_CRASH_BLOCK=<mapping>,<request>,<done>: three handles the builder passed) */
     const unsigned long long map = strtoull(v, &end, 16);
     const unsigned long long go = end && *end == ',' ? strtoull(end + 1, &end, 16) : 0;
     const unsigned long long done = end && *end == ',' ? strtoull(end + 1, &end, 16) : 0;
@@ -60,7 +60,7 @@ void hos_crash_record_start(const char *version) {
     if (!view) return;
     block_go = (HANDLE)(uintptr_t)go, block_done = (HANDLE)(uintptr_t)done;
 #else
-    /* (LONGSHOT_CRASH_BLOCK=<fd>: the builder's memory file, HOS_CRASH_BLOCK_SIZE bytes) */
+    /* (RELINK_CRASH_BLOCK=<fd>: the builder's memory file, HOS_CRASH_BLOCK_SIZE bytes) */
     const long fd = strtol(v, &end, 10);
     if (fd < 0 || fd > 1 << 20 || !end || *end) return;
     void *view = mmap(NULL, HOS_CRASH_BLOCK_SIZE, PROT_READ | PROT_WRITE, MAP_SHARED, (int)fd, 0);

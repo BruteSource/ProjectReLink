@@ -168,12 +168,12 @@ fn release(version: &str, sha: &str, url: &str) -> Value {
 fn each_kind_of_source_is_found_and_shown() {
     let w = World::new("kinds");
     let found = |url: &str| w.cli(Op::SourceAdd(SourceAdd { url: url.into(), ..SourceAdd::default() }));
-    // (a git repo with longshot-repo.json at its root)
+    // (a git repo with relink-repo.json at its root)
     let (sk, pk) = keys(1);
     let index = serde_json::to_vec(&json!({"v": 1, "name": "Git repo", "key": pk, "mods": []})).unwrap();
     let mut g = FakeRepo { branch: "main".into(), ..FakeRepo::default() };
     let sig = sign(&sk, &index);
-    g.commit(&[("longshot-repo.json", index.as_slice()), ("longshot-repo.json.sig", sig.as_slice())]);
+    g.commit(&[("relink-repo.json", index.as_slice()), ("relink-repo.json.sig", sig.as_slice())]);
     w.net.serve_git("https://forge.example/o/repo.git", g);
     let r = found("https://forge.example/o/repo.git");
     assert_eq!(
@@ -192,9 +192,9 @@ fn each_kind_of_source_is_found_and_shown() {
         found("https://forge.example/o/mono?path=mods/deep")["url"],
         "https://forge.example/o/mono?path=mods/deep"
     );
-    // (a static site's longshot-repo.json, an .lsmod)
-    w.serve_repo("https://site.example/longshot-repo.json", 2, &json!([]));
-    assert_eq!(found("https://site.example/longshot-repo.json")["kind"], "repo");
+    // (a static site's relink-repo.json, an .lsmod)
+    w.serve_repo("https://site.example/relink-repo.json", 2, &json!([]));
+    assert_eq!(found("https://site.example/relink-repo.json")["kind"], "repo");
     w.net.serve("https://site.example/hud.lsmod", lsmod(&borrowed(&mod_files("o/pkg", "2.0.0", ""))));
     assert_eq!(found("https://site.example/hud.lsmod")["kind"], "mod");
     // (nothing was added without --yes; a repository with neither is refused, as is plain http)
@@ -218,7 +218,7 @@ fn each_kind_of_source_is_found_and_shown() {
 #[test]
 fn a_repo_whose_key_changed_is_refused_until_accepted() {
     let w = World::new("keys");
-    let url = "https://site.example/longshot-repo.json";
+    let url = "https://site.example/relink-repo.json";
     let files = mod_files("a/hud", "1.0.0", "");
     let mods =
         json!([{"id": "a/hud", "releases": [release("1.0.0", &hash(&files), "https://site.example/hud.lsmod")]}]);
@@ -249,11 +249,11 @@ fn a_repo_whose_key_changed_is_refused_until_accepted() {
     // (a new repo with an unknown field is refused)
     let (sk, pk) = keys(3);
     let bad = serde_json::to_vec(&json!({"v": 1, "name": "R", "key": pk, "mods": [], "extra": 1})).unwrap();
-    w.net.serve("https://bad.example/longshot-repo.json", bad.clone());
-    w.net.serve("https://bad.example/longshot-repo.json.sig", sign(&sk, &bad));
+    w.net.serve("https://bad.example/relink-repo.json", bad.clone());
+    w.net.serve("https://bad.example/relink-repo.json.sig", sign(&sk, &bad));
     let e = w.op(
         Caller::Cli,
-        Op::SourceAdd(SourceAdd { url: "https://bad.example/longshot-repo.json".into(), ..SourceAdd::default() }),
+        Op::SourceAdd(SourceAdd { url: "https://bad.example/relink-repo.json".into(), ..SourceAdd::default() }),
     );
     assert_eq!(e.unwrap_err().code, "failed");
 }
@@ -328,8 +328,8 @@ fn installs_from_git_and_from_files_are_checked_by_their_hash() {
             "files": [{"url": "https://mirror.example/gone.lsmod"}, {"url": "https://cdn.example/pkg.lsmod"}]}]},
         {"id": "o/bad", "releases": [release("1.0.0", &"0".repeat(64), "https://cdn.example/bad.lsmod")]},
     ]);
-    w.serve_repo("https://site.example/longshot-repo.json", 1, &mods);
-    w.add("https://site.example/longshot-repo.json");
+    w.serve_repo("https://site.example/relink-repo.json", 1, &mods);
+    w.add("https://site.example/relink-repo.json");
     for id in ["o/hud", "o/pkg"] {
         let r = w.cli(Op::Install(Pick { id: id.into(), source: None, version: None, sha256: None, plan: false }));
         assert_eq!(r["version"], "1.0.0", "{id}");
@@ -352,7 +352,7 @@ fn installs_from_git_and_from_files_are_checked_by_their_hash() {
 fn a_repository_republished_since_it_was_fetched_is_fetched_again_and_the_install_goes_through() {
     let w = World::new("republished");
     let url = "https://cdn.example/hl.lsmod";
-    let index = "https://site.example/longshot-repo.json";
+    let index = "https://site.example/relink-repo.json";
     let old = mod_files("o/hl", "0.1.0", "old");
     w.net.serve(url, lsmod(&borrowed(&old)));
     w.serve_repo(index, 1, &json!([{"id": "o/hl", "releases": [release("0.1.0", &hash(&old), url)]}]));
@@ -386,8 +386,8 @@ fn update_and_remove() {
     w.net.serve("https://cdn.example/2.lsmod", lsmod(&borrowed(&two)));
     let mods = json!([{"id": "a/hud", "releases": [release("1.0.0", &hash(&one), "https://cdn.example/1.lsmod"),
                                                    release("1.1.0", &hash(&two), "https://cdn.example/2.lsmod")]}]);
-    w.serve_repo("https://site.example/longshot-repo.json", 1, &mods);
-    w.add("https://site.example/longshot-repo.json");
+    w.serve_repo("https://site.example/relink-repo.json", 1, &mods);
+    w.add("https://site.example/relink-repo.json");
     w.cli(Op::Install(Pick {
         id: "a/hud".into(),
         source: None,
@@ -397,7 +397,7 @@ fn update_and_remove() {
     }));
     let inst = w.cli(Op::Installed(InstalledArgs::default()));
     assert_eq!(hud(&inst)["update"]["version"], "1.1.0");
-    assert_eq!(hud(&inst)["source"], "https://site.example/longshot-repo.json");
+    assert_eq!(hud(&inst)["source"], "https://site.example/relink-repo.json");
     let r = w.cli(Op::Update(Pick { id: "a/hud".into(), source: None, version: None, sha256: None, plan: false }));
     assert_eq!((r["from"].as_str(), r["to"].as_str()), (Some("1.0.0"), Some("1.1.0")));
     assert_eq!(w.pin("a/hud"), Some(Pin::Source { version: "1.1.0".into(), hash: hash(&two) }));
@@ -418,25 +418,25 @@ fn two_sources_with_one_mod_clash_and_the_order_decides() {
     let files = mod_files("a/hud", "1.0.0", "");
     let mods = json!([{"id": "a/hud", "name": "HUD", "tags": ["ui"],
                        "releases": [release("1.0.0", &hash(&files), "https://cdn.example/hud.lsmod")]}]);
-    w.serve_repo("https://one.example/longshot-repo.json", 1, &mods);
-    w.serve_repo("https://two.example/longshot-repo.json", 2, &mods);
-    w.add("https://one.example/longshot-repo.json");
-    w.add("https://two.example/longshot-repo.json");
+    w.serve_repo("https://one.example/relink-repo.json", 1, &mods);
+    w.serve_repo("https://two.example/relink-repo.json", 2, &mods);
+    w.add("https://one.example/relink-repo.json");
+    w.add("https://two.example/relink-repo.json");
     let search = |text: &str| w.cli(Op::Search(SearchArgs { text: text.into(), ..SearchArgs::default() }));
     let r = search("hud");
     assert_eq!(r["total"], 1);
-    assert_eq!(r["mods"][0]["source"], "https://one.example/longshot-repo.json");
-    assert_eq!(r["mods"][0]["clash"], json!(["https://two.example/longshot-repo.json"]));
+    assert_eq!(r["mods"][0]["source"], "https://one.example/relink-repo.json");
+    assert_eq!(r["mods"][0]["clash"], json!(["https://two.example/relink-repo.json"]));
     assert_eq!(r["mods"][0]["installed"], Value::Null);
     assert_eq!(search("nothing-like-it")["total"], 0);
     let tagged = w.cli(Op::Search(SearchArgs { tags: vec!["UI".into()], ..SearchArgs::default() }));
     assert_eq!(tagged["total"], 1);
     w.cli(Op::SourceOrder(SourceOrder {
-        urls: vec!["https://two.example/longshot-repo.json".into(), "https://one.example/longshot-repo.json".into()],
+        urls: vec!["https://two.example/relink-repo.json".into(), "https://one.example/relink-repo.json".into()],
     }));
-    assert_eq!(search("hud")["mods"][0]["source"], "https://two.example/longshot-repo.json");
+    assert_eq!(search("hud")["mods"][0]["source"], "https://two.example/relink-repo.json");
     let e =
-        w.op(Caller::Cli, Op::SourceOrder(SourceOrder { urls: vec!["https://two.example/longshot-repo.json".into()] }));
+        w.op(Caller::Cli, Op::SourceOrder(SourceOrder { urls: vec!["https://two.example/relink-repo.json".into()] }));
     assert_eq!(e.unwrap_err().code, "bad_args");
 }
 
@@ -447,7 +447,7 @@ fn the_games_forged_requests_are_refused() {
     let sha = hash(&files);
     w.net.serve("https://cdn.example/hud.lsmod", lsmod(&borrowed(&files)));
     let mods = json!([{"id": "a/hud", "releases": [release("1.0.0", &sha, "https://cdn.example/hud.lsmod")]}]);
-    let src = "https://site.example/longshot-repo.json";
+    let src = "https://site.example/relink-repo.json";
     w.serve_repo(src, 1, &mods);
     w.add(src);
     let game = |op: Op| w.op(Caller::Game, op).map_err(|e| e.code);
@@ -461,7 +461,7 @@ fn the_games_forged_requests_are_refused() {
         })
     };
     let refused = Err("refused".to_owned());
-    assert_eq!(game(pick(Some("https://evil.example/longshot-repo.json"), Some("1.0.0"), Some(&sha))), refused);
+    assert_eq!(game(pick(Some("https://evil.example/relink-repo.json"), Some("1.0.0"), Some(&sha))), refused);
     assert_eq!(game(pick(Some("https://cdn.example/hud.lsmod"), Some("1.0.0"), Some(&sha))), refused, "a URL");
     assert_eq!(game(pick(Some(src), Some("1.0.0"), None)), refused, "no sha256");
     assert_eq!(game(pick(Some(src), None, Some(&sha))), refused, "no version");
@@ -491,8 +491,8 @@ fn a_cleared_cache_is_fetched_again_by_hash() {
     let files = mod_files("a/hud", "1.0.0", "");
     w.net.serve("https://cdn.example/hud.lsmod", lsmod(&borrowed(&files)));
     let mods = json!([{"id": "a/hud", "releases": [release("1.0.0", &hash(&files), "https://cdn.example/hud.lsmod")]}]);
-    w.serve_repo("https://site.example/longshot-repo.json", 1, &mods);
-    w.add("https://site.example/longshot-repo.json");
+    w.serve_repo("https://site.example/relink-repo.json", 1, &mods);
+    w.add("https://site.example/relink-repo.json");
     w.cli(Op::Install(Pick { id: "a/hud".into(), source: None, version: None, sha256: None, plan: false }));
     let ensure = |version: &str, h: &str| {
         let net: Rc<dyn crate::net::Net> = w.net.clone();
@@ -514,7 +514,7 @@ fn the_command_line_adds_installs_and_answers_in_json() {
     let files = mod_files("a/hud", "1.0.0", "");
     w.net.serve("https://cdn.example/hud.lsmod", lsmod(&borrowed(&files)));
     let mods = json!([{"id": "a/hud", "releases": [release("1.0.0", &hash(&files), "https://cdn.example/hud.lsmod")]}]);
-    let src = "https://site.example/longshot-repo.json";
+    let src = "https://site.example/relink-repo.json";
     w.serve_repo(src, 1, &mods);
     let net: Rc<dyn crate::net::Net> = w.net.clone();
     let (r, text) = crate::net::with_test(Rc::clone(&net), || w.b.run(&["source", "add", src]));
@@ -566,7 +566,7 @@ fn a_build_fetches_a_cleared_mod_again_or_stops_naming_it() {
     let files = mod_files("a/hud", "1.0.0", "");
     let url = "https://cdn.example/hud.lsmod";
     w.net.serve(url, lsmod(&borrowed(&files)));
-    let src = "https://site.example/longshot-repo.json";
+    let src = "https://site.example/relink-repo.json";
     let mods = json!([{"id": "a/hud", "releases": [release("1.0.0", &hash(&files), url)]}]);
     w.serve_repo(src, 1, &mods);
     w.add(src);
@@ -608,7 +608,7 @@ fn the_build_reads_code_mods_from_a_cache_and_profile_of_its_own() {
     files.sort();
     let url = "https://cdn.example/code.lsmod";
     w.net.serve(url, lsmod(&borrowed(&files)));
-    let src = "https://site.example/longshot-repo.json";
+    let src = "https://site.example/relink-repo.json";
     w.serve_repo(src, 1, &json!([{"id": "a/code", "releases": [release("1.0.0", &hash(&files), url)]}]));
     w.add(src);
     w.cli(Op::Install(Pick { id: "a/code".into(), source: None, version: None, sha256: None, plan: false }));
@@ -631,8 +631,8 @@ fn search_leaves_unsafe_mods_out_unless_asked_and_details_say_each_tier() {
         {"id": "a/code", "releases": [{"version": "1.0.0", "api": 1, "sha256": "2".repeat(64), "size": 1,
             "permissions": ["exefs"], "replaces_game_files": true, "files": [{"url": "https://cdn.example/c.lsmod"}]}]},
     ]);
-    w.serve_repo("https://site.example/longshot-repo.json", 1, &mods);
-    w.add("https://site.example/longshot-repo.json");
+    w.serve_repo("https://site.example/relink-repo.json", 1, &mods);
+    w.add("https://site.example/relink-repo.json");
     let ids = |r: &Value| {
         r["mods"].as_array().unwrap().iter().map(|m| m["id"].as_str().unwrap().to_owned()).collect::<Vec<_>>()
     };
@@ -668,8 +668,8 @@ fn install_plans_and_brings_its_dependencies() {
         {"id": "a/broken", "releases": [{"version": "1.0.0", "api": 1, "sha256": "4".repeat(64), "size": 1,
             "dependencies": ["a/gone"], "files": [{"url": "https://cdn.example/b.lsmod"}]}]},
     ]);
-    w.serve_repo("https://site.example/longshot-repo.json", 1, &mods);
-    w.add("https://site.example/longshot-repo.json");
+    w.serve_repo("https://site.example/relink-repo.json", 1, &mods);
+    w.add("https://site.example/relink-repo.json");
     let pick =
         |id: &str, plan: bool| Op::Install(Pick { id: id.into(), source: None, version: None, sha256: None, plan });
     let p = w.cli(pick("a/app", true));
@@ -709,8 +709,8 @@ fn each_release_says_whether_it_fits_this_game() {
         {"id": "a/fits", "releases": [rel("1.0.0", major.into(), Some(minor), '1')]},
         {"id": "a/old", "releases": [rel("1.0.0", u32::from(major) + 1, Some(0), '2')]},
     ]);
-    w.serve_repo("https://site.example/longshot-repo.json", 1, &mods);
-    w.add("https://site.example/longshot-repo.json");
+    w.serve_repo("https://site.example/relink-repo.json", 1, &mods);
+    w.add("https://site.example/relink-repo.json");
     let r = w.cli(Op::Search(SearchArgs { fits: true, ..SearchArgs::default() }));
     assert_eq!(r["total"], 1);
     assert_eq!(r["mods"][0]["id"], "a/fits");
@@ -727,8 +727,8 @@ fn a_withdrawn_release_is_never_the_newest_and_releases_say_their_licence() {
     let mut good = release("1.0.0", &"6".repeat(64), "https://cdn.example/good.lsmod");
     good["licence"] = json!("MIT");
     let mods = json!([{"id": "a/hud", "categories": ["ui"], "tags": ["hud"], "releases": [good, bad]}]);
-    w.serve_repo("https://site.example/longshot-repo.json", 1, &mods);
-    w.add("https://site.example/longshot-repo.json");
+    w.serve_repo("https://site.example/relink-repo.json", 1, &mods);
+    w.add("https://site.example/relink-repo.json");
     let r = w.cli(Op::Search(SearchArgs::default()));
     assert_eq!(r["mods"][0]["latest"]["version"], "1.0.0", "the withdrawn 1.1.0 is not offered");
     assert_eq!((r["mods"][0]["licence"].as_str(), r["mods"][0]["categories"][0].as_str()), (Some("MIT"), Some("ui")));
@@ -745,8 +745,8 @@ fn a_pinned_mod_stays_at_its_version() {
     w.net.serve("https://cdn.example/2.lsmod", lsmod(&borrowed(&two)));
     let mods = json!([{"id": "a/hud", "releases": [release("1.0.0", &hash(&one), "https://cdn.example/1.lsmod"),
                                                    release("1.1.0", &hash(&two), "https://cdn.example/2.lsmod")]}]);
-    w.serve_repo("https://site.example/longshot-repo.json", 1, &mods);
-    w.add("https://site.example/longshot-repo.json");
+    w.serve_repo("https://site.example/relink-repo.json", 1, &mods);
+    w.add("https://site.example/relink-repo.json");
     w.cli(Op::Install(Pick { id: "a/hud".into(), source: None, version: None, sha256: None, plan: false }));
     // (pinned at the older release: it moves there once, then updates leave it)
     let r = w.cli(Op::Pin(crate::ops::PinArgs { id: "a/hud".into(), version: "1.0.0".into() }));
@@ -772,17 +772,17 @@ fn tags_and_categories_across_the_sources_and_one_source_refreshed() {
     let r = |h: char| release("1.0.0", &h.to_string().repeat(64), "https://cdn.example/x.lsmod");
     let one = json!([{"id": "a/hud", "tags": ["HUD", "ui"], "categories": ["ui"], "releases": [r('1')]}]);
     let two = json!([{"id": "b/map", "tags": ["ui"], "categories": ["maps"], "releases": [r('2')]}]);
-    w.serve_repo("https://one.example/longshot-repo.json", 1, &one);
-    w.serve_repo("https://two.example/longshot-repo.json", 2, &two);
-    w.add("https://one.example/longshot-repo.json");
-    w.add("https://two.example/longshot-repo.json");
+    w.serve_repo("https://one.example/relink-repo.json", 1, &one);
+    w.serve_repo("https://two.example/relink-repo.json", 2, &two);
+    w.add("https://one.example/relink-repo.json");
+    w.add("https://two.example/relink-repo.json");
     let t = w.cli(Op::Tags(crate::ops::TagsArgs::default()));
     assert_eq!(t["tags"], json!([{"name": "hud", "mods": 1}, {"name": "ui", "mods": 2}]));
     assert_eq!(t["categories"], json!([{"name": "maps", "mods": 1}, {"name": "ui", "mods": 1}]));
     // (one source fetched again: the other's listing is not)
     let before = w.net.log.lock().unwrap().len();
     let r = w
-        .cli(Op::SourceRefresh(crate::ops::RefreshArgs { url: Some("https://two.example/longshot-repo.json".into()) }));
+        .cli(Op::SourceRefresh(crate::ops::RefreshArgs { url: Some("https://two.example/relink-repo.json".into()) }));
     assert_eq!(r.as_array().unwrap().len(), 1);
     let fetched: Vec<String> = w.net.log.lock().unwrap()[before..].to_vec();
     assert!(fetched.iter().all(|u| u.starts_with("https://two.example/")), "{fetched:?}");
@@ -1134,7 +1134,7 @@ fn a_default_repo_is_there_unasked_its_key_built_in_and_a_removal_is_remembered(
         let text = serde_json::to_vec(&json!({"v": 1, "name": "Official", "key": pk, "mods": mods})).unwrap();
         let sig = sign(sk, &text);
         let mut g = FakeRepo { branch: "main".into(), ..FakeRepo::default() };
-        g.commit(&[("longshot-repo.json", text.as_slice()), ("longshot-repo.json.sig", sig.as_slice())]);
+        g.commit(&[("relink-repo.json", text.as_slice()), ("relink-repo.json.sig", sig.as_slice())]);
         g
     };
     w.net.serve_git(url, index(&sk, &pk));
@@ -1178,8 +1178,8 @@ fn a_default_repo_is_there_unasked_its_key_built_in_and_a_removal_is_remembered(
     // (removed: it stays removed, through another source's add)
     w.cli(Op::SourceRemove(SourceUrl { url: url.into() }));
     assert_eq!(w.cli(Op::Sources(SourcesArgs::default())), json!([]));
-    w.serve_repo("https://site.example/longshot-repo.json", 7, &json!([]));
-    w.add("https://site.example/longshot-repo.json");
+    w.serve_repo("https://site.example/relink-repo.json", 7, &json!([]));
+    w.add("https://site.example/relink-repo.json");
     let list = w.cli(Op::Sources(SourcesArgs::default()));
     assert_eq!(list.as_array().map(Vec::len), Some(1), "{list}");
     // (added again: its key still the built-in one, never asked for)
@@ -1226,7 +1226,7 @@ fn a_copied_mod_is_written_down_off_switched_by_enable_and_on_once_imported_or_a
     // (one of another name than its id's: a new entry, on)
     import("Big Trees");
     assert_eq!(on(&w, "local/big-trees"), Some(true));
-    // (a Longshot mod copied in, then added: on)
+    // (a ReLink mod copied in, then added: on)
     let src = Scratch::new("copied-src");
     src.write("mod.toml", "id = \"me/hand\"\nname = \"Hand\"\nversion = \"1.0.0\"\n");
     put("me~hand/mod.toml", "id = \"me/hand\"\nname = \"Hand\"\nversion = \"1.0.0\"\n");

@@ -19,9 +19,9 @@ pub const LOG_CAP: u64 = 10 << 20;
 const LOG_HEAD: u64 = 1 << 20;
 /// The largest picture taken.
 pub const PICTURE_MAX: u64 = 32 << 20;
-const ISSUES: &str = "https://git.magicbean.dev/MagicBeanDev/Longshot/issues/new/choose";
+const ISSUES: &str = "https://github.com/pixl27/ProjectReLink/issues/new/choose";
 const FORM: &str =
-    "https://git.magicbean.dev/MagicBeanDev/Longshot/issues/new?template=.forgejo/ISSUE_TEMPLATE/1-game-problem.yml";
+    "https://github.com/pixl27/ProjectReLink/issues/new/choose";
 /// The link's longest: a player who is not signed in is sent to the sign-in page, which keeps the address in a
 /// cookie of about 4 KB; 2000 passes it, and every browser and chat program takes it.
 const LINK_MAX: usize = 2000;
@@ -87,7 +87,7 @@ pub fn local_now() -> (String, String) {
     (format!("{y:04}-{mo:02}-{d:02}_{h:02}-{mi:02}-{s:02}"), format!("{y:04}-{mo:02}-{d:02} at {h:02}:{mi:02}"))
 }
 
-/// Whether a switch's value goes into the report. CONTRIBUTING.md lists longshot_env.txt among the files never to
+/// Whether a switch's value goes into the report. CONTRIBUTING.md lists relink_env.txt among the files never to
 /// share, so only a value that cannot hold anything private is written: a number of at most 12 characters (60, -1,
 /// 1.5), a size (1920x1080), or on/off, true/false, yes/no; and never for a name that may hold a secret, a place or a
 /// person (TOKEN, KEY, ROOM, SECRET, PASS, SERVER or USER in it).
@@ -124,12 +124,12 @@ pub fn value_shown(name: &str, value: &str) -> bool {
     (mid == b'.' || (mid == b'x' && !minus)) && digits(&mut at) && at == b.len()
 }
 
-/// The switches the report names: the game's own (RX_, HOS_, LONGSHOT_, EDEN_, NVN_, SDL_) and what loads other code
+/// The switches the report names: the game's own (RX_, HOS_, RELINK_, EDEN_, NVN_, SDL_) and what loads other code
 /// into it (the form asks about software hooked in), sorted, a NAME=VALUE line each (the value as [`value_shown`]
 /// allows), and the names alone.
 #[must_use]
 pub fn switches(env: &[(String, String)]) -> (String, String) {
-    const PREFIXES: [&str; 6] = ["RX_", "HOS_", "LONGSHOT_", "EDEN_", "NVN_", "SDL_"];
+    const PREFIXES: [&str; 6] = ["RX_", "HOS_", "RELINK_", "EDEN_", "NVN_", "SDL_"];
     const HOOKS: [&str; 7] = [
         "VK_INSTANCE_LAYERS",
         "VK_LOADER_LAYERS_ENABLE",
@@ -170,7 +170,7 @@ pub struct LogFacts {
 
 fn take_facts(line: &str, f: &mut LogFacts) {
     if f.version.is_empty()
-        && let Some(at) = line.find("] longshot ")
+        && let Some(at) = line.find("] relink ")
     {
         f.version = line[at + 11..].trim().to_string();
     }
@@ -256,9 +256,9 @@ pub fn write(game: &Path, asked: &Asked, picture: Option<&mut fs::File>, here: &
     let base = build_core::game_layout::diagnostics(game);
     let dir = new_folder(&base.join("bug-reports"), &here.stamp)?;
     let logs = base.join("logs");
-    let now = copy_log(&logs.join("longshot_log.txt"), &dir.join("longshot_log.txt"), &here.who);
-    let last = copy_log(&logs.join("longshot_log.1.txt"), &dir.join("longshot_log.1.txt"), &here.who);
-    for (f, name) in [(&now, "longshot_log.txt"), (&last, "longshot_log.1.txt")] {
+    let now = copy_log(&logs.join("relink_log.txt"), &dir.join("relink_log.txt"), &here.who);
+    let last = copy_log(&logs.join("relink_log.1.txt"), &dir.join("relink_log.1.txt"), &here.who);
+    for (f, name) in [(&now, "relink_log.txt"), (&last, "relink_log.1.txt")] {
         if !f.copied {
             let _ = fs::remove_file(dir.join(name));
         }
@@ -295,14 +295,14 @@ pub fn write(game: &Path, asked: &Asked, picture: Option<&mut fs::File>, here: &
             "Switches set: none.\n".to_string()
         } else {
             format!(
-                "Switches set (the environment, longshot_env.txt; a value only when it is a number or on/off, and \
+                "Switches set (the environment, relink_env.txt; a value only when it is a number or on/off, and \
                  never for a name with TOKEN, KEY, ROOM, SECRET, PASS, SERVER or USER in it):\n{sw}"
             )
         };
     let mut logs_text = String::new();
     if now.copied {
         logs_text +=
-            &format!("longshot_log.txt: this run's log as it was when the report was made, {}.\n", megabytes(now.size));
+            &format!("relink_log.txt: this run's log as it was when the report was made, {}.\n", megabytes(now.size));
         if now.cut {
             logs_text += &format!(
                 "  Only its first and its last part are in the copy: it is longer than {}.\n",
@@ -313,9 +313,9 @@ pub fn write(game: &Path, asked: &Asked, picture: Option<&mut fs::File>, here: &
         logs_text += "This run's log could not be read.\n";
     }
     if last.copied {
-        logs_text += "longshot_log.1.txt: the run before's log";
+        logs_text += "relink_log.1.txt: the run before's log";
         if !last.version.is_empty() {
-            logs_text += &format!(" (longshot {})", last.version);
+            logs_text += &format!(" (relink {})", last.version);
         }
         logs_text += &format!(", {}.\n", megabytes(last.size));
         if last.cut {
@@ -340,7 +340,7 @@ pub fn write(game: &Path, asked: &Asked, picture: Option<&mut fs::File>, here: &
     };
     let mut files = "report.txt (this file)".to_string();
     for (there, name) in
-        [(now.copied, "longshot_log.txt"), (last.copied, "longshot_log.1.txt"), (picture, "picture.png")]
+        [(now.copied, "relink_log.txt"), (last.copied, "relink_log.1.txt"), (picture, "picture.png")]
     {
         if there {
             files += &format!(", {name}");
@@ -386,12 +386,12 @@ pub fn write(game: &Path, asked: &Asked, picture: Option<&mut fs::File>, here: &
         link_short = true;
     }
     let text = format!(
-        "Longshot bug report, made by the Insert menu's Bug report on {}.\n\n\
+        "ReLink bug report, made by the Insert menu's Bug report on {}.\n\n\
          To send it: open {ISSUES} and choose Game problem (or the link at the end of this file, which fills in the \
          answers below), copy the answers below into the fields of the same names, say what happened, and drag the \
          files of this folder, this one too, into the issue.\n\n\
-         ### Longshot version\n\n{}\n\n### Where in the game\n\n{where_}\n\n### Graphics card and driver version\n\n{gpu}\n\n\
-         ### CPU, RAM and operating system\n\n{}\n\n### Changes from the defaults\n\n{settings}\n### longshot_log.txt\n\n{logs_text}\n\
+         ### ReLink version\n\n{}\n\n### Where in the game\n\n{where_}\n\n### Graphics card and driver version\n\n{gpu}\n\n\
+         ### CPU, RAM and operating system\n\n{}\n\n### Changes from the defaults\n\n{settings}\n### relink_log.txt\n\n{logs_text}\n\
          ### Screenshots or video\n\n{}\n\n### What this folder holds\n\n{files}. Nothing else from this PC: no saves, no game \
          files, not the options file itself.\n\nThe link with the answers filled in{}:\n{link}\n",
         here.when,
@@ -450,11 +450,11 @@ mod tests {
         let _ = fs::remove_dir_all(&game);
         fs::create_dir_all(game.join("logs")).unwrap();
         fs::write(
-            game.join("logs/longshot_log.txt"),
-            "[hos host] longshot v3.1.0\n[hos Main] map: Kokiri Forest\n[hos Main] reading /home/ann/mods/x\n",
+            game.join("logs/relink_log.txt"),
+            "[hos host] relink v3.1.0\n[hos Main] map: Kokiri Forest\n[hos Main] reading /home/ann/mods/x\n",
         )
         .unwrap();
-        fs::write(game.join("logs/longshot_log.1.txt"), "[hos host] longshot v3.0.9\n[hos Main] FATAL: lost\n")
+        fs::write(game.join("logs/relink_log.1.txt"), "[hos host] relink v3.0.9\n[hos Main] FATAL: lost\n")
             .unwrap();
         let png = game.join("p.png");
         fs::write(&png, b"\x89PNG\r\n\x1a\nrest").unwrap();
@@ -476,13 +476,13 @@ mod tests {
         assert_eq!(again, game.join("bug-reports/2026-11-29_22-41-05-2"), "never over another");
         let text = fs::read_to_string(dir.join("report.txt")).unwrap();
         for want in [
-            "### Longshot version\n\nv3.1.0\n",
+            "### ReLink version\n\nv3.1.0\n",
             "### Where in the game\n\nKokiri Forest\n",
             "TestGPU, driver 1",
             "TestCPU (8 threads), 16 GB, TestOS",
             "FPS: 120 (default: 60)\nSwitches set (the environment",
             "HOS_SANDBOX=1",
-            "longshot_log.1.txt: the run before's log (longshot v3.0.9)",
+            "relink_log.1.txt: the run before's log (relink v3.0.9)",
             "The run before's first sign of trouble: [hos Main] FATAL: lost",
             "picture.png: the game's picture",
             "field:where=Kokiri%20Forest",
@@ -490,8 +490,8 @@ mod tests {
             assert!(text.contains(want), "{want:?} not in\n{text}");
         }
         assert_eq!(
-            fs::read_to_string(dir.join("longshot_log.txt")).unwrap(),
-            "[hos host] longshot v3.1.0\n[hos Main] map: Kokiri Forest\n[hos Main] reading ~/mods/x\n"
+            fs::read_to_string(dir.join("relink_log.txt")).unwrap(),
+            "[hos host] relink v3.1.0\n[hos Main] map: Kokiri Forest\n[hos Main] reading ~/mods/x\n"
         );
         assert!(dir.join("picture.png").is_file() && !again.join("picture.png").exists());
         let _ = fs::remove_dir_all(&game);

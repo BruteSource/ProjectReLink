@@ -2,7 +2,7 @@
 // with setPlayer, and what was spawned read from game.spawned (its testKey is the actor for removeActor: the game
 // defeating it).
 
-import type { Tests } from "longshot/testing";
+import type { Tests } from "relink/testing";
 
 const said = (game: { logs: { text: string }[] }) => game.logs.map((l) => l.text);
 

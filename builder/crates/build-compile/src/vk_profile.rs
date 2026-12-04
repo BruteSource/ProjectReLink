@@ -1,9 +1,9 @@
-//! The renderer's committed play profile (`assets/profiles/longshot_vk.profdata.xz`, its note in that folder's
+//! The renderer's committed play profile (`assets/profiles/relink_vk.profdata.xz`, its note in that folder's
 //! README): every build of the renderer uses it unless `RX_VK_PGO` says otherwise (`gen`, or a developer's own
 //! profile), and only when this compiler reads it (it is recorded with one LLVM, and another may not read it: the
 //! renderer is then built without it, a little slower in play, and the log says why).
 //!
-//! It is unpacked into the work folder under a name of its own (`longshot_vk.shipped.profdata`), written only when its
+//! It is unpacked into the work folder under a name of its own (`relink_vk.shipped.profdata`), written only when its
 //! bytes change: the objects' keys hold its content (plan.rs, the unit's `profile`), so the same profile anywhere
 //! keeps every object.
 
@@ -12,9 +12,9 @@ use build_core::{IoContext, Result};
 use std::path::{Path, PathBuf};
 
 /// The committed profile, from the tree's root.
-pub const SHIPPED: &str = "assets/profiles/longshot_vk.profdata.xz";
+pub const SHIPPED: &str = "assets/profiles/relink_vk.profdata.xz";
 /// Its unpacked copy in the work folder.
-pub const UNPACKED: &str = "longshot_vk.shipped.profdata";
+pub const UNPACKED: &str = "relink_vk.shipped.profdata";
 
 /// The profile the renderer is built with: `asked` (`RX_VK_PGO`) when it says anything, else the committed one when
 /// the tree has it and `cc` reads it, else none. `log` gets a line saying which.
@@ -43,7 +43,7 @@ pub fn choose(asked: &Pgo, root: &Path, work: &Path, cc: &Path, target: &[String
     }
 }
 
-/// `data` as `<work>/longshot_vk.shipped.profdata`, written only when it differs (a compiler still ending from a
+/// `data` as `<work>/relink_vk.shipped.profdata`, written only when it differs (a compiler still ending from a
 /// stopped build may hold the old one open on Windows).
 pub fn unpack(work: &Path, data: &[u8]) -> Result<PathBuf> {
     let prof = work.join(UNPACKED);

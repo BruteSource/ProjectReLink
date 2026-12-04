@@ -1,6 +1,6 @@
 # Actor components
 
-How a mod's new actor (`content.actor`) gets its components, and how scripted components (`longshot/behaviour`) run.
+How a mod's new actor (`content.actor`) gets its components, and how scripted components (`relink/behaviour`) run.
 What a mod sees is [Content](../../modding/content.md#components) and
 [Behaviour](../../modding/behaviour.md) in the modding docs; a new actor's behaviour trees are
 [behaviour-trees.md](behaviour-trees.md).
@@ -10,7 +10,7 @@ What a mod sees is [Content](../../modding/content.md#components) and
 | The declaration's checks (`components`, `add`, `remove`, `scripts`) | `game/crates/content/src/plan/declare.rs` |
 | The pack spec written from the plan | `game/crates/content/src/plan/outputs.rs` |
 | A new actor's pack, made from the pack of the actor it copies | `game/crates/content/src/pack.rs` |
-| Scripted components | `game/modapi/behaviour/runtime.js`, loaded as `longshot/behaviour` by `game/crates/script/src/modules.rs`; the components a new actor's scripts name, `api::services::content` (`content_scripts`) |
+| Scripted components | `game/modapi/behaviour/runtime.js`, loaded as `relink/behaviour` by `game/crates/script/src/modules.rs`; the components a new actor's scripts name, `api::services::content` (`content_scripts`) |
 | The checks | `cargo test -p content` (`pack.rs`'s tests make packs from small made ones); `mod test`'s fake game, `cargo test -p modtool` |
 
 ## What the game's packs say
@@ -25,7 +25,7 @@ Read on the player's PC from the game's own packs (`pack.rs`):
 
 ## A new actor's pack
 
-The content stage writes a spec per new actor (`packs/<name>.txt`): text, a line a fact, `longshot content pack 1`
+The content stage writes a spec per new actor (`packs/<name>.txt`): text, a line a fact, `relink content pack 1`
 first, then `name`, `from <actor>` and lines `component <ref> <patch file>`, `add-file <ref> <member>`,
 `add-from <ref> <actor>`, `remove <ref>` and `tree <id> <spec file> <member>` (plus model and skin lines other steps
 read). The builder copies the pack of the `from` actor and makes the changes:
@@ -45,7 +45,7 @@ Nothing of a pack is trusted: names, chains of `$parent` (at most 16 deep) and t
 
 ## Scripted components
 
-`longshot/behaviour` is JavaScript Longshot ships, evaluated in each mod's own runtime (and the same file in the fake
+`relink/behaviour` is JavaScript ReLink ships, evaluated in each mod's own runtime (and the same file in the fake
 game). It adds no hook in the game: a component is fed by the actors' events (spawned, removed, died, damaged, lifted,
 each subscribed with its type as the filter) and by `game.update`, where each component with `onUpdate` runs for its
 actors at its own rate from `actors.list({ type })`, the frame's snapshot. Its writes go through

@@ -24,7 +24,7 @@ synthetic .nup builder) and serde_json.
 ## Rules it keeps
 
 - Everything it is made of is in this crate, written by hand: no word, address or file of the game.
-- The build is `build_driver::build::build`, the one `longshot-builder build` runs, with three test-only seams through
+- The build is `build_driver::build::build`, the one `relink-builder build` runs, with three test-only seams through
   `Stages` and none in the player's path: the read stage takes the synthetic build id (`read::read_exefs_of`), the
   compile builds the game alone (`Mode::GameOnly`) from a synthetic tree, and the shaders are not prepared.
 - The rebuild after one changed instruction must compile that function's unit alone: the test holds the caches'
@@ -37,9 +37,9 @@ cargo test --release -p synthetic-game -- --ignored
 ```
 
 The end-to-end test is `#[ignore]`d by default. It needs the pinned clang able to target AArch64, and lld (the
-checkout's tools from `mise run tools`; else `LONGSHOT_LLVM`, `EMSDK` or the
-PATH). Without them it says so and passes, unless `LONGSHOT_E2E=1` (as CI sets) makes that a failure.
-`LONGSHOT_E2E_SCRATCH` names its folder (default: cargo's, on disk beside the target). Linux only. The unit tests
+checkout's tools from `mise run tools`; else `RELINK_LLVM`, `EMSDK` or the
+PATH). Without them it says so and passes, unless `RELINK_E2E=1` (as CI sets) makes that a failure.
+`RELINK_E2E_SCRATCH` names its folder (default: cargo's, on disk beside the target). Linux only. The unit tests
 check the NSO conversion and that the one-instruction change changes the result. On a shared PC, run it through the
 job queue ([share a PC](../../../docs/dev/developing.md#share-a-pc-the-job-queue)).
 

@@ -18,7 +18,7 @@ use crate::report::Pos;
 /// One import or re-export of a module.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Import {
-    /// The specifier as written (`"longshot/game"`, `"./x.js"`).
+    /// The specifier as written (`"relink/game"`, `"./x.js"`).
     pub specifier: String,
     /// Where the specifier is (its byte offset).
     pub at: u32,
@@ -249,10 +249,10 @@ mod tests {
 
     #[test]
     fn imports_bindings_and_uses() {
-        let src = "import player from \"longshot/player\";\n\
-                   import { flags, update as u } from \"longshot/game\";\n\
-                   import type { Actor } from \"longshot/actors\";\n\
-                   import * as files from \"longshot/files\";\n\
+        let src = "import player from \"relink/player\";\n\
+                   import { flags, update as u } from \"relink/game\";\n\
+                   import type { Actor } from \"relink/actors\";\n\
+                   import * as files from \"relink/files\";\n\
                    import data from \"./data/a.json\" with { type: \"json\" };\n\
                    export { x } from \"./x.js\";\n\
                    // player.set()\n\
@@ -265,10 +265,10 @@ mod tests {
         assert_eq!(
             specs,
             [
-                ("longshot/player", false, false),
-                ("longshot/game", false, false),
-                ("longshot/actors", true, false),
-                ("longshot/files", false, false),
+                ("relink/player", false, false),
+                ("relink/game", false, false),
+                ("relink/actors", true, false),
+                ("relink/files", false, false),
                 ("./data/a.json", false, true),
                 ("./x.js", false, false),
             ]

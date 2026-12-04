@@ -1,5 +1,5 @@
 //! The game's side of the builder's file service, alone, for tests/test_builder_files_wine.py: the game's own client
-//! (game/crates/longshot-game/src/builder_link/slots.rs and files.rs, the same files the game builds) as a static
+//! (game/crates/relink-game/src/builder_link/slots.rs and files.rs, the same files the game builds) as a static
 //! library that exports `game_builder_file` and `game_builder_file_match`, linked into a test program with
 //! host/hos_file_windows.c. There is no channel to a builder here, so a connection that dropped is not made again.
 #![allow(missing_docs)]
@@ -15,11 +15,11 @@ pub extern "C" fn game_builder_reconnect(_slot: core::ffi::c_int) -> core::ffi::
 
 #[cfg(windows)]
 #[allow(dead_code, unreachable_pub)]
-#[path = "../../../../game/crates/longshot-game/src/builder_link/files.rs"]
+#[path = "../../../../game/crates/relink-game/src/builder_link/files.rs"]
 pub mod files;
 #[cfg(windows)]
 #[allow(dead_code, unreachable_pub)]
-#[path = "../../../../game/crates/longshot-game/src/builder_link/slots.rs"]
+#[path = "../../../../game/crates/relink-game/src/builder_link/slots.rs"]
 pub mod slots;
 
 /// The test's own request: `n` bytes at `payload` sent as they are (a malformed one, which the game's client never

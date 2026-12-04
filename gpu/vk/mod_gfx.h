@@ -1,10 +1,10 @@
-/* (longshot) Script mods' screen effects as the renderer keeps them (longshot/gfx's gfx.effect; the Modding API spec's
+/* (relink) Script mods' screen effects as the renderer keeps them (relink/gfx's gfx.effect; the Modding API spec's
    10.3). The game side lists each one as a GAME_PASS_SHADER pass of game_post_passes (game/game.h, MkwVkHost version 55);
    gpu/vk/fx_list.h takes them from that list into these, and gpu/vk/vk_effects.cpp draws them and reports each back
    (game_post_report). Plain C, no Vulkan. The rules: docs/dev/reference/architecture.md#screen-effects; for authors
    docs/modding/gfx.md. */
-#ifndef LONGSHOT_MOD_GFX_H
-#define LONGSHOT_MOD_GFX_H
+#ifndef RELINK_MOD_GFX_H
+#define RELINK_MOD_GFX_H
 
 #include <stdint.h>
 

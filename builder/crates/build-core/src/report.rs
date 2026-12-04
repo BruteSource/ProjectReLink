@@ -61,7 +61,7 @@ pub enum Stage {
     Compile,
     /// Assets, shaders, the folder's last files.
     Finish,
-    /// The shaders prepared by the built game (`longshot --prepare-shaders`), after the build's times: the build's own
+    /// The shaders prepared by the built game (`relink --prepare-shaders`), after the build's times: the build's own
     /// bar is full, and the step's `fraction` is its own.
     Shaders,
     /// Handing off to the game process after a play-triggered build.
@@ -77,7 +77,7 @@ pub enum Stage {
     SourceTools,
     /// `from-source`: what the new builder carries made: RenHDrum's library, the third-party objects, the pack.
     Pack,
-    /// `from-source`: the source's longshot-builder compiled, its pack attached (the release's profile), checked,
+    /// `from-source`: the source's relink-builder compiled, its pack attached (the release's profile), checked,
     /// and the version folder written.
     Builder,
 }
@@ -211,7 +211,7 @@ pub enum Event {
         /// The sentence.
         text: String,
     },
-    /// A game check's answer (`longshot-builder check`).
+    /// A game check's answer (`relink-builder check`).
     Check {
         /// Whether this game is the version the builder supports.
         ok: bool,
@@ -220,13 +220,13 @@ pub enum Event {
         /// The sentence.
         text: String,
     },
-    /// What a launcher keys shader caches by (`longshot-builder stamps`): two builders with the same two keep each
+    /// What a launcher keys shader caches by (`relink-builder stamps`): two builders with the same two keep each
     /// other's caches.
     Stamps {
         /// The two.
         stamps: Stamps,
     },
-    /// The pipeline list zipped to share (`longshot-builder share`).
+    /// The pipeline list zipped to share (`relink-builder share`).
     Shared {
         /// The zip's path.
         zip: String,
@@ -237,9 +237,9 @@ pub enum Event {
         /// The filled template, to paste into the issue.
         template: String,
     },
-    /// The performance statistics' state, after `longshot-builder perf-report` read, sent or ticked them.
+    /// The performance statistics' state, after `relink-builder perf-report` read, sent or ticked them.
     PerfReport {
-        /// The tick (`send=1` in `longshot_perf.ini`).
+        /// The tick (`send=1` in `relink_perf.ini`).
         tick: bool,
         /// Whether a copy of each summary sent is kept in `perf_sent/`.
         keep_sent: bool,
@@ -260,7 +260,7 @@ pub enum Event {
         /// While the relay asked to be left alone: until when (Unix seconds).
         busy_until: Option<u64>,
     },
-    /// The builder's cache measured against its budget, and pruned (`longshot-builder storage [--prune]`).
+    /// The builder's cache measured against its budget, and pruned (`relink-builder storage [--prune]`).
     Storage {
         /// The cache's folder.
         cache: String,
@@ -275,7 +275,7 @@ pub enum Event {
         /// The bytes it freed.
         freed: u64,
     },
-    /// A game folder checked against what the builder put there (`longshot-builder verify`).
+    /// A game folder checked against what the builder put there (`relink-builder verify`).
     Verify {
         /// Whether every file the builder put there is as it put it (after the repair, with `--repair`).
         ok: bool,
@@ -294,7 +294,7 @@ pub enum Event {
         /// The files put back (`--repair`).
         repaired: Vec<String>,
     },
-    /// `longshot-builder doctor`'s answer: each check of this PC and the profile, with its fix.
+    /// `relink-builder doctor`'s answer: each check of this PC and the profile, with its fix.
     Doctor {
         /// Whether no check failed.
         ok: bool,
@@ -311,7 +311,7 @@ pub enum Event {
         /// What happened and why.
         text: String,
     },
-    /// A failed build's report, as Send would post it to Longshot-api's telemetry/build (crash::build_report): for a
+    /// A failed build's report, as Send would post it to ReLink-api's telemetry/build (crash::build_report): for a
     /// launcher to show the player and send itself. Nothing is sent by the builder for it.
     BuildReport {
         /// The report's JSON, exactly as it would be sent.
@@ -319,7 +319,7 @@ pub enum Event {
         /// Where it would go.
         address: String,
     },
-    /// How far `longshot-builder fetch` is: its step (`list`, `manifest`, `delta`, `patch`,
+    /// How far `relink-builder fetch` is: its step (`list`, `manifest`, `delta`, `patch`,
     /// `check`, `full`, `place`), the hop of a chain of `hops` (0 and 0 for the full file), and the bytes of the
     /// step's downloads so far of `total`.
     FetchProgress {
@@ -334,7 +334,7 @@ pub enum Event {
         /// Bytes in all (0: not a download).
         total: u64,
     },
-    /// `longshot-builder fetch`'s answer: the program put in a version folder.
+    /// `relink-builder fetch`'s answer: the program put in a version folder.
     Fetched {
         /// The release.
         version: String,
@@ -359,7 +359,7 @@ pub enum Event {
         /// The manifest's stamps (`compiler`, `translator`).
         stamps: std::collections::BTreeMap<String, String>,
     },
-    /// `longshot-builder info`'s answer (docs/dev/reference/build.md, "info"): its fields as they are.
+    /// `relink-builder info`'s answer (docs/dev/reference/build.md, "info"): its fields as they are.
     Info {
         /// The fields.
         #[serde(flatten)]
@@ -372,11 +372,11 @@ pub enum Event {
         /// The sentence for the player.
         text: String,
     },
-    /// `longshot-builder from-source`'s answer: the version folder it made from a commit's source.
+    /// `relink-builder from-source`'s answer: the version folder it made from a commit's source.
     FromSource {
         /// The version folder.
         folder: String,
-        /// The program in it, the one players start (`Longshot.exe`, `Longshot`).
+        /// The program in it, the one players start (`ReLink.exe`, `ReLink`).
         program: String,
         /// The commit it was built from (40 hex).
         commit: String,
@@ -429,7 +429,7 @@ pub struct StorageKind {
 pub struct Stamps {
     /// The compiler's: the archives that compile the renderer and its shaders (tools.lock's lines).
     pub compiler: String,
-    /// The shader translator's (the renderer's `LONGSHOT_SHADER_STAMP`).
+    /// The shader translator's (the renderer's `RELINK_SHADER_STAMP`).
     pub translator: String,
 }
 
@@ -782,7 +782,7 @@ fn text_line(event: &Event, shown_percent: &mut i64, shown_eta: &mut u64) -> Opt
                     text += &format!("          fix: {}\n", c.fix);
                 }
             }
-            text + if *ok { "Nothing stops Longshot here." } else { "Something above stops Longshot: see its fix." }
+            text + if *ok { "Nothing stops ReLink here." } else { "Something above stops ReLink: see its fix." }
         }
         Event::Crash { record, text, .. } => match record {
             Some(r) => format!("crash: {text}\ncrash record: {r}"),

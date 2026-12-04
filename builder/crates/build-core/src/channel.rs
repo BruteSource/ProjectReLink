@@ -22,8 +22,8 @@
 use crate::frame;
 use std::fs::File;
 
-/// The environment variable the game is given its ends in (host/builder_channel.h's `LONGSHOT_BUILDER_CHANNEL`).
-pub const ENV: &str = "LONGSHOT_BUILDER_CHANNEL";
+/// The environment variable the game is given its ends in (host/builder_channel.h's `RELINK_BUILDER_CHANNEL`).
+pub const ENV: &str = "RELINK_BUILDER_CHANNEL";
 
 /// The builder's ends: requests come in on `reader`, replies and events go out on `writer` (Linux: the one socket,
 /// twice).
@@ -195,7 +195,7 @@ fn path_json(p: &std::path::Path) -> serde_json::Value {
 pub type SharedStart = std::sync::Arc<std::sync::Mutex<Start>>;
 
 /// A channel for a start of the game that asks the builder nothing (the build's shader preparation alone:
-/// `longshot-builder game` serves a play's channel): the game runs only with one (host/hos_main.c's
+/// `relink-builder game` serves a play's channel): the game runs only with one (host/hos_main.c's
 /// `started_by_builder`). `hello` is answered with the [`Start`] (the settings file: the preparation reads its
 /// `compile_shaders=`), every other op is
 /// `unknown_op`, on a thread of its own until the game's end closes. Drop the [`ChildEnd`] once the game is started.
@@ -562,7 +562,7 @@ mod tests {
         let (server, child) = open().unwrap();
         // (a child that holds the socket a moment and ends; the builder's end then reads the end of the stream)
         let mut game = Command::new("sh");
-        game.args(["-c", "test -n \"$LONGSHOT_BUILDER_CHANNEL\" && sleep 0.1"]);
+        game.args(["-c", "test -n \"$RELINK_BUILDER_CHANNEL\" && sleep 0.1"]);
         child.prepare(&mut game);
         let mut running = game.spawn().unwrap();
         drop(child);
@@ -585,9 +585,9 @@ mod tests {
         assert_eq!(odd.json()["settings"], serde_json::json!(b"/p/\xff/s.toml".to_vec()));
         let s = Start {
             settings: Some("/p/settings/settings.toml".into()),
-            user: Some(r"C:\Users\a\AppData\Roaming\Longshot".into()),
+            user: Some(r"C:\Users\a\AppData\Roaming\ReLink".into()),
             note: vec!["sandbox: confined".into()],
-            needs: vec![r"C:\Games\Longshot".into()],
+            needs: vec![r"C:\Games\ReLink".into()],
             landlock: 9,
             private: Some((6, 1)),
             ..Start::default()
@@ -596,9 +596,9 @@ mod tests {
             s.json(),
             serde_json::json!({
                 "settings": "/p/settings/settings.toml",
-                "user": r"C:\Users\a\AppData\Roaming\Longshot",
+                "user": r"C:\Users\a\AppData\Roaming\ReLink",
                 "note": ["sandbox: confined"],
-                "needs": [r"C:\Games\Longshot"],
+                "needs": [r"C:\Games\ReLink"],
                 "landlock": 9,
                 "private": [6, 1],
             })

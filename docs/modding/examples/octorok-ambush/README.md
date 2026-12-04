@@ -12,10 +12,10 @@ What it shows:
 - a mod with `actors.spawn` changes the world every player in a room shares, so its manifest says `multiplayer = "all"`.
 
 Its tests ([test/ambush.test.ts](test/ambush.test.ts)) read what was spawned from the fake game's `spawned`. Run them from
-the root of a Longshot checkout:
+the root of a ReLink checkout:
 
 ```sh
-Longshot.exe mod test docs/modding/examples/octorok-ambush
+ReLink.exe mod test docs/modding/examples/octorok-ambush
 ```
 
 Nothing is built: the game compiles `src/` as it loads the mod (`entry = "src/main.ts"`), as the fake game does.

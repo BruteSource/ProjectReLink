@@ -91,7 +91,7 @@ pub(crate) fn run_doctor(args: &[OsString], cx: &BuilderCx<'_>, out: &mut Out) -
             exists("exe"),
             true,
             format!("the built game ({})", w["exe"].as_str().unwrap_or("none")),
-            if cfg!(windows) { "Longshot.exe builds it" } else { "Longshot builds it" },
+            if cfg!(windows) { "ReLink.exe builds it" } else { "ReLink builds it" },
         ),
         (exists("profile"), true, "a profile".to_owned(), "give --profile DIR, or play once to make the builder's own"),
         (

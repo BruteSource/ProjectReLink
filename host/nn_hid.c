@@ -331,7 +331,7 @@ double hos_mouse_sensitivity(void) {
 /* (game-core's menus.rs) The item carousel, shown while L or R is held in play (Q or R on the keyboard), ran a frame: for 100 ms
    on (its frames come each one) the mouse's motion steers nothing (read_input), since a pointing stick held over runs its
    choice to the row's end; the wheel turns it. Windows tells the host so; Linux has no carousel wheel yet, so there the
-   mouse still steers as before (Longshot #2672) */
+   mouse still steers as before (ReLink #2672) */
 static volatile LONG64 item_choice_ns;
 void hos_mouse_item_choice_shown(void) { InterlockedExchange64(&item_choice_ns, hos_now_ns()); }
 int hos_mouse_item_choice(void) {
@@ -1159,9 +1159,9 @@ static void oc_notes(void) {
     hos_oc_note_bits = bits;
 }
 
-/* (longshot) How the ocarina's songs are played (game/game.h game_ocarina_notes): the five note buttons of the word the game
+/* (relink) How the ocarina's songs are played (game/game.h game_ocarina_notes): the five note buttons of the word the game
    reads, and during a wait for the note buttons whether the game listens on the microphone (host/nn_audio_in.c). The
-   controller's, the keyboard's, Longshot's note controls and a mod's presses all reach the game as these five */
+   controller's, the keyboard's, ReLink's note controls and a mod's presses all reach the game as these five */
 int hos_mic_listening(void);   /* (host/nn_audio_in.c) */
 static void oc_track(uint64_t word) {
     static const uint64_t notes = 1ULL << HOS_SW_L | 1ULL << HOS_SW_R | 1ULL << HOS_SW_A | 1ULL << HOS_SW_Y | 1ULL << HOS_SW_X;
@@ -1633,7 +1633,7 @@ HLE(_ZN2nn3hid22GetSixAxisSensorStatesEPNS0_18SixAxisSensorStateEiRKNS0_19SixAxi
     }
     RET(n);
 }
-/* (longshot) The mods' pad state's gyro (game_host.h): the newest live reading, by the rule GetSixAxisSensorStates hands
+/* (relink) The mods' pad state's gyro (game_host.h): the newest live reading, by the rule GetSixAxisSensorStates hands
    it out with (Motion controls on, a pad with a gyroscope, its motion counting now); an input recording's is not
    looked at, as the mods see the player's controller, not a replay's */
 int hos_pad_motion(float accel[3], float gyro[3]) {

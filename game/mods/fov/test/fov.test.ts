@@ -1,8 +1,8 @@
-// Field of view's tests, on the fake game (Longshot.exe mod test game/mods/fov; cargo test -p modtool runs them too):
-// its row and its line in longshot_options.ini, the factor each value asks for as the native mod had it, and the angle
+// Field of view's tests, on the fake game (ReLink.exe mod test game/mods/fov; cargo test -p modtool runs them too):
+// its row and its line in relink_options.ini, the factor each value asks for as the native mod had it, and the angle
 // the fake game's lens draws with it. The lens itself is game_core::camera::lens's test.
 
-import type { Tests } from "longshot/testing";
+import type { Tests } from "relink/testing";
 import { fovScale } from "../src/fov.ts";
 
 /** The angle the fake game draws, in degrees: the game's lens is an f32 in radians, so within a thousandth. */
@@ -17,7 +17,7 @@ export default {
     assert.ok(row!.presetExempt, "the quality presets leave it alone");
     game.setSetting("field_of_view", 120);
     await game.frames(1);
-    assert.equal(game.optionsLine("field_of_view"), "120", "kept as field_of_view= in longshot_options.ini");
+    assert.equal(game.optionsLine("field_of_view"), "120", "kept as field_of_view= in relink_options.ini");
   },
 
   "each value's factor is the native mod's": async (_game, assert) => {

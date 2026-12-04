@@ -1,5 +1,5 @@
-//! A command's own answers outside a build's reporter (`longshot-builder`'s `dev` commands and its notices, and
-//! `longshot-packager`): printed as they are, or with `--output json` ([`set_json`]) said as `log` events on stdout, a
+//! A command's own answers outside a build's reporter (`relink-builder`'s `dev` commands and its notices, and
+//! `relink-packager`): printed as they are, or with `--output json` ([`set_json`]) said as `log` events on stdout, a
 //! child program's output among them, so a reader of the JSON Lines gets nothing else.
 
 use super::{Diagnostics, Event, Format, Reporter};
@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 use tracing_subscriber::{filter::Targets, prelude::*};
 
 /// The tracing target of what is said here.
-pub const TARGET: &str = "longshot::console";
+pub const TARGET: &str = "relink::console";
 
 /// Whether this run speaks JSON, once decided.
 static JSON: OnceLock<bool> = OnceLock::new();

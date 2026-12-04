@@ -6,7 +6,7 @@ Linux and Windows; Python's standard library only. docs/dev/reference/build.md, 
     dev.py migrate [--dry-run]  move the older places into it (once per PC; --dry-run: say what would move)
 
 migrate moves ~/.cache/relink-dev (bases/, builder/), ~/.cache/relink-queue and job_queue.json and
-dev_build.json of ~/.config/longshot (Windows: %LOCALAPPDATA%\\Longshot\\{dev,queue} and those two files of
+dev_build.json of ~/.config/relink (Windows: %LOCALAPPDATA%\\ReLink\\{dev,queue} and those two files of
 %APPDATA%\\ReLink) into the development folder (common.old_places). On one drive each is a rename; across drives a copy
 (hard links among the copied files kept, clones where the file system makes them), checked file by file before the old one
 is deleted. It leaves a link at each old place it emptied (Linux; a junction for a folder on Windows), so a session still
@@ -14,7 +14,7 @@ running older tools finds everything where it was; the one exception is the Wind
 its history.jsonl, tmp/ and nvcache/ move out and no link is left, so an older queue there starts a fresh history at the old
 place (nothing is lost: the moved history is in the development folder). It refuses while the job queue has a ticket or a base is in use, and holds each base's
 dev_packs.busy while it moves them. A part already in the development folder is merged: what it lacks moves in, a name both
-have stays at the old place, said, for you to compare. Never moved: the player's data (~/.local/share/longshot,
+have stays at the old place, said, for you to compare. Never moved: the player's data (~/.local/share/relink,
 %APPDATA%\\ReLink's saves and options), Tooling's sign-in and chat files beside the two settings files, the queue's tickets
 ($XDG_RUNTIME_DIR/relink-queue; on Windows the old queue folder's tickets/, which every version of the queue reads).
 The development folder's builder/, the build tools of dev.py before tools-store/, is left where it is and said: a checkout
@@ -303,7 +303,7 @@ def repoint_bases(old_root, home):
             os.replace(p + ".tmp", p)
 
 
-# (the build tools' folder of dev.py before tools-store/: `longshot-builder dev tools install` installs them there now)
+# (the build tools' folder of dev.py before tools-store/: `relink-builder dev tools install` installs them there now)
 OLD_TOOLS = "builder"
 
 

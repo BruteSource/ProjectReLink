@@ -1,5 +1,5 @@
-//! The Mods tab's list of cheats and its switches, for the Mods tab system mod through `longshot/mods-host`'s cheats
-//! (`longshot-game::mods_host`).
+//! The Mods tab's list of cheats and its switches, for the Mods tab system mod through `relink/mods-host`'s cheats
+//! (`relink-game::mods_host`).
 //!
 //! The menu runs on the renderer's thread; the cheats are the mod's, on the main thread. So the mod publishes the list
 //! whole ([`publish`]) after each change, the menu reads a copy ([`rows`], [`row`]), and a switch the player flips is

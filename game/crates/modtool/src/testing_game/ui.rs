@@ -1,5 +1,5 @@
 //! The fake game's UI (`game.ui`): the UI thread's [`Core`], run synchronously at each frame of the test, so a mod's
-//! `longshot/ui` tree gets real layout (taffy, parley with the bundled fonts) headless, and the reference
+//! `relink/ui` tree gets real layout (taffy, parley with the bundled fonts) headless, and the reference
 //! renderer draws its picture (`snapshot()`). The test acts as the player through the same input the renderer gives.
 
 use std::cell::RefCell;
@@ -165,7 +165,7 @@ impl FakeUi {
             "tick" => {
                 #[allow(clippy::cast_possible_truncation)]
                 let dt = a.as_f64().map_or(1.0 / 60.0, |d| d as f32);
-                // (the present on the host's clock, the fake's: the frame's, as longshot/time's now() reads it)
+                // (the present on the host's clock, the fake's: the frame's, as relink/time's now() reads it)
                 self.tick(&Input { dt, now_ns: host_sys::time::now_ns(), ..Input::default() });
                 Ok(J::Null)
             }

@@ -10,7 +10,7 @@ Script mods: the `Engine` trait between the API and an interpreter, QuickJS-ng b
 
 ## Used by / uses
 
-Used by `longshot-game` and `modtool`. Uses `api`, `game-sites` and `host-sys`.
+Used by `relink-game` and `modtool`. Uses `api`, `game-sites` and `host-sys`.
 
 ## Tests
 

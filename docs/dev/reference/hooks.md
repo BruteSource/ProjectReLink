@@ -1,6 +1,6 @@
 # Hook sites
 
-Longshot changes the game's code at **hook sites**: places in the game's functions, listed as data (what each site is,
+ReLink changes the game's code at **hook sites**: places in the game's functions, listed as data (what each site is,
 once, and where it is, per game build), that the lift finds by their instructions and writes into the function's mid
 IR as it builds it ([the builder](builder.md#the-whole-lift)). Nothing matches lifted text: a site that does not
 resolve stops the build, naming it, where a text patch over lifted code was silently left out once the lift no longer
@@ -9,14 +9,14 @@ wrote its line. What is done another way, and why, is [below](#what-is-done-anot
 | What | Where |
 |---|---|
 | The sites, a row each: what each is, its form and its callback's arguments, and where it is in each supported game build (its `builds.<id>` entry) | `game/sites/sites.toml` (the core's, with its named locations), and each built-in mod's own in `game/mods/<name>/sites.toml` |
-| The reader: one, for the core and every mod (built-in or player) | `game/crates/site-table`, used by the lift, by `game-sites`' `build.rs` and by `Longshot.exe mod` |
+| The reader: one, for the core and every mod (built-in or player) | `game/crates/site-table`, used by the lift, by `game-sites`' `build.rs` and by `ReLink.exe mod` |
 | The resolver and the placement | `builder/crates/sites`, called by the lift (`lift::whole`) after discovery |
 | Each form as mid IR, over the host's ABI | `builder/crates/edits/src/site.rs`, written in by the function builder (`builder/crates/lift`) |
 | Each site's flag byte and callback slot, and what runs there | made from the site's row (every row that is not a rule; the values and tables from the core's `[[value]]` and `[[table]]`), the Rust runtime `game/crates/game-sites` (its `build.rs` makes the symbols the lifted code names; `chain` runs a site; [game/DESIGN.md](../../../game/DESIGN.md#site-chains)) |
 | The core's own callbacks, on their sites from the start | `game/crates/game-core` (`game_core::engine::install`) |
 | The mods' own sites (the unsafe tier: a manifest mod's `sites.toml`) | `builder/crates/sites/src/modsites.rs`, placed by the lift after the game's (`lift::whole::mod_sites`), taken by the build (`build-driver`'s `modsites.rs`); the slots they call, `game_sites::modsite` ([below](#a-mods-own-sites-the-unsafe-tier)) |
 | `vslot` sites: a thunk in a vtable's slot | `builder/crates/sites/src/vslot.rs` (the slot checked and named), `game_sites::vslot` (the thunk put in at the start) ([below](#vslot-sites)) |
-| The checks | `cargo test -p sites`, `cargo test -p edits`, `cargo test -p lift` (game-free tables and functions), and each feature's own: its callback run behind its hook as the lift lowers it (`tests/sitehooks.py`, `longshot-builder dev site-hooks`: [the builder](builder.md#building-and-checking-the-builder)) |
+| The checks | `cargo test -p sites`, `cargo test -p edits`, `cargo test -p lift` (game-free tables and functions), and each feature's own: its callback run behind its hook as the lift lowers it (`tests/sitehooks.py`, `relink-builder dev site-hooks`: [the builder](builder.md#building-and-checking-the-builder)) |
 
 The build id is main's 40-digit build id in lower case, as the lift reads it from the image (the supported dump's is
 `e0f3ccfaf50065ae4ea01eb5aeb13b1a45da3348`, `e0f3ccfa` for short: a `builds` key is the id's first 8 to 40 digits). A
@@ -269,8 +269,8 @@ name: use one only where nothing else finds the site, and never more than the na
 
 A `wrap` site is for code around a whole function that keeps its state on the host's stack, which an `entry` and a
 `return` site cannot share without a stack of their own per thread: the gameplay HUD's (`hud.screenUpdate`, around a
-menu screen's update, f_802f1380; `hos_gameplay_hud_screen` in `longshot-game`'s `sysmods.rs`, the widescreen mod's
-`hud_update_begin` and `hud_update_end`, [#1855](https://git.magicbean.dev/MagicBeanDev/Longshot/pulls/1855)). Its
+menu screen's update, f_802f1380; `hos_gameplay_hud_screen` in `relink-game`'s `sysmods.rs`, the widescreen mod's
+`hud_update_begin` and `hud_update_end`, [#1855](https://github.com/pixl27/ProjectReLink/pulls)). Its
 host function is a symbol the lifted code calls, as the host's ABI's are, not a slot: it is always on, set by no one at
 run time, so it is not an outcome site, and only the core's file may hold one. A function has one wrapper: a `wrap` and
 a `return` site on one function, or two `wrap` sites, stop the lift (`edits::plan_edits`), and a mod's `return` site
@@ -363,7 +363,7 @@ does the work in its place), is one of two things:
 
 - **an engine feature's**: its row names the callback (`engine = "..."`), the core's own, installed at
   start (`game_core::engine::install`), or a built-in mod's in its own crate (Voice language's `options.voiceWritten`, in the
-  mod's `sites.toml`: `longshot-game`'s `NATIVE_ENGINE`, installed right after, whether the mod runs or not, and
+  mod's `sites.toml`: `relink-game`'s `NATIVE_ENGINE`, installed right after, whether the mod runs or not, and
   listed in `game_core::engine::MOD_OUTCOME_SITES`); a system mod whose feature sits there sets a value the callback reads,
   never a handler on the site (Disable camera centering's `jump`, a moving floor's carry's `allow`, the zstd decodes' `can_return`, the heap
   retries' replaced calls); or
@@ -411,7 +411,7 @@ table: [the values and tables](#the-values-and-tables-the-rules-read)). Off is a
 A table names a template and its registers, never code. Templates are added to `Rule` (`game/crates/site-table/src/table.rs`)
 and their lowering to `builder/crates/edits/src/site.rs` (a value's) or `builder/crates/edits/src/rules.rs` (a table's)
 with their first user. A rule over a table hands the context, the table and its registers to the game side's function
-for it (`game/crates/longshot-game`'s `tables.rs`, each a `#[no_mangle]` export that casts the table back to the `game-core`
+for it (`game/crates/relink-game`'s `tables.rs`, each a `#[no_mangle]` export that casts the table back to the `game-core`
 type it was published as); one whose function answers a register's new value writes the answer's 32 bits,
 zero-extended, to that register. Off, it costs one relaxed load of the pointer and a branch (the life rule tests first
 that the write lowers the life, as most of the writes it sits at do not); on, the reader count around the call, as
@@ -508,11 +508,11 @@ the ones below it (`api::manifest::permission::HOOK_TIERS`; a grant of `hooks.un
 | `hooks.change` | filters, rules and handlers that change a core site's vetted scalar arguments | medium |
 | `hooks.unsafe` | a mod's own sites, data rules' values (`setValue`), field paths through pointers, captures of fields and strings | unsafe |
 
-`longshot/hooks`' `listen` and `sites` take the lowest tier in the schema; `api::services::hooks` checks each row's:
+`relink/hooks`' `listen` and `sites` take the lowest tier in the schema; `api::services::hooks` checks each row's:
 a row of `sites.toml` naming one of the game's sites (`site = "items.pouchAdd"`) needs `hooks.observe` for an event and
 `hooks.change` for a filter, a site of the mod's own `hooks.unsafe`. The build takes a `sites.toml` whose rows all name
 the game's sites from a mod holding `hooks.observe` or above, one with a site of its own only with `hooks.unsafe`
-(`sites::modsites::table_tier`); `Longshot.exe mod check` says the same (`sites.permission`). A mod's `sites.toml` is
+(`sites::modsites::table_tier`); `ReLink.exe mod check` says the same (`sites.permission`). A mod's `sites.toml` is
 its code, hashed and accepted in the Mods tab before a build takes it, except an observe-only mod's: its `sites.toml`
 is its only code and it asks for `hooks.observe` and no higher tier (nor `exefs`), so it can only hear the game's sites'
 events and their arguments (`mods_stamp::observe_only`, which the builder's `game_files::code_mods`, `modsites::collect`
@@ -527,7 +527,7 @@ script.
 
 - **The snapshot** (`game_sites::snapshot`): the values and small tables the mod's `mod.toml` declares
   (`snapshot = { speed = "f32", heights = "f32[8]" }`; the layout is site-table's `snapshot::Layout`, one 64-bit
-  word an element, at most 256). The mod's start claims one of 128 cells (zeros); `longshot/hooks`' `publish` sets
+  word an element, at most 256). The mod's start claims one of 128 cells (zeros); `relink/hooks`' `publish` sets
   the fields it names over what it published before and swaps the whole snapshot in with one pointer store. A hit
   counts itself into the cell, reads the snapshot it loaded and counts itself out, so it never sees half an update;
   the one replaced is retired with the cell's reader count ([When a replaced table is freed](#when-a-replaced-table-is-freed)).
@@ -545,7 +545,7 @@ script.
 A mod's rules are a fixed, minimal list of templates run natively at each hit: no arithmetic between arguments, no
 variables, no jumps, so a rule's cost is bounded when it is read. They live in a `rules.toml` beside the mod's
 `mod.toml` (put in place before its entry runs; a fault there stops its start), or are set from its script with
-`longshot/hooks`' `setRules(text)`, in the same format. site-table's `rules` reads the text; `game_sites::program`
+`relink/hooks`' `setRules(text)`, in the same format. site-table's `rules` reads the text; `game_sites::program`
 checks each rule against its site's arguments (its row's `args`) and the mod's snapshot, and runs them:
 
 ```toml
@@ -583,7 +583,7 @@ two pointers deep; a tagged pointer read in brackets may have its tag cleared (`
 Each rule needs the tier of what it reaches (`program::Tier`): a capture of a core site's arguments `hooks.observe`;
 a change of one or an answer `hooks.change`; a field, a pointer argument changed, a string, or a site of the mod's
 own (a built-in mod's sites are its own; a mod uses the game's sites and its own, never another mod's)
-`hooks.unsafe`. An outcome site takes no rule. `Longshot.exe mod check` runs the same checks (`rules`,
+`hooks.unsafe`. An outcome site takes no rule. `ReLink.exe mod check` runs the same checks (`rules`,
 `rules.permission`).
 
 One program a site holds every running mod's rules there in load order (`program::Program`, at most 64 rules and 16
@@ -598,7 +598,7 @@ A mod's handlers run at the hit, in TypeScript, when a decision needs that hit's
 entry, put in place before the entry runs (`Services::handlers_start`; a fault stops the mod's start):
 
 ```ts
-import { handle, fields } from "longshot/sites";
+import { handle, fields } from "relink/sites";
 handle("shadow.fitBox", (a, snap, scratch) => {
   a.minX = Math.min(a.minX, -snap.margin);      // a draft: written back when the handler returns in budget
   scratch.last = a.minX;                         // this thread's, kept between its hits
@@ -606,7 +606,7 @@ handle("shadow.fitBox", (a, snap, scratch) => {
 ```
 
 - **One small interpreter a mod a game thread** (`script::sites`), made at the thread's first hit of one of its
-  sites, its code (the transpiled file, which imports only `handle` and `fields` from `longshot/sites` and exports
+  sites, its code (the transpiled file, which imports only `handle` and `fields` from `relink/sites` and exports
   nothing) run once there; no lock and no waiting between threads. 1 MB of heap and 128 KB of stack each; no game
   API, no UI, no other module.
 - **Inputs**: the site's named arguments as a draft, the mod's published snapshot (frozen, made again on a thread when
@@ -615,7 +615,7 @@ handle("shadow.fitBox", (a, snap, scratch) => {
 - **Drafts**: the arguments' new values and the drafted writes are applied when the handler returns in its budget
   (each read back first: a value its type cannot hold writes nothing). A handler that throws or is cut off leaves the
   hit untouched.
-- **Budget**: 200 us a hit, asked every 64 interpreter steps (Longshot's `longshot_qjs_poll_every` sets the step count
+- **Budget**: 200 us a hit, asked every 64 interpreter steps (ReLink's `relink_qjs_poll_every` sets the step count
   before each call and again at each ask, as upstream's resets it to 10,000). Eight hits in a row past it, or
   throwing, switch the handler off for that site, with a log line.
 - **No answers**: what a handler returns is not read, and an outcome site takes none (its chain refuses them).
@@ -648,13 +648,13 @@ theirs included while it is on: read it with the switch off for the phase's own 
 
 The hooks service reads the totals once a frame (`stats::Frames`, at the hooks step): each site its mods' rows and
 rules use gets its last frame's hits and time, and a site whose time stays over 0.5 ms a frame for 30 frames in a row
-is said once in the log. `longshot/hooks`' `sites()` gives each of the mod's sites (its rows, then the sites its rules
+is said once in the log. `relink/hooks`' `sites()` gives each of the mod's sites (its rows, then the sites its rules
 use) with `hits`, `timeUs` and `overBudget`, and the mod inspector's page of a mod lists them (`inspect()`'s `sites`).
 
 ## A mod's own sites (the unsafe tier)
 
 A manifest mod that holds `hooks.unsafe` may declare sites of its own in a `sites.toml` beside its `mod.toml`, in the
-format above, read by the same reader, with the mods' rules ([unsafe.md](../../modding/unsafe.md#your-own-hook-sites-sitestoml-and-longshothooks)):
+format above, read by the same reader, with the mods' rules ([unsafe.md](../../modding/unsafe.md#your-own-hook-sites-sitestoml-and-relinkhooks)):
 no `value`, `kind`, `module`, `point`, `within`, `fingerprint` or `require`, an entry holding only `fn`, `offset`,
 `signature`, `signature_offset`, `guards` and `args`, the forms a mod may use, a worker site an event or a data rule. The build takes
 the table of each mod whose code the player accepted as it is now (the hash the Mods tab keeps in the profile's `trust.json`;
@@ -771,7 +771,7 @@ those are gone (the simulated turf is the renderer's, `gpu/vk/menu/sim_turf.cpp`
 
 1. Find the function and the point, and the instructions there ([reverse engineering](reverse-engineering.md): the code
    index, the function-hit trace and the write-watch take a behaviour to its function and instruction): `gen/functions.txt` in your work folder names each
-   function's unit, the unit's `.ll` holds `f_<entry>`, and `longshot-builder dev decode <hex word>` prints an instruction as
+   function's unit, the unit's `.ll` holds `f_<entry>`, and `relink-builder dev decode <hex word>` prints an instruction as
    the decoder reads it (the words from `image/image.bin`). All of it is made from your dump: it stays on your PC.
 2. Write its row in `game/sites/sites.toml`, or its built-in mod's `game/mods/<name>/sites.toml`, with its line in
    `builder/crates/sites/tests/site_owners.txt` (where its feature's other sites are: that order is the order of hooks at
@@ -779,9 +779,9 @@ those are gone (the simulated turf is the renderer's, `gpu/vk/menu/sim_turf.cpp`
    with a short signature. Find the point with an `offset` when the signature covers it, or with an [anchor](#anchors)
    when it is a call, a virtual call or a string and the signature would have to borrow words from elsewhere in the
    function. A site in a function another site already finds says `within` that site instead of repeating its words.
-3. Check it: `longshot-builder dev lift --work <work folder> --repo <checkout> --exefs <work folder>/exefs` places every site as a build does and prints a line per site
+3. Check it: `relink-builder dev lift --work <work folder> --repo <checkout> --exefs <work folder>/exefs` places every site as a build does and prints a line per site
    saying how it was found, or stops naming what did not resolve ([below](#why-a-build-stops-here)); with every other
-   function's key unchanged it lifts only the units the new site touches. Without a lift, `longshot-builder dev sites --image
+   function's key unchanged it lifts only the units the new site touches. Without a lift, `relink-builder dev sites --image
    <work folder>/image --tables host/game` places the sites over the image's own discovery, a line each, and exits 1
    naming any that does not resolve or fit, as the lift would stop.
 4. Its flag and slot are made from its row. For a core feature's site, name its callback in the row (`engine =
@@ -808,7 +808,7 @@ those are gone (the simulated turf is the renderer's, `gpu/vk/menu/sim_turf.cpp`
 
 Host code never asks which guest call reached it (an HLE matching `x30`, the return address, against an address of one
 build): the call point is a site, and its callback is the host's. The game's present and the output preview's window swap
-([#1859](https://git.magicbean.dev/MagicBeanDev/Longshot/pulls/1859)) are the core's `present.*` sites, their state
+([#1859](https://github.com/pixl27/ProjectReLink/pulls)) are the core's `present.*` sites, their state
 in `host/nvn_native.c`:
 
 | Site | Form, at | What its C does |
@@ -857,7 +857,7 @@ A point by an anchor, or a function by a fingerprint alone, is found only in the
 - Code after a call as a form of its own (today `before` the instruction after the call, when nothing else jumps there).
 - An operand swapped for one instruction as a form of its own (today a `replace` site whose callback does the
   instruction's work with the host's operand: `anim.loop*`, `steer.rate*`).
-- The core's own entries for a new build by a tool: `Longshot.exe mod sites port` writes a mod's (signatures first,
+- The core's own entries for a new build by a tool: `ReLink.exe mod sites port` writes a mod's (signatures first,
   then the last build's code grown into a longer signature); the core's anchored and fingerprinted sites still need a
   person, and the fingerprints' tests are what such a tool would match.
 

@@ -1,11 +1,11 @@
 """Game-free: on Windows the game's test mode (`--mod-tests <folder>`, `HOS_MOD_TESTS`) reads its folder inside the
 sandbox only once the broker's file layer is in.
 
-The test mode's start (game_start_args, game/crates/longshot-game/src/mod_tests.rs) looks at the folder it is given (has
-it mod.toml? else the mods in it) and sets LONGSHOT_DEV_MODS from what it found. On Windows the sandboxed game is the
+The test mode's start (game_start_args, game/crates/relink-game/src/mod_tests.rs) looks at the folder it is given (has
+it mod.toml? else the mods in it) and sets RELINK_DEV_MODS from what it found. On Windows the sandboxed game is the
 same program started again inside an AppContainer (host/sandbox_windows.c), and that confined process reaches the
 player's folders through the broker, whose file layer hos_sandbox_start installs. A start that runs before it sees a
-folder outside the game's own grants as empty, and sets LONGSHOT_DEV_MODS empty over the outer process's: the run
+folder outside the game's own grants as empty, and sets RELINK_DEV_MODS empty over the outer process's: the run
 finds "no mod to test" in any folder but one the container could read by itself.
 
 This compiles the Windows start of host/hos_main.c's main (from the line that begins it to the window's DPI setting),
@@ -57,7 +57,7 @@ static void hand_over(int argc, char **argv) { (void)argc; (void)argv; }
 static void bc_claim(void) {}
 void hos_game_layout(void) {}
 void hos_relaunch_keep_env(void) {}
-static void load_longshot_env(void) {}
+static void load_relink_env(void) {}
 static void profile_start_slot(void) {}
 static void hos_profiling_env(void) {}
 void hos_options_choose(void) {}
@@ -86,7 +86,7 @@ WINDOWS_START
 static int run(const char *name, int in_container, int on, int code) {
     scenario = name, container = in_container, sandbox_on = on, start_code = code;
     layer = args_calls = args_layer = args_order = sandbox_order = order = 0;
-    char *argv[] = {"longshot", "--mod-tests", "C:\\mods\\nav-probe", NULL};
+    char *argv[] = {"relink", "--mod-tests", "C:\\mods\\nav-probe", NULL};
     return start(3, argv);
 }
 int main(void) {

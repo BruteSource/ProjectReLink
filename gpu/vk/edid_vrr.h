@@ -1,4 +1,4 @@
-// (longshot) The VRR range a screen on HDMI announces in its EDID, for the toggle's hold under Streamline's DLSS Frame Gen
+// (relink) The VRR range a screen on HDMI announces in its EDID, for the toggle's hold under Streamline's DLSS Frame Gen
 // (dlssg_pace.h toggle_for_floor, vk_dlssg.cpp). On HDMI the range is the HDMI Forum's vendor-specific data block
 // (HF-VSDB, OUI C4-5D-D8) in a CTA-861 extension: VRRmin the low 6 bits of the block's 9th byte counting the OUI's first,
 // VRRmax the two high bits of that byte then the 10th. VRRmax 0 is valid and leaves the top to the video mode, as Linux's

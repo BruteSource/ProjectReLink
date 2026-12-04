@@ -1,4 +1,4 @@
-//! `build-tools`: tools.lock's tools installed into a checkout or any folder, before there is a longshot-builder to do
+//! `build-tools`: tools.lock's tools installed into a checkout or any folder, before there is a relink-builder to do
 //! it (its compile needs some of them): developers (`mise run tools`), CI and the release's scripts.
 //!
 //! ```text
@@ -27,7 +27,7 @@ impl Host for Curl {
     fn get(&self, url: &str, to: &Path, most: u64, _: &dyn Fn(u64)) -> Result<(), String> {
         let out = std::process::Command::new(if cfg!(windows) { "curl.exe" } else { "curl" })
             .args(["-q", "--globoff", "--proto", "=https", "--proto-redir", "=https", "-fsSL", "--retry", "3"])
-            .args(["--connect-timeout", "30", "--speed-limit", "1", "--speed-time", "60", "-A", "longshot-tools"])
+            .args(["--connect-timeout", "30", "--speed-limit", "1", "--speed-time", "60", "-A", "relink-tools"])
             .args(["--max-filesize", &most.to_string(), "-o"])
             .arg(to)
             .arg(url)

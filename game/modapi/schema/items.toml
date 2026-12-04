@@ -1,4 +1,4 @@
-# The module "longshot/items": what Link finds and takes, and items a mod gives (spec 8.2, 9.1). Where each piece comes
+# The module "relink/items": what Link finds and takes, and items a mod gives (spec 8.2, 9.1). Where each piece comes
 # from in the game, what it covers and what it does not: docs/dev/reference/items.md. What a placement gives is the data rule
 # rules.rewards (rules.rewards.toml, under the claim items.rewards); the inventory as a whole comes later.
 

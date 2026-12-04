@@ -1,6 +1,6 @@
-/* (longshot) Mods' network (Modding API spec 9.4, 12.7): WebSockets and HTTPS made for script mods by the network builder,
+/* (relink) Mods' network (Modding API spec 9.4, 12.7): WebSockets and HTTPS made for script mods by the network builder,
    and the link the game talks to it over. host/net_engine.c is the engine (TLS through the system's own library: libcurl,
-   loaded at run time, on Linux; WinHTTP on Windows) and its messages; game/crates/api's services::net is the game's side (longshot/net:
+   loaded at run time, on Linux; WinHTTP on Windows) and its messages; game/crates/api's services::net is the game's side (relink/net:
    the mods' grants, limits and promises), over host/net_link.c. docs/dev/reference/net-engine.md describes the messages and the rules for contributors;
    docs/modding/net.md is the authors' guide.
 
@@ -39,7 +39,7 @@ extern "C" {
 #define BNET_SEND_SLACK 2u                  /* the engine closes a WebSocket past BNET_RATE * this in its own second (the game
                                                refuses past BNET_RATE first; the two seconds are not aligned) */
 
-/* ---- longshot/ipc's limits (docs/modding/ipc.md), per mod: a local endpoint (host/ipc_endpoint.h) ---- */
+/* ---- relink/ipc's limits (docs/modding/ipc.md), per mod: a local endpoint (host/ipc_endpoint.h) ---- */
 #define BNET_IPC_CONNECTIONS 4              /* local connections open at once (beside the network's) */
 /* the whole engine's, whatever mod numbers the game sends: its grants kept, and its connections (each a thread) open */
 #define BNET_GRANTS_MAX 256
@@ -51,7 +51,7 @@ extern "C" {
 #define BNET_IPC_PATTERNS_MAX 32            /* patterns one mod may be granted (its manifest's "ipc") */
 #define BNET_IPC_TIMEOUT_MS 2000u           /* a connect waits this long when the open gives no timeout */
 
-/* BNET_IPC: a local endpoint (longshot/ipc): its url is the endpoint ("unix:$XDG_RUNTIME_DIR/app-ipc-0", "pipe:x"),
+/* BNET_IPC: a local endpoint (relink/ipc): its url is the endpoint ("unix:$XDG_RUNTIME_DIR/app-ipc-0", "pipe:x"),
    its bytes move both ways as DATA (always binary) and SEND, and CLOSED ends it. It needs no TLS library */
 enum { BNET_FETCH = 0, BNET_WEBSOCKET = 1, BNET_IPC = 2 };
 
@@ -78,12 +78,12 @@ typedef struct BNetLink BNetLink;
    (Windows 8 and later). It only loads and looks: nothing of libcurl (and no TLS library) is initialised. Cheap after the
    first call */
 int bnet_available(void);
-/* Whether longshot/ipc's local connections can be had here: in a run the sandbox set out to confine, a builder serves it
+/* Whether relink/ipc's local connections can be had here: in a run the sandbox set out to confine, a builder serves it
    (as bnet_available); else always, the in-process engine needing no libcurl for them (bnet_link_open) */
 int bnet_ipc_available(void);
 
 /* The link: the builder's net channel in a run the sandbox set out to confine (bnet_use_builder), else the in-process engine
-   on a thread of its own (started here, with no TLS library too: longshot/ipc's local connections need none, and a fetch
+   on a thread of its own (started here, with no TLS library too: relink/ipc's local connections need none, and a fetch
    or a WebSocket is then refused "unavailable" at its open). NULL when neither can be had.
    A link may be opened again after one was closed or died */
 BNetLink *bnet_link_open(void);
@@ -96,7 +96,7 @@ int bnet_shutdown(void);
 
 /* What one mod may reach: its granted origins ("wss://host[:port]", "https://host[:port]", lower case, as the manifest
    writes them), whether it holds net:* (any origin) and net.lan. n == 0 with any == 0: the mod has none (its connections
-   are closed), and its local endpoints (longshot/ipc: the patterns of its manifest's "ipc", host/ipc_endpoint.h; nipc 0:
+   are closed), and its local endpoints (relink/ipc: the patterns of its manifest's "ipc", host/ipc_endpoint.h; nipc 0:
    none). Replaces what the mod had. id: the mod's id ("owner/name", "system/<name>"), at most BNET_ID_MAX bytes: the
    builder's engine reads that id's mod.toml itself and refuses a grant wider than it declares (the mod then holds nothing,
    its connections are closed, and its opens are refused saying why); the in-process engine takes the grant as it is. 1 sent */
@@ -181,12 +181,12 @@ void bnet_rate_roll(uint64_t *window, uint64_t used[2], uint64_t now);
 /* Whether the engine lets a WebSocket send n more bytes after used in its second (BNET_RATE * BNET_SEND_SLACK) */
 int bnet_send_allowed(uint64_t used, size_t n);
 
-/* (longshot/ipc) An endpoint as the engine reaches it (host/ipc_endpoint.h): "unix:" a path, its variable put in from the
+/* (relink/ipc) An endpoint as the engine reaches it (host/ipc_endpoint.h): "unix:" a path, its variable put in from the
    environment, into path; "pipe:" a name as \\.\pipe\<name> (Windows). BNET_OK, BNET_E_UNAVAILABLE (a variable unset,
    empty or not an absolute path; unix: on Windows, pipe: elsewhere) or BNET_E_FAILED (not an endpoint, or too long for a
    socket's path), with why */
 int bnet_ipc_resolve(const char *endpoint, char *path, size_t cap, char *why, size_t wcap);
-/* (longshot/ipc) Whether the engine opens this endpoint at all: one of the patterns this build's system mods declare
+/* (relink/ipc) Whether the engine opens this endpoint at all: one of the patterns this build's system mods declare
    (game/game.h's game_system_ipc, the system mods' mod.toml "ipc"), whatever a grant says */
 int bnet_ipc_allowed(const char *endpoint);
 #ifdef BNET_IPC_TEST

@@ -1,13 +1,13 @@
-//! `longshot-builder verify`: a game folder checked against what the builder put there, and with `--repair` the
+//! `relink-builder verify`: a game folder checked against what the builder put there, and with `--repair` the
 //! damaged files put back.
 //!
-//! The installed note (the record's `files`, `longshot_build.json`: [`folder::FILES_KEY`]; an earlier builder's own
-//! `.longshot_installed.json`, [`folder::INSTALLED_NOTE`], until the next write merges it) lists every file the finish
+//! The installed note (the record's `files`, `relink_build.json`: [`folder::FILES_KEY`]; an earlier builder's own
+//! `.relink_installed.json`, [`folder::INSTALLED_NOTE`], until the next write merges it) lists every file the finish
 //! put in the folder with its size and SHA-256, written at the swap; [`verify`] checks each against it: missing, changed (another
 //! size, else another SHA-256), or as put there. Every other file is the game's or the player's ([`USER_DATA`]: the
 //! saves, the settings, the mods, the logs, the caches the game writes), never read nor touched, or one of neither
 //! (an `extra`, said and left as it is). [`repair`] puts each damaged file back from the work folder when a copy
-//! there still has the noted bytes; what it can't is left to an update (longshot-builder's `verify --repair`), which
+//! there still has the noted bytes; what it can't is left to an update (relink-builder's `verify --repair`), which
 //! copies in every file of the note not as it was put there.
 
 use crate::folder::{self, Noted, Record};
@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 
 /// What the game and the player write in a game folder, by its name there (a file, or a folder and all in it):
 /// `verify` never checks, repairs nor counts it as extra. The saves (`user/`), the mods (`mods/`, the mods' own
-/// cache), the settings (`settings.toml` and an older `longshot_options.ini`, `longshot_env.txt`, the
+/// cache), the settings (`settings.toml` and an older `relink_options.ini`, `relink_env.txt`, the
 /// mouse's), the caches and logs the game makes (`cache/`, `logs/`, its bug reports), the performance statistics; in
 /// an organized folder, `config/` and `diagnostics/` (all of them under those).
 pub const USER_DATA: [&str; 18] = [
@@ -32,12 +32,12 @@ pub const USER_DATA: [&str; 18] = [
     "bug-reports",
     "perf_pending",
     "perf_sent",
-    "longshot_perf.ini",
-    "longshot_options.ini",
+    "relink_perf.ini",
+    "relink_options.ini",
     "settings.toml",
     "settings.toml.part",
     "settings.toml.unreadable",
-    "longshot_env.txt",
+    "relink_env.txt",
     "mouse_sens.txt",
     "saves-moved.txt",
 ];
@@ -253,21 +253,21 @@ mod tests {
         let d = crate::scratch(name);
         let (src, out, work) = (d.join("src"), d.join("game"), d.join("work"));
         for (rel, bytes) in
-            [("longshot-game", &b"the game"[..]), ("texts/en.txt", b"words"), ("libSDL2-2.0.so.0", b"sdl")]
+            [("relink-game", &b"the game"[..]), ("texts/en.txt", b"words"), ("libSDL2-2.0.so.0", b"sdl")]
         {
             std::fs::create_dir_all(src.join(rel).parent().unwrap()).unwrap();
             std::fs::write(src.join(rel), bytes).unwrap();
         }
         let files: Vec<(PathBuf, PathBuf)> =
-            ["longshot-game", "texts/en.txt", "libSDL2-2.0.so.0"].iter().map(|r| (src.join(r), out.join(r))).collect();
+            ["relink-game", "texts/en.txt", "libSDL2-2.0.so.0"].iter().map(|r| (src.join(r), out.join(r))).collect();
         folder::install(&out, &files, &[], &[], None).unwrap();
         Record::new("v1", &crate::GameSource::Nup(d.join("g.nup")), &[]).write(&out).unwrap();
         // (the player's: a save, the settings, the game's caches and logs)
         for (rel, bytes) in [
             ("user/save/slot0.bin", &b"save"[..]),
-            ("longshot_options.ini", b"[video]"),
-            ("cache/longshot_programs.bin", b"programs"),
-            ("logs/longshot_log.txt", b"log"),
+            ("relink_options.ini", b"[video]"),
+            ("cache/relink_programs.bin", b"programs"),
+            ("logs/relink_log.txt", b"log"),
             ("mods/a/mod.toml", b""),
         ] {
             std::fs::create_dir_all(out.join(rel).parent().unwrap()).unwrap();
@@ -276,12 +276,12 @@ mod tests {
         std::fs::create_dir_all(work.join("finish/texts")).unwrap();
         std::fs::write(work.join("finish/texts/en.txt"), b"words").unwrap();
         std::fs::create_dir_all(work.join("build")).unwrap();
-        std::fs::write(work.join("build/longshot-game"), b"the game").unwrap();
+        std::fs::write(work.join("build/relink-game"), b"the game").unwrap();
         (out, work)
     }
 
     fn user_files(out: &Path) -> Vec<(PathBuf, Vec<u8>, std::time::SystemTime)> {
-        ["user/save/slot0.bin", "longshot_options.ini", "cache/longshot_programs.bin", "logs/longshot_log.txt"]
+        ["user/save/slot0.bin", "relink_options.ini", "cache/relink_programs.bin", "logs/relink_log.txt"]
             .iter()
             .map(|r| {
                 let p = out.join(r);
@@ -300,7 +300,7 @@ mod tests {
         assert_eq!(v.checked, 3);
         // (a leftover language.txt, a folder from before: no longer the player's, said as an extra and left as it is)
         assert_eq!(v.extra, ["language.txt"], "{v:?}");
-        assert_eq!(v.excluded, ["cache/", "logs/", "longshot_options.ini", "mods/", "user/"]);
+        assert_eq!(v.excluded, ["cache/", "logs/", "relink_options.ini", "mods/", "user/"]);
     }
 
     #[test]
@@ -308,13 +308,13 @@ mod tests {
         let (out, _) = built("verify-damaged");
         std::fs::write(out.join("texts/en.txt"), b"wordz").unwrap(); // (the same size: the hash says it)
         std::fs::write(out.join("libSDL2-2.0.so.0"), b"a longer library").unwrap();
-        std::fs::remove_file(out.join("longshot-game")).unwrap();
+        std::fs::remove_file(out.join("relink-game")).unwrap();
         std::fs::write(out.join("reshade.ini"), b"x").unwrap();
         // (the player's data changed: none of the builder's business)
         std::fs::write(out.join("user/save/slot0.bin"), b"another save").unwrap();
         let v = verify(&out, 2).unwrap();
         assert!(!v.intact());
-        assert_eq!(v.missing, ["longshot-game"]);
+        assert_eq!(v.missing, ["relink-game"]);
         assert_eq!(v.changed, ["libSDL2-2.0.so.0", "texts/en.txt"]);
         assert_eq!(v.extra, ["reshade.ini"]);
         let lines = say_lines(&v);
@@ -344,33 +344,33 @@ mod tests {
         let (out, work) = built("verify-repair");
         let before = user_files(&out);
         std::fs::write(out.join("texts/en.txt"), b"wordz").unwrap();
-        std::fs::remove_file(out.join("longshot-game")).unwrap();
+        std::fs::remove_file(out.join("relink-game")).unwrap();
         std::fs::write(out.join("libSDL2-2.0.so.0"), b"x").unwrap(); // (no copy of it in the work folder)
         std::fs::write(out.join("reshade.ini"), b"x").unwrap();
         let v = verify(&out, 4).unwrap();
         let r = Reporter::to(build_core::report::Format::Json, Box::new(std::io::sink()));
         let mut repaired = repair(&out, &work, &v, &r).unwrap();
         repaired.sort();
-        assert_eq!(repaired, ["longshot-game", "texts/en.txt"]);
-        assert_eq!(std::fs::read(out.join("longshot-game")).unwrap(), b"the game");
+        assert_eq!(repaired, ["relink-game", "texts/en.txt"]);
+        assert_eq!(std::fs::read(out.join("relink-game")).unwrap(), b"the game");
         let after = verify(&out, 4).unwrap();
         assert_eq!((after.missing.len(), after.changed.clone()), (0, vec!["libSDL2-2.0.so.0".to_string()]));
         // (an update after keeps what was put back: the note has its stat)
-        assert!(folder::ours(&out, &out.join("longshot-game")));
+        assert!(folder::ours(&out, &out.join("relink-game")));
         assert_eq!(user_files(&out), before, "the player's files as they were");
         assert_eq!(std::fs::read(out.join("reshade.ini")).unwrap(), b"x", "an extra file left as it is");
-        assert!(!out.join("longshot.new").exists());
+        assert!(!out.join("relink.new").exists());
     }
 
     #[test]
     fn a_copy_in_the_work_folder_that_is_not_the_noted_one_is_not_put_back() {
         let (out, work) = built("verify-stale");
-        std::fs::remove_file(out.join("longshot-game")).unwrap();
-        std::fs::write(work.join("build/longshot-game"), b"a newer game").unwrap();
+        std::fs::remove_file(out.join("relink-game")).unwrap();
+        std::fs::write(work.join("build/relink-game"), b"a newer game").unwrap();
         let v = verify(&out, 1).unwrap();
         let r = Reporter::to(build_core::report::Format::Json, Box::new(std::io::sink()));
         assert!(repair(&out, &work, &v, &r).unwrap().is_empty());
-        assert!(!out.join("longshot-game").exists(), "left for an update");
+        assert!(!out.join("relink-game").exists(), "left for an update");
     }
 
     #[test]

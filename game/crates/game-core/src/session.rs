@@ -222,7 +222,7 @@ pub fn trace_save(g: &mut GuestCtx<'_>) -> bool {
         return true;
     }
     // (the game's save moment: the script mods' storage, the item service's grants given before it are in this save,
-    // and longshot/game's saveWriting at the next frame)
+    // and relink/game's saveWriting at the next frame)
     if let Some(f) = SAVE_LISTENER.get() {
         f();
     }

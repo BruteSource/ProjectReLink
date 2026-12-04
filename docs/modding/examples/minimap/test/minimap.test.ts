@@ -2,7 +2,7 @@
 // so the map shows them a frame later. game.ui.canvas() reads the draw list as the game keeps it (its colours as
 // game.ui.color() gives one), game.ui.image() the image as the game's host reads it (with its caps).
 
-import type { FakeGame, Tests } from "longshot/testing";
+import type { FakeGame, Tests } from "relink/testing";
 
 type Cmd = { op: string; [k: string]: unknown };
 const dotsOf = (game: FakeGame) => (game.ui.canvas() as Cmd[]).filter((c) => c.op === "circle").slice(1);   // (the first circle is the map)

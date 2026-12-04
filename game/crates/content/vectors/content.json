@@ -122,7 +122,7 @@
     }
    ],
    "outputs": {
-    "packs/Obj_M37444242_LuckyPot.txt": "longshot content pack 1\nname Obj_M37444242_LuckyPot\nfrom Obj_Jar_A_01\n",
+    "packs/Obj_M37444242_LuckyPot.txt": "relink content pack 1\nname Obj_M37444242_LuckyPot\nfrom Obj_Jar_A_01\n",
     "packs/Obj_M37444242_Rupee7/ModelInfoRef.json": {
      "target": "component",
      "ops": [
@@ -143,7 +143,7 @@
       }
      ]
     },
-    "packs/Obj_M37444242_Rupee7.txt": "longshot content pack 1\nname Obj_M37444242_Rupee7\nfrom Obj_Gem_Blue\ncomponent PouchContentRef packs/Obj_M37444242_Rupee7/PouchContentRef.json\ncomponent ModelInfoRef packs/Obj_M37444242_Rupee7/ModelInfoRef.json\n",
+    "packs/Obj_M37444242_Rupee7.txt": "relink content pack 1\nname Obj_M37444242_Rupee7\nfrom Obj_Gem_Blue\ncomponent PouchContentRef packs/Obj_M37444242_Rupee7/PouchContentRef.json\ncomponent ModelInfoRef packs/Obj_M37444242_Rupee7/ModelInfoRef.json\n",
     "patches/place-0.json": {
      "description": "the content stage: placements",
      "target": "Banc/TestField/TestField_Child_Dynamic.bcett.byml.zs",
@@ -672,7 +672,7 @@
     }
    ],
    "outputs": {
-    "packs/Enemy_M7fc56c98_Fine.txt": "longshot content pack 1\nname Enemy_M7fc56c98_Fine\nfrom Enemy_Thing\n",
+    "packs/Enemy_M7fc56c98_Fine.txt": "relink content pack 1\nname Enemy_M7fc56c98_Fine\nfrom Enemy_Thing\n",
     "plan.json": {
      "content": 1,
      "mod": "local/bad",
@@ -785,8 +785,8 @@
       }
      ]
     },
-    "packs/Obj_M7fcf5528_Lamp.txt": "longshot content pack 1\nname Obj_M7fcf5528_Lamp\nfrom Obj_Lamp\ncomponent ModelInfoRef packs/Obj_M7fcf5528_Lamp/ModelInfoRef.json\nmodel M7fcf5528_Lantern M7fcf5528_Lantern\n",
-    "packs/Obj_M7fcf5528_Lamp2.txt": "longshot content pack 1\nname Obj_M7fcf5528_Lamp2\nfrom Obj_M7fcf5528_Lamp\n",
+    "packs/Obj_M7fcf5528_Lamp.txt": "relink content pack 1\nname Obj_M7fcf5528_Lamp\nfrom Obj_Lamp\ncomponent ModelInfoRef packs/Obj_M7fcf5528_Lamp/ModelInfoRef.json\nmodel M7fcf5528_Lantern M7fcf5528_Lantern\n",
+    "packs/Obj_M7fcf5528_Lamp2.txt": "relink content pack 1\nname Obj_M7fcf5528_Lamp2\nfrom Obj_M7fcf5528_Lamp\n",
     "patches/place-0.json": {
      "description": "the content stage: placements",
      "target": "Banc/Village/Village_Adult_Static.bcett.byml.zs",
@@ -1297,7 +1297,7 @@
      "result": "Mcc08c4f8.Sung"
     },
     {
-     "error": "a flag with \"bind\" is a bool (Longshot sets it true or false)"
+     "error": "a flag with \"bind\" is a bool (ReLink sets it true or false)"
     },
     {
      "error": "a flag's \"bind\" is one of \"ocarina.sung\""
@@ -1608,7 +1608,7 @@
       }
      ]
     },
-    "packs/Enemy_Mc0f49bc7_Brave.txt": "longshot content pack 1\nname Enemy_Mc0f49bc7_Brave\nfrom Enemy_Test\ncomponent DropRef packs/Enemy_Mc0f49bc7_Brave/DropRef.json\ncomponent Life packs/Enemy_Mc0f49bc7_Brave/Life.json\ncomponent BSARef packs/Enemy_Mc0f49bc7_Brave/BSARef.json\nadd-file ShapeRef Component/Shape/X.game__component__Shape.bgyml\nadd-from LiftableRef Obj_Test\nremove ModelInfoRef\ntree Flee trees/Mc0f49bc7_Flee.action.root.json AI/Mc0f49bc7_Flee.action.root.ainb\n",
+    "packs/Enemy_Mc0f49bc7_Brave.txt": "relink content pack 1\nname Enemy_Mc0f49bc7_Brave\nfrom Enemy_Test\ncomponent DropRef packs/Enemy_Mc0f49bc7_Brave/DropRef.json\ncomponent Life packs/Enemy_Mc0f49bc7_Brave/Life.json\ncomponent BSARef packs/Enemy_Mc0f49bc7_Brave/BSARef.json\nadd-file ShapeRef Component/Shape/X.game__component__Shape.bgyml\nadd-from LiftableRef Obj_Test\nremove ModelInfoRef\ntree Flee trees/Mc0f49bc7_Flee.action.root.json AI/Mc0f49bc7_Flee.action.root.ainb\n",
     "trees/Mc0f49bc7_Flee.action.root.json": {
      "tree": 1,
      "name": "Mc0f49bc7_Flee.action.root",
@@ -2665,7 +2665,7 @@
       }
      ]
     },
-    "packs/Animal_Mf949833e_RedCucco.txt": "longshot content pack 1\nname Animal_Mf949833e_RedCucco\nfrom Animal_Hen\ncomponent ModelInfoRef packs/Animal_Mf949833e_RedCucco/ModelInfoRef.json\nskin-model Mf949833e_RedCucco\nskin Mt_Body_Animal_Hen_Alb auto skins/Animal_Mf949833e_RedCucco/0.png\nskin Mt_Hair_Animal_Hen_Alb rgba8 skins/Animal_Mf949833e_RedCucco/1.png\n",
+    "packs/Animal_Mf949833e_RedCucco.txt": "relink content pack 1\nname Animal_Mf949833e_RedCucco\nfrom Animal_Hen\ncomponent ModelInfoRef packs/Animal_Mf949833e_RedCucco/ModelInfoRef.json\nskin-model Mf949833e_RedCucco\nskin Mt_Body_Animal_Hen_Alb auto skins/Animal_Mf949833e_RedCucco/0.png\nskin Mt_Hair_Animal_Hen_Alb rgba8 skins/Animal_Mf949833e_RedCucco/1.png\n",
     "packs/Animal_Mf949833e_RedCucco/ModelInfoRef.json": {
      "target": "component",
      "ops": [
@@ -2687,7 +2687,7 @@
     "skins/Animal_Mf949833e_RedCucco/1.png": {
      "from": "skins/red_hair.png"
     },
-    "packs/Obj_Mf949833e_GoldRupee.txt": "longshot content pack 1\nname Obj_Mf949833e_GoldRupee\nfrom Obj_Gem_Blue\ncomponent ModelInfoRef packs/Obj_Mf949833e_GoldRupee/ModelInfoRef.json\nskin-model Mf949833e_GoldRupee\nskin Mt_Gem_Alb.00 auto skins/Obj_Mf949833e_GoldRupee/0.png\n",
+    "packs/Obj_Mf949833e_GoldRupee.txt": "relink content pack 1\nname Obj_Mf949833e_GoldRupee\nfrom Obj_Gem_Blue\ncomponent ModelInfoRef packs/Obj_Mf949833e_GoldRupee/ModelInfoRef.json\nskin-model Mf949833e_GoldRupee\nskin Mt_Gem_Alb.00 auto skins/Obj_Mf949833e_GoldRupee/0.png\n",
     "packs/Obj_Mf949833e_GoldRupee/ModelInfoRef.json": {
      "target": "component",
      "ops": [
@@ -2923,7 +2923,7 @@
       }
      ]
     },
-    "packs/Obj_M4863c7db_Lamp.txt": "longshot content pack 1\nname Obj_M4863c7db_Lamp\nfrom Obj_Lamp\ncomponent ModelInfoRef packs/Obj_M4863c7db_Lamp/ModelInfoRef.json\nmodel M4863c7db_Lamp M4863c7db_Lamp\n",
+    "packs/Obj_M4863c7db_Lamp.txt": "relink content pack 1\nname Obj_M4863c7db_Lamp\nfrom Obj_Lamp\ncomponent ModelInfoRef packs/Obj_M4863c7db_Lamp/ModelInfoRef.json\nmodel M4863c7db_Lamp M4863c7db_Lamp\n",
     "packs/Obj_M4863c7db_Lamp/ModelInfoRef.json": {
      "target": "component",
      "ops": [
@@ -3098,7 +3098,7 @@
     }
    ],
    "outputs": {
-    "packs/Animal_M14cee539_Dancer.txt": "longshot content pack 1\nname Animal_M14cee539_Dancer\nfrom Animal_Hen\ncomponent AnimationRef packs/Animal_M14cee539_Dancer/AnimationRef.json\nanim Model/M14cee539_Dancer_A0.anim.bfres.zs\nanim Model/M14cee539_Dancer_A1.anim.bfres.zs\nanim Model/M14cee539_Dancer_A2.anim.bfres.zs\n",
+    "packs/Animal_M14cee539_Dancer.txt": "relink content pack 1\nname Animal_M14cee539_Dancer\nfrom Animal_Hen\ncomponent AnimationRef packs/Animal_M14cee539_Dancer/AnimationRef.json\nanim Model/M14cee539_Dancer_A0.anim.bfres.zs\nanim Model/M14cee539_Dancer_A1.anim.bfres.zs\nanim Model/M14cee539_Dancer_A2.anim.bfres.zs\n",
     "packs/Animal_M14cee539_Dancer/AnimationRef.json": {
      "target": "component",
      "ops": [
@@ -3308,7 +3308,7 @@
       }
      ]
     },
-    "packs/Item_M7c7bc364_Lamp.txt": "longshot content pack 1\nname Item_M7c7bc364_Lamp\nfrom Item_Madeup\ncomponent ModelInfoRef packs/Item_M7c7bc364_Lamp/ModelInfoRef.json\ngame-model Madeup_Lamp Lamp_Low\n",
+    "packs/Item_M7c7bc364_Lamp.txt": "relink content pack 1\nname Item_M7c7bc364_Lamp\nfrom Item_Madeup\ncomponent ModelInfoRef packs/Item_M7c7bc364_Lamp/ModelInfoRef.json\ngame-model Madeup_Lamp Lamp_Low\n",
     "packs/Obj_M7c7bc364_OctoPot/ModelInfoRef.json": {
      "target": "component",
      "ops": [
@@ -3329,7 +3329,7 @@
       }
      ]
     },
-    "packs/Obj_M7c7bc364_OctoPot.txt": "longshot content pack 1\nname Obj_M7c7bc364_OctoPot\nfrom Obj_Madeup_Pot\ncomponent ModelInfoRef packs/Obj_M7c7bc364_OctoPot/ModelInfoRef.json\ngame-model Enemy_Madeup Enemy_Madeup_Body\n",
+    "packs/Obj_M7c7bc364_OctoPot.txt": "relink content pack 1\nname Obj_M7c7bc364_OctoPot\nfrom Obj_Madeup_Pot\ncomponent ModelInfoRef packs/Obj_M7c7bc364_OctoPot/ModelInfoRef.json\ngame-model Enemy_Madeup Enemy_Madeup_Body\n",
     "patches/rows-ActorInfo.json": {
      "description": "the content stage: new actors' rows",
      "target": "RSDB/ActorInfo.Product.1.rstbl.byml.zs",
@@ -3757,7 +3757,7 @@
       }
      ]
     },
-    "packs/Enemy_Madeup.txt": "longshot content pack 1\nname Enemy_Madeup\nfrom Enemy_Madeup\ncomponent Life packs/Enemy_Madeup/Life.json\nadd-from LiftableRef Obj_Madeup_Pot\nremove TagRef\ncomponent ModelInfoRef packs/Enemy_Madeup/ModelInfoRef.json\ngame-model Enemy_Madeup_B Enemy_Madeup_B_Body\ncomponent AnimationRef packs/Enemy_Madeup/AnimationRef.json\nanim Model/M9672b484_C189ecf7c_A0.anim.bfres.zs\nanim Model/M9672b484_C189ecf7c_A1.anim.bfres.zs\n",
+    "packs/Enemy_Madeup.txt": "relink content pack 1\nname Enemy_Madeup\nfrom Enemy_Madeup\ncomponent Life packs/Enemy_Madeup/Life.json\nadd-from LiftableRef Obj_Madeup_Pot\nremove TagRef\ncomponent ModelInfoRef packs/Enemy_Madeup/ModelInfoRef.json\ngame-model Enemy_Madeup_B Enemy_Madeup_B_Body\ncomponent AnimationRef packs/Enemy_Madeup/AnimationRef.json\nanim Model/M9672b484_C189ecf7c_A0.anim.bfres.zs\nanim Model/M9672b484_C189ecf7c_A1.anim.bfres.zs\n",
     "packs/Obj_Madeup_Chest/ModelInfoRef.json": {
      "target": "component",
      "ops": [
@@ -3768,7 +3768,7 @@
       }
      ]
     },
-    "packs/Obj_Madeup_Chest.txt": "longshot content pack 1\nname Obj_Madeup_Chest\nfrom Obj_Madeup_Chest\ncomponent ModelInfoRef packs/Obj_Madeup_Chest/ModelInfoRef.json\nskin-model M9672b484_C2886c2b5\nskin Mt_Chest_Alb auto skins/Obj_Madeup_Chest/0.png\n",
+    "packs/Obj_Madeup_Chest.txt": "relink content pack 1\nname Obj_Madeup_Chest\nfrom Obj_Madeup_Chest\ncomponent ModelInfoRef packs/Obj_Madeup_Chest/ModelInfoRef.json\nskin-model M9672b484_C2886c2b5\nskin Mt_Chest_Alb auto skins/Obj_Madeup_Chest/0.png\n",
     "patches/rows-ActorInfo.json": {
      "description": "the content stage: new actors' rows",
      "target": "RSDB/ActorInfo.Product.1.rstbl.byml.zs",
@@ -4075,7 +4075,7 @@
      "result": "Sign3"
     },
     {
-     "error": "a text's text: the tag {bold} is not one Longshot knows (color, /color, icon, pause, name, page, or tag:<group>.<type>; {{ and }} for braces)"
+     "error": "a text's text: the tag {bold} is not one ReLink knows (color, /color, icon, pause, name, page, or tag:<group>.<type>; {{ and }} for braces)"
     },
     {
      "error": "a text's text: the tag {color:red}: the game has no color of that name"
@@ -6622,7 +6622,7 @@
       }
      ]
     },
-    "packs/Npc_Md1ae3e9c_Guard.txt": "longshot content pack 1\nname Npc_Md1ae3e9c_Guard\nfrom Npc_Keeper\ncomponent AIScheduleRef packs/Npc_Md1ae3e9c_Guard/AIScheduleRef.json\n",
+    "packs/Npc_Md1ae3e9c_Guard.txt": "relink content pack 1\nname Npc_Md1ae3e9c_Guard\nfrom Npc_Keeper\ncomponent AIScheduleRef packs/Npc_Md1ae3e9c_Guard/AIScheduleRef.json\n",
     "plan.json": {
      "content": 1,
      "mod": "local/walkers",

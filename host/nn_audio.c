@@ -1715,7 +1715,7 @@ static DWORD WINAPI renderer_main(void *p) {
         hos_sleep_ns(next - hos_now_ns());
         next = audio_mix_deadline(hos_now_ns(), next, period);
         if (!renderer_running) continue;
-        /* (longshot) Pause in background (host/background_pause.c): the frame mixed as the game was held is faded out
+        /* (relink) Pause in background (host/background_pause.c): the frame mixed as the game was held is faded out
            (gain_want 0 below), then nothing is mixed, played or signalled until it goes on: the game's sound thread waits
            for its event, elapsed_frames stands, and the voices go on from where they were. The next frame is mixed at
            once, faded in from silence: no burst, no catch-up */
@@ -1731,7 +1731,7 @@ static DWORD WINAPI renderer_main(void *p) {
         if (ncmds && hos_now_ns() - last_update_ns > 50000000) commit();   /* (no update came: see "parameter updates") */
         render_frame(pcm, out_channels);
         au_unlock();
-        void game_audio_mix(int16_t *pcm, size_t frames, int channels);   /* (longshot) game/game.h: the mods' sounds */
+        void game_audio_mix(int16_t *pcm, size_t frames, int channels);   /* (relink) game/game.h: the mods' sounds */
         game_audio_mix(pcm, FRAME, out_channels);
         if (gain_frames-- <= 0) gain_want = audio_player_gain(), gain_frames = 20;   /* (the menu read every 100 ms) */
         if (held) gain_want = 0.0f, gain_frames = 0;

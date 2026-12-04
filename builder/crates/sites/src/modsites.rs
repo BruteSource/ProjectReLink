@@ -1,7 +1,7 @@
 //! The mods' own hook sites, the unsafe tier (the Modding API spec's 8.3; docs/modding/unsafe.md): a manifest
 //! mod's `sites.toml`, rows in the format of the game's own tables, found when the game is built (where an entry for
 //! the build says, or by their signatures) and hooked by the same placement and the same mid IR as the game's own
-//! sites. `Longshot.exe mod sites port` (modtool) finds them in another build.
+//! sites. `ReLink.exe mod sites port` (modtool) finds them in another build.
 //!
 //! - [`parse_mod_table`]: a mod's table checked whole with the mods' rules (below);
 //! - [`place_mods`]: each mod's sites found in main's code and placed against the lift, **each mod whole or not at
@@ -67,7 +67,7 @@ pub const LIST_FORMAT: u32 = 2;
 /// A table of this many bytes or more is not read.
 pub const TABLE_MAX: usize = 1 << 20;
 
-const LIST_HEADER: &str = "the mods' own hook sites this game was built with (longshot-builder): mod, hash, site, slot, \
+const LIST_HEADER: &str = "the mods' own hook sites this game was built with (relink-builder): mod, hash, site, slot, \
                            thread, shape, at, can_return, rule, args, engine, note";
 const MOD_FORMS: [Form; 6] = [Form::Entry, Form::Return, Form::After, Form::Before, Form::Branch, Form::Allow];
 const ENGINE_KEYS: [&str; 3] = ["site", "name", "doc"];

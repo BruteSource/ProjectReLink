@@ -1,9 +1,9 @@
 //! The mods' rules on the game's side: damage, actor life at spawn, and the scale rules (heals, falls, rupees).
 //!
 //! Each kind of rule is a table published whole for an inline data rule of the lifted code (the Modding API spec's
-//! 8.2: a data rule, never a script call on a game thread). The script API's `longshot/rules` builds the tables from
+//! 8.2: a data rule, never a script call on a game thread). The script API's `relink/rules` builds the tables from
 //! the running mods' rules and sets them here at the acquire phase; the site's inline C, while a table is published,
-//! calls the host function `longshot-game` exports for it (`hos_rules_life`, `hos_rules_spawn_max`, ...), which casts
+//! calls the host function `relink-game` exports for it (`hos_rules_life`, `hos_rules_spawn_max`, ...), which casts
 //! the table back and calls [`life`], [`spawn_max`], [`spawn_life`] or [`scale`] here. The lifted C itself only tests
 //! the table's pointer and hands it on: it reads none of its fields.
 //!

@@ -422,7 +422,7 @@ struct DevicePolicy {
     bool bc_copy_per_layer = false;
     // AMD's Windows driver on GCN (Polaris, Vega): alpha-to-coverage is kept in the graphics pipeline, not set as dynamic
     // state (VK_EXT_extended_dynamic_state3), which that driver applies even when the state says off: coloured specks on
-    // foliage and hair (Longshot issues 717 and 2520, an RX 580 2048SP on 0x800117; NX2navi issue 67). Held on in the run that
+    // foliage and hair (ReLink issues 717 and 2520, an RX 580 2048SP on 0x800117; NX2navi issue 67). Held on in the run that
     // restored the foliage (the graphics pipeline library, RX_VK_GPL, needs the dynamic state and is off by default).
     // a2c_in_pipeline. Read (vk_main.cpp create_device, which then leaves dev.eds3_a2c off)
     bool a2c_in_pipeline = false;
@@ -559,7 +559,7 @@ struct DevicePolicy {
     // driver, where 32 lanes spilled (fallback_lanes.h); and AMD's Windows driver on a GPU whose compute stages cannot be
     // held to 32 lanes but run wider (GCN: RX 400/500 and Vega, 64 lanes only, sg32_stages without compute), where every
     // such stage otherwise takes the 64-lane emulation of NVN's 32-lane warp: on driver 24.9.1 an RX 580 compiled each
-    // fallback stage in 53 to 310 s, its draws left out meanwhile, and foliage, hair and Link drew as specks (Longshot
+    // fallback stage in 53 to 310 s, its draws left out meanwhile, and foliage, hair and Link drew as specks (ReLink
     // #1204, #1836). Not RADV on the same cards: an RX 580 there (Mesa 26.2.6) compiled them in seconds and drew them
     // right on the subgroup, and the shared warp gave the same answers and the same fps, so it would only cost a GCN RADV
     // player one translation of the fallback. RX_VK_MESH_SHARED_WARP, read at the site. Site (vk_coopmat.cpp
@@ -870,7 +870,7 @@ inline DevicePolicy device_policy(const DeviceFacts& f) {
 /// (create_device) from the settings as the run started (settings_start: all 0 before the game's first snapshot, as in a
 /// prepare run with no game, so every one is Auto). Each yes/no one is a choice: 0 Auto (this PC's default), 1 Off, 2 On;
 /// fsr4_tune and position_invariant can only turn their rule off (0 Auto, 1 Off). A number is 0 Auto, else its value,
-/// held to the field's range. `LONGSHOT_SET=system/<mod>:<key>=<value>` sets one for a run (an A/B), `longshot
+/// held to the field's range. `RELINK_SET=system/<mod>:<key>=<value>` sets one for a run (an A/B), `relink
 /// --list-settings` names them all
 inline void device_policy_settings(DevicePolicy& p, const DeviceFacts& f, const LsSettings& s) {
     const auto mark = [&](Sw w, const char* key, const char* value) {

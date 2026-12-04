@@ -1,5 +1,5 @@
 //! The game's executable: its name on each OS, and the Windows game's resources (`exe_resources`, which its link
-//! takes): the manifest is always among them, as `longshot_manifest.res` in the build's folder with
+//! takes): the manifest is always among them, as `relink_manifest.res` in the build's folder with
 //! `res::manifest_res()`'s bytes, beside the icon when the tree has one (tests/test_utf8_paths.py checks the manifest
 //! itself).
 
@@ -30,19 +30,19 @@ fn options(name: &str) -> Options {
 fn the_windows_game_links_the_manifest_with_or_without_an_icon() {
     let o = options("exe-resources");
     let l = Layout::of(&o);
-    let manifest = l.out.join("longshot_manifest.res");
+    let manifest = l.out.join("relink_manifest.res");
     assert_eq!(exe_resources(&o, &l).unwrap(), vec![manifest.clone()], "no icon in the tree: the manifest alone");
     assert_eq!(std::fs::read(&manifest).unwrap(), generated::res::manifest_res());
 
-    // (an icon: Longshot's brand first, the manifest still last)
+    // (an icon: ReLink's brand first, the manifest still last)
     let png = b"\x89PNG\r\n\x1a\nxyz";
     let mut ico = vec![0, 0, 1, 0, 1, 0, 16, 16, 0, 0, 1, 0, 32, 0];
     ico.extend_from_slice(&(png.len() as u32).to_le_bytes());
     ico.extend_from_slice(&22u32.to_le_bytes());
     ico.extend_from_slice(png);
     std::fs::create_dir_all(o.root.join("assets")).unwrap();
-    std::fs::write(o.root.join("assets/longshot.ico"), &ico).unwrap();
-    assert_eq!(exe_resources(&o, &l).unwrap(), vec![o.work.join("longshot_brand.res"), manifest]);
+    std::fs::write(o.root.join("assets/relink.ico"), &ico).unwrap();
+    assert_eq!(exe_resources(&o, &l).unwrap(), vec![o.work.join("relink_brand.res"), manifest]);
     let _ = std::fs::remove_dir_all(o.root.parent().unwrap());
 }
 
@@ -54,8 +54,8 @@ fn the_desktop_and_window_icons_use_separate_resource_groups() {
     std::fs::create_dir_all(&assets).unwrap();
     let shell = b"\x89PNG\r\n\x1a\nshell".to_vec();
     let window = b"\x89PNG\r\n\x1a\nwindow".to_vec();
-    std::fs::write(assets.join("longshot-desktop.ico"), build_core::res::ico_of(&[(32, shell.clone())])).unwrap();
-    std::fs::write(assets.join("longshot-window.ico"), build_core::res::ico_of(&[(16, window.clone())])).unwrap();
+    std::fs::write(assets.join("relink-desktop.ico"), build_core::res::ico_of(&[(32, shell.clone())])).unwrap();
+    std::fs::write(assets.join("relink-window.ico"), build_core::res::ico_of(&[(16, window.clone())])).unwrap();
     let files = exe_resources(&o, &l).unwrap();
     let data = std::fs::read(&files[0]).unwrap();
     let mut entries = Vec::new();
@@ -76,8 +76,8 @@ fn the_desktop_and_window_icons_use_separate_resource_groups() {
 }
 
 #[test]
-fn the_linux_game_is_named_longshot() {
+fn the_linux_game_is_named_relink() {
     // (NVIDIA's Linux driver files its shader cache by the program's file name alone: tests/test_driver_cache_folder.py)
-    assert_eq!(game_exe_name(true), "longshot-game");
-    assert_eq!(game_exe_name(false), "longshot-game.exe");
+    assert_eq!(game_exe_name(true), "relink-game");
+    assert_eq!(game_exe_name(false), "relink-game.exe");
 }

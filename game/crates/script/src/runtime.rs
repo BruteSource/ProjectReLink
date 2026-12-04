@@ -39,7 +39,7 @@ use crate::qjs::lend::LentRef;
 use crate::qjs::{Context, Hooks, Job, JsResult, ModuleDef, PromiseState, Thrown, Val};
 use crate::watchdog::{self, InterruptHandle, Watch};
 
-/// A line of a mod's own log, a fault or a stop, as `longshot/mods` `inspect()`'s `logs()` keeps them: the hook the
+/// A line of a mod's own log, a fault or a stop, as `relink/mods` `inspect()`'s `logs()` keeps them: the hook the
 /// inspector's service sets (`modinspect_log`).
 pub type InspectLog = Box<dyn Fn(&ModId, host_sys::log::Level, &str)>;
 
@@ -295,13 +295,13 @@ pub(crate) struct ModState {
     pub bind: RefCell<crate::bind::BindState>,
     /// Its modules' source maps.
     pub srcmaps: RefCell<crate::sourcemap::SourceMaps>,
-    /// A mod's test runner (`longshot/testing` is its module alone), and its state.
+    /// A mod's test runner (`relink/testing` is its module alone), and its state.
     pub tests: Cell<bool>,
     pub testing: RefCell<crate::testing::TestState>,
     /// The control bridge's last eval.
     pub eval: RefCell<crate::eval::EvalState>,
     // ---- calls between mods
-    /// The mod whose call of an export runs now (`longshot/mods` `caller()`), for its synchronous part.
+    /// The mod whose call of an export runs now (`relink/mods` `caller()`), for its synchronous part.
     pub caller: RefCell<Option<ModId>>,
     /// While another mod's call of an export runs here: that mod, whose fault a fault of the call is (out of time or
     /// memory, in the call or its answer's conversion).
@@ -609,7 +609,7 @@ impl ModState {
     }
 
     /// The CPU its script has run this frame so far, the running call's included: what the frame's warning counts
-    /// (longshot/ui's render slice ends by it).
+    /// (relink/ui's render slice ends by it).
     pub fn frame_spent_ns(&self) -> i64 {
         let running =
             if self.depth.get() > 0 && !self.uncounted.get() { thread_user_ns() - self.outer_t0.get() } else { 0 };
@@ -926,9 +926,9 @@ impl ModState {
         *self.last_fault.borrow_mut() = line.clone();
         self.inspect(host_sys::log::Level::Warn, &line);
         if self.system {
-            // (a system mod ships with Longshot: its fault is Longshot's bug, said as one)
+            // (a system mod ships with ReLink: its fault is ReLink's bug, said as one)
             host_sys::log::error(&format!(
-                "script runtime: the built-in mod {} faulted, a bug in Longshot (please report it with this log): fault \
+                "script runtime: the built-in mod {} faulted, a bug in ReLink (please report it with this log): fault \
                  in {at}: {what}",
                 self.label
             ));
@@ -962,7 +962,7 @@ impl ModState {
         self.inspect(host_sys::log::Level::Warn, &self.stop_why.borrow());
         if self.system {
             host_sys::log::error(&format!(
-                "script runtime: the built-in mod {} stopped, a bug in Longshot (please report it with this log): {why}",
+                "script runtime: the built-in mod {} stopped, a bug in ReLink (please report it with this log): {why}",
                 self.label
             ));
         } else {
@@ -1323,7 +1323,7 @@ mod tests {
 
     fn with_entry(src: &str) -> (Rc<ModState>, Result<(), String>) {
         // (no file is read: the entry is a made source; the folder need not exist)
-        let dir = std::path::PathBuf::from("/nonexistent/longshot-script-test");
+        let dir = std::path::PathBuf::from("/nonexistent/relink-script-test");
         let m = runtime(&dir);
         m.made.borrow_mut().push(MadeSource { name: "/main.js".into(), src: src.into() });
         let r = m.run_entry("main.js", ENTRY_NS);
@@ -1412,9 +1412,9 @@ mod tests {
     #[test]
     fn the_prelude_cuts_eval_and_makes_the_error_classes() {
         let (m, r) = with_entry(
-            "import * as l from 'longshot';\n\
+            "import * as l from 'relink';\n\
              if (typeof eval !== 'undefined') throw new Error('eval is there');\n\
-             if (!(new l.ArgumentError('x', {}) instanceof l.LongshotError)) throw new Error('no classes');\n\
+             if (!(new l.ArgumentError('x', {}) instanceof l.ReLinkError)) throw new Error('no classes');\n\
              let threw = false; try { Function('return 1'); } catch (e) { threw = true; }\n\
              if (!threw) throw new Error('Function makes code');\n\
              if (!Object.isFrozen(Array.prototype)) throw new Error('not frozen');\n",
@@ -1574,10 +1574,10 @@ mod tests {
 
     #[test]
     fn an_unknown_module_and_a_reserved_one_are_refused() {
-        let (m, r) = with_entry("import x from 'longshot/nope';");
+        let (m, r) = with_entry("import x from 'relink/nope';");
         assert!(r.unwrap_err().contains("has no such module"));
         m.destroy();
-        let (m, r) = with_entry("import x from 'longshot/later';");
+        let (m, r) = with_entry("import x from 'relink/later';");
         assert!(r.unwrap_err().contains("reserved for a later API version"));
         m.destroy();
         let (m, r) = with_entry("import x from 'lodash';");

@@ -1,5 +1,5 @@
-//! Modules: the API's by name, the JavaScript Longshot ships (`longshot/ui`, `longshot/behaviour`,
-//! the together source's `longshot/mods`, `/net`, `/ipc`, `/worker`) and the TypeScript it ships (`longshot/ui/kit`),
+//! Modules: the API's by name, the JavaScript ReLink ships (`relink/ui`, `relink/behaviour`,
+//! the together source's `relink/mods`, `/net`, `/ipc`, `/worker`) and the TypeScript it ships (`relink/ui/kit`),
 //! the mod's own files by relative path, compiled from source (never bytecode), and JSON files imported `with { type:
 //! "json" }` (spec 7.2). `import()` is refused (crate::qjs).
 
@@ -14,12 +14,12 @@ use crate::runtime::ModState;
 
 /// What a worker may import of the API (spec 7.4): no game, only the version and errors, the log, its own files.
 fn worker_module(name: &str) -> bool {
-    matches!(name, "longshot" | "longshot/log" | "longshot/worker" | "longshot/files")
+    matches!(name, "relink" | "relink/log" | "relink/worker" | "relink/files")
 }
 
 /// Whether the content module may import that API module (spec 6.2).
 pub fn content_module(name: &str) -> bool {
-    matches!(name, "longshot" | "longshot/log" | "longshot/content" | "longshot/settings" | "longshot/files")
+    matches!(name, "relink" | "relink/log" | "relink/content" | "relink/settings" | "relink/files")
 }
 
 /// Whether a module is one the game compiles from TypeScript: `.ts`, `.tsx` or `.mts`, not a `.d.ts`.
@@ -59,20 +59,20 @@ pub fn resolve_relative(base: &str, name: &str) -> Result<String, String> {
 pub(crate) fn normalize(m: &ModState, base: &str, name: &str) -> JsResult<String> {
     let cx = &m.cx;
     let t = m.shared.tables;
-    if m.tests.get() && name == "longshot/testing" {
+    if m.tests.get() && name == "relink/testing" {
         return Ok(name.into());
     }
-    if name == "longshot" || name.starts_with("longshot/") {
+    if name == "relink" || name.starts_with("relink/") {
         if m.place == Place::Worker && !worker_module(name) {
             return Err(cx.throw_reference(&format!(
-                "import \"{name}\" in a worker: a worker has no game API; it imports \"longshot\", \"longshot/log\", \
-                 \"longshot/worker\", \"longshot/files\" and its mod's own files (spec 7.4)"
+                "import \"{name}\" in a worker: a worker has no game API; it imports \"relink\", \"relink/log\", \
+                 \"relink/worker\", \"relink/files\" and its mod's own files (spec 7.4)"
             )));
         }
         if m.place == Place::Content && !content_module(name) {
             return Err(cx.throw_reference(&format!(
                 "import \"{name}\" in the content module: it runs before the game, with no game API; it imports \
-                 \"longshot\", \"longshot/log\", \"longshot/content\", \"longshot/settings\", \"longshot/files\" and \
+                 \"relink\", \"relink/log\", \"relink/content\", \"relink/settings\", \"relink/files\" and \
                  its mod's own files (spec 6.2)"
             )));
         }
@@ -108,7 +108,7 @@ pub(crate) fn normalize(m: &ModState, base: &str, name: &str) -> JsResult<String
     }
     if !name.starts_with("./") && !name.starts_with("../") {
         return Err(cx.throw_reference(&format!(
-            "import \"{name}\" in {base}: a mod imports the API's modules (\"longshot/game\"), its own files by \
+            "import \"{name}\" in {base}: a mod imports the API's modules (\"relink/game\"), its own files by \
              relative path (\"./x.js\"), and nothing else (spec 7.2). Bundle npm packages into the mod first"
         )));
     }
@@ -216,7 +216,7 @@ fn import_type(m: &ModState, name: &str, attributes: &Val) -> JsResult<bool> {
     Ok(json)
 }
 
-/// The JSON file of the mod's (`name`: "/<path>"), by `longshot/files`' rules: a module whose default export is its
+/// The JSON file of the mod's (`name`: "/<path>"), by `relink/files`' rules: a module whose default export is its
 /// value, parsed now.
 fn json_module(m: &ModState, name: &str) -> JsResult<ModuleDef> {
     let cx = &m.cx;
@@ -251,7 +251,7 @@ pub(crate) fn load(m: &ModState, name: &str, attributes: &Val) -> JsResult<Modul
     if json {
         return json_module(m, name);
     }
-    if name == "longshot/testing" {
+    if name == "relink/testing" {
         return crate::testing::module(m);
     }
     if let Some(src) = name.strip_prefix('@').and_then(|_| crate::ts::helper(name)) {
@@ -318,7 +318,7 @@ fn api_module(m: &ModState, name: &str) -> JsResult<ModuleDef> {
     cx.new_module(name, ModuleKind::Members, obj, &exports)
 }
 
-/// A module Longshot ships as TypeScript (`longshot/ui/kit`: `game/modapi/ui/kit.tsx`), an ES module of its own
+/// A module ReLink ships as TypeScript (`relink/ui/kit`: `game/modapi/ui/kit.tsx`), an ES module of its own
 /// over the API's modules: compiled by the game's compiler at its first import in a run (a trusted compile, kept in
 /// memory and never in the cache, as a system mod's), then by each mod that imports it from that copy.
 fn shipped_ts(m: &ModState, name: &str, src: &str, path: &'static str) -> JsResult<ModuleDef> {
@@ -328,10 +328,10 @@ fn shipped_ts(m: &ModState, name: &str, src: &str, path: &'static str) -> JsResu
     let compiled = compiler.compile(path, src, true).map_err(|why| cx.throw_syntax(&why))?;
     let v = cx.compile_module(&compiled.code, name)?;
     cx.module_def(&v)
-        .ok_or_else(|| cx.throw_internal(&format!("{name} did not compile to a module (a bug in Longshot)")))
+        .ok_or_else(|| cx.throw_internal(&format!("{name} did not compile to a module (a bug in ReLink)")))
 }
 
-/// Which of Longshot's sources a module's JavaScript is, by its name and the path the generated table gives
+/// Which of ReLink's sources a module's JavaScript is, by its name and the path the generated table gives
 /// (`game/modapi/ui/runtime.js`: "ui"): what its native members and its label go by, and what makes it once for all
 /// the modules it makes.
 fn group_of(_name: &str, path: &'static str) -> &'static str {
@@ -352,7 +352,7 @@ pub(crate) fn js_module(m: &ModState, name: &str, src: &str, path: &'static str)
         Some(v) => v,
         None => {
             let f =
-                cx.eval_global(src, &format!("<longshot/{}>", if group == "together" { "mods" } else { group }), true)?;
+                cx.eval_global(src, &format!("<relink/{}>", if group == "together" { "mods" } else { group }), true)?;
             // (native with no prototype: what the source asks of it is its own or nothing, never a name a mod put on
             // Object.prototype before its first import)
             let null = cx.null();
@@ -360,14 +360,14 @@ pub(crate) fn js_module(m: &ModState, name: &str, src: &str, path: &'static str)
             crate::natives::define(m, group, &native)?;
             let api = cx.new_object()?;
             let wanted: &[(&str, &str)] = match group {
-                "ui" => &[("permissions", "longshot/permissions"), ("game", "longshot/game"), ("longshot", "longshot")],
+                "ui" => &[("permissions", "relink/permissions"), ("game", "relink/game"), ("relink", "relink")],
                 "behaviour" => &[
-                    ("longshot", "longshot"),
-                    ("actors", "longshot/actors"),
-                    ("game", "longshot/game"),
-                    ("log", "longshot/log"),
+                    ("relink", "relink"),
+                    ("actors", "relink/actors"),
+                    ("game", "relink/game"),
+                    ("log", "relink/log"),
                 ],
-                _ => &[("longshot", "longshot")],
+                _ => &[("relink", "relink")],
             };
             for (key, spec) in wanted {
                 if let Some(o) = bind::module_object(m, spec) {
@@ -375,7 +375,7 @@ pub(crate) fn js_module(m: &ModState, name: &str, src: &str, path: &'static str)
                 }
             }
             if !cx.is_function(&f) {
-                return Err(cx.throw_internal(&format!("longshot/{group} could not be made")));
+                return Err(cx.throw_internal(&format!("relink/{group} could not be made")));
             }
             let r = cx.call(&f, &cx.undefined(), &[native, api])?;
             m.bind.borrow_mut().js_groups.push((group, r.clone()));
@@ -387,7 +387,7 @@ pub(crate) fn js_module(m: &ModState, name: &str, src: &str, path: &'static str)
         return Ok(obj);
     }
     Err(cx.throw_reference(&format!(
-        "import \"{name}\": Longshot's JavaScript for it does not make it (a bug in Longshot)"
+        "import \"{name}\": ReLink's JavaScript for it does not make it (a bug in ReLink)"
     )))
 }
 
@@ -445,13 +445,13 @@ mod tests {
 
     #[test]
     fn the_host_javascript_is_grouped_by_its_source() {
-        assert_eq!(group_of("longshot/ui", "game/modapi/ui/runtime.js"), "ui");
-        assert_eq!(group_of("longshot/ui/jsx-runtime", "game/modapi/ui/runtime.js"), "ui");
-        assert_eq!(group_of("longshot/behaviour", "game/modapi/behaviour/runtime.js"), "behaviour");
-        assert_eq!(group_of("longshot/mods", "game/modapi/together/runtime.js"), "together");
+        assert_eq!(group_of("relink/ui", "game/modapi/ui/runtime.js"), "ui");
+        assert_eq!(group_of("relink/ui/jsx-runtime", "game/modapi/ui/runtime.js"), "ui");
+        assert_eq!(group_of("relink/behaviour", "game/modapi/behaviour/runtime.js"), "behaviour");
+        assert_eq!(group_of("relink/mods", "game/modapi/together/runtime.js"), "together");
     }
 
-    /// The kit is TypeScript Longshot ships, compiled as a mod's is.
+    /// The kit is TypeScript ReLink ships, compiled as a mod's is.
     #[test]
     fn the_kit_is_typescript() {
         assert!(is_ts("game/modapi/ui/kit.tsx"));

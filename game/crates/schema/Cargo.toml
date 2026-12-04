@@ -1,6 +1,6 @@
 [package]
 name = "schema"
-description = "The mod API's schema read and checked, and everything made from it: the Rust bindings, longshot.d.ts, the reference"
+description = "The mod API's schema read and checked, and everything made from it: the Rust bindings, relink.d.ts, the reference"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

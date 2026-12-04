@@ -1,14 +1,14 @@
 // Sepia Photo: press F7 to turn the picture into an old brown print (with a soft dark edge), and again to turn it back.
-// A screen effect of longshot/gfx (docs/modding/gfx.md): effects/sepia.glsl, compiled by the game when the effect is made,
+// A screen effect of relink/gfx (docs/modding/gfx.md): effects/sepia.glsl, compiled by the game when the effect is made,
 // run by the renderer over the upscaled picture, before the game draws its HUD. Its strength
 // and its vignette are the mod's settings, changed while it is on with set(). Together with Photo Mode (its own mod), it
 // is a photo mode's look; alone, a look for the whole game.
 
-import type { Effect } from "longshot";
-import gfx from "longshot/gfx";
-import { action } from "longshot/input";
-import log from "longshot/log";
-import settings, { changed } from "longshot/settings";
+import type { Effect } from "relink";
+import gfx from "relink/gfx";
+import { action } from "relink/input";
+import log from "relink/log";
+import settings, { changed } from "relink/settings";
 
 const TINT = [1.07, 0.74, 0.43];   // (an old print's brown at full brightness)
 const sepia = action("sepia");

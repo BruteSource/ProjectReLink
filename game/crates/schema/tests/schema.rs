@@ -7,14 +7,14 @@ use schema::{Schema, SchemaError, emit, sha256};
 
 const API: &str = r#"[api]
 version = "0.1"
-namespaces = ["longshot", "game"]
+namespaces = ["relink", "game"]
 
 [[module]]
-name = "longshot"
+name = "relink"
 doc = "The API itself."
 
 [[module]]
-name = "longshot/game"
+name = "relink/game"
 doc = "The game as a whole. Its state, its flags."
 
 [[context]]
@@ -39,7 +39,7 @@ thread = "main"
 doc = "Once a frame."
 
 [[error]]
-name = "LongshotError"
+name = "ReLinkError"
 base = true
 doc = "What every error extends."
 
@@ -83,7 +83,7 @@ doc = "A limit."
 
 [[error]]
 name = "HostError"
-doc = "A bug in Longshot."
+doc = "A bug in ReLink."
 
 [[permission]]
 name = "state.read"
@@ -133,8 +133,8 @@ doc = "What on() takes."
 fields = []
 "#;
 
-const LONGSHOT: &str = r#"[namespace]
-name = "longshot"
+const RELINK: &str = r#"[namespace]
+name = "relink"
 since = "0.1"
 doc = "The API itself."
 
@@ -209,7 +209,7 @@ impl Repo {
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("game/modapi/schema")).unwrap();
         let repo = Self { root };
-        for (file, text) in [("api.toml", API), ("types.toml", TYPES), ("longshot.toml", LONGSHOT), ("game.toml", GAME)]
+        for (file, text) in [("api.toml", API), ("types.toml", TYPES), ("relink.toml", RELINK), ("game.toml", GAME)]
         {
             repo.write(file, text);
         }
@@ -252,7 +252,7 @@ fn a_small_schema_loads() {
     let has = s.function("has").unwrap();
     assert_eq!(has.feature, None);
     assert_eq!(has.throws, ["ArgumentError", "ContextError"]);
-    assert_eq!(s.namespace("longshot").unwrap().constants[0].value.as_deref(), Some("0.1"));
+    assert_eq!(s.namespace("relink").unwrap().constants[0].value.as_deref(), Some("0.1"));
     assert_eq!(s.modules[1].ns.as_deref(), Some("game"));
 }
 
@@ -263,11 +263,11 @@ fn a_schema_whose_guides_are_not_there_loads() {
     let repo = Repo::new("no-guides");
     repo.edit(
         "api.toml",
-        "[[module]]\nname = \"longshot/game\"\n",
-        "[[module]]\nname = \"longshot/ui\"\njs = \"modapi/ui/runtime.js\"\ntypes = \"modapi/ui/longshot-ui.d.ts\"\n\
-         guide = \"ui.md\"\ndoc = \"The mod's UI.\"\n\n[[module]]\nname = \"longshot/game\"\n",
+        "[[module]]\nname = \"relink/game\"\n",
+        "[[module]]\nname = \"relink/ui\"\njs = \"modapi/ui/runtime.js\"\ntypes = \"modapi/ui/relink-ui.d.ts\"\n\
+         guide = \"ui.md\"\ndoc = \"The mod's UI.\"\n\n[[module]]\nname = \"relink/game\"\n",
     );
-    for rel in ["game/modapi/ui/runtime.js", "game/modapi/ui/longshot-ui.d.ts"] {
+    for rel in ["game/modapi/ui/runtime.js", "game/modapi/ui/relink-ui.d.ts"] {
         let p = repo.root.join(rel);
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
         std::fs::write(p, "").unwrap();
@@ -278,7 +278,7 @@ fn a_schema_whose_guides_are_not_there_loads() {
     // (schema-gen checks them)
     assert_eq!(
         s.check_guides(&repo.root).unwrap_err().to_string(),
-        "api.toml [[module]] longshot/ui: guide docs/modding/ui.md is missing"
+        "api.toml [[module]] relink/ui: guide docs/modding/ui.md is missing"
     );
     let docs = repo.root.join("docs/modding");
     std::fs::create_dir_all(&docs).unwrap();
@@ -291,7 +291,7 @@ fn the_hash_is_over_each_files_name_and_text_with_crlf_made_lf() {
     let repo = Repo::new("hash");
     repo.write("game.toml", &GAME.replace('\n', "\r\n"));
     let s = repo.load().unwrap();
-    let mut files = vec![("api.toml", API), ("game.toml", GAME), ("longshot.toml", LONGSHOT), ("types.toml", TYPES)];
+    let mut files = vec![("api.toml", API), ("game.toml", GAME), ("relink.toml", RELINK), ("types.toml", TYPES)];
     files.sort_unstable();
     use sha256::Digest as _;
     let mut h = sha256::Sha256::new();
@@ -338,7 +338,7 @@ fn refusals_name_the_place_and_the_reason() {
     repo.edit("game.toml", "contexts = [\"mod\"]", "contexts = [\"mod\", \"worker\"]");
     assert_eq!(
         repo.refused(),
-        "game.toml [[function]] #1: only longshot, log and files are callable from a worker or the content module (spec 7.4, 6.2)"
+        "game.toml [[function]] #1: only relink, log and files are callable from a worker or the content module (spec 7.4, 6.2)"
     );
 
     let repo = Repo::new("refusals-unknown-name");
@@ -387,7 +387,7 @@ fn the_declarations_of_a_function_an_enum_and_a_record() {
     assert!(d.contains("  export interface SubscribeOptions {}\n"));
     assert!(d.contains("  export const apiVersion: \"0.1\";\n"));
     assert!(d.contains(
-        "declare module \"longshot/game\" {\n  import type { Event, Frame, GameMode, Vec3 } from \"longshot\";\n"
+        "declare module \"relink/game\" {\n  import type { Event, Frame, GameMode, Vec3 } from \"relink\";\n"
     ));
     assert!(d.contains("  export const frame: Event<Frame>;\n"));
     assert!(d.contains("  const namespace: {\n    readonly flag: typeof flag;\n"));
@@ -404,8 +404,8 @@ fn the_reference_and_the_permission_table() {
     assert!(r.contains("| `at` | [Vec3](#vec3-record): The point. |\n"));
     assert!(r.contains("### GameMode (enum)\n\nAn enum: one of these strings. What the game is doing. Since 0.1.\n\n| Value | Meaning |\n"));
     let p = emit::permissions(&s);
-    assert!(p.contains("| `state.read` | Read the game's state. | low | 0.1 | `flag()` (`longshot/game`), `near()` (`longshot/game`) |\n"));
-    assert!(p.ends_with("\nNeeding no permission: `has()` (`longshot`), `mode()` (`longshot/game`), `frame.on()` (`longshot/game`), every handle's `release()` and events.\n"));
+    assert!(p.contains("| `state.read` | Read the game's state. | low | 0.1 | `flag()` (`relink/game`), `near()` (`relink/game`) |\n"));
+    assert!(p.ends_with("\nNeeding no permission: `has()` (`relink`), `mode()` (`relink/game`), `frame.on()` (`relink/game`), every handle's `release()` and events.\n"));
 }
 
 #[test]
@@ -421,7 +421,7 @@ fn the_guides_blocks_are_filled_and_the_rest_kept() {
         &s.hash[..16]
     )));
     assert!(out.contains(
-        "| `longshot/game` | The game as a whole. | `flag`, `mode`, `near`, `frame` | `none`, `state.read` |"
+        "| `relink/game` | The game as a whole. | `flag`, `mode`, `near`, `frame` | `none`, `state.read` |"
     ));
     assert!(out.contains("<!-- generated:features -->\n`game`, `game.flag`, `game.frame`, `game.mode`, `game.near`\n<!-- /generated:features -->"));
     assert!(out.ends_with("End.\n"));
@@ -463,7 +463,7 @@ fn a_thunk_checks_the_context_the_permission_the_feature_and_each_argument() {
     // (a plain record needs every field; an unknown one is refused)
     assert!(r.contains("needs every field of Vec3 (x, y, z)"));
     assert!(r.contains("that Vec3 does not have in API 0.1"));
-    // (the has() of the module longshot runs anywhere and needs no feature)
+    // (the has() of the module relink runs anywhere and needs no feature)
     assert!(r.contains("    rt::enter(svc, cx, \"has\", 7, None, None)?;\n"));
     // (the api's error classes and contexts are checked against the schema's)
     assert!(r.contains("const _: () = assert!(crate::error::ErrorClass::Argument as u16 == 1);\n"));
@@ -482,14 +482,14 @@ fn the_repositorys_schema_loads_and_makes_every_output() {
     let s = Schema::load(&repository()).unwrap();
     s.check_guides(&repository()).unwrap();
     assert_eq!(s.version, "0.1");
-    assert_eq!(s.namespaces[0].name, "longshot");
+    assert_eq!(s.namespaces[0].name, "relink");
     assert!(s.function("game.flags.get").is_some());
     assert!(s.function("permissions.request").is_some_and(|f| f.is_async));
     assert!(s.handles.iter().any(|h| h.name == "Actor" && !h.methods.is_empty()));
     assert!(!s.permissions.iter().any(|p| p.name == "native"));
     let r = emit::rust(&s);
     assert!(r.contains("pub trait GameFlagsApi {"));
-    assert!(emit::dts(&s).unwrap().contains("declare module \"longshot/game\" {"));
+    assert!(emit::dts(&s).unwrap().contains("declare module \"relink/game\" {"));
 }
 
 /// A list-of-options-records parameter (`actors.setPose`'s bones): the service gets a slice, the thunk reads the whole

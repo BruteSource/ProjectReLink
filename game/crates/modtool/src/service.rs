@@ -534,7 +534,7 @@ fn find(env: &Env<'_, '_>, id: &str, source: Option<&str>) -> Result<sources::Of
     Ok(o)
 }
 
-/// The packages a mod vendored, as `mod vendor` records them (`vendor/longshot-vendor.json`: `{"packages": [...]}` or a
+/// The packages a mod vendored, as `mod vendor` records them (`vendor/relink-vendor.json`: `{"packages": [...]}` or a
 /// list), each `{name, version, licence, sha256}`.
 fn vendored(bytes: Option<Vec<u8>>) -> Vec<Value> {
     let Some(v) = bytes.and_then(|b| serde_json::from_slice::<Value>(&b).ok()) else { return Vec::new() };
@@ -573,7 +573,7 @@ fn details(a: &DetailsArgs, env: &Env<'_, '_>) -> Result<Value, OpError> {
     let manifest: Value =
         file(api::manifest::file::NAME).and_then(|b| api::manifest::file::to_value(&b).ok()).unwrap_or(Value::Null);
     let readme = file("README.md").map(|b| String::from_utf8_lossy(&b).into_owned());
-    let vendored = vendored(file("vendor/longshot-vendor.json"));
+    let vendored = vendored(file("vendor/relink-vendor.json"));
     let mut licences: Vec<Value> = manifest.get("license").cloned().into_iter().collect();
     if let Some(l) = sources::newest(&o.m, &o.source).and_then(|r| r.licence.clone()).map(Value::String)
         && !licences.contains(&l)
@@ -996,7 +996,7 @@ fn plan(env: &Env<'_, '_>, first: Step) -> (Vec<Step>, Vec<Value>) {
         }
         for text in &step.release.dependencies {
             let Ok(d) = Dep::parse(text) else { continue };
-            if d.is_longshot() || !d.kind.needs() || has(&d.id, &d) {
+            if d.is_relink() || !d.kind.needs() || has(&d.id, &d) {
                 continue;
             }
             if let Some(s) = order.iter().chain(&todo).find(|s| s.id == d.id) {

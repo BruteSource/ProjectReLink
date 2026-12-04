@@ -75,7 +75,7 @@ impl FaultKind {
 pub struct Fault {
     /// Its kind.
     pub kind: FaultKind,
-    /// Where: "longshot/game frame listener", "the frame", "its entry".
+    /// Where: "relink/game frame listener", "the frame", "its entry".
     pub at: String,
     /// What: "TypeError: x is undefined (at f (src/main.ts:2:5))".
     pub what: String,

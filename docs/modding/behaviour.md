@@ -2,7 +2,7 @@
 
 Two ways to give actors a behaviour of your own:
 
-- a **scripted component** (`longshot/behaviour`): TypeScript callbacks for each actor of a type, with a state of its
+- a **scripted component** (`relink/behaviour`): TypeScript callbacks for each actor of a type, with a state of its
   own, fed by the actors' events and the frame's snapshot, and writing through [`actors.write`](actors.md#writes);
 - a **behaviour tree** of your own (`content.tree`): a copy of one of the game's trees with its values and links changed
   and [new nodes](#new-nodes) added, for one of your [new actors](content.md#components).
@@ -11,13 +11,13 @@ For contributors, how both are built and what is known of the game's side: [acto
 and [behaviour-trees.md](../dev/reference/behaviour-trees.md). The examples: [custom-enemy](examples/custom-enemy)
 and [magic-item](examples/magic-item).
 
-> **Preview.** Built from the game's files and checked in the fake game and Longshot's own runtime; not yet played with.
+> **Preview.** Built from the game's files and checked in the fake game and ReLink's own runtime; not yet played with.
 
 ## Scripted components
 
 ```ts
-import { attach, component } from "longshot/behaviour";
-import player from "longshot/player";
+import { attach, component } from "relink/behaviour";
+import player from "relink/player";
 
 export default component("mymod.Flee", {
   rate: "frame",                                   // onUpdate every frame (or n times a second, up to 60; 10 when left out)
@@ -90,7 +90,7 @@ An actor's behaviour is the game's behaviour trees (AINB files): its components 
 with values and links changed.
 
 ```ts
-import { actor, tree } from "longshot/content";
+import { actor, tree } from "relink/content";
 
 const brave = tree({
   id: "BraveAction",
@@ -158,8 +158,8 @@ const brave = tree({
   `add[1] (Hop)` or `patch[0]` and the valid alternatives: the classes near a misspelt name, a class's parameters): a
   class the category's trees do not use or of a refused kind, an unknown or mistyped parameter or input, a node nothing
   reaches, a cycle, a tree with a child-replacement table.
-- **In the fake game**: the shape, and with `longshot-ainb-schema.txt` in the mod's folder (your game's node classes,
-  which `Longshot.exe mod types --game` writes: [tools](tools.md#types)) the new nodes against it, as the game checks
+- **In the fake game**: the shape, and with `relink-ainb-schema.txt` in the mod's folder (your game's node classes,
+  which `ReLink.exe mod types --game` writes: [tools](tools.md#types)) the new nodes against it, as the game checks
   them: the tree one of your game's, each class one its category uses and may be added, each parameter and input the
   class's and of its type, each input with no default given, each child slot the class's, each new node reached.
   What it finds is in `game.content`'s `problems`.
@@ -167,11 +167,11 @@ const brave = tree({
 ### Calling your script from a tree
 
 A tree cannot run your script, but it can set and read a game flag by its name, and a flag can be yours
-([`content.flag`](content.md#flags)). `call` and `query` of `longshot/behaviour` do the rest:
+([`content.flag`](content.md#flags)). `call` and `query` of `relink/behaviour` do the rest:
 
 ```ts
 // content module
-import { flag, tree } from "longshot/content";
+import { flag, tree } from "relink/content";
 const PING = flag({ id: "Ping", kind: "bool" });        // "M1a2b3c4d.Ping"
 const NEAR = flag({ id: "Near", kind: "bool" });
 tree({ id: "Guard", from: "AI/Some.action.root.ainb",   // (the node's flag name and value: the inputs your game's schema
@@ -182,8 +182,8 @@ tree({ id: "Guard", from: "AI/Some.action.root.ainb",   // (the node's flag name
   patch: [{ op: "root", command: 0, to: "Start" }] });
 
 // entry
-import { call, query } from "longshot/behaviour";
-import log from "longshot/log";
+import { call, query } from "relink/behaviour";
+import log from "relink/log";
 let near = false;                                        // (set by your own code: a distance, a timer...)
 call("M1a2b3c4d.Ping", (value) => log.info("the guard's tree got there"));
 query("M1a2b3c4d.Near", () => near);                     // true or false, once a frame

@@ -16,5 +16,5 @@ doc = """Adds a rule: from the next frame until it is removed or the mod stops, 
 `scale` (every running rule's), rounded to the nearest quarter heart; 0 makes falls harmless. A mod has at most 64 rules \
 of these kinds (heals, falls, rupees) at once."""
 params = [{ name = "rule", type = "ScaleRule", doc = "The rule: how much more, or less." }]
-returns = { type = "Rule", doc = "The rule, to remove later (`remove()` of `longshot/rules`, or `using`)." }
+returns = { type = "Rule", doc = "The rule, to remove later (`remove()` of `relink/rules`, or `using`)." }
 throws = ["ArgumentError", "LimitError"]

@@ -15,10 +15,10 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-/// A game check's answer (`longshot-builder check`).
+/// A game check's answer (`relink-builder check`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Check {
-    /// It is the build Longshot supports.
+    /// It is the build ReLink supports.
     pub ok: bool,
     /// main's build id, short.
     pub build: String,
@@ -137,15 +137,15 @@ pub trait Assets: Sync {
     fn texts(&self, at: &AssetPlaces<'_>, r: &Reporter) -> Result<()>;
     /// The button prompts of other controllers, the game's icon font redrawn (`out/prompts`, host/prompts.c).
     fn prompts(&self, at: &AssetPlaces<'_>, r: &Reporter) -> Result<()>;
-    /// Every shader of the game, for the shader preparation (`out/longshot_shaders.bin`, gpu/vk/vk_shader.cpp).
+    /// Every shader of the game, for the shader preparation (`out/relink_shaders.bin`, gpu/vk/vk_shader.cpp).
     fn shader_list(&self, at: &AssetPlaces<'_>, r: &Reporter) -> Result<()>;
-    /// The pipeline lists shipped with the tools (`out/cache/longshot_pipelines.bin`,
-    /// `out/longshot_pipeline_states_shipped.bin`): hashes and states, no game code.
+    /// The pipeline lists shipped with the tools (`out/cache/relink_pipelines.bin`,
+    /// `out/relink_pipeline_states_shipped.bin`): hashes and states, no game code.
     fn pipelines(&self, at: &AssetPlaces<'_>, r: &Reporter) -> Result<()>;
-    /// The SDL window's icon (`out/longshot.png`): Longshot's compact mark, with a legacy fallback.
+    /// The SDL window's icon (`out/relink.png`): ReLink's compact mark, with a legacy fallback.
     fn window_icon(&self, at: &AssetPlaces<'_>, r: &Reporter) -> Result<()>;
-    /// The game's own banner for the launcher's Steam tile (`out/longshot_hero.png`): one pinned frame of the
-    /// player's own movie with Longshot's mark drawn on it, made when this PC has a decoder for it.
+    /// The game's own banner for the launcher's Steam tile (`out/relink_hero.png`): one pinned frame of the
+    /// player's own movie with ReLink's mark drawn on it, made when this PC has a decoder for it.
     fn game_banner(&self, at: &AssetPlaces<'_>, r: &Reporter) -> Result<()>;
 }
 
@@ -288,7 +288,7 @@ pub fn profiling(root: &Path, g: &crate::GuestProfile) -> lift::whole::Profiling
 }
 
 /// The lift's options for `ask`, from the environment's switches: the one place both the lift ([`lift`]) and a
-/// compile alone ([`lift_texts`], `longshot-builder compile`) take them from, so that both refuse what one refuses.
+/// compile alone ([`lift_texts`], `relink-builder compile`) take them from, so that both refuse what one refuses.
 pub fn lift_options(ask: &LiftAsk) -> Result<lift::whole::LiftOptions> {
     unicode_switches(&crate::env_os)?;
     lift_options_from(ask, &crate::env)
@@ -299,9 +299,9 @@ pub fn lift_options(ask: &LiftAsk) -> Result<lift::whole::LiftOptions> {
 /// give every function the option). With the switch off the list is not used (nor refused), as [`fp_nan_mid`] does not
 /// use it. The switch itself is read as [`crate::env`] reads it (a value that is not Unicode as unset).
 fn unicode_switches(env_os: &dyn Fn(&str) -> Option<std::ffi::OsString>) -> Result<()> {
-    let on = fp_nan_mid_on(env_os("LONGSHOT_FP_NAN_MID").and_then(|v| v.into_string().ok()).as_deref());
-    if on && env_os("LONGSHOT_FP_NAN_MID_SKIP").is_some_and(|v| v.to_str().is_none()) {
-        return Err(Error::format("LONGSHOT_FP_NAN_MID_SKIP", "its value is not Unicode text"));
+    let on = fp_nan_mid_on(env_os("RELINK_FP_NAN_MID").and_then(|v| v.into_string().ok()).as_deref());
+    if on && env_os("RELINK_FP_NAN_MID_SKIP").is_some_and(|v| v.to_str().is_none()) {
+        return Err(Error::format("RELINK_FP_NAN_MID_SKIP", "its value is not Unicode text"));
     }
     Ok(())
 }
@@ -317,28 +317,28 @@ fn lift_options_from(ask: &LiftAsk, env: &dyn Fn(&str) -> Option<String>) -> Res
     o.profiling = ask.profiling.clone();
     o.mod_sites = ask.mod_sites.clone();
     o.switches = ask.switches.clone();
-    // (the units' texts, 5.7 GB on the game, are made as the compile needs them and not kept; LONGSHOT_KEEP_IR=1 keeps
+    // (the units' texts, 5.7 GB on the game, are made as the compile needs them and not kept; RELINK_KEEP_IR=1 keeps
     // them in gen/ to read or compare)
-    o.keep_text = env("LONGSHOT_KEEP_IR").is_some_and(|v| v == "1");
-    // (a development build's write-watch, LONGSHOT_WATCH_STORES=1: every guest store tests the watched range
+    o.keep_text = env("RELINK_KEEP_IR").is_some_and(|v| v == "1");
+    // (a development build's write-watch, RELINK_WATCH_STORES=1: every guest store tests the watched range
     // (docs/dev/reference/reverse-engineering.md). Off, the IR and every key as without it)
-    o.codegen.watch_stores = env("LONGSHOT_WATCH_STORES").is_some_and(|v| v == "1");
-    o.fp_nan_mid = fp_nan_mid(env("LONGSHOT_FP_NAN_MID").as_deref(), env("LONGSHOT_FP_NAN_MID_SKIP").as_deref())?;
+    o.codegen.watch_stores = env("RELINK_WATCH_STORES").is_some_and(|v| v == "1");
+    o.fp_nan_mid = fp_nan_mid(env("RELINK_FP_NAN_MID").as_deref(), env("RELINK_FP_NAN_MID_SKIP").as_deref())?;
     // (a bad skip list stops the lift first: lift())
     o.hot_split =
-        hot_split(env("LONGSHOT_HOT_SPLIT").as_deref(), env("LONGSHOT_HOT_SPLIT_SKIP").as_deref()).ok().flatten();
+        hot_split(env("RELINK_HOT_SPLIT").as_deref(), env("RELINK_HOT_SPLIT_SKIP").as_deref()).ok().flatten();
     Ok(o)
 }
 
-/// Whether `LONGSHOT_FP_NAN_MID`'s value `v` turns the middle path on: unset or any value but an off word
+/// Whether `RELINK_FP_NAN_MID`'s value `v` turns the middle path on: unset or any value but an off word
 /// ([`build_core::switch`]: `0`, `off`, `no`, `false`, empty) is on, the default.
 fn fp_nan_mid_on(v: Option<&str>) -> bool {
     v.is_none_or(|v| build_core::switch(v) != Some(false))
 }
 
-/// The float slow paths' middle path (`lift::whole::LiftOptions::fp_nan_mid`), from `LONGSHOT_FP_NAN_MID` (on by
+/// The float slow paths' middle path (`lift::whole::LiftOptions::fp_nan_mid`), from `RELINK_FP_NAN_MID` (on by
 /// default: unset, `1` or any word but an off one; `0`, `off`, `no`, `false` or empty turn it off: the IR and every key
-/// as without it) and `LONGSHOT_FP_NAN_MID_SKIP`, the functions left out (their entries in hex, `0x` or `f_` before
+/// as without it) and `RELINK_FP_NAN_MID_SKIP`, the functions left out (their entries in hex, `0x` or `f_` before
 /// each or not, split by commas or spaces).
 pub fn fp_nan_mid(on: Option<&str>, skip: Option<&str>) -> Result<Option<BTreeSet<u64>>> {
     if !fp_nan_mid_on(on) {
@@ -348,15 +348,15 @@ pub fn fp_nan_mid(on: Option<&str>, skip: Option<&str>) -> Result<Option<BTreeSe
     for word in skip.unwrap_or("").split(|c: char| c == ',' || c.is_whitespace()).filter(|w| !w.is_empty()) {
         let hex = word.trim_start_matches("f_").trim_start_matches("0x");
         let entry = u64::from_str_radix(hex, 16).map_err(|_| {
-            Error::format("LONGSHOT_FP_NAN_MID_SKIP", format!("{word:?} is no function's entry (hex, as f_8000a000)"))
+            Error::format("RELINK_FP_NAN_MID_SKIP", format!("{word:?} is no function's entry (hex, as f_8000a000)"))
         })?;
         entries.insert(entry);
     }
     Ok(Some(entries))
 }
 
-/// The hot units made for LLVM's hot-cold splitting (lift::whole::LiftOptions::hot_split) as `LONGSHOT_HOT_SPLIT` (`on`)
-/// and `LONGSHOT_HOT_SPLIT_SKIP` (`skip`) say: on by default, off when the switch is `0` (or another off word:
+/// The hot units made for LLVM's hot-cold splitting (lift::whole::LiftOptions::hot_split) as `RELINK_HOT_SPLIT` (`on`)
+/// and `RELINK_HOT_SPLIT_SKIP` (`skip`) say: on by default, off when the switch is `0` (or another off word:
 /// build_compile::hotsplit::on, which the compile's half, `-hot-cold-split` for the hot units, reads it with too); the
 /// skip list, the entries of functions left out (hex, `f_` or `0x` allowed, separated by commas or spaces). Err: the
 /// word of the list that is no entry.
@@ -372,26 +372,26 @@ pub fn hot_split(on: Option<&str>, skip: Option<&str>) -> std::result::Result<Op
     Ok(Some(out))
 }
 
-/// A compile on its own (`longshot-builder compile`) of the lift in `gen_dir`: refused when `LONGSHOT_HOT_SPLIT` and
-/// `LONGSHOT_HOT_SPLIT_SKIP` are not what that lift was made with, or the list is bad. Its units' texts on disk
-/// (`LONGSHOT_KEEP_IR=1`) are not made again, so without this an off lift would compile with the hot flags (or the
+/// A compile on its own (`relink-builder compile`) of the lift in `gen_dir`: refused when `RELINK_HOT_SPLIT` and
+/// `RELINK_HOT_SPLIT_SKIP` are not what that lift was made with, or the list is bad. Its units' texts on disk
+/// (`RELINK_KEEP_IR=1`) are not made again, so without this an off lift would compile with the hot flags (or the
 /// other way round), and a setjmp owner the lift did not write noinline could have a region outlined.
 pub fn check_hot_split(gen_dir: &Path) -> Result<()> {
     check_hot_split_as(
         gen_dir,
-        crate::env("LONGSHOT_HOT_SPLIT").as_deref(),
-        crate::env("LONGSHOT_HOT_SPLIT_SKIP").as_deref(),
+        crate::env("RELINK_HOT_SPLIT").as_deref(),
+        crate::env("RELINK_HOT_SPLIT_SKIP").as_deref(),
     )
 }
 
 /// [`check_hot_split`] with the switch `on` and the list `skip` as given (unset: None).
 pub fn check_hot_split_as(gen_dir: &Path, on: Option<&str>, skip: Option<&str>) -> Result<()> {
     let now = hot_split(on, skip)
-        .map_err(|w| Error::format("LONGSHOT_HOT_SPLIT_SKIP", format!("{w:?} is not a function's entry (hex)")))?;
+        .map_err(|w| Error::format("RELINK_HOT_SPLIT_SKIP", format!("{w:?} is not a function's entry (hex)")))?;
     match lift::whole::hot_split_of(gen_dir) {
         // (no complete lift: a lift that stopped, or failed at the link, deletes its key file and can leave its texts)
         None if now.is_some() => Err(Error::format(
-            "LONGSHOT_HOT_SPLIT",
+            "RELINK_HOT_SPLIT",
             "gen/ holds no complete lift (no lift.key) to compile with the switch on: lift again",
         )),
         Some(made) if made != now => {
@@ -400,7 +400,7 @@ pub fn check_hot_split_as(gen_dir: &Path, on: Option<&str>, skip: Option<&str>) 
                 Some(k) => format!("on, {} functions left out", k.len()),
             };
             Err(Error::format(
-                "LONGSHOT_HOT_SPLIT",
+                "RELINK_HOT_SPLIT",
                 format!("the lift in gen/ was made with it {}, the compile asks {}: lift again", say(&made), say(&now)),
             ))
         }
@@ -426,13 +426,13 @@ fn lift_texts_from(
 
 /// The lift (`lift::whole::run`): the one place the driver calls it.
 pub fn lift(ask: &LiftAsk, r: &Reporter) -> Result<Lifted> {
-    match hot_split(crate::env("LONGSHOT_HOT_SPLIT").as_deref(), crate::env("LONGSHOT_HOT_SPLIT_SKIP").as_deref()) {
+    match hot_split(crate::env("RELINK_HOT_SPLIT").as_deref(), crate::env("RELINK_HOT_SPLIT_SKIP").as_deref()) {
         Err(word) => {
-            return Err(Error::format("LONGSHOT_HOT_SPLIT_SKIP", format!("{word:?} is not a function's entry (hex)")));
+            return Err(Error::format("RELINK_HOT_SPLIT_SKIP", format!("{word:?} is not a function's entry (hex)")));
         }
         Ok(Some(skip)) => r.log(format!(
-            "LONGSHOT_HOT_SPLIT: the hot units are made for LLVM's hot-cold splitting ({} functions left out by \
-             LONGSHOT_HOT_SPLIT_SKIP, and those the edits change)",
+            "RELINK_HOT_SPLIT: the hot units are made for LLVM's hot-cold splitting ({} functions left out by \
+             RELINK_HOT_SPLIT_SKIP, and those the edits change)",
             skip.len()
         )),
         Ok(None) => {}
@@ -521,7 +521,7 @@ mod tests {
 
     #[test]
     fn the_lift_and_a_compile_alone_take_the_float_middle_path_from_one_place_which_refuses_a_bad_list() {
-        // (lift_options is what both the lift and lift_texts (a compile alone: `longshot-builder compile`) read; a bad
+        // (lift_options is what both the lift and lift_texts (a compile alone: `relink-builder compile`) read; a bad
         // list stops it, as the lift's own check did, instead of a compile with the option silently off)
         let ask = LiftAsk {
             image: "image".into(),
@@ -536,16 +536,16 @@ mod tests {
         };
         let with = |on: &'static str, skip: &'static str| {
             move |name: &str| match name {
-                "LONGSHOT_FP_NAN_MID" => Some(on.to_string()),
-                "LONGSHOT_FP_NAN_MID_SKIP" => Some(skip.to_string()),
+                "RELINK_FP_NAN_MID" => Some(on.to_string()),
+                "RELINK_FP_NAN_MID_SKIP" => Some(skip.to_string()),
                 _ => None,
             }
         };
         let e = lift_options_from(&ask, &with("1", "f_81c7f880,f_zz")).unwrap_err().to_string();
-        assert!(e.contains("LONGSHOT_FP_NAN_MID_SKIP") && e.contains("\"f_zz\""), "{e}");
+        assert!(e.contains("RELINK_FP_NAN_MID_SKIP") && e.contains("\"f_zz\""), "{e}");
         // (the texts a compile alone makes: refused the same, not made with the option off)
         let e = lift_texts_from(&ask, None, &with("1", "f_zz")).expect_err("a bad list refused").to_string();
-        assert!(e.contains("LONGSHOT_FP_NAN_MID_SKIP"), "{e}");
+        assert!(e.contains("RELINK_FP_NAN_MID_SKIP"), "{e}");
         assert!(lift_texts_from(&ask, None, &with("1", "f_81c7f880")).unwrap().is_some());
         let o = lift_options_from(&ask, &with("1", "f_81c7f880")).unwrap();
         assert_eq!(o.fp_nan_mid, Some(BTreeSet::from([0x81c7_f880])));
@@ -557,19 +557,19 @@ mod tests {
         let os = |on: &'static str| {
             let bad = bad.clone();
             move |name: &str| match name {
-                "LONGSHOT_FP_NAN_MID" => Some(on.into()),
-                "LONGSHOT_FP_NAN_MID_SKIP" => Some(bad.clone()),
+                "RELINK_FP_NAN_MID" => Some(on.into()),
+                "RELINK_FP_NAN_MID_SKIP" => Some(bad.clone()),
                 _ => None,
             }
         };
         let e = unicode_switches(&os("1")).unwrap_err().to_string();
-        assert!(e.contains("LONGSHOT_FP_NAN_MID_SKIP") && e.contains("not Unicode"), "{e}");
+        assert!(e.contains("RELINK_FP_NAN_MID_SKIP") && e.contains("not Unicode"), "{e}");
         // (off: the list is not used, whatever it holds, and nothing of it is refused)
         for off in ["0", "", "off", "no", "false"] {
             assert!(unicode_switches(&os(off)).is_ok(), "{off:?}");
         }
         // (unset is on: the list is read, and one that is not Unicode refused)
-        let unset = |name: &str| (name == "LONGSHOT_FP_NAN_MID_SKIP").then(|| bad.clone());
+        let unset = |name: &str| (name == "RELINK_FP_NAN_MID_SKIP").then(|| bad.clone());
         assert!(unicode_switches(&unset).unwrap_err().to_string().contains("not Unicode"));
         assert!(unicode_switches(&|_: &str| None).is_ok());
         // (off: the list is not used)
@@ -579,7 +579,7 @@ mod tests {
     #[test]
     fn the_float_middle_path_is_on_when_its_switch_is_unset_and_off_when_it_is_0() {
         // (the lift's options a build takes from the environment: nothing set gives the middle path with nothing left
-        // out, as LONGSHOT_FP_NAN_MID=1 does; 0 gives none, the lift as before the switch existed)
+        // out, as RELINK_FP_NAN_MID=1 does; 0 gives none, the lift as before the switch existed)
         let ask = LiftAsk {
             image: "image".into(),
             gen_dir: "gen".into(),
@@ -593,16 +593,16 @@ mod tests {
         };
         let only = |on: Option<&'static str>, skip: Option<&'static str>| {
             move |name: &str| match name {
-                "LONGSHOT_FP_NAN_MID" => on.map(str::to_string),
-                "LONGSHOT_FP_NAN_MID_SKIP" => skip.map(str::to_string),
+                "RELINK_FP_NAN_MID" => on.map(str::to_string),
+                "RELINK_FP_NAN_MID_SKIP" => skip.map(str::to_string),
                 _ => None,
             }
         };
         let unset = lift_options_from(&ask, &only(None, None)).unwrap();
         assert_eq!(unset.fp_nan_mid, Some(BTreeSet::new()), "unset: on");
         assert!(!unset.codegen.watch_stores, "the write-watch is off unless asked for");
-        let watch = |name: &str| (name == "LONGSHOT_WATCH_STORES").then(|| "1".to_string());
-        assert!(lift_options_from(&ask, &watch).unwrap().codegen.watch_stores, "LONGSHOT_WATCH_STORES=1: on");
+        let watch = |name: &str| (name == "RELINK_WATCH_STORES").then(|| "1".to_string());
+        assert!(lift_options_from(&ask, &watch).unwrap().codegen.watch_stores, "RELINK_WATCH_STORES=1: on");
         assert_eq!(unset.fp_nan_mid, lift_options_from(&ask, &only(Some("1"), None)).unwrap().fp_nan_mid);
         assert_eq!(
             lift_options_from(&ask, &only(None, Some("f_81c7f880"))).unwrap().fp_nan_mid,

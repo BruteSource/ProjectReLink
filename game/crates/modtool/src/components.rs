@@ -3,11 +3,11 @@
 //! `lib/ainb.js`). Three files beside `mod.toml`, each made of the game's files, so the player's alone: never
 //! committed (the mod's `.gitignore` lists them) and never packed ([`crate::files`] leaves them out):
 //!
-//! - `longshot-components.d.ts`: a type for each component type with its paths and their types, and
-//!   `ContentComponents` (which `longshot/content`'s `components` takes) augmented with each reference;
-//! - `longshot-components.json`: the same as data (`{"written", "refs", "types"}`), for a tool to check an actor's
+//! - `relink-components.d.ts`: a type for each component type with its paths and their types, and
+//!   `ContentComponents` (which `relink/content`'s `components` takes) augmented with each reference;
+//! - `relink-components.json`: the same as data (`{"written", "refs", "types"}`), for a tool to check an actor's
 //!   `components` against;
-//! - `longshot-ainb-schema.txt`: the node classes a tree's new nodes may be, `content`'s tree schema
+//! - `relink-ainb-schema.txt`: the node classes a tree's new nodes may be, `content`'s tree schema
 //!   ([`content::ainb::add::SchemaBuilder`], the game's own maker of `modcache/ainb-schema.txt`).
 //!
 //! What the components are read from (docs/dev/reference/actor-components.md): every `Pack/Actor/<name>.pack.zs`
@@ -26,11 +26,11 @@ use serde_json::json;
 use crate::error::{Error, Result};
 
 /// The components' declarations, beside `mod.toml`.
-pub(crate) const DTS_FILE: &str = "longshot-components.d.ts";
+pub(crate) const DTS_FILE: &str = "relink-components.d.ts";
 /// The components as data, beside `mod.toml`.
-pub(crate) const JSON_FILE: &str = "longshot-components.json";
+pub(crate) const JSON_FILE: &str = "relink-components.json";
 /// The tree schema, beside `mod.toml`.
-pub(crate) const SCHEMA_FILE: &str = "longshot-ainb-schema.txt";
+pub(crate) const SCHEMA_FILE: &str = "relink-ainb-schema.txt";
 
 /// The files a component file leads through (`Work/...gyml`), at most this deep.
 const FILES: usize = 4;
@@ -249,14 +249,14 @@ fn ident(s: &str) -> String {
     s.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' }).collect()
 }
 
-/// `longshot-components.d.ts`'s text for a scan.
+/// `relink-components.d.ts`'s text for a scan.
 #[must_use]
 pub(crate) fn declarations(scan: &Scan) -> String {
     let mut out = String::from(
-        "// Written by `Longshot.exe mod types --game` from the game's files on this PC: the player's own copy of the \
+        "// Written by `ReLink.exe mod types --game` from the game's files on this PC: the player's own copy of the \
          game.\n// Never commit or ship it (the mod's .gitignore lists it); write it again with each game update.\n\
          // Each component type's paths (through the files it names: \"LifeParameters/MaxLife\") and their types.\n\
-         import type { Value } from \"longshot\";\nimport type { ContentRelative } from \"longshot/content\";\n\n",
+         import type { Value } from \"relink\";\nimport type { ContentRelative } from \"relink/content\";\n\n",
     );
     for (ty, paths) in &scan.types {
         // (a type, not an interface: it fits the index signature it augments)
@@ -271,7 +271,7 @@ pub(crate) fn declarations(scan: &Scan) -> String {
         }
         out.push_str("};\n");
     }
-    out.push_str("\ndeclare module \"longshot/content\" {\n  interface ContentComponents {\n");
+    out.push_str("\ndeclare module \"relink/content\" {\n  interface ContentComponents {\n");
     for (r, ts) in &scan.refs {
         let known: Vec<String> =
             ts.iter().filter(|t| scan.types.contains_key(*t)).map(|t| format!("{}Paths", ident(t))).collect();
@@ -288,13 +288,13 @@ pub(crate) fn declarations(scan: &Scan) -> String {
     out
 }
 
-/// `longshot-components.json`'s text for a scan.
+/// `relink-components.json`'s text for a scan.
 #[must_use]
 pub(crate) fn data(scan: &Scan) -> String {
     format!(
         "{}\n",
         json!({
-            "written": "Longshot.exe mod types --game: the player's own game files; never commit or ship",
+            "written": "ReLink.exe mod types --game: the player's own game files; never commit or ship",
             "refs": scan.refs,
             "types": scan.types,
         })

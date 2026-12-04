@@ -1,5 +1,5 @@
 #version 450
-// (longshot) The Sharpness row (gpu/vk/vk_sharpen.cpp): AMD's RCAS (FidelityFX FSR 1, third_party/fidelityfx-sdk
+// (relink) The Sharpness row (gpu/vk/vk_sharpen.cpp): AMD's RCAS (FidelityFX FSR 1, third_party/fidelityfx-sdk
 // ffx_fsr1.h FsrRcasF, MIT) over the upscaled 3D scene, before the HUD is drawn and before frame generation, in the
 // game's linear picture. RCAS wants 0 to 1 as the eye sees steps, so the light is square-root encoded, and squared back
 // after, with 1 at the paper white or, where HDR light around the pixel is past it, at the brightest of the five (as

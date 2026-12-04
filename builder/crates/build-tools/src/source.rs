@@ -11,17 +11,17 @@ use crate::paths::{long, member_ok};
 use std::io::BufReader;
 use std::path::Path;
 
-/// Longshot's repository on the forge, as its API names it (`<it>/archive/<commit>.tar.gz` is the archive; the web
+/// ReLink's repository on the forge, as its API names it (`<it>/archive/<commit>.tar.gz` is the archive; the web
 /// page's own `/archive/` is not served for a commit).
-pub const REPOSITORY: &str = "https://git.magicbean.dev/api/v1/repos/MagicBeanDev/Longshot";
-/// The largest archive taken (Longshot's is about 25 MB).
+pub const REPOSITORY: &str = "https://api.github.com/repos/pixl27/ProjectReLink";
+/// The largest archive taken (ReLink's is about 25 MB).
 pub const MAX_ARCHIVE: u64 = 128 << 20;
-/// The most an archive may unpack to (a gzip bomb stops here; Longshot's tree is about 150 MB).
+/// The most an archive may unpack to (a gzip bomb stops here; ReLink's tree is about 150 MB).
 pub const MAX_UNPACKED: u64 = 2 << 30;
 /// Beside an unpacked source: the commit and the archive's SHA-256, written last.
 pub const MARK: &str = ".from-source-commit";
 /// The source's files that make it one built here: a Rust builder, and a tools.lock that names what compiles it.
-const NEEDED: [&str; 4] = ["Cargo.toml", "Cargo.lock", "tools.lock", "builder/crates/longshot-builder/Cargo.toml"];
+const NEEDED: [&str; 4] = ["Cargo.toml", "Cargo.lock", "tools.lock", "builder/crates/relink-builder/Cargo.toml"];
 
 /// Whether `s` is a commit's full hash: 40 hex digits.
 pub fn is_commit(s: &str) -> bool {
@@ -154,9 +154,9 @@ pub(crate) mod tests {
         let c = pax_comment(C);
         let items: &[Item<'_>] = &[
             ("pax_global_header", b'g', &c, 0o666),
-            ("longshot/", b'5', b"", 0o775),
-            ("longshot/Cargo.toml", b'0', b"[workspace]\n", 0o664),
-            ("longshot/scripts/x.sh", b'0', b"#!/bin/sh\n", 0o775),
+            ("relink/", b'5', b"", 0o775),
+            ("relink/Cargo.toml", b'0', b"[workspace]\n", 0o664),
+            ("relink/scripts/x.sh", b'0', b"#!/bin/sh\n", 0o775),
         ];
         assert_eq!(try_place(&d, items, Some(&C.to_uppercase())).unwrap(), C);
         assert_eq!(std::fs::read(d.join("src/Cargo.toml")).unwrap(), b"[workspace]\n");
@@ -244,7 +244,7 @@ pub(crate) mod tests {
         assert_eq!(too_old(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")).as_deref(), tree_s_own());
     }
 
-    /// (this tree's own files, when this is Longshot's checkout and not a copy elsewhere: not too old)
+    /// (this tree's own files, when this is ReLink's checkout and not a copy elsewhere: not too old)
     fn tree_s_own() -> Option<&'static str> {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tools.lock");
         if root.is_file() { None } else { Some("Cargo.toml is not in it") }

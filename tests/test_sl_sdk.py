@@ -1,5 +1,5 @@
 """scripts/sl_sdk.py: NVIDIA Streamline's file table, the release zip's and each file's SHA-256 checks, the runtime beside
-longshot-game.exe and NVIDIA's license gate, without the network (a small zip of the same layout stands in for NVIDIA's).
+relink-game.exe and NVIDIA's license gate, without the network (a small zip of the same layout stands in for NVIDIA's).
 
 Run with: python -I tests/test_sl_sdk.py
 """
@@ -89,7 +89,7 @@ class TableTests(unittest.TestCase):
                                                 "sl.pcl.dll", "nvngx_dlssg.dll", "NvLowLatencyVk.dll"]))
         source = (ROOT / "gpu" / "vk" / "vk_dlssg.cpp").read_text(encoding="utf-8")
         for name in names:
-            self.assertIn(name, source)   # (its own comment lists what it loads from beside longshot-game.exe)
+            self.assertIn(name, source)   # (its own comment lists what it loads from beside relink-game.exe)
         # (only the plugins it loads: not DLSS Super Resolution's, which is NGX's own runtime in the game's ngx folder)
         self.assertNotIn("nvngx_dlss.dll", names)
         self.assertNotIn("sl.dlss.dll", names)
@@ -97,7 +97,7 @@ class TableTests(unittest.TestCase):
 
 class FetchTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="longshot-sl-sdk-")
+        self.temp = tempfile.TemporaryDirectory(prefix="relink-sl-sdk-")
         self.addCleanup(self.temp.cleanup)
         self.sdk = os.path.join(self.temp.name, "sdk")
         self.good = {"license.txt": b"license", "include/sl.h": b"header", "bin/x64/sl.interposer.dll": b"interposer",
@@ -164,7 +164,7 @@ class FetchTests(unittest.TestCase):
         placed = sl_sdk.install_runtime(self.sdk, sl_sdk.beside_exe(str(game)))
         self.assertEqual(sorted(Path(p).name for p in placed), ["nvngx_dlssg.dll", "sl.interposer.dll"])
         self.assertEqual((game / "sl.interposer.dll").read_bytes(), b"interposer")
-        self.assertEqual(os.listdir(game / "bin"), [])   # (beside longshot-game.exe only)
+        self.assertEqual(os.listdir(game / "bin"), [])   # (beside relink-game.exe only)
 
     def test_a_runtime_file_of_another_release_there_is_left_alone(self):
         # (a player's own nvngx_dlssg.dll, or another release's: neither replaced nor joined by this release's files, since
@@ -215,7 +215,7 @@ class LicenseTests(unittest.TestCase):
 class TreeTests(unittest.TestCase):
     """third_party/streamline: the MIT-licensed headers of this script's release that every Windows build with DLSS
     compiles DLSS Frame Generation through Streamline with (build_compile::packages::sl_sdk), so a player's build and a
-    developer's LONGSHOT_SL_SDK compile the same layer; nothing else of NVIDIA's"""
+    developer's RELINK_SL_SDK compile the same layer; nothing else of NVIDIA's"""
 
     TREE = ROOT / "third_party" / "streamline"
     # (what vk_dlssg.cpp includes, with what those include in turn: the build's closure, read from the headers of the
@@ -292,7 +292,7 @@ class TreeTests(unittest.TestCase):
 
 
 class BuilderTests(unittest.TestCase):
-    """longshot-builder puts this release's runtime beside the game for a player who accepted NVIDIA's licenses
+    """relink-builder puts this release's runtime beside the game for a player who accepted NVIDIA's licenses
     (runtimes.rs SL_ZIP and SL_RUNTIME, from the zip this script takes)"""
 
     def test_the_builder_takes_this_release_s_runtime_out_of_its_zip(self):
@@ -308,7 +308,7 @@ class BuilderTests(unittest.TestCase):
         licenses = [(p, sha) for p, sha in sl_sdk.BUILD if p.endswith("license.txt")]
         self.assertEqual(len(licenses), 3)
         self.assertEqual(sorted((p, sha) for p, sha, _ in files), sorted(sl_sdk.RUNTIME + licenses))
-        # (the runtime under its own name beside longshot-game.exe, as --game puts it; NVIDIA's licenses named as NVIDIA's)
+        # (the runtime under its own name beside relink-game.exe, as --game puts it; NVIDIA's licenses named as NVIDIA's)
         dests = {p: d for p, _, d in files}
         for p, _ in sl_sdk.RUNTIME:
             self.assertEqual(dests[p], p.rsplit("/", 1)[1])
@@ -328,12 +328,12 @@ class FolderTests(unittest.TestCase):
         return got, out.getvalue()
 
     def test_the_folder_named_first(self):
-        with tempfile.TemporaryDirectory(prefix="longshot-sl-sdk-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="relink-sl-sdk-") as tmp:
             named, default = os.path.join(tmp, "named"), os.path.join(tmp, "default")
             self.assertEqual(self.run_main([named], default=default)[0], [(os.path.abspath(named), True)])
             got, out = self.run_main([], default=default)
             self.assertEqual(got, [(os.path.abspath(default), True)])
-            self.assertIn("LONGSHOT_SL_SDK=%s" % os.path.abspath(default), out)
+            self.assertIn("RELINK_SL_SDK=%s" % os.path.abspath(default), out)
             self.assertEqual(self.run_main(["--build-only"], default=default)[0], [(os.path.abspath(default), False)])
         own = os.path.abspath(os.path.join(sl_sdk.ROOT, "work", "sl-sdk"))
         self.assertEqual(self.run_main([])[0], [(own, True)])

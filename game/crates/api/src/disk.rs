@@ -24,7 +24,7 @@ pub enum EntryKind {
 /// One entry of a folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
-    /// Its name, `None` when it is not UTF-8 (never one Longshot ships or names).
+    /// Its name, `None` when it is not UTF-8 (never one ReLink ships or names).
     pub name: Option<String>,
     /// What it is (a link is [`EntryKind::Other`], never followed).
     pub kind: EntryKind,

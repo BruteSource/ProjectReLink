@@ -28,7 +28,7 @@ def main():
     args = parser.parse_args()
     # (the pads are the builder's whenever it gives the game the slot, confined or not: every start it makes; the game's
     # own SDL then opens no controller, so none is read twice)
-    pads_rs = (ROOT / 'game/crates/longshot-game/src/builder_link/pads.rs').read_text(encoding='utf-8')
+    pads_rs = (ROOT / 'game/crates/relink-game/src/builder_link/pads.rs').read_text(encoding='utf-8')
     remote = block(pads_rs, 'pub extern "C" fn game_builder_pads_remote() -> c_int {')
     if 'confined()' in remote or 's = if g.remote() { 2 } else { 1 };' not in remote:
         raise SystemExit('FAIL: game_builder_pads_remote hinges on confinement, not on the builder serving the slot')

@@ -11,9 +11,9 @@
 //!   `*` any);
 //! - `conflicts`: `{a, b, why}`: two mods that cannot load together (incompatible, a claim, a cycle), or a mod and
 //!   what this game lacks (its build, an API feature: `b` names it);
-//! - `api`: `{id, wants}`: written for another API (`wants` its `major.minor`) or another Longshot release.
+//! - `api`: `{id, wants}`: written for another API (`wants` its `major.minor`) or another ReLink release.
 //!
-//! The Longshot release is the version folder's (`longshot_version.txt`'s `version=`); without one, a mod's need of a
+//! The ReLink release is the version folder's (`relink_version.txt`'s `version=`); without one, a mod's need of a
 //! release is not checked.
 
 use std::path::Path;
@@ -53,12 +53,12 @@ pub(crate) fn run(task: &Task<'_>, cx: &BuilderCx<'_>, args: &ResolveArgs) -> Re
     }
     let list: Vec<ListEntry<'_>> =
         args.mods.iter().map(|m| ListEntry { id: &m.id, enabled: true, version: m.version.as_deref() }).collect();
-    let release = cx.version_dir.as_deref().and_then(longshot_release);
+    let release = cx.version_dir.as_deref().and_then(relink_release);
     let input = Input {
         installed: &unique,
         list: &list,
         // (not known: the highest, and its refusals left out below)
-        longshot: release.unwrap_or_else(|| Version::new(65_535, 65_535, 65_535)),
+        relink: release.unwrap_or_else(|| Version::new(65_535, 65_535, 65_535)),
         api: api_version(),
         game_build: None,
         features: None,
@@ -99,11 +99,11 @@ pub(crate) fn run(task: &Task<'_>, cx: &BuilderCx<'_>, args: &ResolveArgs) -> Re
                 let wants = manifest.and_then(|m| m.api).map(|(a, b)| format!("{a}.{b}"));
                 api.push(base(json!({"id": off.id, "wants": wants})));
             }
-            OffReason::Longshot if release.is_some() => {
-                let wants = manifest.and_then(|m| range_of(m, "longshot")).map(|r| format!("longshot {r}"));
+            OffReason::ReLink if release.is_some() => {
+                let wants = manifest.and_then(|m| range_of(m, "relink")).map(|r| format!("relink {r}"));
                 api.push(base(json!({"id": off.id, "wants": wants})));
             }
-            OffReason::Longshot => {}
+            OffReason::ReLink => {}
         }
     }
     Ok(json!({ "order": order, "missing": missing, "conflicts": conflicts, "api": api }))
@@ -123,17 +123,17 @@ fn range_of(m: &ModManifest, id: &str) -> Option<String> {
     Some(format!("{op} {}", d.version))
 }
 
-/// This Longshot's API version, `(major, minor)`.
+/// This ReLink's API version, `(major, minor)`.
 pub(crate) fn api_version() -> (u32, u32) {
     let mut p = api::bindings::API_VERSION.split('.').map(|n| n.trim().parse::<u32>().unwrap_or(0));
     (p.next().unwrap_or(0), p.next().unwrap_or(0))
 }
 
-/// The Longshot release of a version folder: its game folder's `longshot_version.txt` (`builds/default/`, else the
+/// The ReLink release of a version folder: its game folder's `relink_version.txt` (`builds/default/`, else the
 /// folder itself), its `version=` line (`v4.0.0`, `4.0.0 (...)`).
-pub(crate) fn longshot_release(version_dir: &Path) -> Option<Version> {
+pub(crate) fn relink_release(version_dir: &Path) -> Option<Version> {
     [version_dir.join("builds").join("default"), version_dir.to_path_buf()].iter().find_map(|d| {
-        let text = std::fs::read_to_string(d.join("longshot_version.txt")).ok()?;
+        let text = std::fs::read_to_string(d.join("relink_version.txt")).ok()?;
         let v = text.lines().find_map(|l| l.trim().strip_prefix("version="))?;
         let r = v.split(" (").next().unwrap_or("").trim();
         Version::parse(r.strip_prefix('v').unwrap_or(r), false)

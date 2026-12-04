@@ -2,7 +2,7 @@
 
 The [hook sites'](../../../docs/dev/reference/hooks.md) tables, read and checked: the one reader of the format, for
 the core's sites and every mod's. The lifter (`sites`) places what this reads, game-sites' `build.rs` makes the game
-side's flags, slots and placed-site lists from it, and `Longshot.exe mod` checks and ports a mod's tables with it, so
+side's flags, slots and placed-site lists from it, and `ReLink.exe mod` checks and ports a mod's tables with it, so
 all of them read a table one way.
 
 ## Main parts

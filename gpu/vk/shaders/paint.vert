@@ -1,5 +1,5 @@
 #version 450
-// (longshot) The painter's triangles (gpu/vk/vk_paint.cpp): the overlays over the window's image, in its pixels.
+// (relink) The painter's triangles (gpu/vk/vk_paint.cpp): the overlays over the window's image, in its pixels.
 layout(location = 0) in vec2 a_pos;
 layout(location = 1) in vec2 a_uv;
 layout(location = 2) in vec4 a_col;   // (R8G8B8A8_UNORM: the colour as the painter wrote it for the target)

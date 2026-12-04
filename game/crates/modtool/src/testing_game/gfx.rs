@@ -1,5 +1,5 @@
 //! The fake game's renderer of the mods' world shapes (`gfx.world`): it takes the lists the gfx service publishes, as
-//! the game's renderer does (`longshot-game::world`), and gives a test what it would draw this frame
+//! the game's renderer does (`relink-game::world`), and gives a test what it would draw this frame
 //! (`game.gfx.world.items()`): a line as itself, a box as its 12 edges, a circle as its segments, a billboard as its
 //! text or its image's quad.
 

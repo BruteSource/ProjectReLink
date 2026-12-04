@@ -11,7 +11,7 @@ through the control bridge. Python's standard library only.
 
 F is a function: `f_80123450`, `0x80123450`, `80123450` or an exported symbol's name. Every command takes `--json`
 (one JSON document on stdout) and `--db FILE` (default: the index built last). Everything these tools write is made
-from the game and stays on this PC: the index and the runs' files go under ~/.cache/longshot-dev/re (XDG_CACHE_HOME),
+from the game and stays on this PC: the index and the runs' files go under ~/.cache/relink-dev/re (XDG_CACHE_HOME),
 never into the repository.
 """
 import argparse
@@ -32,7 +32,7 @@ SCRIPTS = Path(__file__).resolve().parent
 
 def data_root():
     base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
-    return Path(base) / "longshot-dev" / "re"
+    return Path(base) / "relink-dev" / "re"
 
 
 class Failed(Exception):
@@ -104,7 +104,7 @@ def rows(path, kinds):
 
 
 def load(facts, db_path, meta):
-    """The facts' files (`longshot-builder dev facts`) in `facts` loaded into a new SQLite file at `db_path`."""
+    """The facts' files (`relink-builder dev facts`) in `facts` loaded into a new SQLite file at `db_path`."""
     db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = db_path.with_suffix(".tmp")
@@ -134,11 +134,11 @@ def build_id(image):
 
 
 def find_builder(given):
-    for b in [given, os.environ.get("LONGSHOT_RE_BUILDER"), shutil.which("longshot-builder")]:
+    for b in [given, os.environ.get("RELINK_RE_BUILDER"), shutil.which("relink-builder")]:
         if b and Path(b).is_file():
             return str(b)
-    raise Failed("no longshot-builder: give --builder <exe> (or LONGSHOT_RE_BUILDER), such as this checkout's "
-                 "`cargo build -p longshot-builder` output")
+    raise Failed("no relink-builder: give --builder <exe> (or RELINK_RE_BUILDER), such as this checkout's "
+                 "`cargo build -p relink-builder` output")
 
 
 def default_db():
@@ -373,7 +373,7 @@ def disasm(ix, builder, ranges):
     args = [find_builder(builder), "dev", "disasm", "--image", image] + [f"{lo:x}-{hi:x}" for lo, hi in ranges]
     run = subprocess.run(args, capture_output=True, text=True)
     if run.returncode:
-        raise Failed(run.stderr.strip() or "longshot-builder dev disasm failed")
+        raise Failed(run.stderr.strip() or "relink-builder dev disasm failed")
     return run.stdout.splitlines()
 
 
@@ -414,7 +414,7 @@ def q_ir(ix, f):
         raise Failed(f"f_{f:08x}: not in {listing}")
     ll = gen / unit
     if not ll.is_file():
-        raise Failed(f"{ll} is not written: lift with its texts kept (LONGSHOT_KEEP_IR=1, or `longshot-builder dev "
+        raise Failed(f"{ll} is not written: lift with its texts kept (RELINK_KEEP_IR=1, or `relink-builder dev "
                      f"lift --work {work}`)")
     out, inside = [], False
     head = re.compile(rf"^define .*@f_1?{f:08x}\(")
@@ -493,7 +493,7 @@ def trace_diff(a, b, top):
 def parse_watch(text):
     lines = text.splitlines()
     head = lines[0].split() if lines else []
-    if len(head) != 6 or head[0] != "longshot-watch" or head[1] != "1":
+    if len(head) != 6 or head[0] != "relink-watch" or head[1] != "1":
         raise Failed("not a write-watch's file")
     info = {"addr": int(head[2], 16), "size": int(head[3], 16), "hits": int(head[4]), "kept": int(head[5])}
     hits = []
@@ -542,12 +542,12 @@ def watch_rows(ix, hits):
 
 def bridge_request(run, cmd, **args):
     sys.path.insert(0, str(SCRIPTS))
-    import longshot_bridge  # noqa: E402  (the bridge's client, beside this script)
+    import relink_bridge  # noqa: E402  (the bridge's client, beside this script)
 
-    s = longshot_bridge.Session.attach(run)
+    s = relink_bridge.Session.attach(run)
     try:
         return s.request(cmd, **args)
-    except longshot_bridge.Failed as e:
+    except relink_bridge.Failed as e:
         raise Failed(str(e)) from None
 
 
@@ -617,7 +617,7 @@ def main(argv=None):
     s = sub.add_parser("index")
     s.add_argument("--image", required=True)
     s.add_argument("--work")
-    s.add_argument("--facts", help="facts already written (longshot-builder dev facts --out): load these")
+    s.add_argument("--facts", help="facts already written (relink-builder dev facts --out): load these")
     for name in ("fn", "dis", "ir", "vslot"):
         sub.add_parser(name).add_argument("f")
     for name in ("callers", "callees"):
@@ -640,7 +640,7 @@ def main(argv=None):
         s = sub.add_parser(name)
         s.add_argument("action", choices=["start", "stop", "hits", "diff", "show"])
         s.add_argument("args", nargs="*")
-        s.add_argument("--run", help="the run folder (longshot_ctl.py launch, longshot_bridge.start_session)")
+        s.add_argument("--run", help="the run folder (relink_ctl.py launch, relink_bridge.start_session)")
         s.add_argument("--map", help="the trace's profile_map.txt (default: the index's work folder's gen/)")
         s.add_argument("--top", type=int, default=50)
     for k, v in (("--json", "json"), ("--db", "db"), ("--builder", "builder")):
@@ -665,7 +665,7 @@ def run(a):
         if not a.facts:
             done = subprocess.run([find_builder(a.builder), "dev", "facts", "--image", a.image, "--out", str(facts)])
             if done.returncode:
-                raise Failed("longshot-builder dev facts failed")
+                raise Failed("relink-builder dev facts failed")
         meta = {"image": str(Path(a.image).resolve()), "build": bid}
         if a.work:
             meta["work"] = str(Path(a.work).resolve())

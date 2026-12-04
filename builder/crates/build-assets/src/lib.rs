@@ -4,11 +4,11 @@
 //! - [`texts`]: the text that names the console, reworded for a PC in every language (`texts/`);
 //! - [`prompts`]: the button prompts of other controllers: the icon font, the textures, the layouts' places
 //!   (`prompts/`);
-//! - [`census`]: every shader program of the game, for the first start's precompile (`longshot_shaders.bin`);
-//! - [`pipelines`]: the pipeline lists a release ships (`longshot_pipeline_states_shipped.bin`,
-//!   `cache/longshot_pipelines.bin`);
-//! - [`icon`]: the window's icon (`longshot.png`) and the name Windows shows for the exe (a `.res`);
-//! - [`share`]: the player's pipeline list zipped for the "Submit your pipelines" issue (`longshot-builder share`).
+//! - [`census`]: every shader program of the game, for the first start's precompile (`relink_shaders.bin`);
+//! - [`pipelines`]: the pipeline lists a release ships (`relink_pipeline_states_shipped.bin`,
+//!   `cache/relink_pipelines.bin`);
+//! - [`icon`]: the window's icon (`relink.png`) and the name Windows shows for the exe (a `.res`);
+//! - [`share`]: the player's pipeline list zipped for the "Submit your pipelines" issue (`relink-builder share`).
 //!
 //! Each output is cached by exactly what it is made from ([`cache`]): one changed text archive remakes that language,
 //! one face's hand-drawn picture that face's textures. [`Finish`] is what the driver calls; the modules are the
@@ -82,7 +82,7 @@ impl<'a> Finish<'a> {
         Ok(())
     }
 
-    /// The shader list (`longshot_shaders.bin`), made again only when the files it reads changed.
+    /// The shader list (`relink_shaders.bin`), made again only when the files it reads changed.
     pub fn shader_list(&self, r: &Reporter) -> Result<()> {
         let mut key = Key::new();
         key.text("recipe", CENSUS_RECIPE);
@@ -106,7 +106,7 @@ impl<'a> Finish<'a> {
         Ok(())
     }
 
-    /// The merged pipeline state list shipped with the tools (`longshot_pipeline_states_shipped.bin`). The seed list
+    /// The merged pipeline state list shipped with the tools (`relink_pipeline_states_shipped.bin`). The seed list
     /// goes in the game's own cache, not with the assets: [`seed_pipelines`].
     pub fn pipelines(&self, r: &Reporter) -> Result<()> {
         let n = pipelines::ship(&self.root.join("assets/pipeline_states"), &self.game, &mut |l| r.log(l))?;
@@ -123,15 +123,15 @@ impl<'a> Finish<'a> {
         Ok(())
     }
 
-    /// The SDL window's icon (`longshot.png`), with the legacy fallback for source bundles without the compact mark.
+    /// The SDL window's icon (`relink.png`), with the legacy fallback for source bundles without the compact mark.
     pub fn window_icon(&self, icon: Option<&[u8]>) -> Result<()> {
-        let compact = self.root.join("assets/longshot-window.png");
+        let compact = self.root.join("assets/relink-window.png");
         match std::fs::read(&compact) {
             Ok(png) => return fsx::write_if_changed(&self.game.join(icon::WINDOW_ICON), &png).map(|_| ()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => return Err(build_core::Error::io(&compact, e)),
         }
-        let fallback = std::fs::read(self.root.join("assets/longshot.png")).ok();
+        let fallback = std::fs::read(self.root.join("assets/relink.png")).ok();
         if let Some(png) = icon::window_icon(icon, fallback.as_deref()) {
             fsx::write_if_changed(&self.game.join(icon::WINDOW_ICON), &png)?;
         }
@@ -139,8 +139,8 @@ impl<'a> Finish<'a> {
     }
 }
 
-/// The seed pipeline list (`<game>/cache/longshot_pipelines.bin`, the game's own cache, which the game adds to)
-/// placed from the tools' `longshot_pipelines_seed.bin` when it is another: once the game folder has the new build.
+/// The seed pipeline list (`<game>/cache/relink_pipelines.bin`, the game's own cache, which the game adds to)
+/// placed from the tools' `relink_pipelines_seed.bin` when it is another: once the game folder has the new build.
 pub fn seed_pipelines(root: &Path, game: &Path, r: &Reporter) -> Result<()> {
     seed_pipelines_in(root, &game.join("cache"), Some(game), r)
 }
@@ -149,14 +149,14 @@ pub fn seed_pipelines(root: &Path, game: &Path, r: &Reporter) -> Result<()> {
 /// told of: gpu/vk/vk_paths.h cache_path); `game`: the game folder whose loose list (a build before `cache/`) moves in
 /// first.
 pub fn seed_pipelines_in(root: &Path, cache: &Path, game: Option<&Path>, r: &Reporter) -> Result<()> {
-    if pipelines::seed_into(&root.join("longshot_pipelines_seed.bin"), cache, game)? {
+    if pipelines::seed_into(&root.join("relink_pipelines_seed.bin"), cache, game)? {
         r.log("the seed pipeline list: placed, built before the first title");
     }
     Ok(())
 }
 
 /// The name Windows shows for the exe, as a `.res` at `path`: the game's `title`; without one the file is removed
-/// (the exe is named Longshot). Whether it was written.
+/// (the exe is named ReLink). Whether it was written.
 pub fn title_res(path: &Path, title: Option<&str>) -> Result<bool> {
     match title {
         Some(t) => fsx::write_if_changed(path, &icon::title_res(t)),

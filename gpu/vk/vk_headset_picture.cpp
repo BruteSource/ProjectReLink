@@ -1,4 +1,4 @@
-// (longshot) The headset's copies of the game's picture (vk_headset_picture.h). The thread that presents records one copy a frame
+// (relink) The headset's copies of the game's picture (vk_headset_picture.h). The thread that presents records one copy a frame
 // into the frame's own recording, through vk_work.h as the rest of it; the headset's thread shows the newest one the GPU has done.
 // Neither waits for the other: with no copy free that frame's picture is left out.
 #include "vk_headset_picture.h"

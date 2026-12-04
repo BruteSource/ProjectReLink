@@ -1,6 +1,6 @@
-//! `longshot/worker` (Modding API spec 7.4): a mod's workers. A worker is another interpreter of the same mod, made on
+//! `relink/worker` (Modding API spec 7.4): a mod's workers. A worker is another interpreter of the same mod, made on
 //! a thread of a small pool ([`WORKER_THREADS`] threads whatever the mods ask), with no game API: it imports
-//! `longshot`, `longshot/log`, `longshot/worker`, `longshot/files` and its mod's own files. It talks to its mod by
+//! `relink`, `relink/log`, `relink/worker`, `relink/files` and its mod's own files. It talks to its mod by
 //! messages, copied as the API's structured values (JSON's data, at most 1 MB, 64 waiting each way, 8 MB of them),
 //! charged to its mod's heap while they wait. Its allocations count against its mod's heap.
 //!
@@ -31,7 +31,7 @@ use crate::qjs::{Detached, JsResult, Thrown, Val};
 use crate::runtime::{ModState, ServiceHooks, Shared};
 use crate::watchdog::InterruptHandle;
 
-/// What a worker's runtime calls the API with (`longshot/log`, `longshot/files`): made on its pool thread for each
+/// What a worker's runtime calls the API with (`relink/log`, `relink/files`): made on its pool thread for each
 /// worker.
 pub type WorkerServices = Arc<dyn Fn() -> Box<dyn ApiServices> + Send + Sync>;
 
@@ -402,11 +402,11 @@ fn pool_of(m: &ModState) -> Option<Arc<Pool>> {
 fn n_start(m: &ModState, args: &[Val]) -> JsResult<Val> {
     let cx = &m.cx;
     if m.is_worker() {
-        return Err(throw(m, ErrorClass::Context, "longshot/worker start(): a worker starts no workers"));
+        return Err(throw(m, ErrorClass::Context, "relink/worker start(): a worker starts no workers"));
     }
     let path = match args.first().filter(|a| cx.is_string(a)) {
         Some(a) => cx.to_string_lossy(a)?,
-        None => return Err(throw(m, ErrorClass::Argument, "longshot/worker start(): the module's path is a string")),
+        None => return Err(throw(m, ErrorClass::Argument, "relink/worker start(): the module's path is a string")),
     };
     // the module, by its path in the mod's folder ("./gen.js" or "src/gen.ts")
     let rel = path.strip_prefix("./").unwrap_or(&path).to_string();
@@ -417,13 +417,13 @@ fn n_start(m: &ModState, args: &[Val]) -> JsResult<Val> {
             m,
             ErrorClass::Argument,
             &format!(
-                "longshot/worker start(\"{path}\"): a .js, .mjs, .ts, .tsx or .mts file of the mod's own folder, by its \
+                "relink/worker start(\"{path}\"): a .js, .mjs, .ts, .tsx or .mts file of the mod's own folder, by its \
                  path there"
             ),
         ));
     }
     let Some(pool) = pool_of(m) else {
-        return Err(throw(m, ErrorClass::Limit, "longshot/worker start(): the workers' threads could not start"));
+        return Err(throw(m, ErrorClass::Limit, "relink/worker start(): the workers' threads could not start"));
     };
     let mut g = pool.lock();
     let running = g.workers.iter().filter(|w| w.owner == m.instance && !w.done && !w.stop).count();
@@ -433,12 +433,12 @@ fn n_start(m: &ModState, args: &[Val]) -> JsResult<Val> {
         return Err(throw(
             m,
             ErrorClass::Limit,
-            &format!("longshot/worker start(): a mod runs {WORKERS} workers at once"),
+            &format!("relink/worker start(): a mod runs {WORKERS} workers at once"),
         ));
     }
     if !pool.start_threads(&mut g) {
         drop(g);
-        return Err(throw(m, ErrorClass::Limit, "longshot/worker start(): the workers' threads could not start"));
+        return Err(throw(m, ErrorClass::Limit, "relink/worker start(): the workers' threads could not start"));
     }
     let id = top + 1;
     let label = format!("{} (worker {id}, {rel})", m.id);
@@ -568,7 +568,7 @@ fn n_parent_post(m: &ModState, args: &[Val]) -> JsResult<Val> {
             Some(w) if w.out_bytes + text.len() > WORKER_QUEUE_BYTES => Some((
                 ErrorClass::Limit,
                 format!(
-                    "longshot/worker parent.post(): the messages waiting for the mod would pass {WORKER_QUEUE_BYTES} bytes"
+                    "relink/worker parent.post(): the messages waiting for the mod would pass {WORKER_QUEUE_BYTES} bytes"
                 ),
             )),
             Some(w) if !w.spec.heap.charge(text.len() + MSG_COST) => {

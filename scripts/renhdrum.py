@@ -17,9 +17,9 @@ third_party/renhdrum leaves out), with the same C compiler that links it:
 No time stamp and no path of this machine go in: the same source gives the same bytes. Its output (--out, default
 third_party/renhdrum/renhdrum.dll or .so, which .gitignore leaves out) is checked as `check` checks it.
 
-The release makes the DLL and the .so in CI (MagicBeanAdmin/Release's longshot.yml) and longshot-builder
-carries them (longshot-packager release sources --add third_party/renhdrum/...), so a player's build places it
-beside the game (longshot-builder: build-compile and build-driver's finished_files) with no Rust on their PC. A build without it plays every controller's
+The release makes the DLL and the .so in CI (MagicBeanAdmin/Release's relink.yml) and relink-builder
+carries them (relink-packager release sources --add third_party/renhdrum/...), so a player's build places it
+beside the game (relink-builder: build-compile and build-driver's finished_files) with no Rust on their PC. A build without it plays every controller's
 motors or its own HD rumble.
 
 `check` reads the file's headers only (nothing in it is loaded or run): x86-64, the exports host/rumble_renhdrum.c binds,

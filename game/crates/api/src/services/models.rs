@@ -1,7 +1,7 @@
-//! `longshot/gfx`'s `model`: a mod's glTF models, read off the game's thread for the world layer to draw
+//! `relink/gfx`'s `model`: a mod's glTF models, read off the game's thread for the world layer to draw
 //! (`gfx.world.model`, [`super::gfx`]; the spec's 10.1).
 //!
-//! `model(path)` checks the path (as `longshot/files` does), makes the mod a [`Model`](crate::bindings::HandleType)
+//! `model(path)` checks the path (as `relink/files` does), makes the mod a [`Model`](crate::bindings::HandleType)
 //! handle at once and hands the read to the models' reader thread: the file and the files it names (its `.bin`,
 //! its images: beside it in the mod's folder, never through a link or out of it) are read and checked by
 //! [`content::assets::gltf::read`], and the Promise settles with the handle once the model is held, or is rejected
@@ -124,7 +124,7 @@ fn run(disk: &dyn Disk, ledger: &Ledger, j: Job) {
         Ok(d) => d,
         Err(e) => {
             let class = if matches!(e, DiskError::Missing) { ErrorClass::NotFound } else { ErrorClass::Argument };
-            let why = format!("longshot/gfx model(): {}: {e}", j.rel);
+            let why = format!("relink/gfx model(): {}: {e}", j.rel);
             return fail(j, ApiError::new(class, why));
         }
     };
@@ -135,7 +135,7 @@ fn run(disk: &dyn Disk, ledger: &Ledger, j: Job) {
     let model = match gltf::read(&data, &mut external, &limits) {
         Ok(m) => m,
         Err(e) => {
-            let why = format!("longshot/gfx model(): {}: {e}", j.rel);
+            let why = format!("relink/gfx model(): {}: {e}", j.rel);
             return fail(j, ApiError::argument(why));
         }
     };
@@ -145,7 +145,7 @@ fn run(disk: &dyn Disk, ledger: &Ledger, j: Job) {
         let h = l.entry(j.owner.clone()).or_default();
         if h.bytes + bytes > MODELS_BYTES {
             let why = format!(
-                "longshot/gfx model(): {}: {bytes} bytes once read, and the mod's models hold {} of the {MODELS_BYTES} \
+                "relink/gfx model(): {}: {bytes} bytes once read, and the mod's models hold {} of the {MODELS_BYTES} \
                  they may: release one first",
                 j.rel, h.bytes
             );

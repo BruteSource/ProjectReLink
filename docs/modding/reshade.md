@@ -25,13 +25,13 @@ with the same [supported effects](../user/reshade-presets.md#supported-effects).
 mod's own `reshade/shaders/` and textures inside its `reshade/textures/`: a preset reaches nothing outside its mod, so
 ship every file it includes (`ReShade.fxh` too).
 
-These keys of the INI's global section are Longshot's:
+These keys of the INI's global section are ReLink's:
 
 | Key | |
 |---|---|
-| `LongshotName` | the name the menu shows (64 characters at most); with none, the file's name |
-| `LongshotOrder` | its place among the mod's presets, lowest first; with none, 1000, and equal ones by file name |
-| `LongshotColorSpace` | `SDR` (the default: runs with SDR and Expanded HDR), `LinearHDR` (Native HDR only) or `Any` (its shaders handle both, by `BUFFER_COLOR_SPACE`) |
+| `ReLinkName` | the name the menu shows (64 characters at most); with none, the file's name |
+| `ReLinkOrder` | its place among the mod's presets, lowest first; with none, 1000, and equal ones by file name |
+| `ReLinkColorSpace` | `SDR` (the default: runs with SDR and Expanded HDR), `LinearHDR` (Native HDR only) or `Any` (its shaders handle both, by `BUFFER_COLOR_SPACE`) |
 
 The player's choice is saved as `<mod id>:<file name without .ini>`, so renaming the file loses it. With the mod off or
 gone the row shows Off and the saved choice waits for it.
@@ -59,4 +59,4 @@ that, while the game runs, the mod's presets stay as they were and the log says 
 A script mod's presets are listed only while the player grants it `gfx.shader`: not while it waits for the grant or
 cannot start, and not once the grant is taken back. A mod without a script is asked nothing, as with texture packs.
 
-Longshot's own presets are the system mod [`system/reshade-presets`](../../game/mods/reshade-presets), in this layout.
+ReLink's own presets are the system mod [`system/reshade-presets`](../../game/mods/reshade-presets), in this layout.

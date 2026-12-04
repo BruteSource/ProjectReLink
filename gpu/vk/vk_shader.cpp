@@ -39,7 +39,7 @@
 #include "shader_recompiler/ir_opt/sim_turf_pool_pass.h"
 #include "shader_recompiler/ir_opt/curve_pass.h"
 #include "shader_recompiler/ir_opt/lens_eye_pass.h"
-#include "vk_program_hooks.h"   // (longshot: the mods' CURVE hooks, program_hooks_now)
+#include "vk_program_hooks.h"   // (relink: the mods' CURVE hooks, program_hooks_now)
 #include "shader_recompiler/backend/bindings.h"
 #include "shader_recompiler/backend/spirv/emit_spirv.h"
 #include "shader_recompiler/environment.h"
@@ -89,7 +89,7 @@ bool key_listed(const char* hex, const char* var);   // (below)
 // (relink) Why a movie upscaler's network is not translated on a card that cannot run it as the console does: a trace line, not a failure
 constexpr char network_left_out[] = "a network left out on this card";
 
-// (longshot) A network program that this card leaves out is remembered by key in the game's
+// (relink) A network program that this card leaves out is remembered by key in the game's
 // cache: the first run pays its translation once, later runs do not translate it to throw it
 // away again. The preparation can fill this too. No key is hardcoded; any program that fails
 // with network_left_out is recorded.
@@ -812,7 +812,7 @@ constexpr size_t kSparePoolBytes = 8u << 20;
 struct Translation {
     std::unique_ptr<Pools> pools;
     Shader::IR::Program program;
-    bool lens_eye = false;   // (longshot: the Lens of Truth's eye, lens_eye_pass.h: its vertex program's ring follows)
+    bool lens_eye = false;   // (relink: the Lens of Truth's eye, lens_eye_pass.h: its vertex program's ring follows)
     Translation() {
         auto& spare = spare_pools();
         if (spare.empty()) {
@@ -841,7 +841,7 @@ std::unique_ptr<Translation> translate(Env& env, bool graphics, bool one_exit = 
                                    env.StartAddress() + (graphics ? static_cast<u32>(sizeof(Shader::ProgramHeader)) : 0u),
                                    one_exit};
     t->program = Shader::Maxwell::TranslateProgram(t->pools->insts, t->pools->blocks, env, cfg, host_info());
-    // (longshot) the Lens of Truth's eye at the picture's shape (lens_eye_pass.h): its fragment program, whichever pipeline draws it
+    // (relink) the Lens of Truth's eye at the picture's shape (lens_eye_pass.h): its fragment program, whichever pipeline draws it
     if (graphics && t->program.stage == Shader::Stage::Fragment && !Shader::Optimization::LensEyePass(t->program)) t->lens_eye = true;
     return t;
 }
@@ -1700,7 +1700,7 @@ static std::string left_out_path() {
     const auto& p = profile();
     add(p.support_explicit_workgroup_layout), add(p.support_workgroup_layout_8bit_access), add(p.support_workgroup_layout_16bit_access);
     char name[64];
-    snprintf(name, sizeof name, "longshot_left_out_%016llx.bin", (unsigned long long)h);
+    snprintf(name, sizeof name, "relink_left_out_%016llx.bin", (unsigned long long)h);
     return cache_path(name);
 }
 

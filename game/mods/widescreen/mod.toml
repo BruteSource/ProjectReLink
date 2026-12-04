@@ -1,9 +1,9 @@
-#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+#:schema https://raw.githubusercontent.com/pixl27/ProjectReLink/main/website/public/schemas/mod.schema.json
 id = "system/widescreen"
 name = "Widescreen UI"
 version = "1.0.0"
 description = "The game on a wide or ultrawide screen: its picture, menus, HUD, movies and their sides, and a custom HUD layout."
-author = "Longshot"
+author = "ReLink"
 license = "GPL-3.0-or-later"
 api = "0.1"
 permissions = ["hooks.unsafe", "gfx.seen"]

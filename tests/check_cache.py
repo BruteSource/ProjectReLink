@@ -18,8 +18,8 @@ profiling, coverage, response files (`@file`), standard input, an input that isn
 named by its path (what they bring in, the key would not cover), a second output (`-gsplit-dwarf`, a linker's import
 library, map or PDB). Only a compile that succeeds is kept, with what it printed. The cache is shared by every worktree on
 the PC:
-LONGSHOT_CHECK_CACHE=<dir> (default %LOCALAPPDATA%\\Longshot\\check-cache, else $XDG_CACHE_HOME/longshot-checks or
-~/.cache/longshot-checks); LONGSHOT_CHECK_CACHE=0 turns it off. run_all.py lets entries unused for 14 days go, and the
+RELINK_CHECK_CACHE=<dir> (default %LOCALAPPDATA%\\ReLink\\check-cache, else $XDG_CACHE_HOME/relink-checks or
+~/.cache/relink-checks); RELINK_CHECK_CACHE=0 turns it off. run_all.py lets entries unused for 14 days go, and the
 oldest while the cache is over 4 GB. Standard library only.
 
     python -I -B tests/check_cache.py [--cache DIR] [--stats FILE] -- <compiler> <arguments...>    a compile through the cache
@@ -37,7 +37,7 @@ import time
 FOLDER = [None]   # (given by --cache: a check may start its compiler with an environment of its own)
 STATS = [None]
 VERSION = "2"   # (a change to how keys are made: every entry from before is a miss)
-NAMESPACE = "longshot-check-cache-v2"
+NAMESPACE = "relink-check-cache-v2"
 SOURCES = (".c", ".cc", ".cpp", ".cxx", ".c++", ".m", ".mm", ".S")
 COMPILER = re.compile(r"^(?:.*-)?(?:gcc|g\+\+|cc|c\+\+|clang|clang\+\+)(?:-\d+(?:\.\d+)*)?(?:\.exe)?$", re.I)
 # (flags whose value is the next argument)
@@ -54,18 +54,18 @@ ENV = ("CPATH", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH", "OBJC_INCLUDE_PATH", "LI
 
 
 def root():
-    """The cache's folder, or None when LONGSHOT_CHECK_CACHE=0 turns it off"""
+    """The cache's folder, or None when RELINK_CHECK_CACHE=0 turns it off"""
     if FOLDER[0] is not None:
         return FOLDER[0] or None
-    v = os.environ.get("LONGSHOT_CHECK_CACHE")
+    v = os.environ.get("RELINK_CHECK_CACHE")
     if v is not None and v.strip().lower() in ("0", "off", "false", "no"):
         return None
     if v and v.strip():
         return v
     if os.name == "nt" and os.environ.get("LOCALAPPDATA"):
-        return os.path.join(os.environ["LOCALAPPDATA"], "Longshot", "check-cache")
+        return os.path.join(os.environ["LOCALAPPDATA"], "ReLink", "check-cache")
     base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
-    return os.path.join(base, "longshot-checks")
+    return os.path.join(base, "relink-checks")
 
 
 def is_compiler(arg):
@@ -179,8 +179,8 @@ def key_of(argv, cwd):
 
 
 def note(what):
-    """A hit, a miss or a pass-through, for run_all.py's summary (LONGSHOT_CHECK_CACHE_STATS: a file one word a line)"""
-    path = STATS[0] if STATS[0] is not None else os.environ.get("LONGSHOT_CHECK_CACHE_STATS")
+    """A hit, a miss or a pass-through, for run_all.py's summary (RELINK_CHECK_CACHE_STATS: a file one word a line)"""
+    path = STATS[0] if STATS[0] is not None else os.environ.get("RELINK_CHECK_CACHE_STATS")
     if path:
         try:
             with open(path, "a", encoding="ascii") as f:
@@ -257,7 +257,7 @@ def install():
         return
     real = subprocess.Popen
     head = [sys.executable, "-I", "-B", os.path.abspath(__file__), "--cache", base,
-            "--stats", os.environ.get("LONGSHOT_CHECK_CACHE_STATS", ""), "--"]
+            "--stats", os.environ.get("RELINK_CHECK_CACHE_STATS", ""), "--"]
 
     class Popen(real):
         def __init__(self, args, *rest, **kw):

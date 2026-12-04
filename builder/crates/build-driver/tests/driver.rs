@@ -91,9 +91,9 @@ impl GameFiles for FakeGame {
     }
     fn romfs(&self, _: &GameSource, out: &Path, staging: &Path, _: &Reporter) -> Result<RomfsPlaced> {
         // (staged: nothing of the game folder changes before the swap)
-        assert!(!out.join("longshot_romfs.idx").exists() || out.join("longshot_build.json").is_file());
+        assert!(!out.join("relink_romfs.idx").exists() || out.join("relink_build.json").is_file());
         std::fs::create_dir_all(staging).unwrap();
-        std::fs::write(staging.join("longshot_romfs.idx"), b"LSRI").unwrap();
+        std::fs::write(staging.join("relink_romfs.idx"), b"LSRI").unwrap();
         self.romfs_done.store(true, Ordering::SeqCst);
         Ok(RomfsPlaced { files: 1, bytes: 4, ..RomfsPlaced::default() })
     }
@@ -123,7 +123,7 @@ impl Compile for FakeCompile {
         let exe = o.build_dir.join(build_core::game_layout::program_name(o.settings.windows));
         let names: Vec<String> = units.iter().map(|u| u.0.clone()).collect();
         std::fs::write(&exe, names.join("\n")).unwrap();
-        let vk = o.build_dir.join("longshot_vk.so");
+        let vk = o.build_dir.join("relink_vk.so");
         std::fs::write(&vk, b"vk").unwrap();
         Ok(Outcome::Built(Compiled { units: units.len(), game: Some(exe), renderer: Some(vk), ..Compiled::default() }))
     }
@@ -173,7 +173,7 @@ fn an_update_from_an_older_game_keeps_the_language_its_menu_chose() {
         std::fs::write(&nup, b"stand-in").unwrap();
         // (an older game's flat folder: language.txt at its root, zh-Hans, and a record without the feature; the menu's choice
         // written after the build, or the build's own language written before its record)
-        let out = d.join("Longshot");
+        let out = d.join("ReLink");
         std::fs::create_dir_all(&out).unwrap();
         let (txt, record) = (out.join("language.txt"), out.join(build_driver::folder::RECORD_FILE));
         std::fs::write(&txt, build_driver::folder::language_text("zh-Hans")).unwrap();
@@ -236,7 +236,7 @@ fn a_menu_choice_is_kept_when_the_first_update_asks_for_the_same_language() {
     std::fs::write(root.join("game/features.txt"), "game_language\n").unwrap();
     let nup = d.join("game.nup");
     std::fs::write(&nup, b"stand-in").unwrap();
-    let out = d.join("Longshot");
+    let out = d.join("ReLink");
     std::fs::create_dir_all(&out).unwrap();
     let (txt, record) = (out.join("language.txt"), out.join(build_driver::folder::RECORD_FILE));
     std::fs::write(&txt, build_driver::folder::language_text("zh-Hans")).unwrap();
@@ -283,7 +283,7 @@ fn a_build_seeds_the_profile_s_language_when_it_has_none() {
     let root = tree(&d);
     let nup = d.join("game.nup");
     std::fs::write(&nup, b"stand-in").unwrap();
-    let out = d.join("Longshot");
+    let out = d.join("ReLink");
     let profile = d.join("profile");
     std::fs::create_dir_all(&profile).unwrap();
     let settings = profile.join("settings/settings.ini");
@@ -315,7 +315,7 @@ fn a_build_an_update_and_a_failed_link() {
     let root = tree(&d);
     let nup = d.join("game.nup");
     std::fs::write(&nup, b"stand-in").unwrap();
-    let out = d.join("Longshot");
+    let out = d.join("ReLink");
     let mut o = BuildOptions::new(GameSource::Nup(nup.clone()), &out);
     (o.root, o.work, o.store, o.jobs) = (Some(root), Some(d.join("work")), Some(d.join("store")), Some(2));
     o.language = Some("de".into());
@@ -340,20 +340,20 @@ fn a_build_an_update_and_a_failed_link() {
     assert!(ev.iter().any(|e| e["type"] == "warning" && e["code"] == "shaders_not_prepared"));
     assert!(ev.iter().any(|e| e["type"] == "warning" && e["code"] == "low_disk_space"));
     assert!(game.romfs_done.load(Ordering::SeqCst));
-    for f in ["data/image.bin", "longshot_vk.so", "longshot_build.json", "data/longshot_romfs.idx"] {
+    for f in ["data/image.bin", "relink_vk.so", "relink_build.json", "data/relink_romfs.idx"] {
         assert!(out.join(f).is_file(), "{f} in the game folder");
     }
     assert!(built.exe.is_file());
     assert!(out.join("data/licenses/stb_image/LICENSE").is_file());
     assert_eq!(build_driver::folder::folder_language(&out), None, "no language.txt");
     assert!(
-        std::fs::read_to_string(out.join("config/longshot_options.ini"))
+        std::fs::read_to_string(out.join("config/relink_options.ini"))
             .unwrap()
             .lines()
             .any(|l| l == "game_language=de"),
         "a build without a profile: the older settings file the game reads into config/settings.toml holds its language"
     );
-    let version = std::fs::read_to_string(out.join("longshot_version.txt")).unwrap();
+    let version = std::fs::read_to_string(out.join("relink_version.txt")).unwrap();
     assert!(version.starts_with("version=v9.9-test\nsource=v9.9-test (source "), "{version}");
     let units = std::fs::read_to_string(&built.exe).unwrap();
     assert!(units.contains("lifted_80000010.ll"), "{units}");
@@ -369,7 +369,7 @@ fn a_build_an_update_and_a_failed_link() {
     assert!(ev.last().unwrap()["previous_seconds"].is_number());
     assert_eq!(build_driver::folder::folder_language(&out), None, "no language.txt");
     assert!(
-        std::fs::read_to_string(out.join("config/longshot_options.ini"))
+        std::fs::read_to_string(out.join("config/relink_options.ini"))
             .unwrap()
             .lines()
             .any(|l| l == "game_language=de"),
@@ -385,9 +385,9 @@ fn a_build_an_update_and_a_failed_link() {
     std::fs::write(out.join("user/save.bin"), b"the player's").unwrap();
     std::fs::write(out.join("data/image.bin"), b"damaged").unwrap();
     std::fs::write(out.join("data/licenses/stb_image/LICENSE"), b"MIT, changed\n").unwrap();
-    std::fs::remove_file(out.join("longshot_version.txt")).unwrap();
+    std::fs::remove_file(out.join("relink_version.txt")).unwrap();
     let v = verify::verify(&out, 2).unwrap();
-    assert_eq!(v.missing, ["longshot_version.txt"]);
+    assert_eq!(v.missing, ["relink_version.txt"]);
     assert_eq!(v.changed, ["data/image.bin", "data/licenses/stb_image/LICENSE"]);
     assert_eq!(verify::repair(&out, &p.work.dir, &v, &r).unwrap(), ["data/image.bin"], "the work folder's image");
     build::build(&u, &p, &st, &r).unwrap();
@@ -438,7 +438,7 @@ fn a_build_into_the_dump_or_with_its_work_folder_in_it_is_refused_before_anythin
     let st = Stages { game: &game, lift: &lift, compile: &compile, assets: &PendingAssets };
     let r = Reporter::to(Format::Json, Box::new(Buf::default()));
     let source = GameSource::from_path(&dump).unwrap();
-    for (out, work) in [(dump.clone(), d.join("work")), (d.join("Longshot"), dump.clone())] {
+    for (out, work) in [(dump.clone(), d.join("work")), (d.join("ReLink"), dump.clone())] {
         let mut o = BuildOptions::new(source.clone(), &out);
         (o.root, o.work, o.store, o.prepare_shaders) = (Some(root.clone()), Some(work), Some(d.join("store")), false);
         let p = Places::of(&o).unwrap();
@@ -460,7 +460,7 @@ fn a_second_build_into_the_same_game_folder_from_another_work_folder_is_refused(
     let compile = FakeCompile { fail: AtomicBool::new(false) };
     let lift = build_driver::stages::LiftStage;
     let st = Stages { game: &game, lift: &lift, compile: &compile, assets: &PendingAssets };
-    let out = d.join("Longshot");
+    let out = d.join("ReLink");
     let held = build_core::lock::GameLock::take(&out).unwrap(); // (the other build, in its own work folder)
     let mut o = BuildOptions::new(GameSource::Nup(d.join("game.nup")), &out);
     (o.root, o.work, o.store, o.prepare_shaders) = (Some(root), Some(d.join("work2")), Some(d.join("store")), false);
@@ -491,7 +491,7 @@ fn index_takes_the_same_nup_moved_and_names_it_in_the_record() {
     std::fs::create_dir_all(d.join("moved")).unwrap();
     std::fs::copy(&old, &moved).unwrap();
     std::fs::write(&other, nup(b"another").build()).unwrap();
-    let out = d.join("Longshot");
+    let out = d.join("ReLink");
     std::fs::create_dir_all(&out).unwrap();
     {
         let n = game_files::nup::Nup::open(&old).unwrap();
@@ -514,14 +514,14 @@ fn index_takes_the_same_nup_moved_and_names_it_in_the_record() {
     // (make_game's game in bin/, an old builder's exefs copy: the one game there is to play until a build installs
     // one, so the index leaves them)
     std::fs::create_dir_all(out.join("bin")).unwrap();
-    std::fs::create_dir_all(out.join(".longshot_exefs")).unwrap();
-    for f in ["bin/longshot", "bin/longshot_vk.so", ".longshot_exefs/main"] {
+    std::fs::create_dir_all(out.join(".relink_exefs")).unwrap();
+    for f in ["bin/relink", "bin/relink_vk.so", ".relink_exefs/main"] {
         std::fs::write(out.join(f), b"old game").unwrap();
     }
     build::index_only(&GameSource::from_path(&moved).unwrap(), &out, &st, &r()).unwrap();
     assert!(game.romfs_done.load(Ordering::SeqCst));
     assert_eq!(named(), GameSource::Nup(std::path::absolute(&moved).unwrap()));
-    for f in ["bin/longshot", "bin/longshot_vk.so", ".longshot_exefs/main"] {
+    for f in ["bin/relink", "bin/relink_vk.so", ".relink_exefs/main"] {
         assert!(out.join(f).is_file(), "the index removed {f}, with no game installed in its place");
     }
 }
@@ -562,7 +562,7 @@ fn a_build_whose_compile_fails_leaves_the_old_build_s_assets_in_the_game_folder(
     let assets = TextAssets(Mutex::new("the first build's"));
     let lift = build_driver::stages::LiftStage;
     let st = Stages { game: &game, lift: &lift, compile: &compile, assets: &assets };
-    let out = d.join("Longshot");
+    let out = d.join("ReLink");
     let mut o = BuildOptions::new(GameSource::Nup(d.join("game.nup")), &out);
     (o.root, o.work, o.store, o.prepare_shaders) = (Some(root), Some(d.join("work")), Some(d.join("store")), false);
     let p = Places::of(&o).unwrap();

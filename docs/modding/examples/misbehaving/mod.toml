@@ -1,4 +1,4 @@
-#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+#:schema https://raw.githubusercontent.com/pixl27/ProjectReLink/main/website/public/schemas/mod.schema.json
 id = "local/misbehaving-test-mod"
 name = "Misbehaving (test mod, never publish)"
 version = "0.0.1"

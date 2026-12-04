@@ -15,7 +15,7 @@ compiles. It is the lift's last step on a function: `lift` adds each function of
 
 ## Used by / uses
 
-Used by `lift` and `longshot-builder`. Uses `mir` and `profile` (code hashes and counters).
+Used by `lift` and `relink-builder`. Uses `mir` and `profile` (code hashes and counters).
 
 ## Rules it keeps
 
@@ -38,7 +38,7 @@ cargo test -p llvm
 [`src/tests.rs`](src/tests.rs) checks the text: the ABI and the sync, vectors, callee-saved registers, a fast path
 around its helper, polls on piece edges, GPU-bitmap marks, thread-local globals, NaN constants, an instrumented
 module's counters, a profile's branch weights and entry counts. Where clang is found it checks that LLVM accepts the
-text; without clang those tests fail, unless `LONGSHOT_NO_CLANG=1` says to pass over them.
+text; without clang those tests fail, unless `RELINK_NO_CLANG=1` says to pass over them.
 
 See [the parts](../../../docs/dev/reference/builder.md#the-parts), [the gen/ folder](../../../docs/dev/reference/builder.md#the-gen-folder)
 and [the runtime](../../../docs/dev/reference/builder.md#the-runtime).

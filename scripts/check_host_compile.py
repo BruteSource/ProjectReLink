@@ -3,7 +3,7 @@ commands a player's build gives it, so the other system's branches of host code 
 for Windows with llvm-mingw on its Linux runner (.forgejo/workflows/ci.yml, host-windows); nothing is linked and no game
 file is read. Python's standard library only.
 
-    RX_TARGET=windows LONGSHOT_MINGW=<llvm-mingw> LONGSHOT_HEADERS=<folder> LONGSHOT_FFMPEG=<folder> \\
+    RX_TARGET=windows RELINK_MINGW=<llvm-mingw> RELINK_HEADERS=<folder> RELINK_FFMPEG=<folder> \\
         python -I scripts/check_host_compile.py --work <scratch folder> [--cargo cargo] [--jobs N]
 
 The commands are build-compile's (its `plan` example, `--mode dry-run --commands`: every unit, its flags, nothing
@@ -35,7 +35,7 @@ def synthetic_gen(work):
 
 def rejoin(words):
     """The plan prints a command's arguments joined by spaces, unquoted: an argument with spaces in it (the version's
-    define, -DLONGSHOT_VERSION="v3.1 (source ...)") is joined again, its double quotes balanced"""
+    define, -DRELINK_VERSION="v3.1 (source ...)") is joined again, its double quotes balanced"""
     out = []
     for w in words:
         if out and out[-1].count('"') % 2:

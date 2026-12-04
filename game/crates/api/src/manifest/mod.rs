@@ -54,11 +54,11 @@ pub const THEME_SUFFIX: &str = ".theme.toml";
 /// Which reader reads a manifest: what ids it may have.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reader {
-    /// A mod the player installed: no `longshot/` or `system/` id.
+    /// A mod the player installed: no `relink/` or `system/` id.
     Player,
-    /// The engine's own content: a `longshot/` id is allowed.
+    /// The engine's own content: a `relink/` id is allowed.
     Builtin,
-    /// Longshot's own system mod, from the game folder's `system_mods/` (trusted by the build's table, never by this
+    /// ReLink's own system mod, from the game folder's `system_mods/` (trusted by the build's table, never by this
     /// id): a `system/` id is allowed, and so are the system-only fields (`ipc`, `system`).
     System,
 }
@@ -442,13 +442,13 @@ fn read(root: &serde_json::Map<String, J>, reader: Reader) -> Result<ModManifest
     if !id_valid(id) {
         return bad("id", format!("\"{}\" is not owner/name (a-z, 0-9, . _ -)", short(id, 80)));
     }
-    if id.starts_with("longshot/") && reader != Reader::Builtin {
-        return bad("id", "longshot/ is the engine's own");
+    if id.starts_with("relink/") && reader != Reader::Builtin {
+        return bad("id", "relink/ is the engine's own");
     }
-    // (system/: the mods that ship with Longshot, trusted by where they are installed and the build's hash of their
-    // files, never by this id: one the player installs that names it is refused here, as a longshot/ one is)
+    // (system/: the mods that ship with ReLink, trusted by where they are installed and the build's hash of their
+    // files, never by this id: one the player installs that names it is refused here, as a relink/ one is)
     if id.starts_with("system/") && !system {
-        return bad("id", "system/ is Longshot's own built-in mods");
+        return bad("id", "system/ is ReLink's own built-in mods");
     }
     let name = req_str(root, "name")?;
     if !setting::text_ok(name, 128) {
@@ -612,12 +612,12 @@ fn read(root: &serde_json::Map<String, J>, reader: Reader) -> Result<ModManifest
             }
         }
     }
-    // ipc: the local endpoints it may connect to (longshot/ipc), system mods only for now, with the permission "ipc"
+    // ipc: the local endpoints it may connect to (relink/ipc), system mods only for now, with the permission "ipc"
     // (and "ipc" needs them)
     let mut ipc = Vec::new();
     if let Some(v) = root.get("ipc") {
         if !system {
-            return bad("ipc", "local IPC is for Longshot's own built-in mods, for now");
+            return bad("ipc", "local IPC is for ReLink's own built-in mods, for now");
         }
         ipc = strings("ipc", v, permission::ipc_pattern_ok, "an endpoint pattern, \"unix:<path>\" or \"pipe:<name>\"")?;
         if ipc.is_empty() || ipc.len() > IPC_MAX {
@@ -715,7 +715,7 @@ fn read(root: &serde_json::Map<String, J>, reader: Reader) -> Result<ModManifest
     let mut settings = Vec::new();
     if let Some(v) = root.get("settings") {
         let Some(a) = v.as_array() else { return bad("settings", "not an array") };
-        // (a player's mod at most SETTINGS_MAX, a menu's worth; Longshot's own system mods hold the engine's, as many
+        // (a player's mod at most SETTINGS_MAX, a menu's worth; ReLink's own system mods hold the engine's, as many
         // as it has)
         if !system && a.len() > setting::SETTINGS_MAX {
             return bad("settings", format!("more than {} settings", setting::SETTINGS_MAX));
@@ -802,7 +802,7 @@ fn read(root: &serde_json::Map<String, J>, reader: Reader) -> Result<ModManifest
     if replaces.iter().any(|r| r == id) {
         return bad("replaces", "the mod names itself");
     }
-    // ("system": read for Longshot's own system mods only; a player's mod.toml's is never read)
+    // ("system": read for ReLink's own system mods only; a player's mod.toml's is never read)
     let system_block = if system { read_system(root.get("system"))? } else { None };
     if let Some(t) = system_block.as_ref().and_then(|b| b.title_skip.as_deref())
         && !settings.iter().any(|s| s.id == t && matches!(s.kind, setting::SettingType::Toggle))

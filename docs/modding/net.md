@@ -1,9 +1,9 @@
 # The network
 
 A script mod can open WebSockets and make HTTPS requests to the servers its manifest declares and the player grants: a
-multiworld client, a tracker, a leaderboard. The module is `longshot/net`. This page is for mod authors; the engine
+multiworld client, a tracker, a leaderboard. The module is `relink/net`. This page is for mod authors; the engine
 behind it is described for contributors in [net-engine.md](../dev/reference/net-engine.md). The design is the
-[Modding API Spec](https://git.magicbean.dev/MagicBeanDev/Longshot/wiki/Modding-API-Spec), sections 9.4 and 12.7.
+[Modding API Spec](https://github.com/pixl27/ProjectReLink/wiki/Modding-API-Spec), sections 9.4 and 12.7.
 
 ## Declaring the servers
 
@@ -46,7 +46,7 @@ optionalPermissions = ["net:https://api.example.org"]
   network at all, this start or the next, whatever the game's own prompt said. The questions come one at a time; each
   mod is asked about at most once a run, and a "no" holds until the game starts again. A window left unanswered (behind
   a fullscreen game) lets the next question come after 2 minutes, and an answer given in it later still counts. A
-  development mod (`LONGSHOT_DEV_MODS`) is never asked: the developer chose it, so its required network is taken as
+  development mod (`RELINK_DEV_MODS`) is never asked: the developer chose it, so its required network is taken as
   confirmed, and the builder's log says so (the game's own grant still applies: it starts once its network is
   granted in the game, as any mod's does). A new version that requires more asks for the new
   ones only. The builder reads which mods are on from its own copy of the list, taken when the game started and
@@ -55,8 +55,8 @@ optionalPermissions = ["net:https://api.example.org"]
 ## WebSockets
 
 ```ts
-import net from "longshot/net";
-import log from "longshot/log";
+import net from "relink/net";
+import log from "relink/log";
 
 const ws = await net.connect("wss://ap.example.org:38281", { protocols: ["archipelago"] });
 ws.message.on((m) => {
@@ -113,7 +113,7 @@ Each mod has, at once and each way (`net.limits` says them):
 
 ## Where it happens
 
-The network is not the game's. Every connection is made by Longshot's network engine, which holds each mod's granted
+The network is not the game's. Every connection is made by ReLink's network engine, which holds each mod's granted
 origins and checks them itself: an origin not granted, a local address without `net.lan` and a redirect elsewhere are
 refused there whatever the game asks. The address is looked up once per connection and kept, so a name cannot point
 somewhere else halfway through (on Windows the engine checks the address but WinHTTP looks it up itself).
@@ -121,7 +121,7 @@ somewhere else halfway through (on Windows the engine checks the address but Win
 - On Linux the engine uses the system's libcurl (with WebSocket support, curl 7.86 or later) for TLS. Without it,
   `has("net")` is false and every connection is `NetError` with reason `unavailable`.
 - On Windows it uses WinHTTP (Windows 8 or later for WebSockets).
-- When the game runs in its sandbox (spec 12.2: `HOS_SANDBOX=1` or `strict`), the engine runs in Longshot's
+- When the game runs in its sandbox (spec 12.2: `HOS_SANDBOX=1` or `strict`), the engine runs in ReLink's
   builder, the program that started the game, on Linux and on Windows, and the game itself has no network at all; the same checks are made there. Without the
   sandbox (the default) it runs on a thread of the game. Your mod sees no difference: the same grants, limits and
   errors.
@@ -137,7 +137,7 @@ about play (positions, flags, item names) may go to a granted server; raw game d
 The fake game has a fake server per origin, `game.net.server(origin)`: see the
 [echo-client example](examples/echo-client) and its tests.
 
-In the real game (`Longshot.exe mod test --game`, `--live`, `dev.py game-tests`) your tests reach what your mod may, and
+In the real game (`ReLink.exe mod test --game`, `--live`, `dev.py game-tests`) your tests reach what your mod may, and
 no more. A mod tested there is asked about in the builder's window as any mod is: until a yes its requests are refused,
-so a run with no window to ask in has no network. A development mod (`LONGSHOT_DEV_MODS`, as `mod run` sets it for
+so a run with no window to ask in has no network. A development mod (`RELINK_DEV_MODS`, as `mod run` sets it for
 `--live`) is not asked about.

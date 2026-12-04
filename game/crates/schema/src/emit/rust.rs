@@ -5,7 +5,7 @@
 //!   capitalised (`Feature::GameFlagsGet`, `Permission::StateRead`, `Namespace::GameFlags`, `GameMode::Play`); a
 //!   field, a parameter or a method is snake case (`setLife` is `set_life`; a Rust keyword raw, `r#type`).
 //! - **Traits.** One `<Namespace>Api` trait for each namespace with functions of its own or record constants
-//!   (`GameFlagsApi`, `LongshotApi`); one `<Interface>Api` for each interface, its methods told which binding was
+//!   (`GameFlagsApi`, `RelinkApi`); one `<Interface>Api` for each interface, its methods told which binding was
 //!   called (`StoreApi`, `StoreBinding`); one `<Handle>Api` for each handle type with methods of its own
 //!   (`ActionApi`), the handle first (`this: Handle`). A namespace's `method = true` function stays in its
 //!   namespace's trait, the handle its first parameter.
@@ -316,7 +316,7 @@ fn simple_enum(o: &mut String, name: &str, variants: &[(String, String, String)]
 }
 
 /// The permissions' part of the bindings alone (`Risk`, `Permission` and their lists), which the manifest's reader
-/// needs: what `api` without its `runtime` feature includes (`longshot-game`'s build checks the built-in mods'
+/// needs: what `api` without its `runtime` feature includes (`relink-game`'s build checks the built-in mods'
 /// `mod.toml` with it).
 #[must_use]
 pub fn rust_permissions(s: &Schema) -> String {
@@ -381,7 +381,7 @@ fn permissions(o: &mut String, s: &Schema) {
     per(o, "Its risk.", "risk(self) -> Risk", &|p| format!("Risk::{}", camel(p.risk.name())));
     per(o, "What the player is told at the grant.", "told(self) -> &'static str", &|p| lit(&p.told));
     per(o, "The API version it arrived in.", "since(self) -> (u16, u16)", &|p| since(&p.since));
-    per(o, "Whether only Longshot's own system mods may hold it.", "system(self) -> bool", &|p| p.system.to_string());
+    per(o, "Whether only ReLink's own system mods may hold it.", "system(self) -> bool", &|p| p.system.to_string());
     per(o, "Whether it is a way off the PC (never held with raw game data).", "off_pc(self) -> bool", &|p| {
         p.off_pc.to_string()
     });
@@ -631,7 +631,7 @@ pub fn rust(s: &Schema) -> String {
         opt(n.parent.as_deref().map(|p| format!("Namespace::{}", camel(p))))
     });
     ns_fn(&mut o, "The module it is in.", "module(self) -> &'static str", &|n| lit(&n.module));
-    ns_fn(&mut o, "Its feature (none for the module longshot's own).", "feature(self) -> Option<Feature>", &|n| {
+    ns_fn(&mut o, "Its feature (none for the module relink's own).", "feature(self) -> Option<Feature>", &|n| {
         feature_expr((n.name != ROOT_NS).then_some(n.name.as_str()))
     });
     let _ = writeln!(o, "}}\n");
@@ -1333,7 +1333,7 @@ fn tables(o: &mut String, s: &Schema) {
     let _ = writeln!(
         o,
         "/// One function a script calls.\n#[derive(Debug, Clone, Copy)]\npub struct FunctionSpec {{\n    \
-         pub id: FunctionId,\n    /// `game.flags.get`; `has` in the module longshot; `action.held` for a handle's own method.\n    \
+         pub id: FunctionId,\n    /// `game.flags.get`; `has` in the module relink; `action.held` for a handle's own method.\n    \
          pub path: &'static str,\n    /// Its namespace; none for a handle's own method.\n    pub namespace: Option<Namespace>,\n    \
          pub name: &'static str,\n    pub permission: Option<Permission>,\n    /// The `Context::bit()`s where it may be called.\n    \
          pub contexts: u8,\n    pub feature: Option<Feature>,\n    pub since: (u16, u16),\n    \
@@ -1489,7 +1489,7 @@ fn tables(o: &mut String, s: &Schema) {
     }
     let _ = writeln!(o, "/// Every event, by `EventId`.\npub static EVENTS: [EventSpec; {}] = [", evs.len());
     for e in &evs {
-        // (the namespace that declares it: "longshot"'s own events, such as `stopping`, have no dot in their path)
+        // (the namespace that declares it: "relink"'s own events, such as `stopping`, have no dot in their path)
         let ns = if e.handle.is_some() {
             None
         } else {
@@ -1644,14 +1644,14 @@ fn tables(o: &mut String, s: &Schema) {
     let _ = writeln!(
         o,
         "// ---- modules: what a script imports ----\n\n/// A module a script imports.\n#[derive(Debug, Clone, Copy)]\npub struct ModuleSpec {{\n    \
-         /// The specifier: `longshot/game`.\n    pub name: &'static str,\n    /// Its namespace, whose object is its default export; none for a reserved or JavaScript one.\n    \
+         /// The specifier: `relink/game`.\n    pub name: &'static str,\n    /// Its namespace, whose object is its default export; none for a reserved or JavaScript one.\n    \
          pub namespace: Option<Namespace>,\n    /// A name kept for a later version: importing it is refused with that reason.\n    pub reserved: bool,\n    \
-         /// Why it is kept, or what it is.\n    pub doc: &'static str,\n    /// The JavaScript Longshot ships for it, as the repository has it, and its path (`game/modapi/ui/runtime.js`).\n    \
+         /// Why it is kept, or what it is.\n    pub doc: &'static str,\n    /// The JavaScript ReLink ships for it, as the repository has it, and its path (`game/modapi/ui/runtime.js`).\n    \
          pub js: Option<(&'static str, &'static str)>,\n    /// The features `has()` answers for a JavaScript module.\n    pub features: &'static [Feature],\n    \
          /// The permissions its JavaScript checks.\n    pub permissions: &'static [Permission],\n}}\n"
     );
     let _ =
-        writeln!(o, "/// Every module, `longshot` first.\npub static MODULES: [ModuleSpec; {}] = [", s.modules.len());
+        writeln!(o, "/// Every module, `relink` first.\npub static MODULES: [ModuleSpec; {}] = [", s.modules.len());
     for m in &s.modules {
         let js = m.js.as_deref().map(|rel| format!("({}, {})", include(rel), lit(&paths::modapi_rel(rel))));
         let feats: Vec<String> = m.features.iter().map(|f| format!("Feature::{}", camel(f))).collect();
@@ -1673,7 +1673,7 @@ fn tables(o: &mut String, s: &Schema) {
         paths::HOST_JS.iter().map(|rel| format!("({}, {})", lit(&paths::modapi_rel(rel)), include(rel))).collect();
     let _ = writeln!(
         o,
-        "/// The JavaScript Longshot ships that is no module (the game's test runner, which `longshot/testing` evaluates): its\n\
+        "/// The JavaScript ReLink ships that is no module (the game's test runner, which `relink/testing` evaluates): its\n\
          /// path and its source.\npub static HOST_JS: [(&str, &str); {}] = [{}];\n",
         host.len(),
         host.join(", ")

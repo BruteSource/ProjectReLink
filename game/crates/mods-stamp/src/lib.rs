@@ -33,7 +33,7 @@ use serde::{Deserialize, Serialize};
 pub const VERSION: u32 = 1;
 
 /// The first line of the text the list's hash is over.
-const LIST_HEAD: &str = "longshot mods stamp 1\n";
+const LIST_HEAD: &str = "relink mods stamp 1\n";
 
 /// A part of a mod's code that a build takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

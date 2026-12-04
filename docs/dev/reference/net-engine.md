@@ -1,12 +1,12 @@
 # Mods' network engine
 
 How script mods reach the network (the Modding API spec, sections 9.4 and 12.7). For contributors; mod authors want
-[the `longshot/net` guide](../../modding/net.md). The code is `host/net_engine.c` (the engine and the game's link to it),
+[the `relink/net` guide](../../modding/net.md). The code is `host/net_engine.c` (the engine and the game's link to it),
 `host/net_engine.h` (what the game calls) and `host/net_frame.h` (the messages, plain C); the game's side of
-`longshot/net` (the mods' grants, limits and promises) is the game side's `services::net`
+`relink/net` (the mods' grants, limits and promises) is the game side's `services::net`
 (`game/crates/api/src/services/net.rs`), which reaches the engine through `host/net_link.c` (`game_host.h`'s
-`hos_net_*`). The builder's engine is its Rust port, `builder/crates/net-broker`, served by `build_driver::net`; `tests/test_net_engine.py` checks the C engine's address rule. The same engine and link carry `longshot/ipc`'s local connections (a Unix socket, a Windows named
-pipe: [Local endpoints](#local-endpoints-longshotipc) below; authors read [the `longshot/ipc` guide](../../modding/ipc.md)).
+`hos_net_*`). The builder's engine is its Rust port, `builder/crates/net-broker`, served by `build_driver::net`; `tests/test_net_engine.py` checks the C engine's address rule. The same engine and link carry `relink/ipc`'s local connections (a Unix socket, a Windows named
+pipe: [Local endpoints](#local-endpoints-relinkipc) below; authors read [the `relink/ipc` guide](../../modding/ipc.md)).
 
 ## What runs where
 
@@ -26,7 +26,7 @@ WebSocket. The in-process link opens without libcurl too: local connections need
 refused `unavailable` at its open.
 
 The Discord status (`system/discord`, a system mod on in every game until the player switches it off) looks for Discord
-through `longshot/ipc`, so with it on the engine starts in every game: in-process when the game is not confined. Its
+through `relink/ipc`, so with it on the engine starts in every game: in-process when the game is not confined. Its
 local connections never initialise libcurl.
 
 **The builder's channel.** The sandbox's start (`host/sandbox_linux.c`; on Windows `hos_sandbox_start`) calls
@@ -152,7 +152,7 @@ The game sends the grants, and a confined game taken over could send any. So the
 one, whose game is not confined) holds each `GRANT` to what the mod's own manifest (`mod.toml`) declares,
 which the builder reads itself (`build_driver::net` `Bounds`, `net_broker`'s bound): the mods the game's next start
 loads, as the game's own loader decides it (`modtool::loading_mods`: installed in the profile's `mods/` or the mod store,
-or a `LONGSHOT_DEV_MODS` folder; switched on in `profile.json`; not held, its code accepted in `trust.json`), read once a
+or a `RELINK_DEV_MODS` folder; switched on in `profile.json`; not held, its code accepted in `trust.json`), read once a
 run and again after each `mods_changed`, and for a `system/<name>` id the manifest the build embeds in the program
 (`api::system_manifests`, as the loader reads system mods). A disabled or held mod bounds nothing, and an id two copies
 claim is refused (never the two added together). What the copy the loader chose requires is the most the grant may hold: `net:*`, `net.lan`, its `net:<origin>`s, and, for a system mod
@@ -169,12 +169,12 @@ its first grant after that; a grant that takes everything back reads nothing. Wh
 own copy of `profile.json` (taken at the start, changed only by its `set_mods`), and which of the required network
 permissions the player said yes to is `trust.json`'s `"net"` of the entry bound to the copy the builder reads itself
 (its `"from"`, [the trust file](sandbox.md#the-trust-file)), written by the builder alone after its own window (a
-grant for a loaded mod not confirmed yet has the builder ask; a `LONGSHOT_DEV_MODS` mod is confirmed by the
+grant for a loaded mod not confirmed yet has the builder ask; a `RELINK_DEV_MODS` mod is confirmed by the
 developer's environment). So a game taken over can still use what an installed, switched-on and confirmed mod
 requires (and the shipped `system/discord`'s Discord sockets, over which it can speak Discord's RPC with its own text),
 never more.
 
-## Local endpoints (`longshot/ipc`)
+## Local endpoints (`relink/ipc`)
 
 The kind 2 (`BNET_IPC`) is a local connection: a Unix socket (`unix:`) or a Windows named pipe (`pipe:`), the endpoint
 in `OPEN`'s url as the mod wrote it (`unix:$XDG_RUNTIME_DIR/app-ipc-0`; the grammar and the match are
@@ -185,7 +185,7 @@ the network does not. The engine checks again, whoever asks:
   `"ipc"`; the game side sends them).
 - **The build's own list.** The endpoint is also one that a system mod this build ships declares
   (`game/game.h` `game_system_ipc`, the build's table of the system mods' `"ipc"` lists,
-  `game/crates/longshot-game/src/net.rs`: `bnet_ipc_allowed`). This is the check a game taken over cannot pass: confined, it could otherwise grant itself any
+  `game/crates/relink-game/src/net.rs`: `bnet_ipc_allowed`). This is the check a game taken over cannot pass: confined, it could otherwise grant itself any
   socket of the player's and have the builder open it. The builder also holds the patterns to the system mod's own
   `mod.toml` ([grants in the builder](#grants-in-the-builder)), so a player's mod is never granted one. Offering `ipc` to a
   player's mod later needs this list widened from what the builder reads itself (not the game's word).

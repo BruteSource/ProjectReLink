@@ -38,7 +38,7 @@ The Vulkan back end in `vk/` is mkw-recomp's. Its design follows totk-pc-recomp'
 imported as host memory, the VRAM mirror, page write generations, background pipeline builds, textures keyed by storage
 address, the transfers in `vk/vk_xfer.cpp`) and Eden's `renderer_vulkan`; the files that follow one say so. `vk/eden/`
 is Eden's shader recompiler as Eglantine carries it (with its SPIR-V back end and NVN2 task and mesh support;
-GPL-3.0-or-later), with Longshot's changes; `vk/sirit/` is sirit v1.0.5 with Eden's mesh shader ops patch (`LICENSE`).
+GPL-3.0-or-later), with ReLink's changes; `vk/sirit/` is sirit v1.0.5 with Eden's mesh shader ops patch (`LICENSE`).
 
 Hookshot's AMD FSR 4 (`vk/vk_fsr4.cpp`) was first written for Lichii's branch for the game (madebyjordan/Lichii-Hyrule,
 `renderer_vulkan/vk_fsr4_upscaler.cpp`; GPL-3.0-or-later), with its Linux path (a Vulkan FSR 4 library through dlopen) by

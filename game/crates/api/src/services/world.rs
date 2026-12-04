@@ -1,5 +1,5 @@
-//! `longshot/world` (world.c, worldstate.c, travel.c) and `player.setAge`: rays cast by the physics step, the
-//! destinations and travel through the host's own map change, and the world's story state by Longshot's names.
+//! `relink/world` (world.c, worldstate.c, travel.c) and `player.setAge`: rays cast by the physics step, the
+//! destinations and travel through the host's own map change, and the world's story state by ReLink's names.
 //!
 //! A ray is asked into game-core's slots and settled at a later frame's world step with its hit (or null: no world to ask,
 //! or not cast in [`RAY_FRAMES`] frames). A travel or an age switch goes into the host's one queue of map changes and

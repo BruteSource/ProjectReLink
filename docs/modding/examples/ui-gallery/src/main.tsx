@@ -1,13 +1,13 @@
-// The UI gallery (docs/modding/ui.md, The kit): every control and container of longshot/ui/kit in one window, each
+// The UI gallery (docs/modding/ui.md, The kit): every control and container of relink/ui/kit in one window, each
 // with what it does, to try with the mouse, the keys and the controller in each Menu theme. Everything here is
-// imported from the kit; longshot/ui gives the window, the text and the hooks.
+// imported from the kit; relink/ui gives the window, the text and the hooks.
 
-import { Text, Window, mount, useState } from "longshot/ui";
+import { Text, Window, mount, useState } from "relink/ui";
 import {
   Badge, Button, Card, Checkbox, Checklist, Choice, Column, Divider, Fact, Field, Grid, HelpLine, Keybind, Link, Note,
   Page, PageBody, Pages, PickList, Progress, Row, SearchField, Section, SettingRow, Slider, Spacer, Stack, SubPage, Tabs,
   TextInput, searchItems,
-} from "longshot/ui/kit";
+} from "relink/ui/kit";
 
 const QUALITY = ["Low", "Medium", "High", "Ultra"];
 const HOURS = [6, 12, 18, 0].map((h) => ({ value: h, label: `${String(h).padStart(2, "0")}:00` }));

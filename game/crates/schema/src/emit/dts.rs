@@ -1,4 +1,4 @@
-//! `longshot.d.ts`: the TypeScript declarations of the API, one `declare module` a module (generate.py's
+//! `relink.d.ts`: the TypeScript declarations of the API, one `declare module` a module (generate.py's
 //! `emit_dts`).
 
 use std::collections::BTreeSet;
@@ -48,7 +48,7 @@ fn doc(lines: &[&str], indent: &str) -> String {
     ts_doc(&lines.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>(), indent)
 }
 
-/// The shared type names a type expression uses (for a module's import from "longshot").
+/// The shared type names a type expression uses (for a module's import from "relink").
 fn ts_type_names(t: &Type, out: &mut BTreeSet<String>) {
     match t {
         Type::Optional(of) | Type::List(of) => ts_type_names(of, out),
@@ -191,27 +191,27 @@ fn tighten(text: &str) -> String {
     format!("{trimmed}\n")
 }
 
-/// `longshot.d.ts`, as generate.py's `emit_dts` wrote it.
+/// `relink.d.ts`, as generate.py's `emit_dts` wrote it.
 #[allow(clippy::too_many_lines)]
 pub fn dts(s: &Schema) -> Result<String, SchemaError> {
     let mut o = String::new();
     let ind = "  ";
     o += &super::slash_header(&s.hash);
     o += &format!(
-        "//\n// The Longshot modding API, version {}, as modules: a mod reaches it only by import (there is no global).\n",
+        "//\n// The ReLink modding API, version {}, as modules: a mod reaches it only by import (there is no global).\n",
         s.version
     );
     o += "// Each module has named exports and a default export, its namespace object:\n//\n";
-    o += "//     import { update } from \"longshot/game\";\n//     import log from \"longshot/log\";\n//\n";
+    o += "//     import { update } from \"relink/game\";\n//     import log from \"relink/log\";\n//\n";
     o += "// Each member says the permission it needs (`@permission`, granted through the manifest's `permissions`), where\n\
           // it may be called (`@context`), the version it arrived in (`@since`), its feature (`@feature`, for has() and a\n\
           // manifest's `requires`) and the error classes it throws. While the API is 0.x, a minor version may break.\n\n";
     o += "/// <reference lib=\"es2023\" />\n/// <reference lib=\"esnext.disposable\" />\n\n";
 
-    // ---- the module longshot ----
-    let root = s.namespace(ROOT_NS).expect("the schema has the namespace longshot");
+    // ---- the module relink ----
+    let root = s.namespace(ROOT_NS).expect("the schema has the namespace relink");
     o += &ts_doc(&wrap(&root.doc, 108), "");
-    o += "declare module \"longshot\" {\n";
+    o += "declare module \"relink\" {\n";
     for c in &root.constants {
         o += &ts_doc(&doc_lines(&c.doc, &c.since, Vec::new()), ind);
         o += &format!("{ind}export const {}: {};\n\n", c.name, const_type(c));
@@ -235,8 +235,8 @@ pub fn dts(s: &Schema) -> Result<String, SchemaError> {
     o += &format!("{ind}export type Feature =\n{};\n\n", feature_list.trim_end_matches('\n'));
     o += &doc(
         &[
-            "The features the mod names in its manifest's `requires`: a mod's `longshot-env.d.ts` (written by",
-            "`Longshot.exe mod types` from mod.toml) adds them, and {@link Opt} then drops their `null`. Empty here.",
+            "The features the mod names in its manifest's `requires`: a mod's `relink-env.d.ts` (written by",
+            "`ReLink.exe mod types` from mod.toml) adds them, and {@link Opt} then drops their `null`. Empty here.",
         ],
         ind,
     );
@@ -280,8 +280,8 @@ pub fn dts(s: &Schema) -> Result<String, SchemaError> {
         );
         o += &doc(
             &[
-                "The mod's declared settings by id, each with its value's type: empty here. A mod's `longshot-env.d.ts`",
-                "(written by `Longshot.exe mod types` from mod.toml's `settings`) adds them, and `settings.get`, `settings.set`",
+                "The mod's declared settings by id, each with its value's type: empty here. A mod's `relink-env.d.ts`",
+                "(written by `ReLink.exe mod types` from mod.toml's `settings`) adds them, and `settings.get`, `settings.set`",
                 "and `useSetting` are typed from it.",
             ],
             ind,
@@ -316,7 +316,7 @@ pub fn dts(s: &Schema) -> Result<String, SchemaError> {
         o += &format!("{ind}export type EffectParams = {{ readonly [name: string]: number | readonly number[] }};\n\n");
         o += &doc(
             &[
-                "What `gfx.effect` takes: the GLSL file in the mod's folder (compiled beside it by `Longshot.exe mod shaders`),",
+                "What `gfx.effect` takes: the GLSL file in the mod's folder (compiled beside it by `ReLink.exe mod shaders`),",
                 "where it runs (`afterUpscale` when left out), and its params' first values (0 when left out).",
             ],
             ind,
@@ -337,7 +337,7 @@ pub fn dts(s: &Schema) -> Result<String, SchemaError> {
     );
     o += &doc(
         &[
-            "An event of the game, such as `frame` and `update` of \"longshot/game\". Listeners are called in the",
+            "An event of the game, such as `frame` and `update` of \"relink/game\". Listeners are called in the",
             "mods' load order, then the order they subscribed in, each with its own copy of the payload.",
         ],
         ind,
@@ -707,7 +707,7 @@ pub fn dts(s: &Schema) -> Result<String, SchemaError> {
         o += &format!("declare module {} {{\n", q(&m.name));
         if !names.is_empty() {
             let list: Vec<&str> = names.iter().map(String::as_str).collect();
-            o += &format!("{ind}import type {{ {} }} from \"longshot\";\n\n", list.join(", "));
+            o += &format!("{ind}import type {{ {} }} from \"relink\";\n\n", list.join(", "));
         }
         for ts in nested.iter().filter_map(|n| n.ts_types.as_ref()) {
             for line in ts.trim_matches('\n').split('\n') {

@@ -1,6 +1,6 @@
-# The Longshot modding API's schema, its root file. Everything a mod's script can import, call, hear or be refused is
+# The ReLink modding API's schema, its root file. Everything a mod's script can import, call, hear or be refused is
 # declared in this folder. The schema crate (game/crates/schema) makes the API's Rust bindings from it at each build
-# of game/crates/api, and schema-gen (game/tools/schema-gen) writes longshot.d.ts, the reference, the permission table
+# of game/crates/api, and schema-gen (game/tools/schema-gen) writes relink.d.ts, the reference, the permission table
 # and the fake game's copy of the schema (docs/modding/api-schema.md). Edit here, then run
 #
 #     cargo run -p schema-gen
@@ -12,9 +12,9 @@
 # major.minor. While the major is 0, a minor may break (Modding API Spec 14.1); every since below is 0.x.
 version = "0.1"
 # The namespaces, in the order the outputs list them. Each is the file <name>.toml beside this one. A namespace lives
-# in a module (below): its own `module` key, or by default the module of its top-level name ("longshot" is the module
-# "longshot", "game" and "game.flags" are "longshot/game"). A nested namespace is a member of its parent's object.
-namespaces = ["longshot", "log", "game", "game.flags", "player", "storage", "storage.global", "storage.profile",
+# in a module (below): its own `module` key, or by default the module of its top-level name ("relink" is the module
+# "relink", "game" and "game.flags" are "relink/game"). A nested namespace is a member of its parent's object.
+namespaces = ["relink", "log", "game", "game.flags", "player", "storage", "storage.global", "storage.profile",
               "storage.save", "storage.save.flags", "storage.saves", "items", "settings", "permissions", "dev", "i18n", "time", "input", "input.pad",
               "input.pointer", "camera", "rules", "rules.damageTaken", "rules.damageDealt", "rules.rewards", "rules.skips",
               "rules.actorLife", "rules.prices", "rules.heals", "rules.falls", "rules.rupees", "rules.bottles", "actors",
@@ -23,226 +23,226 @@ namespaces = ["longshot", "log", "game", "game.flags", "player", "storage", "sto
 
 # ---- modules: what a script imports ----
 # The API is reached only by import: there is no global. Each module has named exports and a default export, its
-# namespace object (frozen), so `import log from "longshot/log"` and `import { info } from "longshot/log"` both work.
+# namespace object (frozen), so `import log from "relink/log"` and `import { info } from "relink/log"` both work.
 # Its export list is fixed for an API version: a feature a game build lacks keeps its export, which throws
 # NotAvailableError when called. A reserved module is a name kept for a later version: importing it is refused with
-# that reason, and nothing else under "longshot" resolves. A module with `js` is JavaScript Longshot ships (its source,
+# that reason, and nothing else under "relink" resolves. A module with `js` is JavaScript ReLink ships (its source,
 # made into a C header and the fake game's copy) with hand-written `types` and its `guide` page, and no schema
 # namespace: its exports are what the source makes, the first time a mod imports it; its `features` are what has()
-# answers for it, and its `permissions` the ones its members check. Lua (after 1.0) maps "longshot/game" to
-# require("longshot.game"), the same table.
+# answers for it, and its `permissions` the ones its members check. Lua (after 1.0) maps "relink/game" to
+# require("relink.game"), the same table.
 
 [[module]]
-name = "longshot"
+name = "relink"
 doc = "The API itself: its version, `has()`, the error classes, the types the other modules share, and `stopping`, before the player's switch in the Mods tab stops the mod."
 
 [[module]]
-name = "longshot/game"
+name = "relink/game"
 doc = "The game as a whole: its state, its flags, and the events of its frame."
 
 [[module]]
-name = "longshot/player"
+name = "relink/player"
 doc = "Link."
 
 [[module]]
-name = "longshot/log"
+name = "relink/log"
 doc = "The mod's log."
 
 [[module]]
-name = "longshot/ui"
+name = "relink/ui"
 js = "modapi/ui/runtime.js"
-types = "modapi/ui/longshot-ui.d.ts"
+types = "modapi/ui/relink-ui.d.ts"
 guide = "ui.md"
 doc = """Custom UI (spec 11): components and hooks over the game's primitives (Box, Text, Pressable, List, Slider, \
 Window, World, Slot ...), interned styles with state blocks and the player's theme tokens, and mount() for the HUD, \
 windows, labels in the world, the settings and debug pages and other mods' slots; laid out, shaped and drawn by the \
-game in Rust. Longshot's own reconciler, in JavaScript, run in the mod's own runtime."""
+game in Rust. ReLink's own reconciler, in JavaScript, run in the mod's own runtime."""
 
 [[module]]
-name = "longshot/ui/jsx-runtime"
+name = "relink/ui/jsx-runtime"
 js = "modapi/ui/runtime.js"
-types = "modapi/ui/longshot-ui.d.ts"
+types = "modapi/ui/relink-ui.d.ts"
 guide = "ui.md"
-doc = "The JSX runtime TSX compiles to (`jsxImportSource: \"longshot/ui\"`, spec 11.2): jsx, jsxs and Fragment."
+doc = "The JSX runtime TSX compiles to (`jsxImportSource: \"relink/ui\"`, spec 11.2): jsx, jsxs and Fragment."
 
 [[module]]
-name = "longshot/ui/kit"
+name = "relink/ui/kit"
 js = "modapi/ui/kit.tsx"
-types = "modapi/ui/longshot-ui.d.ts"
+types = "modapi/ui/relink-ui.d.ts"
 guide = "ui.md"
 doc = """The kit, where a mod takes its controls from: Button, Checkbox, Choice, Slider, Keybind, TextInput, Tabs, \
-Row, Column, Card, Section, Badge, Progress, SettingRow and the rest, TypeScript Longshot ships over `longshot/ui`'s primitives and styles, compiled by the game at its first import."""
+Row, Column, Card, Section, Badge, Progress, SettingRow and the rest, TypeScript ReLink ships over `relink/ui`'s primitives and styles, compiled by the game at its first import."""
 
 [[module]]
-name = "longshot/storage"
+name = "relink/storage"
 doc = "The mod's own data (spec 9.5, 9.6): `global`, `profile` and `save`, each a `Store`."
 
 [[module]]
-name = "longshot/items"
+name = "relink/items"
 doc = "Items (spec 9.1): the places Link checks, the items that reach his inventory, and items a mod gives."
 
 [[module]]
-name = "longshot/settings"
+name = "relink/settings"
 doc = """The mod's declared settings (spec 11.5): their values, which the player sets in the mod's page of the Mods tab \
 (or the launcher), and `changed`."""
 
 [[module]]
-name = "longshot/permissions"
+name = "relink/permissions"
 doc = "The permissions the player granted the mod, and asking for an optional one at run time (spec 12.4)."
 
 [[module]]
-name = "longshot/dev"
+name = "relink/dev"
 doc = "Helpers for making a mod: values that survive a hot reload, and `reloading` (spec 7.6)."
 
 [[module]]
-name = "longshot/i18n"
+name = "relink/i18n"
 doc = "A mod's translations: `t`, its `strings/<lang>.json` texts in the menu's language, with an English fallback."
 
 [[module]]
-name = "longshot/time"
+name = "relink/time"
 doc = "Real-time timers: `after` and `every`, in seconds of the clock on the wall, menus and loading included."
 
 [[module]]
-name = "longshot/input"
+name = "relink/input"
 doc = """The controller (spec 9.9): the mod's actions from its keybind settings, the pad as the game reads it, a \
 filter on what the game reads, timed presses, rumble, and the mouse for a mod's own window."""
 
 [[module]]
-name = "longshot/camera"
+name = "relink/camera"
 doc = "The camera (spec 9.10): its view each frame, and a view a mod sets in its place under the claim `camera`."
 
 [[module]]
-name = "longshot/rules"
+name = "relink/rules"
 doc = """Data rules (spec 8.2): values a mod sets ahead of time that the game applies on its own threads, never a \
 script call on a hot path: what Link takes, what the other actors take, what a placement (a chest) gives, what a shop asks, and what a pickup heals, a fall does and a rupee gain adds."""
 
 [[module]]
-name = "longshot/actors"
+name = "relink/actors"
 doc = """The game's live actors (spec 9.3): a frozen list each frame, handles, their events (spawned, removed, died, \
 damaged, lifted, thrown, dropped), writes to them, actors a mod spawns or attaches to another's bone, and answers to \
 their behaviour's questions."""
 
 [[module]]
-name = "longshot/world"
+name = "relink/world"
 doc = "The game's world (spec 9): a ray against its own collision, answered after the game's next physics step. Preview: no game build answers it yet (`has(\"world.ray\")`)."
 
 [[module]]
-name = "longshot/nav"
+name = "relink/nav"
 doc = "The game's navmesh, where its characters walk: the closest point on it to a position, answered after the game's next navmesh update (docs/modding/nav.md)."
 
 [[module]]
-name = "longshot/gfx"
+name = "relink/gfx"
 doc = """Graphics of the mod's own (spec 10): screen effects, GLSL fragment shaders run over the picture before or after the \
 upscaler (docs/modding/gfx.md), and the world layer, `gfx.world`: lines, boxes, circles and billboards drawn inside the \
 3D scene (docs/modding/world.md)."""
 
 [[module]]
-name = "longshot/memory"
+name = "relink/memory"
 doc = """The unsafe tier (spec 8.3, 12.4): the running game's memory by address. Reads are copies; writes are queued \
 and made at the frame's serial point, never into the game's code. Full access to the running game: only for mods \
 players trust (docs/modding/unsafe.md)."""
 
 [[module]]
-name = "longshot/romfs"
+name = "relink/romfs"
 doc = """The game's own files (its RomFS) as the game is served them, the mods' layers included (spec 6.1, 12.5): read \
 by path, with a size cap. Raw game data: a mod holding it cannot hold the network."""
 
 [[module]]
-name = "longshot/hooks"
+name = "relink/hooks"
 doc = """The unsafe tier's hooks (spec 8.3): the mod's own sites, declared in its `sites.toml` and built into the game by \
 Restart to apply, heard here. Only for mods players trust (docs/modding/unsafe.md)."""
 
 [[module]]
-name = "longshot/content"
+name = "relink/content"
 doc = """The content stage (spec 6.2): what a mod adds to the game (items, actors, models, placements, texts, flags, \
 behaviour trees), declared \
 once by its `content` module while the game starts; and, from a mod's entry, facts read from the game's data after \
 the mods' changes (`read`)."""
 
 [[module]]
-name = "longshot/audio"
+name = "relink/audio"
 doc = """The mod's own sounds: WAV and Ogg Vorbis files of its folder, played over the game's sound, as they are or \
 placed in the world (at a point, or on an actor) and heard from the camera."""
 
 [[module]]
-name = "longshot/files"
+name = "relink/files"
 doc = """The mod's own files, read-only and with no permission: its data beside its scripts (JSON, text, bytes), read \
 off the game's thread, and the files it has (`list`, `exists`, `size`). A JSON file can be imported as a module too: \
 `import table from "./data/table.json" with { type: "json" }`."""
 
 [[module]]
-name = "longshot/mods"
+name = "relink/mods"
 js = "modapi/together/runtime.js"
-types = "modapi/together/longshot-together.d.ts"
+types = "modapi/together/relink-together.d.ts"
 guide = "mods-together.md"
 features = ["mods"]
 permissions = ["mods.inspect", "mods.control"]
 doc = """Other mods (spec 9.8): their exports (`import ... from "mod:owner/name"`, or `load()` for an optional one), \
 their events, registries several mods add to, and claims. Calls between mods are asynchronous and copy their values. \
-For Longshot's own system mods only, `inspect()` and the switches of other mods (docs/modding/system-mods.md)."""
+For ReLink's own system mods only, `inspect()` and the switches of other mods (docs/modding/system-mods.md)."""
 
 [[module]]
-name = "longshot/net"
+name = "relink/net"
 js = "modapi/together/runtime.js"
-types = "modapi/together/longshot-together.d.ts"
+types = "modapi/together/relink-together.d.ts"
 guide = "net.md"
 features = ["net", "net.connect", "net.fetch"]
 permissions = ["net:<origin>", "net:*", "net.lan"]
 doc = """The network (spec 9.4): WebSockets and HTTPS to the origins the manifest's `net` declares and the player \
-granted, made by Longshot's network engine (Longshot's builder when the game is confined); what arrives is heard at \
+granted, made by ReLink's network engine (ReLink's builder when the game is confined); what arrives is heard at \
 a serial phase."""
 
 [[module]]
-name = "longshot/ipc"
+name = "relink/ipc"
 js = "modapi/together/runtime.js"
-types = "modapi/together/longshot-together.d.ts"
+types = "modapi/together/relink-together.d.ts"
 guide = "ipc.md"
 features = ["ipc", "ipc.connect"]
 permissions = ["ipc"]
 doc = """Local IPC (spec 9.4.1): a Unix socket or a Windows named pipe of another program on this PC, one the manifest's \
-`ipc` declares, opened by Longshot's network engine (Longshot's builder when the game is confined); its bytes are \
-heard at a serial phase. For Longshot's own system mods only, for now."""
+`ipc` declares, opened by ReLink's network engine (ReLink's builder when the game is confined); its bytes are \
+heard at a serial phase. For ReLink's own system mods only, for now."""
 
 [[module]]
-name = "longshot/worker"
+name = "relink/worker"
 js = "modapi/together/runtime.js"
-types = "modapi/together/longshot-together.d.ts"
+types = "modapi/together/relink-together.d.ts"
 guide = "workers.md"
 features = ["worker"]
 doc = """Workers (spec 7.4): a mod starts an interpreter of its own on a host thread for heavy work, and the two talk \
-by messages. In a worker, the only module besides `longshot` and `longshot/log`."""
+by messages. In a worker, the only module besides `relink` and `relink/log`."""
 
 [[module]]
-name = "longshot/behaviour"
+name = "relink/behaviour"
 js = "modapi/behaviour/runtime.js"
-types = "modapi/behaviour/longshot-behaviour.d.ts"
+types = "modapi/behaviour/relink-behaviour.d.ts"
 guide = "behaviour.md"
 permissions = ["actors.read"]
 doc = """Scripted components (the actor kit): a mod's own behaviour, attached to actor types (its new actors' `scripts`, \
 or `attach()` for the game's), run from the actors' events and the frame's snapshot at the rate the component asks, \
-each actor with a state of its own. JavaScript Longshot ships, over `longshot/actors` and `longshot/game`."""
+each actor with a state of its own. JavaScript ReLink ships, over `relink/actors` and `relink/game`."""
 
 [[module]]
-name = "longshot/settings-host"
-doc = """The Insert menu's settings as the renderer declares them, and the player's changes to them: for Longshot's own \
+name = "relink/settings-host"
+doc = """The Insert menu's settings as the renderer declares them, and the player's changes to them: for ReLink's own \
 menu, a system mod (`settings.host`, which a player's mod cannot hold)."""
 
 [[module]]
-name = "longshot/settings-host/store"
+name = "relink/settings-host/store"
 js = "modapi/settings-host/store.ts"
-types = "modapi/ui/longshot-ui.d.ts"
+types = "modapi/ui/relink-ui.d.ts"
 guide = "ui.md"
 doc = """The settings host's rows, declarations and status kept for the mod, pushed by the game (`rowsChanged`, \
-`changed`), and hooks over them: useRow, useDecls, useRows, useStatus, useMenu. TypeScript Longshot ships, compiled by \
+`changed`), and hooks over them: useRow, useDecls, useRows, useStatus, useMenu. TypeScript ReLink ships, compiled by \
 the game at its first import."""
 
 [[module]]
-name = "longshot/mods-host"
-doc = """The Mods tab's data and edits: for Longshot's own Mods tab, a system mod (`mods.host`, which a player's mod \
+name = "relink/mods-host"
+doc = """The Mods tab's data and edits: for ReLink's own Mods tab, a system mod (`mods.host`, which a player's mod \
 cannot hold)."""
 
 [[module]]
-name = "longshot/stats"
+name = "relink/stats"
 doc = "The renderer's frame statistics, read only (`stats.read`): the frame rate, the frame time, the graph's columns, where the time goes, the renderer's counters; and what this PC renders with (`stats.system`)."
 
 # ---- where script runs ----
@@ -253,15 +253,15 @@ doc = "The mod's own interpreter, run only in the serial phases of the frame."
 
 [[context]]
 name = "worker"
-doc = """A worker the mod started (`longshot/worker`): it computes and answers on a host thread, and has no game API \
-(spec 7.4). It imports only `longshot` (the version, `has()`, the errors), `longshot/log`, `longshot/worker` and its \
+doc = """A worker the mod started (`relink/worker`): it computes and answers on a host thread, and has no game API \
+(spec 7.4). It imports only `relink` (the version, `has()`, the errors), `relink/log`, `relink/worker` and its \
 mod's own files."""
 
 [[context]]
 name = "content"
 doc = """The mod's content module (mod.toml's `content`), run once while the game starts, before it reads its first \
-file: it declares what the mod adds (`longshot/content`), and has no game, no frames and no events. It imports only \
-`longshot`, `longshot/log`, `longshot/content` and its mod's own files."""
+file: it declares what the mod adds (`relink/content`), and has no game, no frames and no events. It imports only \
+`relink`, `relink/log`, `relink/content` and its mod's own files."""
 
 [[thread]]
 name = "main"
@@ -275,12 +275,12 @@ doc = """The main thread's window acquire, reached once per game frame in play, 
 creation and deletion, loading, placement) keep running through it, so each service says what is consistent here."""
 
 # ---- what a call can be refused with ----
-# Errors are classes a script imports from "longshot" and tells apart with instanceof (each mod has its own, made in
+# Errors are classes a script imports from "relink" and tells apart with instanceof (each mod has its own, made in
 # its own interpreter); every class's `name` is its own name. The first, the base, is what every other one extends.
 # A field is set on the error the script catches; Lua gets the same names and fields on a table.
 
 [[error]]
-name = "LongshotError"
+name = "ReLinkError"
 base = true
 doc = "What every error of the API extends (itself an `Error`). Never thrown as itself."
 
@@ -345,17 +345,17 @@ fields = [
 
 [[error]]
 name = "MemoryError"
-doc = """Guest memory refused a read or a write (`longshot/memory`): the range is not memory the game was given, is \
-Longshot's own, is the game's code (compiled ahead of time: never written) or is read-only. The message names the \
+doc = """Guest memory refused a read or a write (`relink/memory`): the range is not memory the game was given, is \
+ReLink's own, is the game's code (compiled ahead of time: never written) or is read-only. The message names the \
 range."""
 fields = [
   { name = "address", type = "string", doc = "The first address of the range refused, in hex (`0x85001000`)." },
-  { name = "reason", type = "string", doc = "`unmapped`, `system` (Longshot's own objects), `code` or `readOnly`." },
+  { name = "reason", type = "string", doc = "`unmapped`, `system` (ReLink's own objects), `code` or `readOnly`." },
 ]
 
 [[error]]
 name = "NewerDataError"
-doc = """The mod's stored data was written by a newer version of the mod (or a newer Longshot) than the one running: it \
+doc = """The mod's stored data was written by a newer version of the mod (or a newer ReLink) than the one running: it \
 is kept as it is and not handed to this one (Modding API spec 9.6). The message names the versions."""
 fields = [
   { name = "scope", type = "string", doc = "Which scope: `global`, `profile` or `save`." },
@@ -370,7 +370,7 @@ fields = [{ name = "scope", type = "string", doc = "Which scope: `global`, `prof
 
 [[error]]
 name = "WriteRefusedError"
-doc = """Longshot refuses this change to the game, whenever it is asked: the flag is on the deny list, or it is of a \
+doc = """ReLink refuses this change to the game, whenever it is asked: the flag is on the deny list, or it is of a \
 kind no mod writes (the reference's Writes). A write refused only for now (the game not in play) is not an error: the \
 call returns false. The message says why."""
 fields = [
@@ -384,19 +384,19 @@ doc = "A limit of the sandbox was hit (Modding API Spec 12.6), for example more 
 
 [[error]]
 name = "NotFoundError"
-doc = """The mod has no file of that path (`longshot/files`): none there, a folder where a file was asked for, or one \
+doc = """The mod has no file of that path (`relink/files`): none there, a folder where a file was asked for, or one \
 whose name differs in case from the path's (paths are compared as written, on every system). The message names the \
 path."""
 
 [[error]]
 name = "HostError"
-doc = """Longshot broke its own promise: a value the host returned failed the API's checks. A bug in Longshot, worth \
+doc = """ReLink broke its own promise: a value the host returned failed the API's checks. A bug in ReLink, worth \
 reporting; any call can throw it. (Not the interpreter's own InternalError, which is what running out of memory or \
 time looks like, and which a mod cannot catch.)"""
 
 [[error]]
 name = "SettingsHostError"
-doc = """A change of the Insert menu's settings was refused (`longshot/settings-host`): `code` says why, `text` in a \
+doc = """A change of the Insert menu's settings was refused (`relink/settings-host`): `code` says why, `text` in a \
 sentence to show the player."""
 fields = [
   { name = "code", type = "string", doc = "`unknown_row`, `fixed`, `locked` (its mod locked the row), `off_step`, `taken` (an input another control uses: ask first) or `closed` (no renderer)." },
@@ -405,7 +405,7 @@ fields = [
 
 [[error]]
 name = "ModsHostError"
-doc = """An edit of the Mods tab was refused (`longshot/mods-host`): `code` says why, `text` in a sentence to show the \
+doc = """An edit of the Mods tab was refused (`relink/mods-host`): `code` says why, `text` in a sentence to show the \
 player."""
 fields = [
   { name = "code", type = "string", doc = "`read_only` (the tab cannot be changed now: `state().why`), `closed` (no tab: the game has no loader), `unknown_mod`, `refused` or `bad_edit`." },
@@ -471,7 +471,7 @@ risk = "high"
 told = "Can change the characters, enemies and things around you: their health, where they are, which way they face, how they move, whether they are seen, what they hold on to and what their behaviour is told"
 since = "0.1"
 # (spec 12.4, where it is medium with state.write: high here, as asked for the first writes to actors.) What it allows:
-# longshot/actors' setLife, setPosition, setRotation, setVelocity and setVisible, made by the game's own thread for each
+# relink/actors' setLife, setPosition, setRotation, setVelocity and setVisible, made by the game's own thread for each
 # actor; light, attach and detach (the game's model bind, made at the child's update), and answer (a behaviour tree's
 # query answered by the mod's function at the frame's serial point: the actor then acts on the mod's answer, as it would on
 # the game's, so a mod can make an enemy's tree think it is dead or a pot that it is thrown). The same reach as the other
@@ -482,7 +482,7 @@ name = "actors.pose"
 risk = "low"
 told = "Can change how characters stand: turn, move and scale the bones of their bodies"
 since = "0.1"
-# (longshot/actors' poseBone and clearPose: the bones' local transforms written as the game makes each skeleton's
+# (relink/actors' poseBone and clearPose: the bones' local transforms written as the game makes each skeleton's
 # matrices, game_core::pose.) Low: it changes only the picture, nothing in the save, and nothing the mod could not
 # already see; a photo mod asks it without asking actors.write's health and position writes.
 
@@ -491,7 +491,7 @@ name = "actors.animate"
 risk = "medium"
 told = "Can change how characters move: play their animations and faces, change how fast they play and cancel the game's own"
 since = "0.1"
-# (longshot/actors' play, expression, setAnimRate, setAnimVar and setAnimationRules: an animation played on an actor's
+# (relink/actors' play, expression, setAnimRate, setAnimVar and setAnimationRules: an animation played on an actor's
 # controller by the game's own request, a slot's speed set every frame, the animation graph's named variables set, and
 # the game's own plays changed or cancelled as they are asked, game_core::anim.) Medium, apart from actors.pose's low:
 # the game's behaviours wait for their animations (an attack's hit is in its animation, a wait ends with one), so an
@@ -503,7 +503,7 @@ name = "actors.spawn"
 risk = "high"
 told = "Can make characters, enemies and things appear in your game, and take away the ones it made"
 since = "0.1"
-# What it allows: longshot/actors' spawn and remove, the game's own create and delete made from Link's update
+# What it allows: relink/actors' spawn and remove, the game's own create and delete made from Link's update
 # (game_core::spawn, taken from co-op's #68). Apart from actors.write: a mod that only moves or heals actors does not
 # gain the power to add them. It changes the world everyone in a room plays in, so a mod with it is not "local".
 
@@ -512,7 +512,7 @@ name = "actors.remove"
 risk = "high"
 told = "Can take away characters, enemies and things that are in your game"
 since = "0.1"
-# What it allows: longshot/actors' despawn, the game's own delete (OneShotGenericDeleteThisActor's, from Link's update:
+# What it allows: relink/actors' despawn, the game's own delete (OneShotGenericDeleteThisActor's, from Link's update:
 # game_core::spawn) of an actor of the game's, and whether a placed one comes back (OneShotActorChangeIsRespawn's).
 # Apart from actors.spawn, which takes away only what the mod made. It changes the world everyone in a room plays in,
 # so a mod with it is not "local".
@@ -542,7 +542,7 @@ name = "camera.write"
 risk = "low"
 told = "Can move the camera, pause the game and hide its HUD"
 since = "0.1"
-# (spec 12.4's camera.control, named for what it changes as state.write is.) game.pause and longshot/ui's hideGameHud
+# (spec 12.4's camera.control, named for what it changes as state.write is.) game.pause and relink/ui's hideGameHud
 # need it too: they are what a photo mode asks for beside the camera (docs/modding/camera.md).
 
 [[permission]]
@@ -550,7 +550,7 @@ name = "content.add"
 risk = "medium"
 told = "Can add new items, characters and places to your game"
 since = "0.1"
-# (spec 6.2, 12.4.) What it allows: longshot/content in the mod's content module. What it adds is made on this PC from
+# (spec 6.2, 12.4.) What it allows: relink/content in the mod's content module. What it adds is made on this PC from
 # the player's own game files and the mod's own; a new item or placement can change what is saved (docs/modding/content.md).
 # A skin's images (and a model's PNG textures) are decoded and encoded on this PC as untrusted input (content::assets'
 # checks, at most 4096 a side), into files kept in modcache/ that never leave it (docs/modding/assets.md).
@@ -560,7 +560,7 @@ name = "content.read"
 risk = "low"
 told = "Can read the names and data of the game's actors and texts"
 since = "0.1"
-# (spec 9.3.) longshot/content's read: rows of the game's tables and texts by label, after the mods' changes. Facts of
+# (spec 9.3.) relink/content's read: rows of the game's tables and texts by label, after the mods' changes. Facts of
 # play, not assets or code, so it may be held together with network permissions (spec 12.5: not romfs.read's kind).
 
 [[permission]]
@@ -583,7 +583,7 @@ name = "audio.game"
 risk = "low"
 told = "Can change how loud the game's own music, sounds and voices are"
 since = "0.1"
-# longshot/audio's setGroupVolume (under the claim audio.groups) and duck: a gain on the game's own groups, which the host
+# relink/audio's setGroupVolume (under the claim audio.groups) and duck: a gain on the game's own groups, which the host
 # puts on the game's sub mixes (host/nn_audio.c); never the game's audio itself, which no script hears. Low: the player's
 # Volume still applies, and the mod's stop gives every group back.
 
@@ -592,11 +592,11 @@ name = "audio.pad"
 risk = "low"
 told = "Can choose which of the game's sounds play from your controller's speaker"
 since = "0.1"
-# longshot/audio's routeToPad: patterns over the names of the game's own sounds, which the host routes to a DualSense's
+# relink/audio's routeToPad: patterns over the names of the game's own sounds, which the host routes to a DualSense's
 # speaker (host/pad_speaker.c) where the player's Controller speaker rows let it. Low: it moves where a sound plays, never
 # what it is, and the mod's stop puts every sound back.
 
-# The surfaces of longshot/ui (spec 11.6), checked by the game when a mod mounts a tree there (the UI's
+# The surfaces of relink/ui (spec 11.6), checked by the game when a mod mounts a tree there (the UI's
 # service, api::services::ui):
 # JavaScript the host ships, so no schema member names them.
 
@@ -605,21 +605,21 @@ name = "ui.hud"
 risk = "low"
 told = "Can draw on your screen over the game"
 since = "0.1"
-host = "longshot/ui's mount() on the HUD (api::services::ui)"
+host = "relink/ui's mount() on the HUD (api::services::ui)"
 
 [[permission]]
 name = "ui.window"
 risk = "low"
 told = "Can open its own windows"
 since = "0.1"
-host = "longshot/ui's mount() of a Window (api::services::ui)"
+host = "relink/ui's mount() of a Window (api::services::ui)"
 
 [[permission]]
 name = "ui.settings"
 risk = "low"
 told = "Can show its own page in the Mods tab"
 since = "0.1"
-host = "longshot/ui's mount() on the settings or the debug surface (api::services::ui)"
+host = "relink/ui's mount() on the settings or the debug surface (api::services::ui)"
 
 [[permission]]
 name = "gfx.world"
@@ -627,7 +627,7 @@ risk = "low"
 told = "Can draw its own shapes and labels in the game's world"
 since = "0.1"
 # (spec 10.1, 10.2, 12.4.) Low, as ui.hud: what it adds is drawing, as data the game checks and caps (api::services::gfx,
-# and longshot/ui's mount() of a World: api::services::ui) and the renderer's own pipeline draws in the scene
+# and relink/ui's mount() of a World: api::services::ui) and the renderer's own pipeline draws in the scene
 # (gpu/vk/vk_world_layer.cpp); no shader of the mod's, and nothing read back (docs/modding/world.md).
 
 [[permission]]
@@ -712,10 +712,10 @@ told = "Can talk to devices on your home network"
 since = "0.1"
 off_pc = true
 
-# System-only permissions (docs/modding/system-mods.md): held only by a system mod, one that ships with Longshot and is
+# System-only permissions (docs/modding/system-mods.md): held only by a system mod, one that ships with ReLink and is
 # installed by its build (game/mods/, the game folder's system_mods/), and granted to it without a prompt. A mod the
 # player installs that lists one is refused before it starts (its row says why), whatever its manifest claims. Checked by
-# the loader (api::loader) and by longshot/mods' members that need one (api::services::inspect).
+# the loader (api::loader) and by relink/mods' members that need one (api::services::inspect).
 
 [[permission]]
 name = "mods.inspect"
@@ -762,7 +762,7 @@ since = "0.1"
 [[permission]]
 name = "hooks.unsafe"
 risk = "unsafe"
-told = "Hooks the game's own code where Longshot never named a place. Full access to the running game: only for mods you trust"
+told = "Hooks the game's own code where ReLink never named a place. Full access to the running game: only for mods you trust"
 since = "0.1"
 
 [[permission]]
@@ -782,14 +782,14 @@ risk = "medium"
 told = "Can change your Discord status, which your Discord friends see"
 since = "0.1"
 off_pc = true
-host = "system/discord's setActivity and clearActivity, each a guard() of longshot/mods (game/mods/discord/src/main.ts)"
+host = "system/discord's setActivity and clearActivity, each a guard() of relink/mods (game/mods/discord/src/main.ts)"
 # (After ipc, so no permission's number moved.) Another mod's lines in the status are shown on the player's Discord
 # profile, under their name: so the player is asked, as for any way off the PC, and the Discord status's own "Let mods
 # set my Discord status" (modsMaySet) is off until the player turns it on. A way off the PC for spec 12.5 too (off_pc):
 # never held with raw game data (api::manifest), and a mod with raw game data never calls one that holds it
 # (api::services::together's has_net). Its pictures are an art asset's key only, never a link Discord fetches.
 
-# (longshot) The six that the manifest reader took in mod.toml before they were here, so a mod asked for them and the player
+# (relink) The six that the manifest reader took in mod.toml before they were here, so a mod asked for them and the player
 # was never told: now each is prompted with its words and risk as any other, and the reader takes this list and no other
 # (api::bindings::PERMISSION_NAMES, read by api::manifest). After discord.status, so no permission's number moved. Their tiers
 # are docs/modding/manifest.md's rows.
@@ -850,7 +850,7 @@ system = true
 [[permission]]
 name = "hooks.observe"
 risk = "low"
-told = "Can see what happens at places in the game's code Longshot names"
+told = "Can see what happens at places in the game's code ReLink names"
 since = "0.1"
 # (The hooks' lowest tier: events, and captures of a core site's arguments, never a change. hooks.change and
 # hooks.unsafe each hold it. Added last with hooks.change, so no permission's number moved: api::services::hooks checks
@@ -859,7 +859,7 @@ since = "0.1"
 [[permission]]
 name = "hooks.change"
 risk = "medium"
-told = "Can change values at places in the game's code Longshot names"
+told = "Can change values at places in the game's code ReLink names"
 since = "0.1"
 host = "api::services::hooks (a filter's listener on one of the game's sites; rules and handlers that change a core site's arguments)"
 # (Rules and handlers that change a core site's vetted scalar arguments, and a serial site's filter. hooks.unsafe holds
@@ -881,5 +881,5 @@ told = "Can see what this PC is: the names of its processor, graphics card and d
 since = "0.1"
 raw = true
 # (#2434: the FPS counter's footer, stats.system(). After stats.read, so no permission's number moved. Medium, and raw: the
-# hardware's names with Longshot's version are a fingerprint of the PC, so a mod that holds it never holds a way off the
+# hardware's names with ReLink's version are a fingerprint of the PC, so a mod that holds it never holds a way off the
 # PC, as romfs.read and memory.read.)

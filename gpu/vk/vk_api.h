@@ -25,7 +25,7 @@ static inline int mkw_vk_key_press_counts(int taken, int focused) {
 #ifdef __cplusplus
 #endif
 
-#define MKWVK_API_VERSION 93   /* (93, relink: region_release_gaps on MkwVkHost) (92, nvn_skip_tail_wait last on MkwVkRenderer: the frame limiter's wait up to the frame before's upscale, Skip Upscaler Wait) (91, no bind on MkwVkHost: the game owns the controls' bindings) (90, game_reshade_presets, _release and _generation last on MkwVkHost: the ReShade presets installed, every mod's) (89, game_settings and game_settings_at_start last on MkwVkHost: the settings before mkwvk_init reads any) (88, cursor last on MkwVkHost: UI's cursor shapes, the system cursor over what is under the pointer) (87, frame_samples last on MkwVkRenderer: longshot/stats history's raw frames, on the host's clock) (86, shot_full last on MkwVkRenderer: a mod's gfx.screenshot at the picture's own size) (85, builder_bug_report last on MkwVkHost: the Bug report is the builder's) (84, #2434: main_thread_times' [3], the acquire phase's CPU time) (83, #2434 area 2: no game_options_load, _key, _value or _has: the renderer reads the settings from the snapshots settings_apply hands it, valid for the run, and writes none back; game_language last on MkwVkHost: the language the game plays in, as the host chose it) (82: the old menu's members gone from MkwVkHost: tex_layout, guest_alloc, gyro_status, nfc_dir, reset_binding, rebind_control, binding_is_default, game_settings_generation, game_setting_text, game_setting_hint) (81, #2434: main's keyboard_counts (#152) and turf_actor_position (#2772) last on MkwVkHost, turf_stats last on MkwVkRenderer) (80, #2434: builder_perf_send, builder_save_download, builder_open, once broker_*: the names alone) (79, #2434: frame_stats, last: the FPS counter is the system mod fps-counter, on longshot/stats) (78, #2434: startup_view: the game side draws the start-up screen) (77, #2434: no setting, setting_set or renderer_setting_*: the game's settings own every row) (45: Windows Vulkan loader resolver; 46: romfs_read; 47: no romfs_dir; 48: game_menu_rows; 49: the game side's
+#define MKWVK_API_VERSION 93   /* (93, relink: region_release_gaps on MkwVkHost) (92, nvn_skip_tail_wait last on MkwVkRenderer: the frame limiter's wait up to the frame before's upscale, Skip Upscaler Wait) (91, no bind on MkwVkHost: the game owns the controls' bindings) (90, game_reshade_presets, _release and _generation last on MkwVkHost: the ReShade presets installed, every mod's) (89, game_settings and game_settings_at_start last on MkwVkHost: the settings before mkwvk_init reads any) (88, cursor last on MkwVkHost: UI's cursor shapes, the system cursor over what is under the pointer) (87, frame_samples last on MkwVkRenderer: relink/stats history's raw frames, on the host's clock) (86, shot_full last on MkwVkRenderer: a mod's gfx.screenshot at the picture's own size) (85, builder_bug_report last on MkwVkHost: the Bug report is the builder's) (84, #2434: main_thread_times' [3], the acquire phase's CPU time) (83, #2434 area 2: no game_options_load, _key, _value or _has: the renderer reads the settings from the snapshots settings_apply hands it, valid for the run, and writes none back; game_language last on MkwVkHost: the language the game plays in, as the host chose it) (82: the old menu's members gone from MkwVkHost: tex_layout, guest_alloc, gyro_status, nfc_dir, reset_binding, rebind_control, binding_is_default, game_settings_generation, game_setting_text, game_setting_hint) (81, #2434: main's keyboard_counts (#152) and turf_actor_position (#2772) last on MkwVkHost, turf_stats last on MkwVkRenderer) (80, #2434: builder_perf_send, builder_save_download, builder_open, once broker_*: the names alone) (79, #2434: frame_stats, last: the FPS counter is the system mod fps-counter, on relink/stats) (78, #2434: startup_view: the game side draws the start-up screen) (77, #2434: no setting, setting_set or renderer_setting_*: the game's settings own every row) (45: Windows Vulkan loader resolver; 46: romfs_read; 47: no romfs_dir; 48: game_menu_rows; 49: the game side's
                                   settings, options lines, Debug actions and post-process passes in its place; 50: the Mods
                                   tab's snapshot; 51: the sandbox broker's members; 52: the mods' UI, ui_snapshot and ui_post,
                                   after the mods_* and cheat_* members; 53: GameSettingRow's default_value; 54: texture packs,
@@ -90,16 +90,16 @@ enum { HOS_OPT_DLSS_JITTER_W = 24, HOS_OPT_DLSS_JITTER_H, HOS_OPT_DLSS_JITTER_PH
    on, so the present after it ends no frame (host/background_pause.c, gpu/vk/vk_fps.cpp); HOS_OPT_VIBRATION_STATUS,
    what plays the controller used last, written back each poll (host/pad_sdl.c): its kind times 16 plus what it says
    (host/vibration.h's VIB_PAD_*, VIB_SAY_*), which Test vibration's cell and help read; HOS_OPT_RESHADE_SPLIT, the ReShade preset's before/after line, the value
-   ten-thousandths of the width from the left (0 to 10000; -1 none), for longshot/gfx's gfx.setReShadeSplit
+   ten-thousandths of the width from the left (0 to 10000; -1 none), for relink/gfx's gfx.setReShadeSplit
    (reshade::set_split) */
 enum { HOS_OPT_BACKGROUND_PAUSED = 171, HOS_OPT_VIBRATION_STATUS = 64,
        HOS_OPT_RESHADE_SPLIT = 3996 };
-/* (relink) LsRendererStatus.render_state, the renderer's state now, for longshot/gfx's gfx.renderer(): an HDR10
+/* (relink) LsRendererStatus.render_state, the renderer's state now, for relink/gfx's gfx.renderer(): an HDR10
    swapchain (the Insert menu's HDR presenting), the game's own HDR10 picture presented (Native HDR: present_native_pq),
    the Insert menu open */
 enum { HOS_RENDER_HDR = 1, HOS_RENDER_NATIVE_HDR = 2, HOS_RENDER_MENU_OPEN = 4 };
 /* (relink) LsRendererStatus.upscaler, the vendor's upscaler that runs now (DLAA is DLSS's, FSR 3.1 and FSR 4 are FSR;
-   the game's own network and Off are NONE), for longshot/settings-host's state().upscaler: the About page's trademark line */
+   the game's own network and Off are NONE), for relink/settings-host's state().upscaler: the About page's trademark line */
 enum { HOS_UPSCALER_NONE = 0, HOS_UPSCALER_DLSS = 1, HOS_UPSCALER_FSR = 2, HOS_UPSCALER_XESS = 3 };
 
 /* (relink) the controls' names (host/nn_hid.c, host/pad_sdl.c, the pad_ and key_ lines of relink_options.ini):
@@ -233,10 +233,10 @@ typedef struct MkwVkHost {
     /* (relink) the controller face of the button prompts the game was given at its start (host/prompts.c): HOS_PROMPT_*;
        -1 none (the game's own icons), or not chosen yet */
     int (*prompt_face)(void);
-    /* (version 73, longshot) each present: the sides of the middle 16:9 to show out of focus or black, and whether the
+    /* (version 73, relink) each present: the sides of the middle 16:9 to show out of focus or black, and whether the
        frame drew the game's world, as the game side's widescreen system mod decides them (MkwVkWideSides) */
     void (*wide_sides)(MkwVkWideSides *out);
-    /* (version 15, longshot) the FPS counter's Breakdown (gpu/vk/vk_fps.cpp): time asleep so far, in ns (host/hos_thread.c):
+    /* (version 15, relink) the FPS counter's Breakdown (gpu/vk/vk_fps.cpp): time asleep so far, in ns (host/hos_thread.c):
        [0] the game's present poll, waiting for its frame's GPU work; [1] the window's acquire pacing the frames (both whichever
        thread they are on), and the calling thread's other guest sleeps. Asked by the thread that presents, at its present */
     void (*slept_ns)(int64_t out[2]);
@@ -323,14 +323,14 @@ typedef struct MkwVkHost {
        its warm-up), 0 the switch's normal value, 1 the A/B's, 2 or 3 those sides in a transition (a flip inside the frame,
        or less than 0.3 s before its end), which scripts/perf.py ab leaves out */
     int (*ab_frame)(int64_t from_ns, int64_t to_ns);
-    /* (version 63, longshot) the mods in play, the Mods tab being the mods-tab system mod's (game/game.h): mod_keys, the keys
+    /* (version 63, relink) the mods in play, the Mods tab being the mods-tab system mod's (game/game.h): mod_keys, the keys
        each mod with a page binds, a line a mod: its UI id, its debug page's key ("" none), then its keybind settings' keys,
        tab-separated, into out (cap bytes, NUL-ended), returning the bytes the whole text needs; mods_state, the serial of the
        permission prompt waiting for an answer (0 none: the menu opens for the hosted tree to show it) and a number for the
        mods' order and switches (0 while they are the start's: the restart question names them). Any thread */
     size_t (*mod_keys)(char *out, size_t cap);
     void (*mods_state)(uint32_t *prompt, uint64_t *changed);
-    /* (version 36, longshot) a renderer switch's value under that A/B (host/hos_ab.c hos_ab_value): normal outside the A/B, on
+    /* (version 36, relink) a renderer switch's value under that A/B (host/hos_ab.c hos_ab_value): normal outside the A/B, on
        side 0 and for any other name; the A/B's value on side 1 when name is its switch. name is a string literal (the host
        keeps the names it has seen by their address). gpu/vk/vk_draw.cpp asks for RX_VK_MESH_CONV at each recording's start,
        so HOS_AB=RX_VK_MESH_CONV=<v> measures the indirect mesh draws' conversion one way against the other */
@@ -349,12 +349,12 @@ typedef struct MkwVkHost {
     int (*input_recording)(int i, char *out, size_t cap);
     /* (version 45) Resolve vkGetInstanceProcAddr through the executable on Windows. */
     uintptr_t (*vulkan_loader_proc)(void);
-    /* (version 46, longshot) a whole file of the game's RomFS (host/romfs.h: the .nup's index, or a romfs folder), by its
+    /* (version 46, relink) a whole file of the game's RomFS (host/romfs.h: the .nup's index, or a romfs folder), by its
        path there: malloc'd, *n its size; NULL when there is none or it is larger than limit. Freed with romfs_free. The
        renderer's only way to the game's files (the overlays' menu font: gpu/vk/vk_paint.cpp) */
     uint8_t *(*romfs_read)(const char *rel, size_t *n, size_t limit);
     void (*romfs_free)(void *p);
-    /* (version 49, longshot) the game side (game/game.h, the game's Rust in the executable), which the renderer's module
+    /* (version 49, relink) the game side (game/game.h, the game's Rust in the executable), which the renderer's module
        reaches only through this table. The game's settings, every system mod's (GameSettingRow), which the renderer reads by
        key (gpu/vk/vk_menu.cpp menu_game_setting, menu_game_set): their rows (each valid until the rows have changed twice), a value
        by key as an int, a set as the player's (version 83: no options-file lines: the settings come as
@@ -367,19 +367,19 @@ typedef struct MkwVkHost {
     int (*game_setting_get)(const char *key);
     void (*game_setting_set)(const char *key, int value);
     const GamePassList *(*game_post_passes)(void);
-    /* (version 51, longshot; named builder_* since 80) what the renderer asks the builder for, every run being confined: the builder's ops
+    /* (version 51, relink; named builder_* since 80) what the renderer asks the builder for, every run being confined: the builder's ops
        over the game's channel (builder_perf_send, builder_open: build_driver::game_ops) (game/game.h game_builder_*;
        docs/dev/reference/sandbox.md#what-the-builder-does-for-the-game), each -1 when none serves the game (the renderer then
        does it itself, as before). builder_perf_send: a performance
-       summary's file (path, UTF-8) posted to longshot_version.txt's perf_reports= address: the HTTP status, 0 no answer.
-       builder_save_download: size bytes at data saved as name (longshot-<...>.zip) in the player's Downloads folder, else the
+       summary's file (path, UTF-8) posted to relink_version.txt's perf_reports= address: the HTTP status, 0 no answer.
+       builder_save_download: size bytes at data saved as name (relink-<...>.zip) in the player's Downloads folder, else the
        home folder (*where 1), the folder opened when show: 1 saved, the folder in dir (cap bytes), 0 refused or failed.
-       builder_open: a https link under Longshot's pages opened in the browser: 1 opened, 0 not. Any thread but a frame's: each
+       builder_open: a https link under ReLink's pages opened in the browser: 1 opened, 0 not. Any thread but a frame's: each
        waits for the answer (a summary's send up to 45 s) */
     int (*builder_perf_send)(const char *path);
     int (*builder_save_download)(const char *name, const void *data, size_t size, int show, char *dir, size_t cap, int *where);
     int (*builder_open)(const char *what);
-    /* (version 54, longshot) texture packs (game/game.h's game_texture_replacement*; gpu/vk/texture_pack.h has the renderer's
+    /* (version 54, relink) texture packs (game/game.h's game_texture_replacement*; gpu/vk/texture_pack.h has the renderer's
        rules, docs/dev/reference/architecture.md#texture-packs-replace-at-upload the why): replacement i of the packs that are
        on, 1 with it in *out, 0 past the last (0 for i = 0: no pack, and the renderer adds nothing for them). The pack's
        image of replacement i decoded to RGBA8, *w x *h, no side over max_side (NULL when it cannot be read, and the game
@@ -387,7 +387,7 @@ typedef struct MkwVkHost {
     int (*game_texture_replacement)(int i, struct GameTextureReplacement *out);
     void *(*game_texture_replacement_image)(int i, uint32_t max_side, uint32_t *w, uint32_t *h);
     void (*game_texture_replacement_free)(void *pixels);
-    /* (version 55, longshot) the mods' screen effects and world layer (game/game.h; gpu/vk/vk_effects.cpp and
+    /* (version 55, relink) the mods' screen effects and world layer (game/game.h; gpu/vk/vk_effects.cpp and
        vk_world_layer.cpp draw them, docs/dev/reference/architecture.md#screen-effects and #the-world-layer). A mod's effect
        is a GAME_PASS_SHADER pass of game_post_passes: game_post_report says what the renderer made of it (GAME_PASS_RUNNING
        ..., its GPU time last frame in us, why it stopped), from the thread that presents, when that changes. The world
@@ -395,11 +395,11 @@ typedef struct MkwVkHost {
        draws at once). Any thread */
     void (*game_post_report)(uint64_t id, int state, uint32_t gpu_us, const char *why);
     const GameWorldList *(*game_world_draws)(void);
-    /* (version 56, longshot) the world layer's models (game/game.h's GameWorldModelList: each a mod's glTF mesh at a
+    /* (version 56, relink) the world layer's models (game/game.h's GameWorldModelList: each a mod's glTF mesh at a
        transform; gpu/vk/world_models.h copies each mesh once by its id, vk_world_layer.cpp draws them in the scene before
        the shapes). Published with the shapes, the same generation, valid until it has changed twice. Any thread */
     const GameWorldModelList *(*game_world_models)(void);
-    /* (version 64, longshot) UI, the mods' UI in Rust (game/game.h's game_ui_*, the frame's and
+    /* (version 64, relink) UI, the mods' UI in Rust (game/game.h's game_ui_*, the frame's and
        the input's layout gpu/vk/ui_draw.h, the contract docs/dev/reference/ui-draw-list.md): ui_present hands this
        present's input to the game side's UI thread and gives the newest frame it finished, the renderer's until the next call
        (NULL: nothing to draw), its asks in *out; called by one present at a time, from whichever thread makes it
@@ -409,12 +409,12 @@ typedef struct MkwVkHost {
                                              struct MkwUiOutput *out);
     void (*ui_theme)(int theme);
     void (*ui_font)(const unsigned char *data, size_t len);
-    /* (version 65, longshot) the engine's own texts in a language (game/strings/<lang>.json, longshot-game engine_text.rs):
+    /* (version 65, relink) the engine's own texts in a language (game/strings/<lang>.json, relink-game engine_text.rs):
        english in lang (a menu language code, "fr", "pt-BR"), down its first part, else english itself; the string stays
        valid for the run. What the renderer draws itself: the start-up screen, the FPS counter, the menu frame's prompts.
        Any thread */
     const char *(*engine_text)(const char *lang, const char *english);
-    /* (version 66, longshot) UI's text fields (gpu/vk/vk_ui.cpp), while take_text is given HOS_TEXT_ON: text_compose, the
+    /* (version 66, relink) UI's text fields (gpu/vk/vk_ui.cpp), while take_text is given HOS_TEXT_ON: text_compose, the
        input method's composition being typed (UTF-8 into out, at most max bytes, cut at a character; its caret in bytes into
        *caret, -1 its end): its length, 0 none. text_area: where the field's caret is (left, top, right, bottom in pixels of
        a target width x height), for the input method's windows. clipboard_put: len bytes of UTF-8 (copied) on the system's
@@ -422,20 +422,20 @@ typedef struct MkwVkHost {
     int (*text_compose)(char *out, int max, int *caret);
     void (*text_area)(const float rect[4], uint32_t width, uint32_t height);
     void (*clipboard_put)(const char *utf8, size_t len);
-    /* (version 72, longshot) the mods' program hooks (game/game.h's GameProgramHookList: gfx.programs; gpu/vk/program_hooks.h
+    /* (version 72, relink) the mods' program hooks (game/game.h's GameProgramHookList: gfx.programs; gpu/vk/program_hooks.h
        takes them, docs/dev/reference/architecture.md#program-hooks): the list, valid until its generation has changed
        twice (any thread), and once a present the watched programs' presents since each was drawn (the thread that
        presents) */
     const GameProgramHookList *(*game_program_hooks)(void);
     void (*game_programs_seen)(const uint64_t *programs, const int64_t *ago, uint32_t n);
-    /* (version 73, longshot) whether the scene buffer is RGBA16F now, not the game's R11G11B10F (host/nn_vi.c
+    /* (version 73, relink) whether the scene buffer is RGBA16F now, not the game's R11G11B10F (host/nn_vi.c
        hos_scene_rgba16f, the hook site render.sceneFormat): a mod asks for it, and the host takes it with Native HDR
        alone (HDR on Native). The upscalers take that scene then. Any thread */
     int (*scene_rgba16f)(void);
     /* (version 77, #2434) the game's settings not at their defaults, a line each, into out (cap bytes, NUL-ended): the bug
        report's "Changes from the defaults" (game/game.h game_settings_changed) */
     void (*game_settings_changed)(char *out, size_t cap);
-    /* (version 81, longshot) shared keyboard acceptance policy; mouse buttons stay independent. nn_hid.c's
+    /* (version 81, relink) shared keyboard acceptance policy; mouse buttons stay independent. nn_hid.c's
        keyboard_counts(): 1 On (a keyboard beside a controller), 0 Auto (only while no controller is connected), 2 Off -
        gameplay's key() and the Insert menu's own key intake answer by the same rule (issue #1563) */
     int (*keyboard_counts)(int key);
@@ -446,12 +446,12 @@ typedef struct MkwVkHost {
        hos_game_language: HOS_LANGUAGE, the settings' Game language, a mod's game language's base, language.txt, else
        "en-US"), once the game chose it, NULL before: the renderer reads no settings line for it. Any thread */
     const char *(*game_language)(void);
-    /* (version 85, longshot) the builder's bug_report (game/game.h game_builder_bug_report): the Insert menu's Bug report
+    /* (version 85, relink) the builder's bug_report (game/game.h game_builder_bug_report): the Insert menu's Bug report
        written and its folder opened by the builder from version, gpu, the options changed and the picture (size bytes of a
        PNG, 0 none): 1 written, the folder in dir (cap bytes); 0 not, why in dir; -1 no builder. Any thread but a frame's */
     int (*builder_bug_report)(const char *version, const char *gpu, const char *options, const void *picture, size_t size,
                               char *dir, size_t cap);
-    /* (version 88, longshot) the cursor's shape UI asks for over what is under the pointer (gpu/vk/ui_draw.h's MKW_UI_CURSOR_*:
+    /* (version 88, relink) the cursor's shape UI asks for over what is under the pointer (gpu/vk/ui_draw.h's MKW_UI_CURSOR_*:
        0 the arrow, 1 a hand over what a click works, 2 an I-beam over a text field...): the window's thread sets it while the
        cursor shows over the window, the arrow otherwise. The thread that presents, only when it changed */
     void (*cursor)(uint32_t shape);
@@ -460,8 +460,8 @@ typedef struct MkwVkHost {
        before the game has them. Any thread */
     const LsSettings *(*game_settings)(void);
     const LsSettings *(*game_settings_at_start)(void);
-    /* (version 90, longshot) the ReShade presets installed (game/game.h game_reshade_presets): every mod's reshade/ files
-       and the presets in the preset row's order after Off and User, Longshot's own among them. The list is the caller's
+    /* (version 90, relink) the ReShade presets installed (game/game.h game_reshade_presets): every mod's reshade/ files
+       and the presets in the preset row's order after Off and User, ReLink's own among them. The list is the caller's
        until it releases it; the generation moves on when the list changes (a mod switched, a file edited). Any thread
        (gpu/vk/reshade/fx_packs.h) */
     const struct GameReshadeList *(*game_reshade_presets)(void);
@@ -536,7 +536,7 @@ typedef struct MkwVkRenderer {
        path on a thread of its own, which then calls done(ctx, the present, 1 when the file was written). 0: not taken
        (too many waiting) */
     int (*shot)(const char *path, int64_t after, void (*done)(void *ctx, int64_t present, int ok), void *ctx);
-    /* (version 21, longshot: 20 is the host's screen_size, which main added while this was 20 on its branch) the game gave a program its shaders (nvnProgramSetShaders, nvnProgramInitializeFromBuilder), on the
+    /* (version 21, relink: 20 is the host's screen_size, which main added while this was 20 on its branch) the game gave a program its shaders (nvnProgramSetShaders, nvnProgramInitializeFromBuilder), on the
        game's thread, before any draw uses it: what the back end kept ready for it can be loaded now (gpu/vk/vk_programs.cpp).
        Its stages' code and control sections are in the game's memory at this call */
     void (*nvn_program_created)(const nvn_prog *p);
@@ -577,16 +577,16 @@ typedef struct MkwVkRenderer {
        asked for, its seconds left, kept or put back. Any thread: the menu's lock, then the trial's */
     int (*output_preview)(int op, uint32_t width, uint32_t height);
     /* (version 78) the start-up screen as it is now (game/settings_caps.h LsStartupView), which the game side draws on UI
-       (longshot-game screens/startup.rs): 1 filled. Any thread: the start-up screen's lock */
+       (relink-game screens/startup.rs): 1 filled. Any thread: the start-up screen's lock */
     int (*startup_view)(LsStartupView *out);
-    /* (version 79) the frame statistics a mod reads (game/settings_caps.h LsFrameStats, longshot/stats): detail (LS_STATS_*)
+    /* (version 79) the frame statistics a mod reads (game/settings_caps.h LsFrameStats, relink/stats): detail (LS_STATS_*)
        is what the reader needs, measured from now while one asks within a second; 1 filled. Any thread: the stats' lock */
     int (*frame_stats)(LsFrameStats *out, int detail);
     /* (version 81) the simulated turf around Link's statistics (#2772, MkwVkTurfStats): 1 filled. The control bridge's
        turf_stats. Any thread */
     int (*turf_stats)(MkwVkTurfStats *out);
     /* (version 86) a PNG of the next present at the picture's own size (the game's output after the output effects,
-       without Longshot's overlays), written to path on a thread of its own, which then calls done(ctx, the present, 1
+       without ReLink's overlays), written to path on a thread of its own, which then calls done(ctx, the present, 1
        when the file was written): a mod's gfx.screenshot. 0: not taken (too many waiting). Any thread */
     int (*shot_full)(const char *path, void (*done)(void *ctx, int64_t present, int ok), void *ctx);
     /* (version 87) the frames presented after since_ns (the host's clock, hos_now_ns), oldest first, the last 4 s at most,
@@ -602,9 +602,9 @@ typedef struct MkwVkRenderer {
 /* the DLL's one export: null when Vulkan is not usable (the executable then draws nothing) */
 typedef const MkwVkRenderer *(*mkwvk_init_fn)(const MkwVkHost *host);
 
-/* (longshot) mkwvk_texture_decode, looked up by name as mkwvk_close_asked is (gpu/vk/texture_decode.cpp): level 0 of a texture
+/* (relink) mkwvk_texture_decode, looked up by name as mkwvk_close_asked is (gpu/vk/texture_decode.cpp): level 0 of a texture
    of the game's BNTX files, as stored there, made RGBA8 on the CPU for an upscale recipe's job (the game side's
-   game/crates/longshot-game textures.rs, through host/rx_backend.c's hos_texture_decode; docs/modding/textures.md#upscale-recipes).
+   game/crates/relink-game textures.rs, through host/rx_backend.c's hos_texture_decode; docs/modding/textures.md#upscale-recipes).
    format: the BRTI's (nn::gfx's, channels << 8 | type); width x height pixels; the Switch 2's block-linear layout with
    2^block_height_log2 GOBs a block; size bytes at data. rgba: width * height * 4 bytes, the values as stored (no colour space
    conversion: an sRGB texture's bytes), one channel as grey with alpha 255, two as red and green. 1 done, 0 a format it does

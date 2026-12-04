@@ -1,4 +1,4 @@
-// (longshot) Script mods' World roots tested against the game's scene depth: what it does is vk_world_depth.h; the math and the
+// (relink) Script mods' World roots tested against the game's scene depth: what it does is vk_world_depth.h; the math and the
 // copies' state machine world_depth.h. The rules it keeps: docs/dev/reference/architecture.md, Mod UI in the renderer, rule 5
 // (no wait on the GPU: a copy is read only once the timeline has passed it; nothing at all with no World root that asks), and
 // Rules for resources and presentation (a CPU read of what the GPU wrote: the copy, a host-read barrier, the timeline, then

@@ -29,16 +29,16 @@ only to run an effect when a value moves (the samplers made again, the host told
 (`take_setting`: an Output resolution preview in trial, a module's lock). The renderer writes no setting back: it
 reports facts in its capabilities and status, and the game's rules take them.
 
-## `longshot/settings-host` and `longshot/mods-host`
+## `relink/settings-host` and `relink/mods-host`
 
-Two schema modules (`game/modapi/schema/settingsHost.toml`, `modsHost.toml`) that only Longshot's system mods may
+Two schema modules (`game/modapi/schema/settingsHost.toml`, `modsHost.toml`) that only ReLink's system mods may
 import: their permissions, `settings.host` and `mods.host`, are `system = true`, and the loader refuses them for a
 player's mod. Both have the same shape: `state()` is `{ channel, why, ops, ... }` (`channel` false: read-only, `why` the
 sentence to show), each change is asynchronous and settles at the next acquire phase, and a refusal is a
-`SettingsHostError` or `ModsHostError` `{ code, text }`. [The reference](../../modding/reference.md#longshotsettings-host)
+`SettingsHostError` or `ModsHostError` `{ code, text }`. [The reference](../../modding/reference.md#relinksettings-host)
 lists every function.
 
-- **`longshot/settings-host`** (`api::services::settings_host`): the declarations (`decls(keys, pages)`), the rows'
+- **`relink/settings-host`** (`api::services::settings_host`): the declarations (`decls(keys, pages)`), the rows'
   states (`rows`), the values' texts (`texts`), the renderer's `status`, the changes (`set`, `press`, `putText`,
   `answer`) and the Controls grid's bindings (`binding`, `bindQuestion`, `bind`). Every text is in the menu's language.
   The engine pushes, it never polls (`api::services::settings_push`): each mod watches the rows it read with `rows`
@@ -52,7 +52,7 @@ lists every function.
   declarations' `generation`, `menuOpen` and `upscaler` (`dlss`, `fsr`, `xess` or null: the About page's trademark line
   goes by it); `decls` returns `{ generation, decls }`. Codes: `closed` (no renderer), `unknown_row`, `fixed`,
   `off_step`, `taken`, `locked`.
-- **`longshot/mods-host`** (`api::services::mods_host`, over `longshot-game`'s `mods_host`): `tab()` (every mod and its
+- **`relink/mods-host`** (`api::services::mods_host`, over `relink-game`'s `mods_host`): `tab()` (every mod and its
   page, keybinds, commands, HUD roots, cheats, the permission prompt), `setMods`, `edit(op, args)` and
   `restartToApply()`; events `profileChanged` and `stateChanged`. A safe start is read-only. Codes: `read_only`,
   `closed`, `unknown_mod`, `refused`, `bad_edit`.
@@ -101,8 +101,8 @@ in the menu's language from the calling mod's strings, as its `t(key, vars)` wou
 confirm), the menu's and Mods tab's `t()` texts, the permissions' words and the engine's texts (a name, a developer
 tool's row and the cheats' place and item names stay English). What the
 engine draws itself (the menu frame's prompts, the start-up screen, the fallback menu) comes from
-`game/strings/<lang>.json`, built into longshot-game (`engine_text.rs`); the renderer asks through
-`MkwVkHost.engine_text`. A new engine text needs a line in every language's file: `cargo test -p longshot-game`
+`game/strings/<lang>.json`, built into relink-game (`engine_text.rs`); the renderer asks through
+`MkwVkHost.engine_text`. A new engine text needs a line in every language's file: `cargo test -p relink-game`
 checks it.
 
 ### A row's sentences as data
@@ -110,7 +110,7 @@ checks it.
 What a row says beyond its declaration (why HDR stays SDR, who makes Frame generation's frames, the NFC scan's
 result, a gyro found) is data in its area mod's `mod.toml`, resolved by the settings service over named facts
 (`api::settings::when`, `api::settings::facts`). No key has code of its own in `api`. These fields are for
-Longshot's own area mods only (`[[settings]]`, beside `needs`, `shownIn` and the rest):
+ReLink's own area mods only (`[[settings]]`, beside `needs`, `shownIn` and the rest):
 
 | Field | |
 |---|---|
@@ -158,12 +158,12 @@ A row's dependencies follow from its data: the facts and settings its rules name
 `system/menu` (`game/mods/menu`) lays the menu out: its tabs, the pages their links open, and their headings and own
 lines (`src/layout.ts`). Every row goes where its declaration's place says, as a player's mod's row does (`view.ts`
 `laidOut`). A link may show only with a row (`shownWith`). It keeps each page's declarations, laid out, until the
-generation moves on (`longshot/settings-host/store` `decls`): the generation covers every field a declaration gives the menu
+generation moves on (`relink/settings-host/store` `decls`): the generation covers every field a declaration gives the menu
 (`generation_of`), so a mod started, stopped or declared again, the language or the renderer's lists moving lays the
 pages out again. A page is read over two
 frames (its declarations, its rows) and drawn out of sight until it is whole (`Pages`); the tabs not yet visited are made
 ready so one at a time after the one shown, and stay drawn, the menu closed too, so a tab chosen is whole in the next frame. It reads its
-rows in one `rows` call through `longshot/settings-host/store` (`useDecls`) and keeps them for the generation: the game
+rows in one `rows` call through `relink/settings-host/store` (`useDecls`) and keeps them for the generation: the game
 pushes a row it read when it changes (`rowsChanged`) and the status with `changed`, so an open menu nothing changes
 costs nothing a frame. Each line draws its own row (`useRow`), so only a changed row's line is drawn again. It draws `Tabs` of the tabs, a
 `Section` for each heading, and for each row a `Checkbox`, `Choice`, `Slider`, `Button`, `TextInput` or `Text`; a slider
@@ -184,7 +184,7 @@ inventory's) draws its rows with the kit's `Checklist`: a toggle a thing had or 
 Those rows are the cheats mod's (`game/mods/cheats`, keys `inv_*`), which keeps each at what the game says Link holds
 and makes the game's edits for the player's changes.
 
-Its tests (`Longshot.exe mod test game/mods/menu`, run by `cargo test -p modtool` too) hold each page's layout to
+Its tests (`ReLink.exe mod test game/mods/menu`, run by `cargo test -p modtool` too) hold each page's layout to
 `PLACED`, check every system mod's setting is a row once (or on `NOT_ROWS` with why), and cover the texts, the
 question, the bindings and the menu's CPU cost (`menu cost:` in the log).
 
@@ -197,7 +197,7 @@ other values of a picker are not listed.
 
 ## The Mods tab system mod
 
-`system/mods-tab` (`game/mods/mods-tab`) draws the Mods tab in the menu's `mods` slot, from `longshot/mods-host`:
+`system/mods-tab` (`game/mods/mods-tab`) draws the Mods tab in the menu's `mods` slot, from `relink/mods-host`:
 
 - **The list**: Reload the map, Restart now, Keybinds, the player's mods (none: a line says so), then the system mods in
   a `Section` "Built-in" shut until the player opens it, each mod a link
@@ -216,12 +216,12 @@ so only a changed line is drawn again.
 
 The Insert menu hosts `system/menu`'s page as its body on the mods' UI: `vk_menu.cpp`'s `draw_options` asks
 `vk_ui.cpp`'s `ui_host`, and the page takes the menu's input itself. `menu_host_ask` asks for the page at the menu's
-first tick, so it is laid out before the menu is first drawn. The menu keeps its frame (`longshot-game`'s
+first tick, so it is laid out before the menu is first drawn. The menu keeps its frame (`relink-game`'s
 `screens/menu_frame.rs`, drawn on UI under the page): the game stays visible behind a weak backdrop, the banner with the
 tabs' titles, the help card and the controller bar, laid out from the window's size, the Menu size's unit and the margin
 the renderer gives, in design px (virtual px of a 1080-line screen at the Medium size, `unit / 1.35` pixels):
 
-- **The card** (`game_ui::menu_layout`, which the frame, the page's rects (`longshot-game` `ui.rs`) and the fake game
+- **The card** (`game_ui::menu_layout`, which the frame, the page's rects (`relink-game` `ui.rs`) and the fake game
   share): two fifths of the window wide, at least 640 design px and at most 60% of the width, 24 design px in from the
   left edge, the banner and the bottom edge (or the controller bar while it shows); `$card` (90% opaque), corners
   `$radius.card` (Classic's smaller). The page is inside it, 16 design px in. Its shadow is cut out under it (ui-draw-list.md, SHADOW).
@@ -246,6 +246,6 @@ mod's permission prompt waiting`). While one waits the menu shows the Mods tab, 
 mod's debug page key comes from `MkwVkHost.mod_keys`.
 
 While `system/menu` or `system/mods-tab` does not run, the UI thread hosts the engine's fallback page in their place
-(`longshot-game/src/menu_fallback.rs`, its tree `engine:menu-fallback`, never in the mods' list): what happened, Resume,
+(`relink-game/src/menu_fallback.rs`, its tree `engine:menu-fallback`, never in the mods' list): what happened, Resume,
 Restart the menu, Output resolution, Turn mods off and Quit. A built-in mod stopped by its faults starts again by itself
 once a session, 5 s later (the loader's `SYSTEM_RESTART_NS`), so the fallback stays only when it faults out again.

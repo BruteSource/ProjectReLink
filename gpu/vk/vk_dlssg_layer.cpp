@@ -1,6 +1,6 @@
-// (longshot) Longshot's own Vulkan layer under NVIDIA Streamline (vk_dlssg_layer.h). The layer is this DLL: its manifest,
-// written at the start in a folder beside longshot_vk.dll and given to the loader in VK_ADD_LAYER_PATH, names
-// longshot_vk.dll, already loaded, and the loader finds vkNegotiateLoaderLayerInterfaceVersion below.
+// (relink) ReLink's own Vulkan layer under NVIDIA Streamline (vk_dlssg_layer.h). The layer is this DLL: its manifest,
+// written at the start in a folder beside relink_vk.dll and given to the loader in VK_ADD_LAYER_PATH, names
+// relink_vk.dll, already loaded, and the loader finds vkNegotiateLoaderLayerInterfaceVersion below.
 //
 // What it does, on a device with VK_EXT_present_timing (dlssg_layer_device_extensions): a swapchain made through it gets
 // VK_SWAPCHAIN_CREATE_PRESENT_TIMING_BIT_EXT where its surface reports the stages (made again as asked when that is
@@ -31,7 +31,7 @@
 //   k,call_qpc,sent_qpc,held                                  the game's answer to an ask: held 0 when it let it go
 #include "vk_dlssg_layer.h"
 
-#if defined(LONGSHOT_SL) && defined(VK_EXT_present_timing) && defined(VK_NV_present_metering)
+#if defined(RELINK_SL) && defined(VK_EXT_present_timing) && defined(VK_NV_present_metering)
 
 #include <windows.h>
 
@@ -58,7 +58,7 @@ namespace mkwvk {
 
 namespace {
 
-constexpr const char* kLayerName = "VK_LAYER_LONGSHOT_streamline";
+constexpr const char* kLayerName = "VK_LAYER_RELINK_streamline";
 
 int64_t qpc() {
     LARGE_INTEGER q;
@@ -108,14 +108,14 @@ void open_out() {
     std::call_once(out().opened, [path] {
         FILE* f = std::fopen(path, "w");
         if (!f) {
-            logf("vk: Longshot's layer under Streamline: %s not opened: no file", path);
+            logf("vk: ReLink's layer under Streamline: %s not opened: no file", path);
             return;
         }
         std::fprintf(f, "# qpc_hz=%lld\n", (long long)qpc_hz());
         std::fflush(f);
         out().file.store(f);
         std::thread(out_main).detach();
-        logf("vk: Longshot's layer under Streamline: written to %s", path);
+        logf("vk: ReLink's layer under Streamline: written to %s", path);
     });
 }
 #if defined(__GNUC__)
@@ -236,18 +236,18 @@ void law_settle(Law& l) {
                  e.spread_ms * 1000, e.median_ms * 1000, e.l2_run, e.reading ? 1 : 0, e.band ? e.band : '-');
             if (e.band && e.band != l.band && l.bands_told < 8) {
                 l.band = e.band, l.bands_told++;
-                logf("vk: Longshot's layer under Streamline: the driver's present timing follows %s (median %.1f ms)",
+                logf("vk: ReLink's layer under Streamline: the driver's present timing follows %s (median %.1f ms)",
                      e.band == 'm' ? "DLSS FG's made frame" : "the game's frame", e.median_ms);
             }
             if (e.reading != l.reading) {
                 l.reading = e.reading;
-                logf("vk: Longshot's layer under Streamline: the driver's metering law %s", e.reading ? "is read" : "is no longer read: no toggle is asked");
+                logf("vk: ReLink's layer under Streamline: the driver's metering law %s", e.reading ? "is read" : "is no longer read: no toggle is asked");
             }
             // (a law never read from the start says nothing above: the log says so once the reader has read nothing for
             // 30 s: no batches of two (DLSS FG off or paused), or present times in neither of the reader's bands)
             l.unread = e.reading ? 0 : l.unread + 1;
             if (l.unread == 60)
-                logf("vk: Longshot's layer under Streamline: the driver's metering law has not been read for 30 s: no toggle is asked");
+                logf("vk: ReLink's layer under Streamline: the driver's metering law has not been read for 30 s: no toggle is asked");
         } else if (e.kind == 'w') {
             line("w,%lld,%d", (long long)e.from, e.asked ? 1 : 0);
         }
@@ -378,7 +378,7 @@ void read_back(Dev& d, VkSwapchainKHR h, Swapchain& s) {
         const int64_t now = qpc();
         if (r < 0) {
             line("e,%lld,read_failed,%d", (long long)now, (int)r);
-            logf("vk: Longshot's layer under Streamline: the presents' times were not read (VkResult %d): no more asked on this swapchain", (int)r);
+            logf("vk: ReLink's layer under Streamline: the presents' times were not read (VkResult %d): no more asked on this swapchain", (int)r);
             s.cut = true;
             return;
         }
@@ -499,7 +499,7 @@ VkResult VKAPI_CALL layer_CreateDevice(VkPhysicalDevice physical, const VkDevice
         g_dev[key(*out)] = d;
     }
     if (d->timing) open_out();
-    logf("vk: Longshot's layer under Streamline: %s", d->timing ? "reads when DLSS FG's presents reach the screen"
+    logf("vk: ReLink's layer under Streamline: %s", d->timing ? "reads when DLSS FG's presents reach the screen"
                                                                : "no present timing on this device: every call passed on, no toggle");
     return r;
 }
@@ -541,7 +541,7 @@ VkResult VKAPI_CALL layer_CreateSwapchainKHR(VkDevice device, const VkSwapchainC
     VkResult r = d->create_swapchain(device, &c, alloc, out);
     if (r != VK_SUCCESS && added) {   // (the flag refused: made as asked, without asks)
         line("e,%lld,flag_refused,%d", (long long)qpc(), (int)r);
-        logf("vk: Longshot's layer under Streamline: a swapchain refused present timing's flag (VkResult %d): made without it", (int)r);
+        logf("vk: ReLink's layer under Streamline: a swapchain refused present timing's flag (VkResult %d): made without it", (int)r);
         added = false, stages = 0;
         r = d->create_swapchain(device, ci, alloc, out);
     }
@@ -606,7 +606,7 @@ VkResult VKAPI_CALL layer_QueuePresentKHR(VkQueue queue, const VkPresentInfoKHR*
             Swapchain& s = it->second;
             if (s.waiting.size() >= kMaxWaiting) {
                 if (!s.said_full)
-                    logf("vk: Longshot's layer under Streamline: %zu presents wait for their times: none asked until some come back (said once)", s.waiting.size());
+                    logf("vk: ReLink's layer under Streamline: %zu presents wait for their times: none asked until some come back (said once)", s.waiting.size());
                 s.said_full = true;
                 line("e,%lld,ask_dropped_waiting,%zu", (long long)qpc(), s.waiting.size());
             } else {
@@ -636,7 +636,7 @@ VkResult VKAPI_CALL layer_QueuePresentKHR(VkQueue queue, const VkPresentInfoKHR*
                 } else {
                     line("e,%lld,present_result,%d", (long long)ret, (int)r);
                     if (r == VK_ERROR_PRESENT_TIMING_QUEUE_FULL_EXT) {
-                        logf("vk: Longshot's layer under Streamline: the timing queue is full: no more asked on this swapchain");
+                        logf("vk: ReLink's layer under Streamline: the timing queue is full: no more asked on this swapchain");
                         s.cut = true;
                     }
                 }
@@ -712,9 +712,9 @@ const char* dlssg_layer_prepare() {
     dll.resize(len);
     const size_t slash = dll.find_last_of(L"\\/");
     if (slash == std::wstring::npos) return nullptr;
-    const std::wstring dir = dll.substr(0, slash) + L"\\longshot_vk_layer";
+    const std::wstring dir = dll.substr(0, slash) + L"\\relink_vk_layer";
     CreateDirectoryW(dir.c_str(), nullptr);
-    const std::wstring manifest = dir + L"\\VkLayer_longshot_streamline.json";
+    const std::wstring manifest = dir + L"\\VkLayer_relink_streamline.json";
     std::string path;   // (JSON: the backslashes doubled)
     for (char ch : utf8(dll)) {
         if (ch == '\\' || ch == '"') path.push_back('\\');
@@ -729,14 +729,14 @@ const char* dlssg_layer_prepare() {
             std::fclose(r);
         }
         if (!dlssg_rules::layer_manifest_names(had, path)) {
-            logf("vk: Longshot's layer under Streamline: its manifest was not written in %s: the game starts without it", utf8(dir).c_str());
+            logf("vk: ReLink's layer under Streamline: its manifest was not written in %s: the game starts without it", utf8(dir).c_str());
             return nullptr;
         }
     }
     if (f) std::fprintf(f,
                  "{\n  \"file_format_version\": \"1.2.0\",\n  \"layer\": {\n    \"name\": \"%s\",\n    \"type\": \"GLOBAL\",\n"
                  "    \"library_path\": \"%s\",\n    \"api_version\": \"1.4.%u\",\n    \"implementation_version\": \"1\",\n"
-                 "    \"description\": \"Longshot: reads when NVIDIA DLSS Frame Generation's presents reach the screen\"\n  }\n}\n",
+                 "    \"description\": \"ReLink: reads when NVIDIA DLSS Frame Generation's presents reach the screen\"\n  }\n}\n",
                  kLayerName, path.c_str(), (unsigned)VK_HEADER_VERSION);
     if (f) std::fclose(f);
     // (the loader reads VK_ADD_LAYER_PATH, from 1.3.234, each time it looks for layers: before the instance is made is
@@ -758,7 +758,7 @@ const char* dlssg_layer_prepare() {
     if (n) enumerate(&n, all.data());
     for (uint32_t i = 0; i < n && i < all.size(); i++)
         if (!strcmp(all[i].layerName, kLayerName)) return kLayerName;
-    logf("vk: Longshot's layer under Streamline: the Vulkan loader does not list it (%s): the game starts without it", utf8(manifest).c_str());
+    logf("vk: ReLink's layer under Streamline: the Vulkan loader does not list it (%s): the game starts without it", utf8(manifest).c_str());
     return nullptr;
 }
 
@@ -804,7 +804,7 @@ void dlssg_layer_held(int64_t call, int64_t sent, bool held) {
     // fit, holds nothing)
     if (held && l.holds_told < 32) {
         l.holds_told++;
-        logf("vk: Longshot's layer under Streamline: the driver showed DLSS FG's frames unevenly: one present held %.1f ms%s",
+        logf("vk: ReLink's layer under Streamline: the driver showed DLSS FG's frames unevenly: one present held %.1f ms%s",
              (sent - call) * 1000.0 / qpc_hz(), l.holds_told == 32 ? " (the next ones are not said)" : "");
     }
 }

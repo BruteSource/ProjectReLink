@@ -3,7 +3,7 @@
 // alone: the game's state (state.read), a HUD root (ui.hud) of a Box and its Text, and one setting.
 //
 // While its setting (area_name_banner, the Gameplay tab, off by default: "store": "options" keeps it in
-// longshot_options.ini, its "place" puts its row where it was) is on, the mod reads the game's state each frame (off, it
+// relink_options.ini, its "place" puts its row where it was) is on, the mod reads the game's state each frame (off, it
 // runs nothing a frame) and,
 // when play begins on a map other than the last one it saw, mounts the map's name at the top centre for 3 seconds; its
 // style's exit fades it out over 1 after (UI plays both: no script runs a frame of it). A load screen, a movie and the
@@ -13,10 +13,10 @@
 // The Discord status's {location} names the place as the player's own game does (content.read.mapName, the discord
 // system mod), so the English names here are the banner's.
 
-import game, { update } from "longshot/game";
-import settings, { changed } from "longshot/settings";
-import { Box, Text, mount, styles } from "longshot/ui";
-import type { Mounted } from "longshot/ui";
+import game, { update } from "relink/game";
+import settings, { changed } from "relink/settings";
+import { Box, Text, mount, styles } from "relink/ui";
+import type { Mounted } from "relink/ui";
 import { areaName } from "./places.ts";
 
 /** Seconds the banner is shown whole, then faded out over. */

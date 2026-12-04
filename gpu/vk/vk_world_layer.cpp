@@ -1,4 +1,4 @@
-// (longshot) The mods' world layer (vk_world_layer.h; docs/dev/reference/architecture.md#the-world-layer). Once a present the
+// (relink) The mods' world layer (vk_world_layer.h; docs/dev/reference/architecture.md#the-world-layer). Once a present the
 // game side's newest list is taken (world_layer_poll: game_world_draws, copied into the renderer's own primitives by
 // world_list.h when its generation moved); at the gameplay upscale's picture (vk_draw.cpp upscale_written, every path
 // that writes it, before the screen effects after the upscale and frame generation's HUD-less copy) the list's quads

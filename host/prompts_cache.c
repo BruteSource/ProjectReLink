@@ -1,4 +1,4 @@
-/* (longshot) The button prompts' patched files in cache/prompts/ (host/prompts.c build_textures, build_layouts): the game's
+/* (relink) The button prompts' patched files in cache/prompts/ (host/prompts.c build_textures, build_layouts): the game's
    file with the runs written over it, written again only when what chose the runs changed, the last good one kept when a
    write fails. tests/test_prompt_cache_errors.py compiles this file. */
 #include <stdio.h>

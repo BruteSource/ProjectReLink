@@ -163,7 +163,7 @@ VkResult submit_or_retry(const VkSubmitInfo2& si, VkFence fence) {
         if (told.fetch_add(1, std::memory_order_relaxed) < 16)
             logf("vk: the refused submit %s on try %d", res == VK_SUCCESS ? "was taken" : "was refused again, dropped", tries);
     }
-    // (longshot) Qualcomm's Adreno driver on Windows answers every submit after Windows has reset a hung GPU (a TDR) with
+    // (relink) Qualcomm's Adreno driver on Windows answers every submit after Windows has reset a hung GPU (a TDR) with
     // VK_ERROR_INITIALIZATION_FAILED, a result vkQueueSubmit2 may not give, never VK_ERROR_DEVICE_LOST: device_lost() did not
     // run, nothing finished on the GPU any more and none of it counted as sent, so the hang watch saw nothing owed, and the
     // game froze with no report. Nothing sent after it runs: it is a lost device (the caller logs the failure first)
@@ -2793,7 +2793,7 @@ std::atomic<int64_t> st_early_splits{0};   // (RX_VK_READBACK_EARLY: parts ended
 bool early_end_asked = false;   // (early_split asked for the part's end: counted in st_early_splits once it is made)
 
 /// The recording's part ends here and the submission goes on in a new one (maybe_split says when)
-// (longshot, HOS_FRAME_SKIP_TAIL) Each frame's submission value -> the part that ended right before its gameplay upscale: what
+// (relink, HOS_FRAME_SKIP_TAIL) Each frame's submission value -> the part that ended right before its gameplay upscale: what
 // the game's frame limiter waits for of that frame (skip_tail_wait). The newest 64
 std::mutex skip_tail_mu;
 std::deque<std::pair<uint64_t, uint64_t>> skip_tail_parts;
@@ -5440,7 +5440,7 @@ uint64_t made_ring[32];
 int64_t made_ring_present = 0;
 void log_frame_stats() {
     log_slow_frame();
-    if (menu_drs_enabled()) {   // (longshot) Continuous framegen-aware host DRS: ~1 s native-present windows (RX_VK_DRS=0 skips completely)
+    if (menu_drs_enabled()) {   // (relink) Continuous framegen-aware host DRS: ~1 s native-present windows (RX_VK_DRS=0 skips completely)
         static int64_t drs_n = 0, drs_gpu = 0, drs_draws = 0;
         static auto drs_t = std::chrono::steady_clock::now();
         static bool drs_init = false;
@@ -5836,7 +5836,7 @@ int shot_ask(const char* path, int64_t after, void (*done)(void*, int64_t, int),
     return shot_ask_of(path, after, done, ctx, false);
 }
 /// (version 86) a PNG of the next present at the picture's own size (the game's output, after the output effects, without
-/// Longshot's overlays): a mod's gfx.screenshot
+/// ReLink's overlays): a mod's gfx.screenshot
 int shot_full(const char* path, void (*done)(void*, int64_t, int), void* ctx) { return shot_ask_of(path, -1, done, ctx, true); }
 /// (replay_mu) the shots' image and buffer at w x h: made again at another size. Only between shots (none being read
 /// back: the GPU is past the last one's copy), so the old ones are freed at once
@@ -6332,10 +6332,10 @@ void do_present(const nvn_tex* t, const int crop[4], uint64_t native_generation 
     // next frame's input stage
     temporal_idle();   // (DLSS, FSR: their video memory let go once not used for a while)
     if (reshade::needs_tick.load(std::memory_order_relaxed)) reshade::tick();
-    fx_poll();   // (longshot: script mods' screen effects, the game side's list and their GPU times; nothing with none)
-    program_hooks_poll();   // (longshot: the mods' program hooks, the game side's newest list, and the watched programs told)
-    world_layer_poll();   // (longshot: script mods' world layer, the game side's newest list; one generation compared with none)
-    sharpen_poll();   // (longshot: the Sharpness row's copy, let go while unused)
+    fx_poll();   // (relink: script mods' screen effects, the game side's list and their GPU times; nothing with none)
+    program_hooks_poll();   // (relink: the mods' program hooks, the game side's newest list, and the watched programs told)
+    world_layer_poll();   // (relink: script mods' world layer, the game side's newest list; one generation compared with none)
+    sharpen_poll();   // (relink: the Sharpness row's copy, let go while unused)
     status_tick();   // (the status line, and the video-memory warning)
     reflex_present_begins();
     struct ReflexSleep { ~ReflexSleep() { FpsWait fw(fps_stats::kPace); reflex_sleep(); antilag_input(); } } reflex_sleep_after;
@@ -7150,7 +7150,7 @@ void present_hand_off(uint32_t index, VkFence done, uint64_t reflex_id, uint64_t
 void present_finish(VkResult res, bool on_presenter);
 std::atomic<bool> presenter_surface_lost{false};   // (the presenter thread's present: VK_ERROR_SURFACE_LOST_KHR, for present_image)
 
-// (longshot, RX_VK_PRESENT_PROBE=<file>: diag) Where a present's time goes on the GPU. Each present of present_out has a
+// (relink, RX_VK_PRESENT_PROBE=<file>: diag) Where a present's time goes on the GPU. Each present of present_out has a
 // timestamp submitted alone on its queue right before it and another right after it, each with a fence of its own, and its
 // image's copy a timestamp at its end. A thread of the probe's own waits for the two fences and writes one CSV line a present:
 // the clock (QueryPerformanceCounter's ticks on Windows, as RX_VK_FG_LATENCY_LOG's; the steady clock's ns elsewhere) at each
@@ -7944,7 +7944,7 @@ void present_image_with_trial(VkImage src, uint32_t sw, uint32_t sh, const int c
     image_barrier(f.cmd, dst, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
     const PresentAspect aspect{src && host && host->aspect_ratio ? host->aspect_ratio() : 0.0f};
     const PresentRect rect = present_rect(sw, sh, crop, dev.swap_extent.width, dev.swap_extent.height, aspect);
-    // (longshot: where the game's picture is in the image, for DLSS Frame Generation through Streamline, vk_dlssg.cpp)
+    // (relink: where the game's picture is in the image, for DLSS Frame Generation through Streamline, vk_dlssg.cpp)
     if (src) dlssg_backbuffer(rect.x, rect.y, rect.w, rect.h, dev.swap_extent.width, dev.swap_extent.height);
     [[maybe_unused]] uint32_t trace_route = 0; // direct; 1 scaled, 2 clear, 3 HDR conversion
     const bool has_bars = rect.x || rect.y || rect.w != dev.swap_extent.width || rect.h != dev.swap_extent.height;
@@ -8102,7 +8102,7 @@ void present_image_with_trial(VkImage src, uint32_t sw, uint32_t sh, const int c
         present_defer_into->swapchain_generation = dev.swapchain_generation;
         return;
     }
-    // (longshot) DLSS Frame Generation through Streamline (vk_dlssg.cpp): a game frame's present held to an even time after
+    // (relink) DLSS Frame Generation through Streamline (vk_dlssg.cpp): a game frame's present held to an even time after
     // the game's own, its copy submitted first and the queue's lock let go meanwhile (present_image_mu stays held, which
     // dlssg_shutdown takes before the queue's); then frame generation on for this present or not. The time is do_present's
     // (present_shown_at), and only on the render thread: without Threaded rendering the present is the game's own thread's,
@@ -8488,7 +8488,7 @@ bool present_thread_on() {
     // render thread from the present call wherever that call waits (NVIDIA's driver on Linux: ~4.5 ms for the copy) and costs
     // a thread's hand-off elsewhere. A second queue of its own would time-share the GPU with the replay: presents 2-4 ms
     // later; presenting on the presents' own queue after the copy's fence keeps that queue's lock for the call only)
-    // (longshot: not while Streamline's loader is the renderer's, vk_dlssg.cpp: its present hook and its latency markers
+    // (relink: not while Streamline's loader is the renderer's, vk_dlssg.cpp: its present hook and its latency markers
     // are the render thread's, and its shutdown holds only the present and queue locks)
     static const bool on = !dlssg_loaded();
     static bool told = false;
@@ -9975,7 +9975,7 @@ void fill_replay_table(MkwVkRenderer& t) {
     t.nvn_present_trial = Guarded<&present_tagged>::call;
     t.turf_stats = turf_stats;
     t.shot_full = shot_full;   // (version 86: a mod's gfx.screenshot)
-    t.frame_samples = menu_frame_samples;   // (version 87: longshot/stats history's raw frames)
+    t.frame_samples = menu_frame_samples;   // (version 87: relink/stats history's raw frames)
     t.nvn_register_texture = register_texture_queued;
     t.nvn_event_signal = event_signal_queued;
     t.option_set = menu_option_set;
@@ -9988,7 +9988,7 @@ void fill_replay_table(MkwVkRenderer& t) {
     t.renderer_action = menu_renderer_action;   // (version 74: the game's actions typed, #2434)
     t.renderer_effects = menu_renderer_effects;
     t.startup_view = menu_startup_view;   // (version 78: the game side draws the start-up screen)
-    t.frame_stats = menu_frame_stats;     // (version 79: the FPS counter is a mod's, longshot/stats)
+    t.frame_stats = menu_frame_stats;     // (version 79: the FPS counter is a mod's, relink/stats)
     t.output_preview = [](int op, uint32_t w, uint32_t h) -> int {   // (version 76: the game drives the preview, #2434)
         switch (op) {
         case LS_PREVIEW_REQUEST: return output_preview_request(w, h) ? 1 : 0;
@@ -10041,7 +10041,7 @@ void fill_replay_table(MkwVkRenderer& t) {
 thread_local bool replay_saw_exposure = false;   // (relink: vk_internal.h)
 
 
-// ---- (longshot) HOS_FRAME_SKIP_TAIL: the game's frame limiter without the frame's tail ----
+// ---- (relink) HOS_FRAME_SKIP_TAIL: the game's frame limiter without the frame's tail ----
 // The game waits once a frame (the site frame.limiterWait, host/nvn_native.c) for the GPU to finish the frame before. With an
 // upscaler that frame's fence comes after the upscale and the HUD drawn on it: at 4K DLSS Quality the game waited ~3.7 ms a
 // frame there while the GPU had room. What that wait gives the game is the frame's effects on its memory. Before the upscale

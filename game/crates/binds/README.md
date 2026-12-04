@@ -11,7 +11,7 @@ of its own and depends on nothing.
 
 ## Used by / uses
 
-Used by `longshot-game` (it keeps the table beside the settings and hands the host a copy) and `host-sys` (the controls'
+Used by `relink-game` (it keeps the table beside the settings and hands the host a copy) and `host-sys` (the controls'
 names). Uses no other crate.
 
 ## Tests

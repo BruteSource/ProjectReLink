@@ -106,7 +106,7 @@ def main():
     a = ap.parse_args()
     cc = cache_test.compiler(a.cc)
     if not cc:
-        raise SystemExit("SKIP: no C compiler (--cc, CC, LONGSHOT_MINGW, or cc, clang or gcc on PATH)")
+        raise SystemExit("SKIP: no C compiler (--cc, CC, RELINK_MINGW, or cc, clang or gcc on PATH)")
     src = (ROOT / "host/nn_os_sync.c").read_text(encoding="utf-8")
     code = (cache_test.ENV_ON_H.read_text(encoding="utf-8") + cache_test.HARNESS + "\n".join(cache_test.source_pieces(src))
             + MAIN)

@@ -1,19 +1,19 @@
 // Enemy Names: each enemy's name over its head in the world, with its health, for the enemies within 25 m of Link.
-// Built on <World>, longshot/ui's labels over the world: a World follows an actor itself, every frame, with no script
+// Built on <World>, relink/ui's labels over the world: a World follows an actor itself, every frame, with no script
 // running, so this mod only says which enemies have a label. TSX, compiled by the game as it loads it.
 //
 // And a debug page (a Window mounted on "debug"): Mods > Enemy Names > Open debug page, or its key once the player sets one, shows a table of the
 // enemies the mod sees, and with a toggle those it gives no label (too far from Link, or defeated). It renders only while
 // it is open: closed, it costs nothing.
 
-import type { ActorInfo, QuarterHearts } from "longshot";
-import { list } from "longshot/actors";
-import game from "longshot/game";
-import log from "longshot/log";
-import player from "longshot/player";
-import { Text, Window, World, mount, styles, useGame, useState } from "longshot/ui";
-import { Checkbox, Column, Grid, Progress, Row } from "longshot/ui/kit";
-import type { Mounted } from "longshot/ui";
+import type { ActorInfo, QuarterHearts } from "relink";
+import { list } from "relink/actors";
+import game from "relink/game";
+import log from "relink/log";
+import player from "relink/player";
+import { Text, Window, World, mount, styles, useGame, useState } from "relink/ui";
+import { Checkbox, Column, Grid, Progress, Row } from "relink/ui/kit";
+import type { Mounted } from "relink/ui";
 
 const ENEMY = /^Enemy_/;
 

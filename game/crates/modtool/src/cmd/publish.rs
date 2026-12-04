@@ -1,5 +1,5 @@
 //! `mod publish [folder] [--repo DIR] [--key FILE] [--url URL] [--name NAME] [--git]`: a release of the mod and its
-//! repo entry (`longshot-repo.json` v1, [`crate::repo`]); and `mod publish --new-key FILE`, an author's key pair.
+//! repo entry (`relink-repo.json` v1, [`crate::repo`]); and `mod publish --new-key FILE`, an author's key pair.
 //!
 //! The release is made one of two ways:
 //!
@@ -13,10 +13,10 @@
 //! The entry's `sha256` is the mod's content hash ([`crate::hash`]), `size` the package's bytes (a git release's: its
 //! shipped files' bytes), `api` and `permissions` the manifest's ([`crate::sources::ModBundle`]).
 //!
-//! With `--repo DIR`, a static repo's folder: the release is added to the mod in its `longshot-repo.json` (made when
+//! With `--repo DIR`, a static repo's folder: the release is added to the mod in its `relink-repo.json` (made when
 //! missing, named `--name` or the folder's name, its key the author's), the package copied beside it, and the file
 //! signed with the author's Ed25519 key (`--key`: a PKCS#8 PEM, as `--new-key` writes and `openssl genpkey -algorithm
-//! ed25519` makes, or the 32-byte seed raw or in base64) into `longshot-repo.json.sig`. A version the repo has
+//! ed25519` makes, or the 32-byte seed raw or in base64) into `relink-repo.json.sig`. A version the repo has
 //! already is refused, as is a key that is not the repo's. Without `--repo` the entry is printed, for a git-based
 //! repo's pull request.
 //!
@@ -90,7 +90,7 @@ pub(crate) fn run(args: &[OsString], cx: &BuilderCx<'_>, out: &mut Out) -> Resul
 
     let (Some(repo_dir), Some(key)) = (repo_dir, key) else {
         out.line(format!(
-            "{} {}: the repo entry (its release goes in the mod's \"releases\" in longshot-repo.json):",
+            "{} {}: the repo entry (its release goes in the mod's \"releases\" in relink-repo.json):",
             man.id, release.version
         ));
         out.line(serde_json::to_string_pretty(&entry).unwrap_or_default());
@@ -350,7 +350,7 @@ permissions = []
 [game]
 builds = ["*"]
 "#;
-    const MAIN: &str = "import log from \"longshot/log\";\nlog.info(\"hi\");\n";
+    const MAIN: &str = "import log from \"relink/log\";\nlog.info(\"hi\");\n";
 
     fn a_mod(s: &Scratch) {
         s.write("mod.toml", MANIFEST);

@@ -1,4 +1,4 @@
-# The module "longshot/content": the content stage (Modding API spec 6.2, "a script registers patch operations during a
+# The module "relink/content": the content stage (Modding API spec 6.2, "a script registers patch operations during a
 # prepare stage"). A mod's "content" module runs once when the game starts, before the game reads its first file, and
 # declares what the mod adds: items, actors, models, placements, paths, patrols, texts, flags. Its output is data: the host makes new packs and
 # typed patches of it on the player's own copy of the game (api::services::content over content::plan), cached by
@@ -25,7 +25,7 @@ export type ContentParams = { readonly [component: string]: { readonly [path: st
 export type ContentRelative = { readonly $add: number } | { readonly $mul: number };
 /** Changes of a copied actor's components, by the component's reference (`Life`, `LifeRef`, `CppExecutorParam`): paths
  *  inside its file and their values, a path going on through a file the component names (`"LifeParameters/MaxLife"`).
- *  The old `longshot-mod types --game` augmented this with the player's own game's components and their paths' types. */
+ *  The old `relink-mod types --game` augmented this with the player's own game's components and their paths' types. */
 export interface ContentComponents {
   readonly [component: string]: { readonly [path: string]: Value | ContentRelative | undefined } | undefined;
 }
@@ -47,7 +47,7 @@ export type ContentActor = {
   readonly add?: readonly ContentAdd[];
   /** Components taken away, by reference (at most 32): refused when the actor's own behaviour uses one. */
   readonly remove?: readonly string[];
-  /** The mod's scripted components (`longshot/behaviour`'s `component()` names) its every actor runs (at most 16). */
+  /** The mod's scripted components (`relink/behaviour`'s `component()` names) its every actor runs (at most 16). */
   readonly scripts?: readonly string[];
   readonly rows?: ContentRows;
   /** A model in place of the copied actor's: one of `content.model` (its game name), or a game model of `content.modelOf`. */
@@ -56,7 +56,7 @@ export type ContentActor = {
    *  (`{ Mt_Body_Animal_Cucco_Alb: "skins/red_body.png" }`, at most 32): the model and the textures are made on the
    *  player's PC from their game (docs/modding/assets.md#skins). Not with `model`. */
   readonly skin?: { readonly [texture: string]: ContentSkinImage };
-  /** Animation files of the mod's (`.anim.bfres`, as `Longshot.exe mod anim` makes them from glTF, or `.anim.bfres.zs`; at
+  /** Animation files of the mod's (`.anim.bfres`, as `ReLink.exe mod anim` makes them from glTF, or `.anim.bfres.zs`; at
    *  most 8), put in its Animation component's AnimationResources before the game's (`order: "first"`, when left out)
    *  or after them (`"last"`): an animation named as one the actor plays already can take its place
    *  (docs/modding/assets.md#animations). */
@@ -266,7 +266,7 @@ export type ContentFlag = {
   readonly values?: readonly string[];
   /** The game's ResetTypeValue bits, copied from a game flag the mod wants it reset with (0, none, when left out). */
   readonly reset?: number;
-  /** What Longshot keeps the flag set to, at the moment the game knows it, for the game's own event flows to branch on
+  /** What ReLink keeps the flag set to, at the moment the game knows it, for the game's own event flows to branch on
    *  (a `bool` only): `"ocarina.sung"` is set when the ocarina recognises a song, before the event flow goes on with it,
    *  true when it was heard (the microphone) and false when it was played on the note buttons
    *  (docs/modding/game-events.md#songs). Left out, only the game and the mod change it. */
@@ -495,7 +495,7 @@ start until it quits, the same in every slot (docs/modding/content.md#flags). A 
 flag, by its id, kept in the save as the game's own placements' are (a chest that stays open), which needs the \
 permission `save.flags`. **Preview**: `has("content.flag.saved")` is false until a game run shows a save keeping it, an \
 older save loading with it unset, and a save made with it loading without the mod (docs/modding/content.md#saved-flags). \
-A `bool` flag may be bound to something Longshot knows (`bind`): Longshot sets it the moment the game knows it, on the \
+A `bool` flag may be bound to something ReLink knows (`bind`): ReLink sets it the moment the game knows it, on the \
 game's own thread, so an event flow can branch on it with nothing waiting on the mod's script."""
 params = [
   { name = "def", type = "value", doc = "The flag: `{ id, kind, default?, values?, reset?, saved?, bind? }` (docs/modding/content.md#flags)" },

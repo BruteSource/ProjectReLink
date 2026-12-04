@@ -1,13 +1,13 @@
 """This checkout's development builds on a PC that several agents share: one shared base per commit of main, a runtime of
 this checkout built over it, every step through the job queue (jobqueue.py) in the build environment a player's build
-has: longshot-builder (docs/dev/reference/builder.md) and tools.lock's build tools. Linux and Windows; Python's standard
+has: relink-builder (docs/dev/reference/builder.md) and tools.lock's build tools. Linux and Windows; Python's standard
 library only.
 docs/dev/developing.md, *Test a change against a base*.
 
     dev.py base [REV]           the shared base of REV (default: where this checkout left main), built once by whoever
                                 asks first (`dev.py packs base`, run by a checkout of that commit)
     dev.py rt [--empty | --re]  build-linux/rt-<checkout>/, a game folder to run: this checkout built over the nearest base
-                                in its history (`longshot-builder dev runtime --base`: what it shares with the base's
+                                in its history (`relink-builder dev runtime --base`: what it shares with the base's
                                 game folder hard-linked, its shader caches seeded from it), in this checkout's own work
                                 folder; --empty: build-linux/rt-base/, a copy of the base, the other half of an A/B
     dev.py game [--quick | --timing] [--fsr]
@@ -17,7 +17,7 @@ docs/dev/developing.md, *Test a change against a base*.
     dev.py env                  the build environment as shell lines, for builds of your own
     dev.py bases                the shared bases, their packs and when each was last used
     dev.py builder [--tree T] -- ARGS
-                                this checkout's longshot-builder (or T's) with ARGS: its build, compile or runtime with
+                                this checkout's relink-builder (or T's) with ARGS: its build, compile or runtime with
                                 the tree as its --root, the PC's stores as its --store and the tree's own work folder in
                                 the development folder's work/, unless ARGS name others, the development folder's
                                 builder-cache/ as its cache, a build as a job of the PC's queue (`mise run build`)
@@ -35,7 +35,7 @@ The environment:
   - DLSS: when RELINK_NGX_SDK is unset, the development folder's sdk/ngx-<linux|windows> (scripts/fetch.py dlss); with
     an SDK, the builds have DLSS (--upscaler dlss)
   - the development folder's config/dev_build.json: "env" (variables for every build), "game", "fsr" (always FSR 4). The
-    game: RELINK_DEV_GAME, else "game", else the newest .nup in ~/Games (Windows also ~/Games/Longshot), a folder or
+    game: RELINK_DEV_GAME, else "game", else the newest .nup in ~/Games (Windows also ~/Games/ReLink), a folder or
     two down; a .nup or a dump folder with romfs/ and exefs/
   - the stores every build shares: the development folder's store/ (RELINK_STORE moves it)
 """
@@ -163,10 +163,10 @@ def toolchain(tree=ROOT):
 
 
 def game_roots():
-    """The folders whose game folders may hold the game: ~/Games; on Windows also ~/Games/Longshot, the Longshot Launcher's
+    """The folders whose game folders may hold the game: ~/Games; on Windows also ~/Games/ReLink, the ReLink Launcher's
     builds folder (LauncherSettings.DefaultBuildsFolder)"""
     games = os.path.expanduser(os.path.join("~", "Games"))
-    return [games, os.path.join(games, "Longshot")] if common.WINDOWS else [games]
+    return [games, os.path.join(games, "ReLink")] if common.WINDOWS else [games]
 
 
 def game_source(c):
@@ -215,7 +215,7 @@ def environment(quiet=False, tree=ROOT):
     env.setdefault("RELINK_STORE", packs.store())
     not_on_ram(env["RELINK_STORE"], "the store")
     # (relink-builder's per-user cache, its runtimes: the development folder's, never the player's
-    # ~/.cache/relink-builder or %LOCALAPPDATA%\Longshot\Builder, that the launcher's builds use)
+    # ~/.cache/relink-builder or %LOCALAPPDATA%\ReLink\Builder, that the launcher's builds use)
     env.setdefault("RELINK_CACHE", common.dev_path("builder-cache"))
     return env
 
@@ -257,7 +257,7 @@ def base_dir(commit):
 
 
 def base_for():
-    """The nearest base in this checkout's history (made by longshot-builder: an older dev.py's base has no game_source)"""
+    """The nearest base in this checkout's history (made by relink-builder: an older dev.py's base has no game_source)"""
     mine = [(distance(b["commit"]), p) for p, b in bases() if "game_source" in b and is_ancestor(b["commit"])]
     if not mine:
         die("no base in this checkout's history: dev.py base (it builds the one where this checkout left main)")
@@ -319,7 +319,7 @@ def cmd_base(a):
         else:
             out(["git", "worktree", "add", "--detach", src, commit])
         try:
-            # (its shader caches: the PC's shared shader cache's for its translator, which longshot-builder seeds)
+            # (its shader caches: the PC's shared shader cache's for its translator, which relink-builder seeds)
             say("building the base of %s in %s" % (short(commit), d))
             queued("base-" + short(commit)[:8], "build",
                    packs_cmd(src, "base", d, "--game", game, "--tree", src, "--upscaler", upscalers(env)), env, cwd=src)
@@ -352,15 +352,15 @@ def default_runtime():
 
 
 def builder_program():
-    """Where `dev.py builder` keeps this checkout's longshot-builder: build-linux/longshot-builder"""
+    """Where `dev.py builder` keeps this checkout's relink-builder: build-linux/relink-builder"""
     return os.path.join(own_dir(), packs.BUILDER_NAME)
 
 
 def build_switches():
-    """The build switches a runtime is built with: the RX_ variables and LONGSHOT_TRACY of this environment and of
+    """The build switches a runtime is built with: the RX_ variables and RELINK_TRACY of this environment and of
     dev_build.json's "env" (a switch set for a build builds it again even when no file changed: RX_VK_PGO, Tracy)"""
     env = dict({k: str(v) for k, v in (config().get("env") or {}).items()}, **os.environ)
-    return {k: v for k, v in env.items() if k.startswith("RX_") or k == "LONGSHOT_TRACY"}
+    return {k: v for k, v in env.items() if k.startswith("RX_") or k == "RELINK_TRACY"}
 
 
 def runtime_stamp(empty, d, b):
@@ -408,10 +408,10 @@ def cmd_rt(a):
     existed = os.path.isdir(rt)
     stamp = runtime_stamp(a.empty, d, b)   # (before the build: what it was made from, an edit during it is not)
     if a.empty:
-        # (this checkout's longshot-builder copies and starts it, compiled first as a build job of its own: a base's own
+        # (this checkout's relink-builder copies and starts it, compiled first as a build job of its own: a base's own
         # may be older than `dev runtime`. One shared job: the copy is light, and it prepares the shaders only when
         # neither the base nor the runtime has any, which takes the GPU)
-        env = dict(environment(quiet=True), LONGSHOT_BUILD=packs.builder(ROOT, builder_program()))
+        env = dict(environment(quiet=True), RELINK_BUILD=packs.builder(ROOT, builder_program()))
         with base_lock(d):
             touch(d)
             made(jobqueue.run("rt-base", "shared", packs_cmd(ROOT, "rt", d, rt), environ=env, cwd=ROOT), rt, existed)
@@ -430,7 +430,7 @@ def cmd_rt(a):
         # write-watch). Its own work folder, so that the ordinary runtime's lift and objects stay as they are)
         work += "-re"
         extra = ["--guest-profile", "generate"]
-        env = dict(env, LONGSHOT_WATCH_STORES="1")
+        env = dict(env, RELINK_WATCH_STORES="1")
     not_on_ram(work, "the work folder")
     # (a first build in this checkout's work folder starts from the base's: it lifts and compiles only what changed)
     seeded = packs.seed_work(work, [b["work"]])
@@ -447,16 +447,16 @@ def cmd_rt(a):
         made(jobqueue.run("rt-prepare-" + pack_name(), "shared", builder_cmd(
             ROOT, "dev", "runtime", rt, "--prepare-only", "--base", b["game"]), environ=env, cwd=ROOT), rt, existed)
     # (the builder that starts it: never the one an older dev.py's runtime named)
-    made_from(rt, b, [pack_name()], stamp, builder=os.environ.get("LONGSHOT_BUILD") or builder_program())
+    made_from(rt, b, [pack_name()], stamp, builder=os.environ.get("RELINK_BUILD") or builder_program())
     return 0
 
 
 def made(rc, rt, existed):
-    """A runtime's job done, or its failure said: a runtime there before may be one longshot-builder will not refresh (an
+    """A runtime's job done, or its failure said: a runtime there before may be one relink-builder will not refresh (an
     older dev.py's), which is never deleted for you"""
     if rc:
         die("the runtime %s was not made (exit status %d)%s" % (rt, rc, (
-            "; if longshot-builder refused it as a folder it can't refresh (an older dev.py made it), delete it (its "
+            "; if relink-builder refused it as a folder it can't refresh (an older dev.py made it), delete it (its "
             "caches, saves and settings go with it) and run again") if existed else ""))
 
 
@@ -479,8 +479,8 @@ def cmd_game(a):
     env = environment()
     if a.quick:
         env.update(HOT_QUICK)
-    # (its first start prepares the shaders; LONGSHOT_NO_PREPARE=0 prepares them now)
-    now = env.get("LONGSHOT_NO_PREPARE", "1") == "0"
+    # (its first start prepares the shaders; RELINK_NO_PREPARE=0 prepares them now)
+    now = env.get("RELINK_NO_PREPARE", "1") == "0"
     cmd = builder_cmd(ROOT, "dev", "build", "--game", game_source(config()), "--out", out_dir, "--work", work,
                       "--language", packs.LANGUAGE, "--upscaler", upscalers(env, a.fsr))
     queued("build-" + pack_name(), "timing-cpu" if a.timing else "build", cmd + ([] if now else ["--no-prepare-shaders"]), env)
@@ -564,14 +564,14 @@ def is_junction(p):
     return bool(getattr(os.path, "isjunction", lambda _: False)(p))
 
 
-# (where a checkout's longshot-builder takes tools.lock's tools with --root: <root>/tools/<name>, their stamps in
+# (where a checkout's relink-builder takes tools.lock's tools with --root: <root>/tools/<name>, their stamps in
 # <root>/.tools/, build-driver's tools/mod.rs)
 TOOL_LINKS = ("tools", "toolchain", ".tools")
 
 
 def cmd_tools(a):
     """tools.lock's build tools for this system installed once into the PC's shared tools-store (toolchain), and this
-    checkout's tools/ and .tools/ made links to them: `longshot-builder --root .` compiles with them as a player's build
+    checkout's tools/ and .tools/ made links to them: `relink-builder --root .` compiles with them as a player's build
     does, and no checkout downloads or unpacks its own copy"""
     toolchain(ROOT)
     store = packs.tools_dir(ROOT)
@@ -621,14 +621,14 @@ def cmd_bases(a):
     return 0
 
 
-# (longshot-builder's `dev` commands that take --root, --store and --work: a runtime's only when it builds, with --game)
+# (relink-builder's `dev` commands that take --root, --store and --work: a runtime's only when it builds, with --game)
 RUNS_IN_TREE = ("build", "compile", "runtime")
-# (longshot-builder's developer commands, which it takes after `dev`: `build` among them when it names no --profile)
+# (relink-builder's developer commands, which it takes after `dev`: `build` among them when it names no --profile)
 DEV_COMMANDS = ("build", "image", "index", "compile", "prepare", "runtime", "share", "sources", "stamps", "storage")
 
 
 def builder_args(args):
-    """args as longshot-builder takes them: a developer's command (DEV_COMMANDS; a build of no --profile) after `dev`,
+    """args as relink-builder takes them: a developer's command (DEV_COMMANDS; a build of no --profile) after `dev`,
     so `dev.py builder -- build --game ... --out ...` and `-- compile ...` keep working"""
     profile = any(x == "--profile" or x.startswith("--profile=") for x in args)
     if args and args[0] in DEV_COMMANDS and not (args[0] == "build" and profile):
@@ -641,13 +641,13 @@ def named(args, flag):
 
 
 def cmd_builder(a):
-    """`dev.py builder [--tree T] -- ARGS`: longshot-builder of the checkout T with ARGS (its --root the checkout, its
+    """`dev.py builder [--tree T] -- ARGS`: relink-builder of the checkout T with ARGS (its --root the checkout, its
     --store the PC's stores, its --work T's own work folder, unless ARGS name them), its exit status; the program kept in
     T's build-<system>/"""
     tree = os.path.abspath(a.tree)
     args = builder_args(a.command)
     if not args:
-        die("longshot-builder's arguments after --")
+        die("relink-builder's arguments after --")
     packs.JSON = packs.json_wanted(a)
     program = packs.builder(tree, os.path.join(tree, os.path.basename(own_dir()), packs.BUILDER_NAME))
     dev = args[0] == "dev"
@@ -663,7 +663,7 @@ def cmd_builder(a):
             args += ["--work", common.work_dir(tree)]
     # (every command, a check, stamps, prepare or index too: the development folder's builder-cache/, never the player's)
     env = dict(os.environ)
-    env.setdefault("LONGSHOT_CACHE", common.dev_path("builder-cache"))
+    env.setdefault("RELINK_CACHE", common.dev_path("builder-cache"))
     if heavy:
         # (the tools of the tree's own tools.lock, which its builder reads with --root tree: not this checkout's when
         # --tree names another; the NGX SDK, dev_build.json's "env" and the store)
@@ -672,15 +672,15 @@ def cmd_builder(a):
             args += packs.setting_flags(env, args)
         else:
             # (a profile's build takes its places from the environment alone: the tree, the PC's stores)
-            env.setdefault("LONGSHOT_ROOT", tree)
-            env.setdefault("LONGSHOT_STORE", packs.store())
+            env.setdefault("RELINK_ROOT", tree)
+            env.setdefault("RELINK_STORE", packs.store())
     if word in packs.OUTPUT_COMMANDS and not named(args, "--output"):
         args += packs.output_args()
     packs.say("+ " + " ".join([program] + args), flush=True)
     if heavy:
         # (a build through the PC's job queue, `mise run build` and `build-dev` too; directly inside a job already)
-        return packs.build_job("longshot-builder-" + word, [program] + args, dict(env, **packs.rust_cache_env(env)), tree,
-                               "longshot-builder %s of %s" % (word, os.path.basename(tree)))
+        return packs.build_job("relink-builder-" + word, [program] + args, dict(env, **packs.rust_cache_env(env)), tree,
+                               "relink-builder %s of %s" % (word, os.path.basename(tree)))
     return subprocess.run([program] + args, cwd=tree, env=env).returncode
 
 
@@ -696,7 +696,7 @@ def add_commands(sub):
     s.add_argument("--empty", action="store_true", help="a copy of the base alone, the other half of an A/B")
     s.add_argument("--re", action="store_true", help="the reverse-engineering build, rt-<checkout>-re: the trace's "
                    "counters and the write-watch (docs/dev/reference/reverse-engineering.md); never measure it")
-    s = add("game", cmd_game, "a whole game folder from this checkout (longshot-builder)")
+    s = add("game", cmd_game, "a whole game folder from this checkout (relink-builder)")
     speed = s.add_mutually_exclusive_group()
     speed.add_argument("--quick", action="store_true", help="-O1 hot units: faster to build, slower to run; never measure it")
     speed.add_argument("--timing", action="store_true", help="a measured build (the queue's timing-cpu mode)")
@@ -706,6 +706,6 @@ def add_commands(sub):
     add("tools", cmd_tools, "tools.lock's build tools into the PC's shared tools-store, linked from this checkout's tools/")
     add("bases", cmd_bases, "the shared bases, their packs and when each was last used (`dev.py disk --prune` removes "
         "the unused ones)")
-    s = add("builder", cmd_builder, "this checkout's longshot-builder with the arguments after -- (`mise run build`)")
-    s.add_argument("--tree", default=ROOT, help="the checkout whose longshot-builder, tools and sources (default this one)")
+    s = add("builder", cmd_builder, "this checkout's relink-builder with the arguments after -- (`mise run build`)")
+    s.add_argument("--tree", default=ROOT, help="the checkout whose relink-builder, tools and sources (default this one)")
     s.set_defaults(takes_command=True)

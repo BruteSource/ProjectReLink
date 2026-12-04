@@ -1,12 +1,12 @@
 # Mods working together
 
 A mod can call another mod's functions, hear its events, add to lists several mods share, and see which mod holds a
-claim. Everything between two mods goes through Longshot, which copies the values and knows who is calling. This page is
+claim. Everything between two mods goes through ReLink, which copies the values and knows who is calling. This page is
 for mod authors; [For contributors](#for-contributors) at the end says how the host does it. The design is the
-[Modding API Spec](https://git.magicbean.dev/MagicBeanDev/Longshot/wiki/Modding-API-Spec), section 9.8.
+[Modding API Spec](https://github.com/pixl27/ProjectReLink/wiki/Modding-API-Spec), section 9.8.
 
-The module is `longshot/mods`. It needs no permission. Its types are in the API's `longshot.d.ts`
-(`game/modapi/together/longshot-together.d.ts`).
+The module is `relink/mods`. It needs no permission. Its types are in the API's `relink.d.ts`
+(`game/modapi/together/relink-together.d.ts`).
 
 ## A library and a mod that uses it
 
@@ -46,7 +46,7 @@ const name = await displayName("Item_Bomb");   // "Bomb"
   runtime, and its answer settles the caller's promise in the same step. A library function that is itself `async` works
   the same way: the caller's promise settles when the library's does.
 - **Values cross, nothing else.** The arguments and the answer are copied as the API's structured values (JSON's data,
-  at most 256 KB, the same values `longshot/storage` keeps). A function, a class instance, a `Map` or `undefined` inside
+  at most 256 KB, the same values `relink/storage` keeps). A function, a class instance, a `Map` or `undefined` inside
   a value is refused with `ModCallError` (reason `value`). A trailing `undefined` argument is left out, so optional
   parameters work; an answer of `undefined` arrives as `null`.
 - **Time is the caller's.** The library's time in the call counts against the calling mod's frame budget (spec 7.5),
@@ -62,9 +62,9 @@ const name = await displayName("Item_Bomb");   // "Bomb"
   [system mod](#system-mods-as-libraries) is imported, as it is always there. Only the names in the library's `exports` can be
   imported; a name it lists but its entry module does not export answers `ModCallError` (reason `no-export`).
 - **The published types.** The library's `mod.d.ts` beside its `mod.toml` declares the module `"mod:<id>"` with each
-  export's return type wrapped in `Promise`, as dependents see it. `Longshot.exe mod types --lib`
+  export's return type wrapped in `Promise`, as dependents see it. `ReLink.exe mod types --lib`
   ([tools](tools.md#types)) writes it from the exports' types; write each export's parameter and return types (what
-  a declaration cannot say from the code alone is named, and nothing is written). Commit it: `Longshot.exe mod pack` packs it. The portal publishes it with the
+  a declaration cannot say from the code alone is named, and nothing is written). Commit it: `ReLink.exe mod pack` packs it. The portal publishes it with the
   release (spec 9.8).
 
 What a call can be refused with: `ModCallError`, whose `mod` is the mod called and whose `reason` says why:
@@ -83,7 +83,7 @@ with its fields, rather than a `ModCallError`.
 ### Optional dependencies: `load()`
 
 ```ts
-import { load } from "longshot/mods";
+import { load } from "relink/mods";
 
 const minimap = await load("ana/minimap");   // its exports, or null when it is not running
 if (minimap) await minimap.addPin({ x: 1, y: 2 });
@@ -95,7 +95,7 @@ not a dependency is refused with `ArgumentError`. `running(id)` says whether a m
 
 ### System mods as libraries
 
-Longshot's own [system mods](system-mods.md) are libraries like any other: a system mod lists `exports`, and any mod names
+ReLink's own [system mods](system-mods.md) are libraries like any other: a system mod lists `exports`, and any mod names
 it in its `dependencies`. The first is the [Discord status](system-mods.md#other-mods-and-the-discord-status):
 
 ```toml
@@ -105,17 +105,17 @@ dependencies = ["? system/discord >= 0.3.0"]
 
 ```ts
 import { setActivity } from "mod:system/discord";
-import log from "longshot/log";
+import log from "relink/log";
 
 const r = await setActivity({ details: "Fishing: 12 caught", state: "Lake Hylia", priority: 60 });
 if (!r.shown) log.info(`not in the status: ${r.reason}`);
 ```
 
-- **Always installed.** A system mod ships with every Longshot build (embedded in the program, the build's table):
+- **Always installed.** A system mod ships with every ReLink build (embedded in the program, the build's table):
   there is nothing to download, and a `system/` dependency never makes the launcher fetch anything. One this build does not
   ship is `dependency-missing`, as any mod that is not there.
 - **Its version is its own.** `"system/discord >= 0.3.0"` is against the system mod's `version` in its `mod.toml`, which
-  goes up with its exports; a mod that needs a Longshot release names `"longshot >= ..."` beside it.
+  goes up with its exports; a mod that needs a ReLink release names `"relink >= ..."` beside it.
 - **Switched off.** The player can switch a system mod off (unless it is required). A **required** dependency on it then
   follows the rules for any mod: the dependent does not load, and the Mods tab says why (`dependency-disabled`). An
   **optional** one (`"? system/discord"`) lets the mod run either way, and, unlike another mod's optional dependency, it is
@@ -126,8 +126,8 @@ if (!r.shown) log.info(`not in the status: ${r.reason}`);
   system mod's export can do what the system mod holds (Discord's local socket, `ipc`), and the calling mod gets none of
   it. `caller()` is the player's mod; a system mod that guards an export (`guard`) checks the caller's own permissions.
 - **Its types are in the API's.** Each library system mod's published declarations (its committed `mod.d.ts`) are
-  part of the API's `longshot.d.ts` (made from the schema when Longshot is built: `api`'s build.rs), which
-  `Longshot.exe mod types` writes into a mod's `types/`, so a dependent needs nothing more, with no portal and no path
+  part of the API's `relink.d.ts` (made from the schema when ReLink is built: `api`'s build.rs), which
+  `ReLink.exe mod types` writes into a mod's `types/`, so a dependent needs nothing more, with no portal and no path
   to a checkout or a game folder. Add the `mod.toml` entry (`"dependencies"`) by hand: the old tools' `add` is not in the builder's.
 - **Testing it.** The fake game runs this checkout's system mod (`game/mods/<name>`) beside a mod that depends on it,
   as the game runs the one its build ships: `game.systemMod("discord")` is its game (its log, its settings), and
@@ -143,8 +143,8 @@ first `await`.
 An export that does something with a permission can require the caller to hold it too:
 
 ```ts
-import { guard } from "longshot/mods";
-import items from "longshot/items";
+import { guard } from "relink/mods";
+import items from "relink/items";
 
 export const grant = guard("items.grant", (item: string) => items.grant(item));
 ```
@@ -157,12 +157,12 @@ exports functions without a guard.
 
 ```ts
 // mooki/heart-tracker: its own event
-import { event } from "longshot/mods";
+import { event } from "relink/mods";
 const changed = event<{ hearts: number }>("changed");
 changed.emit({ hearts: 3 });
 
 // any other mod
-import { event } from "longshot/mods";
+import { event } from "relink/mods";
 event<{ hearts: number }>("mooki/heart-tracker:changed").on((e) => log.info(`${e.hearts} hearts`));
 ```
 
@@ -179,7 +179,7 @@ event<{ hearts: number }>("mooki/heart-tracker:changed").on((e) => log.info(`${e
 ## Registries: lists several mods add to
 
 ```ts
-import { registry } from "longshot/mods";
+import { registry } from "relink/mods";
 
 const markers = registry<{ x: number; z: number; label: string }>("markers");
 using entry = markers.add({ x: 10, z: -4, label: "Chest" });
@@ -189,16 +189,16 @@ markers.changed.on(() => redraw());
 
 - `list()` gives every entry, in the mods' load order, then the order each mod added them, each with the `mod` that added
   it. Entries are copied values (64 KB each); `remove()` takes one out, and a stopped mod's entries go with it.
-- Longshot's own registries are `keybinds`, `hud`, `markers`, `commands`, `items`, `locations` and `actors` (spec 9.8):
-  lists mods share, which the game also reads ([below](#longshots-own-registries)).
+- ReLink's own registries are `keybinds`, `hud`, `markers`, `commands`, `items`, `locations` and `actors` (spec 9.8):
+  lists mods share, which the game also reads ([below](#relinks-own-registries)).
 - A short name (`"targets"`) is the mod's own registry, which others name `"<its id>:targets"`; a full name is another
   mod's. A mod's registry exists once that mod adds to it or watches it: adding to another mod's registry before then is
-  `ArgumentError` ("no such registry"). Any mod can add to a registry that exists, and to Longshot's own.
+  `ArgumentError` ("no such registry"). Any mod can add to a registry that exists, and to ReLink's own.
 - `changed` is heard at the next serial phase after an entry was added or removed.
 - Limits: a mod makes at most 16 registries of its own; it has at most 256 entries in one registry and 1 MB of entries in
   all registries together (`LimitError` past each).
 
-### Longshot's own registries
+### ReLink's own registries
 
 The game reads four of them itself and shows them to the player on the Mods tab of the Insert menu, under the mods
 ("Across mods"). An entry the game cannot read (a field it does not know, a value of the wrong kind) stays in the
@@ -207,18 +207,18 @@ your entries' shapes against these.
 
 | Registry | An entry | What the game does with it |
 |---|---|---|
-| `keybinds` | `{ id, label, key?, pad? }`: a key (a keybind setting's names: `F6`, `K`, `Num1`) or a chord (`"l+rs"`) the mod binds another way than a keybind setting | **Keybinds**: every running mod's keybind settings (and its debug page's key, and a built-in mod's keybind settings) are listed without an entry, with these, then Longshot's own keys (the menu's, and the game's keyboard controls of the Controls page); two that share a key, or a chord (its buttons as a set, in any case), are marked, and the help names the other. A mod's setting is rebound there as on its mod's page; an entry the mod binds itself, a built-in mod's setting (the game's settings menu sets it) and Longshot's own keys are shown only |
+| `keybinds` | `{ id, label, key?, pad? }`: a key (a keybind setting's names: `F6`, `K`, `Num1`) or a chord (`"l+rs"`) the mod binds another way than a keybind setting | **Keybinds**: every running mod's keybind settings (and its debug page's key, and a built-in mod's keybind settings) are listed without an entry, with these, then ReLink's own keys (the menu's, and the game's keyboard controls of the Controls page); two that share a key, or a chord (its buttons as a set, in any case), are marked, and the help names the other. A mod's setting is rebound there as on its mod's page; an entry the mod binds itself, a built-in mod's setting (the game's settings menu sets it) and ReLink's own keys are shown only |
 | `commands` | `{ id, label, help?, args? }`, through `command()` below | **Commands**: the command palette (in play too, over the game, by the Controls tab's Command palette key, none by default). Each command with its arguments under it (Left and Right change a toggle, a choice or a number; Enter types a text, printable ASCII up to 63 characters in the menu's field, from the keyboard or the controller); Enter on the command runs it |
 | `hud` | `{ id, label }`: what the HUD page calls the HUD root of that `<Hud id>` | **HUD layout**: each running mod's HUD roots (any it mounts, with or without an entry), which the player moves to another of the nine regions or hides. Their place is kept with the mod and applied as the UI is drawn: the mod's tree is not told and changes nothing |
 | `markers` | `{ x, y?, z, map?, label?, color? }`: a point of the world in metres, on the map `map` (every map when left out), `color` `"#rrggbb"` | **The marker layer**: drawn by the world layer as a ring on the ground, a line up and its label, faded behind the scene and not past 150 m; any minimap or compass mod reads the same list |
 
 `items`, `locations` and `actors` are tables mods read and write between themselves; the game draws nothing of them.
 
-A command of the palette is added with `command()` of `longshot/mods`, which adds its entry to `commands` and runs its
+A command of the palette is added with `command()` of `relink/mods`, which adds its entry to `commands` and runs its
 function when the player chooses it:
 
 ```ts
-import { command } from "longshot/mods";
+import { command } from "relink/mods";
 
 using spawn = command(
   { id: "spawn", label: "Spawn enemies", help: "Around Link.", args: [
@@ -267,8 +267,8 @@ portal flags a mod with raw-data permissions that exports functions or emits eve
 
 ## For system mods: inspect() and the switches
 
-`longshot/mods` also has `inspect()`, `logs()`, `restart()`, `setEnabled()` and `reload()`: every mod's state and
-costs, and the switches of other mods. They need `mods.inspect` and `mods.control`, which only Longshot's own
+`relink/mods` also has `inspect()`, `logs()`, `restart()`, `setEnabled()` and `reload()`: every mod's state and
+costs, and the switches of other mods. They need `mods.inspect` and `mods.control`, which only ReLink's own
 [system mods](system-mods.md) hold. A mod you write cannot: the game does not start a mod that asks for either.
 
 ## Testing it
@@ -278,8 +278,8 @@ and its tests (`game.addMod(folder)`, and `game.fakeMod(id, { exports })` to sta
 
 ## For contributors
 
-The module is JavaScript Longshot ships, `game/modapi/together/runtime.js` (one source for `longshot/mods`,
-`longshot/net`, `longshot/ipc` and `longshot/worker`), embedded in the game by the API's generated bindings and
+The module is JavaScript ReLink ships, `game/modapi/together/runtime.js` (one source for `relink/mods`,
+`relink/net`, `relink/ipc` and `relink/worker`), embedded in the game by the API's generated bindings and
 evaluated in a mod's runtime at its first import of one of them (`script::modules`). It is a thin layer: every check
 is the game's, in Rust.
 
@@ -340,5 +340,5 @@ parsed in the caller's runtime. A mod that stops answers what it owed with `not-
 - (2026-11-20) A system mod is a library like any other; an optional dependency on one is imported (its
   manifest, trusted by the build's table, gives the exports whether it loads or not: `api::services::together`'s `set_resolved`), its calls
   refused `not-running` while it is off. No new `ModCallError` reason: `not-running` already says "not installed, off,
-  failed or stopped". A dependency's range on a system mod is against its own version, not Longshot's.
+  failed or stopped". A dependency's range on a system mod is against its own version, not ReLink's.
 - Mods' events are named `<owner>/<name>:<event>`, and a mod's registries `<owner>/<name>:<registry>`.

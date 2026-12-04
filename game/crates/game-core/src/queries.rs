@@ -219,7 +219,7 @@ pub fn node_actor(node: u64) -> Option<u64> {
 }
 
 /// The site of a query (`hos_query_answer`, the inline C's call): `node` the query's node, `answer` the game's; the
-/// answer to store. (`longshot-game` exports `hos_query_answer` around this, with the table the lifted code hands it.)
+/// answer to store. (`relink-game` exports `hos_query_answer` around this, with the table the lifted code hands it.)
 #[must_use]
 pub fn site_answer(table: &AnswerTable, node: u64, answer: u32) -> u32 {
     let entries = table.entries();

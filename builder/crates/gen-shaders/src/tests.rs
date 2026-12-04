@@ -25,7 +25,7 @@ fn every_source_the_recipes_name_is_there() {
         assert!(jobs.iter().any(|j| j.set == set), "{} has no shader", set.name());
     }
     let patched = at(&scratch.0, "patched-gpu/frameinterpolation/ffx_frameinterpolation.h");
-    assert_eq!(read_text(&patched).unwrap().matches("FfxBoolean LongshotHud(").count(), 1);
+    assert_eq!(read_text(&patched).unwrap().matches("FfxBoolean ReLinkHud(").count(), 1);
 }
 
 #[test]

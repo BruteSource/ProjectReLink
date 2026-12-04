@@ -1,4 +1,4 @@
-//! (relink) The build's hook sites read, resolved and placed over an image, as `longshot-builder dev sites` does, written
+//! (relink) The build's hook sites read, resolved and placed over an image, as `relink-builder dev sites` does, written
 //! as JSON for nx2's C lift (nx2/sites.py), which writes each site's hook into the lifted C:
 //!
 //! `cargo run -p sites --example placement_json -- --image <work>/sa/image --tables <repo>/game --out <file>`

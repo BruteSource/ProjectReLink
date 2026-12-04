@@ -1453,12 +1453,12 @@ fn flag_ok(c: &Content, src: Src<'_>) -> Result<String, DeclareError> {
     if let Some(bind) = d.get("bind") {
         if !bind.as_str().is_some_and(|b| super::BINDS.contains(&b)) {
             return Err(invalid(format!(
-                "a flag's \"bind\" is one of {} (what Longshot keeps it set to)",
+                "a flag's \"bind\" is one of {} (what ReLink keeps it set to)",
                 super::BINDS.iter().map(|b| format!("\"{b}\"")).collect::<Vec<_>>().join(", ")
             )));
         }
         if str_field(d, "kind") != Some("bool") {
-            return Err(invalid("a flag with \"bind\" is a bool (Longshot sets it true or false)".to_owned()));
+            return Err(invalid("a flag with \"bind\" is a bool (ReLink sets it true or false)".to_owned()));
         }
     }
     let mut name = format!("{}.{id}", c.word);

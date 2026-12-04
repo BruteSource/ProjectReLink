@@ -1,7 +1,7 @@
 # Audio: a mod's own sounds
 
-`longshot/audio` lets a mod play sound files of its own folder: a chime when something happens, a ping on a key, a sound
-placed in the world and heard from the camera. [The reference](reference.md#longshotaudio) has every member;
+`relink/audio` lets a mod play sound files of its own folder: a chime when something happens, a ping on a key, a sound
+placed in the world and heard from the camera. [The reference](reference.md#relinkaudio) has every member;
 [`sound-cues`](examples/sound-cues) is a worked example. How it works inside the game is
 [docs/dev/reference/mods-audio.md](../dev/reference/mods-audio.md).
 
@@ -14,12 +14,12 @@ The player is told "Can play its own sounds", and for `audio.game` "Can change h
 and voices are" (low). A mod hears nothing: the game's own audio and the microphone never reach a
 script, and a mod cannot read back what it played. A romfs mod that replaces one of the game's sounds names it by its
 file: your game's sounds and music, and the files that hold them, are its `sounds` and `songs` lists
-([`Longshot.exe mod data`](tools.md#data)).
+([`ReLink.exe mod data`](tools.md#data)).
 
 ## Loading and playing
 
 ```js
-import audio from "longshot/audio";
+import audio from "relink/audio";
 
 const chime = audio.load("sounds/chime.ogg");   // a Sound, at once: decoded off the game's thread
 const voice = chime.play({ volume: 0.8 });       // a Voice: this playing of it
@@ -29,7 +29,7 @@ const voice = chime.play({ volume: 0.8 });       // a Voice: this playing of it
   Vorbis), mono or stereo (more channels are mixed down to two), from 8,000 to 192,000 Hz. Not MP3, not Opus, not ADPCM.
   The path is relative to the mod's folder, with `/` between folders; it may not leave the folder (`..`) or go through a
   link. A packaged mod's files are read from its unpacked folder, as its modules are.
-- **Loading is not instant.** The file is read and decoded on Longshot's audio thread, so a sound is `loading` at first.
+- **Loading is not instant.** The file is read and decoded on ReLink's audio thread, so a sound is `loading` at first.
   You need not wait: a voice played while its sound loads starts when the sound is ready (for a short sound, within a
   frame or two). Load your sounds at the start, at the top of your entry module, and play them later.
 - **A file that cannot be played is not an error at `load()`.** A missing file, a file that is not WAV or Ogg Vorbis, or
@@ -49,7 +49,7 @@ theme.play({ loop: true, volume: 0.6 });
 ```
 
 A streamed sound keeps its file as it is (its bytes count against the mod's memory) and each voice of it is decoded
-while it plays, a block at a time, on Longshot's audio thread, into a ring of 1.5 s of sound of its own: a 10-minute
+while it plays, a block at a time, on ReLink's audio thread, into a ring of 1.5 s of sound of its own: a 10-minute
 track costs its file and 1.5 s a voice, not its length. Otherwise it is a sound like another: `play()`, `playAt()`,
 `playOn()`, the options and a voice's setters work the same, a loop goes back to the start, and `duration()` is what the
 file's last page says (null when it says nothing).
@@ -102,7 +102,7 @@ cave.setEffects({});                     // every effect off
 ```
 
 Two effects, on the mods' own bus only: **the game's own sounds are never filtered**. They are the game's mixer's own
-filters (the ones Longshot plays the game's sounds through), run on your voices.
+filters (the ones ReLink plays the game's sounds through), run on your voices.
 
 - `lowpass`: a cutoff from 20 to 20,000 Hz. The voice above it is quieter: -3 dB at the cutoff, -12 dB an octave above.
 - `reverb`: `{ room, wet }`, each 0 to 1. `wet` (0.3 when left out) is how much of the voice goes into the reverb; the
@@ -117,7 +117,7 @@ filters (the ones Longshot plays the game's sounds through), run on your voices.
 ## Placing a sound in the world
 
 ```js
-import { died } from "longshot/actors";
+import { died } from "relink/actors";
 
 died.on((e) => chime.playOn(e.actor, { near: 3, far: 60 }));   // follows the actor while it plays
 explosion.playAt({ x: 10, y: 0, z: -4 });                      // a point, in metres
@@ -127,7 +127,7 @@ voice.moveTo(player.state().position);                         // a voice placed
 A placed sound is heard from the camera the game draws with, each frame: panned to the side of the view it is on, at
 full volume up to `near`, then quieter as `near / distance`, fading to silence at `far`. With no camera (the title
 screen, a load) it keeps the volume and the side it was last heard at; one started then is heard at its full volume, in
-the middle. `playOn` follows the actor's position each frame (an `Actor` comes from `longshot/actors`, which needs
+the middle. `playOn` follows the actor's position each frame (an `Actor` comes from `relink/actors`, which needs
 `actors.read`); once the actor is gone, the sound stays where it was last.
 
 ## The game's own sounds
@@ -140,8 +140,8 @@ A mod with `audio.game` can change how loud the game's own groups of sounds are,
 its own. It never hears them: a script cannot read the game's sound.
 
 ```js
-import audio from "longshot/audio";
-import { has } from "longshot";
+import audio from "relink/audio";
+import { has } from "relink";
 
 if (has("audio.setGroupVolume")) audio.setGroupVolume("music", 0.3, { fade: 2 });   // the music down, over 2 s
 
@@ -170,7 +170,7 @@ archives (`Sound/Resource/<archive>.bars.zs`) and the sounds in them, with patte
 metadata before it, so start an asset pattern with `*`.
 
 ```js
-import audio from "longshot/audio";
+import audio from "relink/audio";
 
 // the ocarina's notes on the controller and the TV, the rumble at half while they play
 const ocarina = audio.routeToPad("Ocarina", "*", { mode: "both", rumble: 50 });
@@ -178,12 +178,12 @@ const ocarina = audio.routeToPad("Ocarina", "*", { mode: "both", rumble: 50 });
 ocarina.setMode("pad");
 ```
 
-Longshot reads the player's archives on its audio thread a moment after a route is made or released, so a route
+ReLink reads the player's archives on its audio thread a moment after a route is made or released, so a route
 applies from the next sound that starts once they are read; a mode or a rumble change applies within a second. Where
 two routes match a sound, the one made first, of any mod, has it: make the narrower route first. At most 32 routes a
-mod, 64 in all. Released, or when the mod stops, its sounds play with the rest of the game's again. Longshot knows no
+mod, 64 in all. Released, or when the mod stops, its sounds play with the rest of the game's again. ReLink knows no
 sound by its name: the routes are the mods'. The Controller speaker system mod (`game/mods/controller-speaker`) is the
-one Longshot ships, its rows the page's kinds of sound. In the fake game, `game.audio.padRouteOf(archive, asset)` says
+one ReLink ships, its rows the page's kinds of sound. In the fake game, `game.audio.padRouteOf(archive, asset)` says
 which route has a sound.
 
 ## Releasing a sound
@@ -200,7 +200,7 @@ does nothing. Release sounds you are done with (a level's music, say), or the li
 | Voices a mod plays at once (or waiting for their sound) | 32 | `play()` throws `LimitError` |
 | Voices of every mod together | 128 | `play()` throws `LimitError` |
 | Sounds of every mod together | 512 | `load()` throws `LimitError` |
-| Mods using `longshot/audio` at once | 64 | `load()` throws `LimitError` |
+| Mods using `relink/audio` at once | 64 | `load()` throws `LimitError` |
 | Sound a mod holds | 32 MB: decoded 16-bit samples (about 3 minutes of stereo at 48 kHz), a streamed sound's file and 1.5 s of decoded sound for each of its voices | the sound past it is `failed`; a streamed voice past it ends at once (the log says why) |
 | One file | 16 MB; 32 MB streamed | the sound is `failed` |
 | Voices of streamed sounds a mod plays at once | 8 | `play()` throws `LimitError` |

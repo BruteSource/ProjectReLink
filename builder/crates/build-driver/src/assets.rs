@@ -148,12 +148,12 @@ mod tests {
         std::fs::remove_dir_all(game).unwrap();
     }
 
-    /// `LONGSHOT_HERO_ROMFS=<romfs> cargo test -p build-driver steam_art_from_a_real_dump_is_kept_without_decoding`.
+    /// `RELINK_HERO_ROMFS=<romfs> cargo test -p build-driver steam_art_from_a_real_dump_is_kept_without_decoding`.
     /// No dump is copied: the game's romfs is a link, and the generated banner stays in test-scratch.
     #[cfg(any(unix, windows))]
     #[test]
     fn steam_art_from_a_real_dump_is_kept_without_decoding() {
-        let Some(romfs) = std::env::var_os("LONGSHOT_HERO_ROMFS") else { return };
+        let Some(romfs) = std::env::var_os("RELINK_HERO_ROMFS") else { return };
         let romfs = std::fs::canonicalize(romfs).unwrap();
         let game = crate::scratch("steam-art-real-dump");
         let link = game.join("romfs");

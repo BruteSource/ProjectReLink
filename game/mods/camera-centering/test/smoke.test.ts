@@ -1,8 +1,8 @@
-// Camera centering's smoke test, on the fake game (Longshot.exe mod test game/mods/camera-centering): it starts with
+// Camera centering's smoke test, on the fake game (ReLink.exe mod test game/mods/camera-centering): it starts with
 // no fault, and its setting reads back as set and is kept in the options file under its old key. Its hook is the Rust
 // crate's tests.
 
-import type { Tests } from "longshot/testing";
+import type { Tests } from "relink/testing";
 
 export default {
   "it starts, and its setting reads back as set": async (game, assert) => {
@@ -13,7 +13,7 @@ export default {
     game.setSetting("disable_camera_centering", true);
     await game.frames(1);
     assert.equal(game.setting("disable_camera_centering"), true);
-    assert.equal(game.optionsLine("disable_camera_centering"), "1", "kept in longshot_options.ini");
+    assert.equal(game.optionsLine("disable_camera_centering"), "1", "kept in relink_options.ini");
     assert.deepEqual(game.faults, [], "still no fault");
   },
 } satisfies Tests;

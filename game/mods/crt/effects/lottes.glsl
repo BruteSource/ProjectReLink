@@ -12,7 +12,7 @@
 // It is an example what I personally would want as a display option for pixel art games.
 // Please take and use, change, or whatever.
 
-// Longshot's fragment adapter of the pinned libretro source, a pass of the CRT filter mod's output effect (game/mods/crt,
+// ReLink's fragment adapter of the pinned libretro source, a pass of the CRT filter mod's output effect (game/mods/crt,
 // docs/modding/gfx.md#output-effects); see third_party/crt_shaders/PROVENANCE.md. Ported from the renderer's compute
 // adapter (gpu/vk/shaders/crt_*.comp until the mod's): SourceSize and OutputSize are the renderer's own params, the
 // pixel centre is gl_FragCoord, and style is a float param of the mod's.

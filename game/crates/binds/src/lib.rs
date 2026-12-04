@@ -1,7 +1,7 @@
 //! The controls' bindings: the gamepad inputs (by position, `HOS_PAD_*`) and the keys (Windows key codes) that press
 //! each control, by the control's number (`HOS_SW_*`, then `HOS_KEY_*`, `gpu/vk/vk_api.h`).
 //!
-//! The game owns them (`longshot-game`'s `binds`): it loads the table from the settings file's `pad_<name>` and
+//! The game owns them (`relink-game`'s `binds`): it loads the table from the settings file's `pad_<name>` and
 //! `key_<name>` lines, changes it by these rules and writes the lines back with each change. The host
 //! (`host/nn_hid.c`) only reads a copy ([`Slots`]). No state of its own, no I/O.
 

@@ -282,7 +282,7 @@ def check_create(cxx, headers, tmp):
     main = (VK / "vk_main.cpp").read_text(encoding="utf-8")
     create = block(main, "bool create_device() {", "vk_main.cpp")
     priority = between(create, "    VkDeviceQueueGlobalPriorityCreateInfoKHR queue_priority[2]",
-                       "    // (longshot) Intel XeSS's features", "vk_main.cpp create_device")
+                       "    // (relink) Intel XeSS's features", "vk_main.cpp create_device")
     made = between(create, "    VkResult made = vkCreateDevice(", "    if (made != VK_SUCCESS) {", "vk_main.cpp create_device")
     source = CREATE_FIXTURE.replace("@@PRIORITY@@", priority).replace("@@MADE@@", made)
     cpp, exe = tmp / "create.cpp", tmp / "create"

@@ -9,10 +9,10 @@ settings; the per-area turf profiles this mod tuned before went with the rendere
 ## Settings and keys
 
 - `grass_distance` (choice: Game's, 2x, 3x, 4x; Game's; Graphics tab, Detail). The short blades' radius (22 m) and both
-  of their fades (12 to about 20 m) times that factor. `LONGSHOT_SET=system/grass:grass_distance=<0 to 3>` sets it for
+  of their fades (12 to about 20 m) times that factor. `RELINK_SET=system/grass:grass_distance=<0 to 3>` sets it for
   one run (it replaces the switch `RX_VK_GRASS_DISTANCE`, which is gone).
 
-It is kept in `longshot_options.ini` under the key the renderer's row had. No keys.
+It is kept in `relink_options.ini` under the key the renderer's row had. No keys.
 
 ## API and permissions
 
@@ -25,7 +25,7 @@ so the renderer copies nothing. A change sets their factor (`setFactor`).
 ## Tests
 
 `cargo test -p sysmod-grass` (the hooks' options as the renderer takes them, the row), and
-`Longshot.exe mod test game/mods/grass` (the hooks' factor following the setting in the fake game).
+`ReLink.exe mod test game/mods/grass` (the hooks' factor following the setting in the fake game).
 
 ## In the game
 

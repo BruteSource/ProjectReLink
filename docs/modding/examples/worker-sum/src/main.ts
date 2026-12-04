@@ -2,8 +2,8 @@
 // to add up, and logs the answer when it comes back, at a serial phase of a later frame; the game's frame never waits
 // for it. A request the worker cannot do is thrown there and heard as the worker's `error`.
 
-import log from "longshot/log";
-import { start } from "longshot/worker";
+import log from "relink/log";
+import { start } from "relink/worker";
 
 const worker = start("src/worker.ts");
 

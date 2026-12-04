@@ -1,7 +1,7 @@
 """scripts/perf.py names a profile's frames from the game folder the profile was written in, with no --maps
 (scripts/profiling/folder.py, default_maps): the game writes a profile to <game>/diagnostics/logs/profile-<time>, three
 levels below the folder with the binaries. Looking only two levels up found nothing there, so every report.md showed
-bare longshot+<offset> frames.
+bare relink+<offset> frames.
 
 python -I -B tests/test_perf_maps.py
 """
@@ -22,7 +22,7 @@ def main():
         prof = game / "diagnostics" / "logs" / "profile-20261129-002536"
         prof.mkdir(parents=True)
         assert folder.default_maps(str(prof)) is None, "no binaries anywhere: no symbols"
-        (game / "longshot-game").write_bytes(b"")
+        (game / "relink-game").write_bytes(b"")
         got = folder.default_maps(str(prof))
         assert got == str(game), "a profile in <game>/diagnostics/logs: the game folder, not %r" % got
         copied = game / "copy" / "profile-1"

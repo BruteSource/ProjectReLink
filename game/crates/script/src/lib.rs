@@ -8,7 +8,7 @@
 //! - [`content`]: [`ContentModules`], a mod's content module run once at the start (`api::script::ContentRunner`);
 //! - [`runtime`]: QuickJS-ng's runtime of one mod, its budgets and faults ([`QuickJs`], [`QjsRuntime`]);
 //! - `bind`: the adapter between a script and the API's generated tables (values, calls, events, filters, promises,
-//!   the prelude); [`modules`]: what a script imports; [`natives`]: the native parts of Longshot's own JavaScript;
+//!   the prelude); [`modules`]: what a script imports; [`natives`]: the native parts of ReLink's own JavaScript;
 //! - `export`: one mod's call of another's export, in the callee's runtime (the together step's);
 //! - [`limits`], [`budget`], [`error`]: every limit of the sandbox, the accounting of budgets and faults, the errors;
 //! - [`watchdog`]: the one thread that has a runtime whose call is past its budget look at its deadline;

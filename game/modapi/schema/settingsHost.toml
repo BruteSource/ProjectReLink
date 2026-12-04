@@ -1,4 +1,4 @@
-# The module "longshot/settings-host": the game's settings for the system mod that draws the Insert menu (game/mods/menu,
+# The module "relink/settings-host": the game's settings for the system mod that draws the Insert menu (game/mods/menu,
 # TypeScript), which lays them out itself. Game side: api::services::settings_host over the settings service, the
 # renderer's capabilities and status (host_sys::settings_link) and the host's bindings (host_sys::bindings); the fake
 # game: modtool testing_game::menu. System only:
@@ -6,16 +6,16 @@
 
 [namespace]
 name = "settingsHost"
-module = "longshot/settings-host"
+module = "relink/settings-host"
 since = "0.1"
 doc = """The game's settings as the Insert menu shows them: each setting's declaration (`decls`), each row's state now \
 (`rows`), the texts of its values (`texts`), the player's changes made as the menu's own keys make them (`set`, `press`, \
 `putText`, `bind`), and what the renderer does now (`status`: the question it waits on, the microphone test). For \
-Longshot's own menu (the system mod `system/menu`), which lays them out (its tabs, pages and headings its own, each row \
-where its declaration's place says) and draws all of it with `longshot/ui`. Every text comes in the menu's language, looked up in the calling \
-mod's own strings (`longshot/i18n`'s `t` of the renderer's English key and its values). The engine pushes what moved: \
+ReLink's own menu (the system mod `system/menu`), which lays them out (its tabs, pages and headings its own, each row \
+where its declaration's place says) and draws all of it with `relink/ui`. Every text comes in the menu's language, looked up in the calling \
+mod's own strings (`relink/i18n`'s `t` of the renderer's English key and its values). The engine pushes what moved: \
 `changed` carries the generation, the menu's state and the status, `rowsChanged` the rows the mod watches whose state \
-changed, so a mod never polls. Needs `settings.host`, which only Longshot's own system mods may hold. Each \
+changed, so a mod never polls. Needs `settings.host`, which only ReLink's own system mods may hold. Each \
 asynchronous call's Promise carries its `call` number and settles at the next acquire phase."""
 ts_types = """
 /** What a declaration is (docs/dev/reference/settings-declarations.md). */
@@ -26,7 +26,7 @@ export type SettingsHostKind = "tab" | "page" | "heading" | "toggle" | "choice" 
 export interface SettingsHostDecl {
   /** Its options-file key, or its mod's id for the setting. */
   readonly key: string;
-  /** The tab or page its declaration places it in (another menu's layout: Longshot's menu lays out its own). */
+  /** The tab or page its declaration places it in (another menu's layout: ReLink's menu lays out its own). */
   readonly page: string;
   /** Its section there, by its heading's key (`""`: the page's top). */
   readonly section: string;

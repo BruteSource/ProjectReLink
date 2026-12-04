@@ -1,8 +1,8 @@
 // A mod that sets the Discord status, for system/discord's tests (discord.test.js): it does what the test's driver
 // (a stand-in, test/driver) says in its event "do": { to, op: "set" | "clear" | "ipc", activity }, and logs the answer.
-import log from "longshot/log";
-import ipc from "longshot/ipc";
-import { event, self } from "longshot/mods";
+import log from "relink/log";
+import ipc from "relink/ipc";
+import { event, self } from "relink/mods";
 import { setActivity, clearActivity } from "mod:system/discord";
 
 event("test/driver:do").on(async (d) => {

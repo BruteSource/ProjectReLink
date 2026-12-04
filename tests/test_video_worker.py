@@ -25,7 +25,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-ENV_ON_H = str(ROOT / "gpu" / "vk" / "compat" / "longshot_env.h")
+ENV_ON_H = str(ROOT / "gpu" / "vk" / "compat" / "relink_env.h")
 RUN_ALL_ARGS = ["--cxx", "{cxx}"]
 
 

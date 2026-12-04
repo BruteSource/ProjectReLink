@@ -1,10 +1,10 @@
 //! Compiles the vendored QuickJS-ng (`third_party/quickjs-ng`) and the crate's shim (`shim/qjs_shim.c`) into one static
-//! library, `longshot_quickjs`, with the `cc` crate: the compiler and flags right for each target, MinGW's
+//! library, `relink_quickjs`, with the `cc` crate: the compiler and flags right for each target, MinGW's
 //! `x86_64-pc-windows-gnullvm` included.
 //!
 //! The sources and defines are those `nx2/build.py` built the interpreter with (`QUICKJS_SOURCES`, `QUICKJS_FLAGS`, at
-//! the mod API's Phase 5 tip): `longshot_quickjs.c` (upstream's `quickjs.c` included whole, and Longshot's
-//! `longshot_qjs_poll_soon` after it, which needs the context's layout), `libregexp.c`, `libunicode.c` and `dtoa.c`;
+//! the mod API's Phase 5 tip): `relink_quickjs.c` (upstream's `quickjs.c` included whole, and ReLink's
+//! `relink_qjs_poll_soon` after it, which needs the context's layout), `libregexp.c`, `libunicode.c` and `dtoa.c`;
 //! `_GNU_SOURCE`, `QUICKJS_NG_BUILD`, `char` unsigned, `-O2`, `NDEBUG`, and on Windows `WIN32_LEAN_AND_MEAN` and
 //! `_WIN32_WINNT=0x0601`. Upstream's own warnings are not ours to fix, so they are off for its files.
 
@@ -30,18 +30,18 @@ fn main() {
     // (`char` unsigned: GCC and Clang spell it -funsigned-char, MSVC /J)
     build.flag_if_supported("-funsigned-char").flag_if_supported("/J");
     build.flag_if_supported("-Wno-everything");
-    for file in ["longshot_quickjs.c", "libregexp.c", "libunicode.c", "dtoa.c"] {
+    for file in ["relink_quickjs.c", "libregexp.c", "libunicode.c", "dtoa.c"] {
         build.file(qjs.join(file));
     }
     build.file(&shim);
-    build.compile("longshot_quickjs");
+    build.compile("relink_quickjs");
 }
 
 /// No build for MSVC: the builder and the game are built for `x86_64-pc-windows-gnullvm` with llvm-mingw, on Windows too.
 fn refuse_msvc() {
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
         panic!(
-            "QuickJS-ng is compiled with clang or GCC, not MSVC's compiler: Longshot is built for x86_64-pc-windows-gnullvm with tools.lock's \
+            "QuickJS-ng is compiled with clang or GCC, not MSVC's compiler: ReLink is built for x86_64-pc-windows-gnullvm with tools.lock's \
              llvm-mingw, which `python -I scripts/dev.py cargo -- ...` gives cargo (docs/dev/setup.md, \"Windows\")"
         );
     }

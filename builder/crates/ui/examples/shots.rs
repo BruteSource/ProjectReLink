@@ -14,11 +14,11 @@ fn main() {
         }
     };
     let message = crash::facts::message(crash::Verdict::Crash, crash::Stage::Play, crash::Cause::GpuDriver, true);
-    let report = "Client: Longshot\nVersion: v3.1.0\nRelease build: Yes\nOperating system: CachyOS (Linux 7.3.3), KDE (wayland)\n\
+    let report = "Client: ReLink\nVersion: v3.1.0\nRelease build: Yes\nOperating system: CachyOS (Linux 7.3.3), KDE (wayland)\n\
                   Renderer: Vulkan\nGraphics card: AMD Radeon RX 7800 XT, radv Mesa 26.0\nCPU and RAM: Ryzen 7 7700 (16 threads), 32 GB\n\
                   Map: Kokiri Forest\nSettings: 84 (3 changed from the defaults)\n\nThe crash:\n\
                   CRASH: exception 0xc0000005 (read 0x8, guest 0x8) at libvulkan_radeon.so+0xb5a22\n\
-                  CRASH: host backtrace: longshot+0x1a libvulkan_radeon.so+0x33\n\n\
+                  CRASH: host backtrace: relink+0x1a libvulkan_radeon.so+0x33\n\n\
                   and the 150 log lines before it, and every setting (Show all of it).";
     let hit = match which.as_str() {
         "progress" | "progress-3" | "progress-100" => {
@@ -33,7 +33,7 @@ fn main() {
         }
         "error" => ui
             .page(&Page {
-                title: "Longshot: the game could not be built",
+                title: "ReLink: the game could not be built",
                 text: "The game's code could not be lifted: the .nup is not a copy of the game this version knows (its \
                        build is 1.0.1; this one builds 1.0.2).\n\nThe update's log is in the logs folder.",
                 block: None,
@@ -44,7 +44,7 @@ fn main() {
         "confirm" => {
             let said = ui
                 .confirm(&ui::Confirm {
-                    title: "Longshot: trust a mod's code?",
+                    title: "ReLink: trust a mod's code?",
                     lines: &[
                         "A mod asks to run its own code in the game. Trust it only if you know where it comes from.",
                         "The game can ask; only you can answer here.",
@@ -73,8 +73,8 @@ fn main() {
             .flatten(),
         "send" => ui
             .page(&Page {
-                title: "Longshot: send to the team",
-                text: "This is what goes to the Longshot team, and nothing else; only the team can read it. Show all of it opens \
+                title: "ReLink: send to the team",
+                text: "This is what goes to the ReLink team, and nothing else; only the team can read it. Show all of it opens \
                        the report as it is sent, every line of it.",
                 block: Some(report),
                 buttons: &["Send", "Show all of it", "Cancel"],
@@ -83,8 +83,8 @@ fn main() {
             .flatten(),
         "ready" => ui
             .page(&Page {
-                title: "Longshot: report ready",
-                text: &crash::names::ready_text(crash::names::Copied::Kept, true, Some("~/Longshot/bug-reports/pending/report-20261124T101112Z.txt")),
+                title: "ReLink: report ready",
+                text: &crash::names::ready_text(crash::names::Copied::Kept, true, Some("~/ReLink/bug-reports/pending/report-20261124T101112Z.txt")),
                 block: None,
                 buttons: &["Open the report", "Done"],
             })

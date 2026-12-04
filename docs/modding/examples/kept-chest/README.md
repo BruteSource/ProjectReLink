@@ -9,4 +9,4 @@ placed in Kokiri Forest, whose done flag the game keeps in the save, so it stays
 
 **Preview**: `has("content.flag.saved")` is false in the game until a run confirms it. The chest's position is made up.
 
-`Longshot.exe mod test docs/modding/examples/kept-chest` checks the flag list's patch the game would make.
+`ReLink.exe mod test docs/modding/examples/kept-chest` checks the flag list's patch the game would make.

@@ -1,7 +1,7 @@
 // Photo Mode's tests, against the fake game: game.camera.view is the view the game would draw, game.input.gameReads what
 // Link reads, game.claims who holds what.
 
-import type { FakeGame, Tests } from "longshot/testing";
+import type { FakeGame, Tests } from "relink/testing";
 
 /** The view the game would draw (there is a camera in every test here). */
 function view(game: FakeGame) {

@@ -167,7 +167,7 @@ impl Compiled {
 
 /// The site's arguments, as its row in the site tables names them.
 fn site_args(site: SiteId) -> Result<Vec<Arg>, String> {
-    let form = site.form().ok_or_else(|| format!("the site {} has no row in this Longshot's tables", site.name()))?;
+    let form = site.form().ok_or_else(|| format!("the site {} has no row in this ReLink's tables", site.name()))?;
     form.args.split_whitespace().map(Arg::parse).collect()
 }
 
@@ -252,14 +252,14 @@ pub fn keep_tables() -> Vec<Arc<KeepTable>> {
 /// A rule of mod `owner` checked against its site and the mod's snapshot (`layout`, published in `snap`): what a hit
 /// runs, or what is wrong, in words for the mod's author.
 pub fn compile(owner: &str, rule: &RuleDef, layout: &Layout, snap: Option<SnapshotId>) -> Result<Compiled, String> {
-    let site = SiteId::by_name(&rule.site).ok_or_else(|| format!("this Longshot has no hook site {}", rule.site))?;
+    let site = SiteId::by_name(&rule.site).ok_or_else(|| format!("this ReLink has no hook site {}", rule.site))?;
     if site.is_outcome() {
         return Err(format!(
             "the site {} changes the game's outcome on a worker thread: only its engine callback runs there",
             site.name()
         ));
     }
-    let form = site.form().ok_or_else(|| format!("the site {} has no row in this Longshot's tables", site.name()))?;
+    let form = site.form().ok_or_else(|| format!("the site {} has no row in this ReLink's tables", site.name()))?;
     let args = site_args(site)?;
     let site_owner = site.owner();
     let own = !site_owner.is_empty() && site_owner != site_table::CORE;

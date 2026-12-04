@@ -1,4 +1,4 @@
-/* (longshot) The SDL video driver order a run asks for (host/posix/display_sdl.c).
+/* (relink) The SDL video driver order a run asks for (host/posix/display_sdl.c).
 
    Wayland first by default: its mailbox present keeps vblank on drivers whose X11 surface has none, and an immediate
    present there drops vblank for every output. Started by Steam on a Steam Deck in Desktop Mode, X11 first instead:

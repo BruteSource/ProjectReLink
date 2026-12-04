@@ -456,7 +456,7 @@ def build_and_run(cxx, src, tmp, variant=None):
     (vdir / "wb_cpu_words_fast.h").write_text(mutate_header(hdr, variant), encoding="utf-8")
     (vdir / "sparse_mirror.h").write_text((src / "gpu/vk/sparse_mirror.h").read_text(encoding="utf-8"), encoding="utf-8")
     (vdir / "compat").mkdir(parents=True, exist_ok=True)
-    (vdir / "compat" / "longshot_env.h").write_text((src / "gpu/vk/compat/longshot_env.h").read_text(encoding="utf-8"), encoding="utf-8")
+    (vdir / "compat" / "relink_env.h").write_text((src / "gpu/vk/compat/relink_env.h").read_text(encoding="utf-8"), encoding="utf-8")
     cpp = vdir / "test.cpp"
     cpp.write_text(HARNESS, encoding="utf-8")
     exe = vdir / ("wb_cpu_words_fast_test.exe" if os.name == "nt" else "wb_cpu_words_fast_test")
@@ -480,7 +480,7 @@ def resolve_cxx(requested):
     found = shutil.which(requested)
     if found and os.name == "nt" and requested == "clang++":
         # Prefer llvm-mingw clang++ over standalone LLVM clang++ if standalone lacks MinGW headers.
-        llvm_mingw = Path(os.environ.get("LOCALAPPDATA", "")) / "longshot-dev/tools-store"
+        llvm_mingw = Path(os.environ.get("LOCALAPPDATA", "")) / "relink-dev/tools-store"
         if llvm_mingw.exists():
             for cand in llvm_mingw.glob("*/tools/llvm-mingw/bin/clang++.exe"):
                 return str(cand)
@@ -499,7 +499,7 @@ def main():
     if not (src / "gpu/vk/wb_cpu_words_fast.h").exists():
         fail("gpu/vk/wb_cpu_words_fast.h is missing")
     source_checks(src)
-    with tempfile.TemporaryDirectory(prefix="longshot-wb-cpu-words-fast-") as folder:
+    with tempfile.TemporaryDirectory(prefix="relink-wb-cpu-words-fast-") as folder:
         tmp = Path(folder)
         rc, out = build_and_run(cxx, src, tmp, None)
         print(out)

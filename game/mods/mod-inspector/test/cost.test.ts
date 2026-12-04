@@ -4,8 +4,8 @@
 // callback (its UI flush's too); the ceilings here are well under it, on this PC's CPU. `mod test --echo` prints the
 // numbers ("inspector cost: ...").
 
-import type { FakeGame, Tests } from "longshot/testing";
-import log from "longshot/log";
+import type { FakeGame, Tests } from "relink/testing";
+import log from "relink/log";
 
 const TITLE = "Mod inspector";
 /** Mods besides the inspector: the built-in ones and a player's few */

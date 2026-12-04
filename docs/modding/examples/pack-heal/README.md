@@ -5,7 +5,7 @@ full health. No damage rule and no hit changed: the mod writes the survivors' he
 
 What it shows:
 
-- **writes to actors** of `longshot/actors` ([Actors](../../actors.md#writes)): `actor.setLife(n)`,
+- **writes to actors** of `relink/actors` ([Actors](../../actors.md#writes)): `actor.setLife(n)`,
   which needs `actors.write` (a high-risk permission the player is asked about in words) and answers at the call whether
   the write is taken;
 - that a write is **not made at the call**: the game updates each actor on its own threads, so the write is made at the
@@ -13,11 +13,11 @@ What it shows:
 - `died` with `list({ type })`, an actor's snapshot (`info()`) after its death, and `key` to tell actors apart.
 
 Its tests ([test/heal.test.ts](test/heal.test.ts)) place enemies with the fake game's `setActor`, defeat one with
-`damage()`, and read `actorWrites`. Run them from the root of a Longshot checkout (no game needed: they run headless on
-the game's own engine over a fake game; or `Longshot.exe mod test` in this folder):
+`damage()`, and read `actorWrites`. Run them from the root of a ReLink checkout (no game needed: they run headless on
+the game's own engine over a fake game; or `ReLink.exe mod test` in this folder):
 
 ```sh
-Longshot.exe mod test docs/modding/examples/pack-heal
+ReLink.exe mod test docs/modding/examples/pack-heal
 ```
 
 It is TypeScript, laid out as [the guide](../../scripting.md#getting-started) says:

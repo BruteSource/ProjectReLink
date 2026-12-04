@@ -19,7 +19,7 @@ file and depends on no other crate.
 
 ## Used by / uses
 
-Used by `cfg`, `sem`, `sites`, `edits`, `lift` and `longshot-builder` (and `passes`' tests). Uses nothing.
+Used by `cfg`, `sem`, `sites`, `edits`, `lift` and `relink-builder` (and `passes`' tests). Uses nothing.
 
 ## Rules it keeps
 

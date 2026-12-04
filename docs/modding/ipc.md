@@ -1,13 +1,13 @@
 # Local IPC
 
 A script mod can talk to another program on the player's PC over a local endpoint its manifest declares: a Unix socket,
-or a Windows named pipe. The module is `longshot/ipc`. Longshot's own Discord status is built on it
+or a Windows named pipe. The module is `relink/ipc`. ReLink's own Discord status is built on it
 ([system-mods.md](system-mods.md#the-discord-status)): the protocol, the reconnects and the rate are the mod's, and the
 engine only opens the endpoint and moves bytes. The engine behind it is the network's, described for contributors in
 [net-engine.md](../dev/reference/net-engine.md). The design is the
-[Modding API Spec](https://git.magicbean.dev/MagicBeanDev/Longshot/wiki/Modding-API-Spec), section 9.4.1.
+[Modding API Spec](https://github.com/pixl27/ProjectReLink/wiki/Modding-API-Spec), section 9.4.1.
 
-**For Longshot's own system mods only, for now.** The permission `ipc` is system-only: a player's mod that names it, or
+**For ReLink's own system mods only, for now.** The permission `ipc` is system-only: a player's mod that names it, or
 `"ipc"`, is refused by the manifest reader. It may be offered to players' mods later, in the unsafe tier
 ([unsafe.md](unsafe.md)), since a local socket can be a door to anything on the PC.
 
@@ -30,7 +30,7 @@ ipc = ["unix:$XDG_RUNTIME_DIR/app-ipc-{0-9}", "unix:/tmp/app-ipc-{0-9}", "pipe:a
 ## Connecting
 
 ```ts
-import ipc from "longshot/ipc";
+import ipc from "relink/ipc";
 
 const c = ipc.connect("unix:$XDG_RUNTIME_DIR/app-ipc-0");   // a Connection, at once
 c.data.on((bytes) => { /* a Uint8Array, as the bytes came */ });
@@ -50,7 +50,7 @@ c.close();                                                  // released: nothing
   - `"unavailable"`: not on this system: the variable is not set (or not an absolute path), `unix:` on Windows, `pipe:`
     elsewhere, or no engine;
   - `"refused"`: the engine refused the endpoint (it checks the manifest's patterns again, and that the endpoint is one
-    a mod this Longshot ships declares), or a `unix:` socket's program runs as another user: the engine talks only to
+    a mod this ReLink ships declares), or a `unix:` socket's program runs as another user: the engine talks only to
     a socket whose other end is the player's own user or root (a system service), so a socket another user put where
     the mod looks is never reached;
   - `"limit"`: past a limit the engine holds.
@@ -62,7 +62,7 @@ c.close();                                                  // released: nothing
 - `close()` is the connection's release (so is `[Symbol.dispose]`: `using c = ipc.connect(...)`): no `closed` follows,
   and every other member then throws `StaleHandleError`. Stopping the mod closes them all.
 - `ipc.pid` is the game's process id, which some peers want (Discord's `SET_ACTIVITY`).
-- Events come at the acquire phase, at the together step, as `longshot/net`'s do ([net.md](net.md)).
+- Events come at the acquire phase, at the together step, as `relink/net`'s do ([net.md](net.md)).
 - A [worker](workers.md) has no IPC: its calls throw `ContextError`. Its mod connects.
 
 ## Limits (`ipc.limits`)
@@ -77,13 +77,13 @@ c.close();                                                  // released: nothing
 ## Where it runs
 
 The engine of mods' network opens the endpoint and moves its bytes: when the sandbox confines the game (Linux and
-Windows), in Longshot's builder, outside the sandbox, which is why a confined game can reach the player's Discord at all; else on
+Windows), in ReLink's builder, outside the sandbox, which is why a confined game can reach the player's Discord at all; else on
 a thread of the game's. Nothing starts until a mod connects. The engine does not need the system's TLS library for
-`ipc`. See [net-engine.md](../dev/reference/net-engine.md#local-endpoints-longshotipc).
+`ipc`. See [net-engine.md](../dev/reference/net-engine.md#local-endpoints-relinkipc).
 
 ## In the fake game
 
-`Longshot.exe mod test` gives the fake game an IPC stand-in:
+`ReLink.exe mod test` gives the fake game an IPC stand-in:
 `game.ipc.listen(endpoint, onConnect)` puts a fake program at an endpoint, and `onConnect(conn)` gets each connection:
 `conn.on("data", fn)`, `conn.send(bytes)`, `conn.close()`, `conn.received`. An endpoint nobody listens at closes with
 `"failed"`; `game.ipc.unset("$XDG_RUNTIME_DIR")` makes a variable unset and `game.ipc.platform = "windows"` makes `unix:`

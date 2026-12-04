@@ -1,4 +1,4 @@
-# The module "longshot/settings": a mod's declared settings (Modding API spec 11.5), as mod.toml's "settings" declares them
+# The module "relink/settings": a mod's declared settings (Modding API spec 11.5), as mod.toml's "settings" declares them
 # (docs/modding/manifest.md; the types and rules: docs/modding/settings.md). Game side: api::settings; the fake game:
 # game/crates/modtool/src/testing_game/. The values live in the mod's storage (each setting's scope), and the player
 # sets them in the mod's page of the Mods tab, or the launcher, without the game.
@@ -12,7 +12,7 @@ in the mod's page of the Mods tab, or by the launcher with the game closed. A mo
 with `set`, and hears every change with `changed` (`changed.on("text_speed", fn)` for some). Needs no permission: \
 they are the mod's own; another mod's that mod.toml's `reads` lists is read with `get("<mod>:<id>")` and heard with \
 `readChanged`. With \
-`Longshot.exe mod types`, TypeScript knows each id and its value's type. See the [settings guide](settings.md)."""
+`ReLink.exe mod types`, TypeScript knows each id and its value's type. See the [settings guide](settings.md)."""
 
 [[function]]
 name = "get"
@@ -30,7 +30,7 @@ params = [{ name = "id", type = "string", doc = """The setting's id, as mod.toml
 `"<mod>:<id>"`, one mod.toml's `reads` lists (with the permission `settings.read`: read only, and null while that \
 mod does not run).""" }]
 returns = { type = "value", doc = """Its value. Its default when what is stored is not one of its values any more (a newer \
-version of the mod changed the setting) or was written by a newer version of the mod or of Longshot.""" }
+version of the mod changed the setting) or was written by a newer version of the mod or of ReLink.""" }
 throws = ["UnknownNameError"]
 unknown_name = { list = "settings", param = "id" }
 

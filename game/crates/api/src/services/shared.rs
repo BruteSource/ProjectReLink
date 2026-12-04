@@ -1,13 +1,13 @@
-//! The engine's side of Longshot's own registries (Modding API spec 9.8, "Built-in registry"): the lists mods share
-//! through `longshot/mods` (`together.rs`), read and resolved by the game.
+//! The engine's side of ReLink's own registries (Modding API spec 9.8, "Built-in registry"): the lists mods share
+//! through `relink/mods` (`together.rs`), read and resolved by the game.
 //!
 //! - `keybinds`: every running mod's keybind settings (and its debug page's key, and a native system mod's keybind
 //!   settings, which the game's settings menu sets), with the entries mods add for keys bound another way, are one list
-//!   (the renderer adds Longshot's own keys to the page, and their clashes with these); two that share a key or a controller chord clash, and the Mods tab's Keybinds
+//!   (the renderer adds ReLink's own keys to the page, and their clashes with these); two that share a key or a controller chord clash, and the Mods tab's Keybinds
 //!   page shows them, each rebound in place when it is a setting ([`KeyBinding`]).
 //! - `commands`: named commands with typed arguments, one command palette (the Mods tab's Commands page): the player's
 //!   choice is checked against the command's arguments and delivered to its mod at the next together step, as
-//!   `command(entry, run)` of `longshot/mods` hears it ([`Command`]).
+//!   `command(entry, run)` of `relink/mods` hears it ([`Command`]).
 //! - `hud`: each mod's HUD roots, which the player moves to another region of the screen or hides (the Mods tab's HUD
 //!   page): kept in the mod's store (`$hudLayout`) and applied as the UI's snapshot is built ([`HudPlace`]). An entry
 //!   names a root for the page (`{ id, label }`).

@@ -1,10 +1,10 @@
-// Link HUD's tests, run with `Longshot.exe mod test` on the game's engine over a fake game, which lays the mod's UI out
+// Link HUD's tests, run with `ReLink.exe mod test` on the game's engine over a fake game, which lays the mod's UI out
 // as the game does (game.ui) and lets a test read the trees and act as the player. Map names are made up.
 // The UI shows from the end of the first frame (the batch is sent at the end of each frame's update), so a test steps
 // a frame before it reads; a change an effect makes (the window's list) shows a frame later. The rupee log starts closed:
 // its key (F7, the keybind setting "rupee_log") opens it, as the player would.
 
-import type { FakeGame, Tests } from "longshot/testing";
+import type { FakeGame, Tests } from "relink/testing";
 
 const hudText = (game: FakeGame) =>
   game.ui.nodes("hud").filter((n) => n.parent === 0).map((n) => game.ui.text(n)).join(" ");

@@ -46,7 +46,7 @@ pub const EXEFS: &str = "exefs";
 pub const MODULE_NAMES: [&str; 10] =
     ["subsdk0", "subsdk1", "subsdk2", "subsdk3", "subsdk4", "subsdk5", "subsdk6", "subsdk7", "subsdk8", "subsdk9"];
 /// The environment switch naming the mod store's folder (`<cache>/mods`) that the builder gives the game.
-pub const STORE_SWITCH: &str = "LONGSHOT_MOD_STORE";
+pub const STORE_SWITCH: &str = "RELINK_MOD_STORE";
 /// The folder of the store's virtual pins under the store: never a real one (the store's are `blobs/` and `versions/`).
 const PINS: &str = "@pin";
 

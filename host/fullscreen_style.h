@@ -27,7 +27,7 @@ static inline long hos_fullscreen_style(long style, long frame_bits, int framed)
 
 /* The window property the framed fullscreen window carries while it is fullscreen, for whoever tells fullscreen by the
    window's style (the Insert menu's Fullscreen row, gpu/vk/vk_menu.cpp fullscreen_tick: no caption is fullscreen). */
-#define HOS_FS_FRAMED_PROP "Longshot.FramedFullscreen"
+#define HOS_FS_FRAMED_PROP "ReLink.FramedFullscreen"
 
 /** Fullscreen as the Insert menu's row tells it: a window without a caption, or the framed fullscreen window */
 static inline int hos_fullscreen_shown(long style, long caption_bits, int framed_prop) {

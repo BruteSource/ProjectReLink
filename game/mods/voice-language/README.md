@@ -12,7 +12,7 @@ None. No keys.
 
 ## API and permissions
 
-A Rust system mod with no permission: it sets no handler. Its engine callback is installed by `longshot-game` at the
+A Rust system mod with no permission: it sets no handler. Its engine callback is installed by `relink-game` at the
 start beside the core's, and follows the option while the mod runs; its stop sets it back (the game as shipped)
 through the undo journal.
 
@@ -24,7 +24,7 @@ Its own site (`sites.toml`): `options.voiceWritten`, an outcome site: nothing ma
 
 ```sh
 cargo test -p sysmod-voice-language
-Longshot.exe mod check game/mods/voice-language
+ReLink.exe mod check game/mods/voice-language
 ```
 
 ## Why it is built in

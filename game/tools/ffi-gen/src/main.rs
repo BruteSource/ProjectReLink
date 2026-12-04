@@ -5,7 +5,7 @@
 //! ffi-gen [--check] [--root <repo>]
 //! ```
 //!
-//! - `game/game.h`, what the game side gives the host and the renderer: made by cbindgen from `longshot-game`'s
+//! - `game/game.h`, what the game side gives the host and the renderer: made by cbindgen from `relink-game`'s
 //!   exports (its `extern "C"` functions, the `#[repr(C)]` types they name and its `pub const GAME_*`).
 //! - `game/crates/host-sys/src/ffi.rs`, what the host gives the game side: made from `host/game_host.h`'s declarations
 //!   (`host_rs`).

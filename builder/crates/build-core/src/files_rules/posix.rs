@@ -218,7 +218,7 @@ mod tests {
 
     #[test]
     fn paths_take_the_posix_form() {
-        for good in [&b"/"[..], b"/home/p/.local/share/Longshot", b"/home/p\xe9/x", b"/a/.hidden/..x/x.."] {
+        for good in [&b"/"[..], b"/home/p/.local/share/ReLink", b"/home/p\xe9/x", b"/a/.hidden/..x/x.."] {
             assert_eq!(norm(good), Some(good), "{good:?}");
         }
         for bad in

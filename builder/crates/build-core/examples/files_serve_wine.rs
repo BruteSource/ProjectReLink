@@ -2,7 +2,7 @@
 //! tests/test_builder_files_wine.py: `files_serve_wine <root> <child.exe>`. It adds the roots (`<root>\game` read,
 //! `<root>\game\cache` written, `<root>\game\language.txt` written in place), makes the files pipe as the builder does
 //! (build_core::sandbox_windows::pipe_pair), starts the child with the pipe's end inheritable and in
-//! `LONGSHOT_BUILDER_PIPES`' files slot, and serves the game's file requests on it as the builder serves the confined game, until
+//! `RELINK_BUILDER_PIPES`' files slot, and serves the game's file requests on it as the builder serves the confined game, until
 //! the child ends. It prints `served <n>, dropped <k>, child <exit code>` and ends with the child's code.
 
 #[cfg(not(windows))]
@@ -50,7 +50,7 @@ fn main() {
     // SAFETY: our handle, made inheritable for the child (nothing else is started while it runs).
     unsafe { SetHandleInformation(client.as_raw_handle() as HANDLE, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT) };
     let handles = format!(",{:#x}", client.as_raw_handle() as usize); // (the files' slot: the second)
-    let mut child = match std::process::Command::new(&args[2]).arg(root).env("LONGSHOT_BUILDER_PIPES", handles).spawn()
+    let mut child = match std::process::Command::new(&args[2]).arg(root).env("RELINK_BUILDER_PIPES", handles).spawn()
     {
         Ok(c) => c,
         Err(e) => {

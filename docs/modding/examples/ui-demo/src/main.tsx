@@ -1,9 +1,9 @@
-// The UI demo (docs/modding/ui.md): a HUD and a window over longshot/ui's primitives, styled by styles() and
+// The UI demo (docs/modding/ui.md): a HUD and a window over relink/ui's primitives, styled by styles() and
 // the theme's tokens, with the kit's controls, a virtualised List of 10,000 rows, a TextInput, and labels in Arabic
 // (right to left) and Japanese, shaped by the game.
 
-import { Box, List, Pressable, Text, Window, mount, styles, useState } from "longshot/ui";
-import { Badge, Button, Card, Checkbox, Column, Row, Section, TextInput } from "longshot/ui/kit";
+import { Box, List, Pressable, Text, Window, mount, styles, useState } from "relink/ui";
+import { Badge, Button, Card, Checkbox, Column, Row, Section, TextInput } from "relink/ui/kit";
 
 const ROWS = 10_000;
 

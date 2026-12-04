@@ -46,7 +46,7 @@ FIXTURE = r"""
 #include <cstdlib>
 #include <cstring>
 #include <string>
-#include "longshot_env.h"
+#include "relink_env.h"
 #include "gpu/vk/framegen_auto.h"
 #include "gpu/vk/framegen_rows.h"
 #define CHECK(x) do { if (!(x)) { std::fprintf(stderr, "FAIL %d: %s\n", __LINE__, #x); return 1; } } while (0)

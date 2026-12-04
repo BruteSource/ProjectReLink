@@ -1,5 +1,5 @@
 #version 450
-// Longshot's virtual CRT raster: an area-weighted box over the finished SDR picture.
+// ReLink's virtual CRT raster: an area-weighted box over the finished SDR picture.
 // Unlike a few bilinear taps, every covered source texel contributes its actual overlap.
 // This also handles magnification on either axis: a footprint may be smaller than one source texel.
 // The CRT filter mod's first pass (game/mods/crt, docs/modding/gfx.md#output-effects): the picture into the raster's own

@@ -2,7 +2,7 @@
 //! tests/test_builder_files_linux.py: `files_serve_linux <root> <child> [args...]`. It adds the roots (`<root>/game`
 //! read, `<root>/game/cache` written, `<root>/game/language.txt` written in place), makes the files' socket pair as the
 //! builder does, and starts the child under Landlock (this kernel's ABI, at most the builder's) with the system's
-//! folders read and nothing of `<root>`, its end in `LONGSHOT_FILES_FD`; then serves it until it ends. It prints
+//! folders read and nothing of `<root>`, its end in `RELINK_FILES_FD`; then serves it until it ends. It prints
 //! `served <n> roots, child <exit code>` and ends with the child's code.
 
 #[cfg(not(target_os = "linux"))]
@@ -79,7 +79,7 @@ fn main() {
     let (ours, theirs) = unsafe { (OwnedFd::from_raw_fd(sv[0]), OwnedFd::from_raw_fd(sv[1])) };
     let fd = theirs.as_raw_fd();
     let mut cmd = std::process::Command::new(&child);
-    cmd.args(&args[3..]).env("LONGSHOT_FILES_FD", fd.to_string());
+    cmd.args(&args[3..]).env("RELINK_FILES_FD", fd.to_string());
     // SAFETY: only async-signal-safe calls on copied integers between the fork and the exec.
     unsafe {
         cmd.pre_exec(move || {

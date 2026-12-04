@@ -2,9 +2,9 @@
 // vertical angle is widened by a fifth at every hit, natively; once a second the mod logs the site's hits and time in
 // the last frame (hooks.sites) and the newest angle its capture rule took.
 
-import { captures, publish, sites } from "longshot/hooks";
-import { every } from "longshot/time";
-import log from "longshot/log";
+import { captures, publish, sites } from "relink/hooks";
+import { every } from "relink/time";
+import log from "relink/log";
 
 publish({ fov: 1.2 });
 

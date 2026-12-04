@@ -57,7 +57,7 @@ struct EventStats {
 }
 
 /// A run of one mod's tests: a live one (the control bridge's `mod_test`), or one of the game's test mode
-/// (`--mod-tests`, `longshot-game::mod_tests`).
+/// (`--mod-tests`, `relink-game::mod_tests`).
 struct LiveRun {
     runner: Option<Rc<ModState>>,
     filter: Option<String>,
@@ -91,7 +91,7 @@ pub enum TestPoll {
 }
 
 impl QuickJsHost {
-    /// The host over the generated tables, with the services' native members of Longshot's JavaScript (the game's:
+    /// The host over the generated tables, with the services' native members of ReLink's JavaScript (the game's:
     /// [`crate::NATIVES`]), the hooks (the game's: [`crate::ServiceHooks`]), and what a worker's runtime calls the API
     /// with.
     #[must_use]
@@ -340,7 +340,7 @@ impl QuickJsHost {
         self.start_runner(main, services, id, root, files, None, hooks, false)
     }
 
-    /// A run of mod `id`'s tests on a fake game (`Longshot.exe mod test`, whose `hooks` are the fake game's): as
+    /// A run of mod `id`'s tests on a fake game (`ReLink.exe mod test`, whose `hooks` are the fake game's): as
     /// [`Self::start_batch_tests`], over the test `files` given (paths under `root`), `filter` the text a test's name
     /// holds to run; the report taken with [`Self::poll_report`].
     #[allow(clippy::too_many_arguments)]
@@ -435,7 +435,7 @@ impl QuickJsHost {
         }
     }
 
-    /// A fake game's step told to its runner (`Longshot.exe mod test`): its `native.onStep` listener called with `kind`
+    /// A fake game's step told to its runner (`ReLink.exe mod test`): its `native.onStep` listener called with `kind`
     /// (`"frame"` after a whole frame, `"start"` after the mod's start) and `info` (JSON text), under `budget_ns` and
     /// outside the frame's budget (a test's own code between two of the fake game's steps). `false`: no runner, or no
     /// listener.

@@ -13,7 +13,7 @@ namespace mkwvk {
 
 // The game's language: its setting's 0 is none chosen (the build's language: a language.txt a build from before left, else
 // the one the game runs in), k the k-th of the game's languages (i18n's k - 1). The game keeps the choice as the settings'
-// game_language=<code> (game/crates/longshot-game/src/options_store.rs, Codec::Language), so an update or a rebuild keeps
+// game_language=<code> (game/crates/relink-game/src/options_store.rs, Codec::Language), so an update or a rebuild keeps
 // it; the host reads it at the next start. The row shows the language the next start runs in
 MENU_SETTINGS(game_language, "game_language") {
     static int was = -1;   // (the next start's language as the snapshot before left it: i18n's index)

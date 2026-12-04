@@ -1,5 +1,5 @@
-# The module "longshot/memory": the running game's memory by address, the unsafe tier (spec 8.3, 12.4). Host:
-# api::services::memory over the host's map (longshot-game::hosts::Memory: host/hos_mem.c's hos_mem_region, and the main
+# The module "relink/memory": the running game's memory by address, the unsafe tier (spec 8.3, 12.4). Host:
+# api::services::memory over the host's map (relink-game::hosts::Memory: host/hos_mem.c's hos_mem_region, and the main
 # module's image, its code and what follows);
 # the fake game: game/crates/modtool/src/testing_game/. docs/modding/unsafe.md is the guide.
 
@@ -18,7 +18,7 @@ permission = "memory.read"
 contexts = ["mod"]
 doc = """A copy of `length` bytes of the game's memory from `address`, as it is now: a frozen ArrayBuffer of the mod's \
 own (a view of it reads it; changing the copy changes nothing in the game). The whole range must be in one mapped part \
-of the game's memory (`regions()`), and not Longshot's own."""
+of the game's memory (`regions()`), and not ReLink's own."""
 params = [
   { name = "address", type = "int", doc = "The first guest address." },
   { name = "length", type = "int", doc = "How many bytes: 1 to 65,536." },
@@ -33,7 +33,7 @@ permission = "memory.write"
 contexts = ["mod"]
 doc = """Writes `data` into the game's memory at `address`, at this frame's serial point after the `update` listeners \
 (with the other writes, in the order of the calls), so every read within the frame sees the frame's state. Checked at \
-the call and again when it is made: a range in the game's code or read-only data, in Longshot's own objects or not \
+the call and again when it is made: a range in the game's code or read-only data, in ReLink's own objects or not \
 mapped is refused (MemoryError); one unmapped by the time it is made is dropped and logged. At most 64 writes and \
 256 KiB a frame for a mod."""
 params = [

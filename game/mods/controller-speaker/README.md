@@ -9,13 +9,13 @@ alarm, fishing and bottles, each where its row of the Controller speaker page sa
 ## Settings and keys
 
 Twelve choices on the Controller speaker page (Audio tab), each Off, Controller only or Controller + TV, kept in
-`longshot_options.ini` under the keys the Insert menu's rows had (`pad_speaker_navi_voice` ... `pad_speaker_bottle`,
+`relink_options.ini` under the keys the Insert menu's rows had (`pad_speaker_navi_voice` ... `pad_speaker_bottle`,
 `tests/test_menu_ini_keys.py`). No keys. The speaker's volume, its sync and the headphones' rows are the Audio area
 mod's: the host reads them.
 
 ## API and permissions
 
-`audio.pad`: `longshot/audio`'s `routeToPad`, one route a kind of sound (two for pick-ups and fishing), each by the
+`audio.pad`: `relink/audio`'s `routeToPad`, one route a kind of sound (two for pick-ups and fishing), each by the
 names of the game's sound archives and of the sounds in them (`src/sounds.ts`); a row's change sets its routes' mode.
 The host reads the player's archives and plays each sound a route matches on the pad; it knows no sound's name.
 
@@ -26,7 +26,7 @@ None.
 ## Testing
 
 ```sh
-Longshot.exe mod test game/mods/controller-speaker
+ReLink.exe mod test game/mods/controller-speaker
 ```
 
 ## Why it is built in

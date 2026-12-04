@@ -1,8 +1,8 @@
 # Items: checks, items and grants
 
-The module `longshot/items` tells a mod when Link checks a place and when an item reaches his inventory, and lets a
+The module `relink/items` tells a mod when Link checks a place and when an item reaches his inventory, and lets a
 mod give him items. It is what a tracker, a randomizer's client or a multiworld (Archipelago) client is built on. The
-reference is [longshot/items](reference.md#longshotitems); how the game does it underneath is
+reference is [relink/items](reference.md#relinkitems); how the game does it underneath is
 [docs/dev/reference/items.md](../dev/reference/items.md).
 
 > **Preview.** Built from reading the game's code; the feature tests ([a mod's own tests in the game](../dev/developing.md#run-the-game-for-a-test)) are its only runs in the game, and the list below says what they have not yet confirmed. [docs/dev/reference/items.md](../dev/reference/items.md#what-a-game-run-has-to-confirm)
@@ -11,8 +11,8 @@ reference is [longshot/items](reference.md#longshotitems); how the game does it 
 ## Two events: a check, and an item
 
 ```ts
-import { checked, granted } from "longshot/items";
-import * as log from "longshot/log";
+import { checked, granted } from "relink/items";
+import * as log from "relink/log";
 
 checked.on((e) => log.info(`checked ${e.location}`));          // a chest opened, a heart taken
 granted.on((e) => log.info(`got ${e.count} x ${e.item} (${e.reason})`));
@@ -23,7 +23,7 @@ Each event is a value with `on(listener)`, as `update` is, and returns a subscri
 A **check** and an **item** are different things (the spec's 8.2): opening a chest is a check, and its item is a grant.
 In a multiworld, a chest may hold another player's item, so the check comes without a local item; and an item sent by
 another player arrives without a check. Keep them apart. What a chest itself holds is set with a reward
-(`rules.rewards` of `longshot/rules`, [Rules](rules.md#rewards)), by the same `location` the check names.
+(`rules.rewards` of `relink/rules`, [Rules](rules.md#rewards)), by the same `location` the check names.
 
 Both need `items.read`, and fire after `update` at the frame's serial point, once for each check and each item, in the
 order the game made them. The game adds items on its own threads; they are told at the next frame.
@@ -32,8 +32,8 @@ order the game made them. The game adds items on its own threads; they are told 
 
 | What | Named by | Example |
 |---|---|---|
-| An item | the game's actor name of it: every one your game has is in its `items` list ([`Longshot.exe mod data`](tools.md#data)) | `Item_Bomb`, `Item_Melody_SariaSong` (a song) |
-| A place (a check) | `map/id`: the map Link was in (as `state().map` of `longshot/game`) and the placement's 64-bit id, 16 hex digits | `InsideTheDekuTree/00a1b2c3d4e5f607` |
+| An item | the game's actor name of it: every one your game has is in its `items` list ([`ReLink.exe mod data`](tools.md#data)) | `Item_Bomb`, `Item_Melody_SariaSong` (a song) |
+| A place (a check) | `map/id`: the map Link was in (as `state().map` of `relink/game`) and the placement's 64-bit id, 16 hex digits | `InsideTheDekuTree/00a1b2c3d4e5f607` |
 | A reason | why an item reached the pouch, in the API's own words, plus `learned` for a song | `pickedUp`, `bought`, `borrowed`, `event`, `script`... |
 
 The ids are stable: the same chest has the same id in every save and every session. Readable names for places (which
@@ -58,7 +58,7 @@ screen). It asks the game at the call, so ask it in `update` or an item event, n
 ## Giving items
 
 ```ts
-import { grant } from "longshot/items";
+import { grant } from "relink/items";
 
 // needs "items.grant" in mod.toml's permissions, and "multiplayer": "all" or "host"
 const result = await grant("Item_Bomb", { count: 5, key: "ap-item-42" });   // "given" once it arrived, or "known"
@@ -76,7 +76,7 @@ is not an item's name is `UnknownNameError`; a count or key out of range `Argume
 
 - The grant **waits in the mod's queue** and is given at the next frame where the game can take an item: in play, not
   in a cutscene, not loading. One is given a frame.
-- The queue is **kept on the PC** (`longshot_mod_items.txt` in the user folder), so a crash or a quit does not lose a
+- The queue is **kept on the PC** (`relink_mod_items.txt` in the user folder), so a crash or a quit does not lose a
   grant: the next session gives it.
 - **A key makes a grant once only.** With a key, a second `grant` with the same key does nothing and settles `known`,
   in this session and later ones. A multiworld client uses the server's item index (or the sender and the location) as

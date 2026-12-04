@@ -170,7 +170,7 @@ pub(crate) fn throw_error(m: &ModState, class: ErrorClass, message: &str, fields
     }
 }
 
-/// The error of a call the API refused, as the C adapter worded it: `what` names the call ("longshot/game
+/// The error of a call the API refused, as the C adapter worded it: `what` names the call ("relink/game
 /// flags.get()").
 pub(crate) fn throw_api(m: &ModState, what: &str, e: &ApiError) -> Thrown {
     let f0 = e.fields[0].clone();
@@ -200,7 +200,7 @@ pub(crate) fn throw_api(m: &ModState, what: &str, e: &ApiError) -> Thrown {
             m,
             ErrorClass::Host,
             &format!(
-                "{what}: Longshot broke its own promise{}{} (a bug in Longshot, worth reporting)",
+                "{what}: ReLink broke its own promise{}{} (a bug in ReLink, worth reporting)",
                 if e.message.is_empty() { "" } else { ": " },
                 e.message
             ),
@@ -854,7 +854,7 @@ pub(crate) fn run_filter(m: &ModState, fi: usize, f: &Val, draft: &mut Value, at
     go_on
 }
 
-/// A hook site's filter listener called in place (`longshot/hooks`, a serial filter reached on the main thread): its
+/// A hook site's filter listener called in place (`relink/hooks`, a serial filter reached on the main thread): its
 /// draft (the site's named arguments) sealed, the answer so far as its second argument, under the callback budget.
 /// The draft as it came back (own data properties only, read with a deadline of its own) and the listener's answer
 /// (`None`: it returned nothing or null); `None` when it is gone, threw or ran out of time, or its draft is no plain
@@ -1066,7 +1066,7 @@ impl CallHost for CallHostImpl<'_> {
         {
             let mut b = m.bind.borrow_mut();
             if b.call.promise.is_some() {
-                b.call.promise_refused = Some("the call made two Promises (a bug in Longshot)".into());
+                b.call.promise_refused = Some("the call made two Promises (a bug in ReLink)".into());
                 return p;
             }
             if b.promises.len() >= PROMISES {
@@ -1530,7 +1530,7 @@ fn call_result(
             (None, None) => Err(throw_error(
                 m,
                 ErrorClass::Host,
-                &format!("{what}: no Promise was made for it (a bug in Longshot)"),
+                &format!("{what}: no Promise was made for it (a bug in ReLink)"),
                 &[],
             )),
         },
@@ -1540,7 +1540,7 @@ fn call_result(
             });
             match slot {
                 Some((id, slot)) => subscription(m, id, slot),
-                None => Err(throw_error(m, ErrorClass::Host, &format!("{what}: no callback (a bug in Longshot)"), &[])),
+                None => Err(throw_error(m, ErrorClass::Host, &format!("{what}: no callback (a bug in ReLink)"), &[])),
             }
         }
         Ok(Value::Handle(h)) if f.result_handle.is_some() => handle_object(m, f.result_handle, h),
@@ -1678,7 +1678,7 @@ fn bind(m: &ModState) -> Result<(), EngineError> {
                 Err(e) => {
                     let why = format!("{}: {}", e.class.name(), e.message);
                     host_sys::log::error(&format!(
-                        "script runtime: the constant {} could not be read ({why}: a bug in Longshot)",
+                        "script runtime: the constant {} could not be read ({why}: a bug in ReLink)",
                         c.name
                     ));
                     return Err(EngineError::Bind(format!("the constant {} could not be read", c.name)));
@@ -1774,7 +1774,7 @@ fn prelude(m: &ModState) -> Result<(), EngineError> {
         };
         EngineError::Prelude(s)
     };
-    let Ok(f) = cx.eval_global(PRELUDE, "<longshot prelude>", true) else { return Err(failed(m)) };
+    let Ok(f) = cx.eval_global(PRELUDE, "<relink prelude>", true) else { return Err(failed(m)) };
     let Ok(mods) = cx.new_array() else { return Err(failed(m)) };
     let mut n = 0u32;
     for md in t.modules.iter().filter(|md| !md.reserved && md.js.is_none()) {
@@ -1799,7 +1799,7 @@ fn prelude(m: &ModState) -> Result<(), EngineError> {
     }
 }
 
-/// A namespace's object, by its module's specifier ("longshot/settings").
+/// A namespace's object, by its module's specifier ("relink/settings").
 pub(crate) fn module_object(m: &ModState, specifier: &str) -> Option<Val> {
     let i = m.shared.tables.module(specifier)?.ns?;
     m.bind.borrow().ns.get(i).cloned()
@@ -1822,7 +1822,7 @@ mod tests {
             Box::new(crate::runtime::ServiceHooks),
             std::sync::Arc::new(api::call::Settlements::default()),
         );
-        let dir = std::path::PathBuf::from("/nonexistent/longshot-script-test");
+        let dir = std::path::PathBuf::from("/nonexistent/relink-script-test");
         let host = crate::engine::RuntimeHost::for_mod(ModId::new("me/test"), dir, false);
         let m = crate::runtime::make(host, &crate::engine::Limits::default(), &shared).expect("a runtime");
         m.made.borrow_mut().push(crate::runtime::MadeSource { name: "/main.js".into(), src: src.into() });

@@ -2,7 +2,7 @@
 //! sandbox.md, "What the builder does for the game"): the builder runs unconfined, as the player, so each op holds to a rule of its own and
 //! nothing the game says widens it.
 //!
-//! - `open` `{"what": "<a link or a path>"}`: an https link under Longshot's pages or the stamp's `crash_issue=`
+//! - `open` `{"what": "<a link or a path>"}`: an https link under ReLink's pages or the stamp's `crash_issue=`
 //!   address opened in the browser; a folder, or a `.txt`/`.json`/`.log` file, under the game folder's `logs/` and
 //!   `bug-reports/` (an organized folder's `diagnostics/` ones) opened with what the system opens it with. A file is
 //!   copied first into the builder's own folder, so a link the game swaps in after the check is never what the viewer
@@ -23,10 +23,10 @@
 //!   at most 1 MiB directly in the game folder's `perf_pending/` (an organized folder's `diagnostics/perf_pending/`),
 //!   read without following a link and posted from the builder's own copy. One at a time and [`PERF_SENDS_MAX`] a run
 //!   (`busy`); `none` when the stamp names no address. Answers `{"status": <HTTP status, 0 none>}`.
-//! - `save_download` `{"name": "longshot-<...>.zip", "show": bool}` (Windows: and `"handle"`, the file's handle in the
+//! - `save_download` `{"name": "relink-<...>.zip", "show": bool}` (Windows: and `"handle"`, the file's handle in the
 //!   game): a file of the game's saved in the player's Downloads folder (else the home folder: `"where": 1`), the folder
 //!   opened after when `show`. The bytes come as a file the game made, never a path: Linux, a memory file beside the
-//!   request's frame; Windows, a handle the builder duplicates out of the game's process. A name of Longshot's only
+//!   request's frame; Windows, a handle the builder duplicates out of the game's process. A name of ReLink's only
 //!   ([`download_name_ok`]), at most 64 MiB, written to `<name>.new` made fresh (never through a link) then renamed;
 //!   one every 2 s and [`DOWNLOADS_MAX`] a run (`busy`). Answers `{"where": 0 | 1, "dir": "<folder>"}`.
 //! - `bug_report` `{"version", "gpu", "options"}` (strings; Windows: and `"handle"`, the picture's): the Insert menu's
@@ -43,8 +43,8 @@ use std::time::{Duration, Instant};
 
 /// The longest link or path `open` takes.
 pub const URL_MAX: usize = 4096;
-/// Longshot's own pages: a link under them is always allowed.
-pub const LONGSHOT_PAGES: &str = "https://git.magicbean.dev/MagicBeanDev/Longshot/";
+/// ReLink's own pages: a link under them is always allowed.
+pub const RELINK_PAGES: &str = "https://github.com/pixl27/ProjectReLink/";
 /// The largest file `open` copies.
 const COPY_MAX: u64 = 64 << 20;
 /// How many copies are kept at once (the oldest removed first: time enough for the viewer to read it).
@@ -74,12 +74,12 @@ pub const REPORTS_MAX: usize = 16;
 /// The longest text of a `bug_report`'s.
 pub const REPORT_TEXT_MAX: usize = 16 << 10;
 
-/// A name `save_download` saves under: `longshot-`, then letters, digits, `-`, `_` and `.`, ending `.zip`, no `..`, at
+/// A name `save_download` saves under: `relink-`, then letters, digits, `-`, `_` and `.`, ending `.zip`, no `..`, at
 /// most 64 bytes.
 #[must_use]
 pub fn download_name_ok(name: &str) -> bool {
     (13..=64).contains(&name.len())
-        && name.starts_with("longshot-")
+        && name.starts_with("relink-")
         && name.ends_with(".zip")
         && !name.contains("..")
         && name.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
@@ -241,7 +241,7 @@ pub fn open_roots(game: &Path) -> Vec<PathBuf> {
 fn perf_address(game: &Path) -> Option<String> {
     let mut stamp = String::new();
     use std::io::Read;
-    std::fs::File::open(game.join("longshot_version.txt")).ok()?.take(16 << 10).read_to_string(&mut stamp).ok()?;
+    std::fs::File::open(game.join("relink_version.txt")).ok()?.take(16 << 10).read_to_string(&mut stamp).ok()?;
     crash::names::stamp_address(&stamp, "perf_reports").filter(|a| a.starts_with("https://") && clean(a))
 }
 
@@ -249,7 +249,7 @@ fn perf_address(game: &Path) -> Option<String> {
 fn issue_prefix(game: &Path) -> Option<String> {
     let mut stamp = String::new();
     use std::io::Read;
-    std::fs::File::open(game.join("longshot_version.txt")).ok()?.take(16 << 10).read_to_string(&mut stamp).ok()?;
+    std::fs::File::open(game.join("relink_version.txt")).ok()?.take(16 << 10).read_to_string(&mut stamp).ok()?;
     let a = crash::names::stamp_address(&stamp, "crash_issue")?;
     Some(a[..a.find(['?', '#']).unwrap_or(a.len())].to_owned())
 }
@@ -327,10 +327,10 @@ impl GameOps {
         let mut folder = false;
         let target = if what.starts_with("https://") {
             let issue = issue_prefix(game);
-            let mut prefixes = vec![LONGSHOT_PAGES];
+            let mut prefixes = vec![RELINK_PAGES];
             prefixes.extend(issue.as_deref());
             if !url_allowed(what, &prefixes) {
-                return refused("that link is not one of Longshot's pages");
+                return refused("that link is not one of ReLink's pages");
             }
             what.to_owned()
         } else {
@@ -443,7 +443,7 @@ impl GameOps {
         let status = match self.own_file("json") {
             Some(copy) => {
                 let status = if std::fs::write(&copy, bytes).is_ok() {
-                    crash::post::post(&copy, address, "longshot-perf").0
+                    crash::post::post(&copy, address, "relink-perf").0
                 } else {
                     0
                 };
@@ -478,7 +478,7 @@ impl GameOps {
             return Err(OpError::new("bad_args", "save_download takes name, show (and on Windows handle) alone"));
         }
         if !download_name_ok(name) {
-            return refused("not a name of Longshot's (longshot-<...>.zip)");
+            return refused("not a name of ReLink's (relink-<...>.zip)");
         }
         #[cfg(windows)]
         let file = args.get("handle").and_then(Value::as_u64).and_then(|h| handle_of_game(passed, h));
@@ -594,7 +594,7 @@ impl GameOps {
                 .map(PathBuf::from)
                 .filter(|b| b.is_absolute())
                 .unwrap_or_else(std::env::temp_dir);
-            let dir = base.join(format!("longshot-open-{}-{:x}", std::process::id(), rand_word()));
+            let dir = base.join(format!("relink-open-{}-{:x}", std::process::id(), rand_word()));
             make_private_dir(&dir).ok()?;
             c.dir = Some(dir);
         }
@@ -832,9 +832,9 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_network_and_device_paths_are_never_resolved() {
-        let roots = [PathBuf::from(r"\\?\C:\Games\Longshot\logs")];
-        assert!(lexically_under(Path::new(r"c:\games\longshot\LOGS\x.log"), &roots), "a drive path, any case");
-        for bad in [r"\\host\share\x", r"\\?\UNC\host\share\x", r"\\.\pipe\x", r"\\?\C:\Games\Longshot\logs\x"] {
+        let roots = [PathBuf::from(r"\\?\C:\Games\ReLink\logs")];
+        assert!(lexically_under(Path::new(r"c:\games\relink\LOGS\x.log"), &roots), "a drive path, any case");
+        for bad in [r"\\host\share\x", r"\\?\UNC\host\share\x", r"\\.\pipe\x", r"\\?\C:\Games\ReLink\logs\x"] {
             assert!(!lexically_under(Path::new(bad), &roots), "{bad}");
         }
     }
@@ -869,15 +869,15 @@ mod tests {
     }
 
     #[test]
-    fn save_download_takes_a_name_of_longshots_and_a_file_beside_it() {
-        assert!(download_name_ok("longshot-pipelines-2026-11-20.zip"));
+    fn save_download_takes_a_name_of_relinks_and_a_file_beside_it() {
+        assert!(download_name_ok("relink-pipelines-2026-11-20.zip"));
         for bad in [
             "pipelines.zip",
-            "longshot-../x.zip",
-            "longshot-a/b.zip",
-            "longshot-x.exe",
-            "longshot-a b.zip",
-            "longshot-.zi",
+            "relink-../x.zip",
+            "relink-a/b.zip",
+            "relink-x.exe",
+            "relink-a b.zip",
+            "relink-.zi",
         ] {
             assert!(!download_name_ok(bad), "{bad}");
         }
@@ -885,9 +885,9 @@ mod tests {
         let passed = build_core::channel::Passed::default();
         let ask = |n: &str| json!({"name": n, "show": false});
         assert_eq!(b.save_download(&passed, &ask("evil.exe")).unwrap_err().code, "refused");
-        assert_eq!(b.save_download(&passed, &ask("longshot-a.zip")).unwrap_err().code, "refused", "no file came");
+        assert_eq!(b.save_download(&passed, &ask("relink-a.zip")).unwrap_err().code, "refused", "no file came");
         assert_eq!(
-            b.save_download(&passed, &json!({"name": "longshot-a.zip", "path": "/etc"})).unwrap_err().code,
+            b.save_download(&passed, &json!({"name": "relink-a.zip", "path": "/etc"})).unwrap_err().code,
             "bad_args"
         );
     }
@@ -903,7 +903,7 @@ mod tests {
         let ask = |p: &Path| json!({"path": p.to_str().unwrap()});
         let sum = game.join("perf_pending").join("1.json");
         assert_eq!(b.perf_take(Some(&game), &ask(&sum)).unwrap_err().code, "none", "no address in the stamp");
-        std::fs::write(game.join("longshot_version.txt"), "perf_reports=https://api.example.org/perf\n").unwrap();
+        std::fs::write(game.join("relink_version.txt"), "perf_reports=https://api.example.org/perf\n").unwrap();
         let (bytes, address) = b.perf_take(Some(&game), &ask(&sum)).expect("a summary");
         assert_eq!((bytes.as_slice(), address.as_str()), (&b"{\"s\":1}"[..], "https://api.example.org/perf"));
         assert_eq!(b.perf_take(Some(&game), &ask(&sum)).unwrap_err().code, "busy", "one at a time");
@@ -944,31 +944,31 @@ mod tests {
     }
 
     #[test]
-    fn a_link_is_opened_only_under_longshots_pages_or_the_issue() {
-        let issue = "https://git.magicbean.dev/MagicBeanDev/Longshot/issues/new";
-        let p = [LONGSHOT_PAGES, issue];
-        assert!(url_allowed("https://git.magicbean.dev/MagicBeanDev/Longshot/wiki/Mods", &p));
-        assert!(url_allowed("https://git.magicbean.dev/MagicBeanDev/Longshot/issues/new?title=x", &p));
-        assert!(!url_allowed("https://git.magicbean.dev/MagicBeanDev/Longshot/../Other", &p), "a .. out");
-        assert!(!url_allowed("https://git.magicbean.dev/MagicBeanDev/Longshot/%2E%2e/Other", &p), "an encoded .. out");
-        assert!(!url_allowed("https://git.magicbean.dev/MagicBeanDev/Longshot/a%2fb", &p), "an encoded /");
+    fn a_link_is_opened_only_under_relinks_pages_or_the_issue() {
+        let issue = "https://github.com/pixl27/ProjectReLink/issues/new";
+        let p = [RELINK_PAGES, issue];
+        assert!(url_allowed("https://github.com/pixl27/ProjectReLink/wiki/Mods", &p));
+        assert!(url_allowed("https://github.com/pixl27/ProjectReLink/issues/new?title=x", &p));
+        assert!(!url_allowed("https://github.com/pixl27/ProjectReLink/../Other", &p), "a .. out");
+        assert!(!url_allowed("https://github.com/pixl27/ProjectReLink/%2E%2e/Other", &p), "an encoded .. out");
+        assert!(!url_allowed("https://github.com/pixl27/ProjectReLink/a%2fb", &p), "an encoded /");
         assert!(
-            url_allowed("https://git.magicbean.dev/MagicBeanDev/Longshot/issues/new?body=%2e", &p),
+            url_allowed("https://github.com/pixl27/ProjectReLink/issues/new?body=%2e", &p),
             "the query's own"
         );
-        assert!(!url_allowed("https://git.magicbean.dev/MagicBeanDev/Longshot2", &p), "a sibling's prefix");
-        assert!(!url_allowed("http://git.magicbean.dev/MagicBeanDev/Longshot/", &p), "not https");
+        assert!(!url_allowed("https://github.com/pixl27/ProjectReLink2", &p), "a sibling's prefix");
+        assert!(!url_allowed("http://github.com/pixl27/ProjectReLink/", &p), "not https");
         assert!(!url_allowed("https://example.org/", &p));
-        assert!(!url_allowed("https://git.magicbean.dev/MagicBeanDev/Longshot/a b", &p), "a space");
-        assert!(!url_allowed("https://git.magicbean.dev/MagicBeanDev/Longshot/\"x", &p), "a quote");
-        assert!(!url_allowed(&format!("{LONGSHOT_PAGES}{}", "a".repeat(URL_MAX)), &p), "too long");
+        assert!(!url_allowed("https://github.com/pixl27/ProjectReLink/a b", &p), "a space");
+        assert!(!url_allowed("https://github.com/pixl27/ProjectReLink/\"x", &p), "a quote");
+        assert!(!url_allowed(&format!("{RELINK_PAGES}{}", "a".repeat(URL_MAX)), &p), "too long");
         assert!(url_allowed(
-            "https://git.magicbean.dev/MagicBeanDev/Longshot/issues/new#x",
-            &["https://git.magicbean.dev/MagicBeanDev/Longshot/issues/new"]
+            "https://github.com/pixl27/ProjectReLink/issues/new#x",
+            &["https://github.com/pixl27/ProjectReLink/issues/new"]
         ));
         assert!(!url_allowed(
-            "https://git.magicbean.dev/MagicBeanDev/Longshot/issues/newer",
-            &["https://git.magicbean.dev/MagicBeanDev/Longshot/issues/new"]
+            "https://github.com/pixl27/ProjectReLink/issues/newer",
+            &["https://github.com/pixl27/ProjectReLink/issues/new"]
         ));
     }
 
@@ -976,7 +976,7 @@ mod tests {
     #[test]
     fn a_path_is_opened_only_under_the_logs_and_bug_reports() {
         let roots = [PathBuf::from("/g/logs"), PathBuf::from("/g/bug-reports")];
-        assert!(path_allowed(Path::new("/g/logs/longshot.txt"), false, &roots));
+        assert!(path_allowed(Path::new("/g/logs/relink.txt"), false, &roots));
         assert!(path_allowed(Path::new("/g/bug-reports/r1/report.json"), false, &roots));
         assert!(path_allowed(Path::new("/g/logs"), true, &roots));
         assert!(path_allowed(Path::new("/g/logs/a.log"), false, &roots));
@@ -990,7 +990,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn open_refuses_what_the_rule_does_not_allow_and_counts_each_try() {
-        let d = std::env::temp_dir().join(format!("longshot-game-ops-open-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("relink-game-ops-open-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join("logs")).unwrap();
         std::fs::write(d.join("secret.txt"), "x").unwrap();
@@ -1013,13 +1013,13 @@ mod tests {
         let again = b.open(Some(&d), &json!({"what": "relative.txt"})).unwrap_err().code;
         assert_eq!(again, "busy", "a refusal counts: paths are not tried as fast as the game asks");
         // (a file under logs/: copied into the builder's own folder, the same bytes; the second within the second busy)
-        std::fs::write(d.join("logs/longshot.txt"), "log text").unwrap();
+        std::fs::write(d.join("logs/relink.txt"), "log text").unwrap();
         let copy =
-            b.copy(&d.join("logs/longshot.txt"), &std::fs::metadata(d.join("logs/longshot.txt")).unwrap()).unwrap();
+            b.copy(&d.join("logs/relink.txt"), &std::fs::metadata(d.join("logs/relink.txt")).unwrap()).unwrap();
         assert_eq!(std::fs::read_to_string(&copy).unwrap(), "log text");
         assert!(!copy.starts_with(&d));
         b.mark();
-        let soon = b.open(Some(&d), &json!({ "what": d.join("logs/longshot.txt") })).map_err(|e| e.code);
+        let soon = b.open(Some(&d), &json!({ "what": d.join("logs/relink.txt") })).map_err(|e| e.code);
         assert_eq!(soon.unwrap_err(), "busy");
         drop(b);
         assert!(!copy.exists(), "the copies go with the run");

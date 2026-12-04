@@ -11,7 +11,7 @@
 //!   the author's type checker.
 //! - **What is rewritten:** every followed specifier, in the mod's files and the copied ones, becomes the relative path
 //!   of the vendored file (`../vendor/left-pad@1.3.0/index.js`), which the game's loader takes as it is.
-//! - **What is recorded:** `vendor/longshot-vendor.json` (it ships): each package's name, version, licence, content
+//! - **What is recorded:** `vendor/relink-vendor.json` (it ships): each package's name, version, licence, content
 //!   hash and files, and the npm specifier each rewritten import was, so the next run knows its own folders and
 //!   resolves the imports again (an update in `node_modules/` is taken; a package no longer imported is removed).
 //!   Folders of `vendor/` it did not make are never touched.
@@ -23,7 +23,7 @@
 //!
 //! Nothing is written unless all of it can be done. Its `--output json` result: `{"packages": [{"name", "version",
 //! "license", "sha256", "files"}], "rewritten": [{"file", "from", "to"}], "removed": ["<name>@<version>"],
-//! "record": "vendor/longshot-vendor.json"}`.
+//! "record": "vendor/relink-vendor.json"}`.
 
 mod plan;
 mod record;

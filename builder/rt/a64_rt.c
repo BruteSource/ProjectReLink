@@ -5,7 +5,7 @@
    a64_call_miss, a64_lookup_host, a64_ijump_hook, a64_cntpct_host, a64_unimplemented.
 
    After a64-kit's rt/a64_rt.c (NotRexed, TOTKPort) with Hookshot's and Longshot's changes. Written into gen/rt/ by
-   `longshot-builder dev lift`; the function table it searches is gen/table.c's. */
+   `relink-builder dev lift`; the function table it searches is gen/table.c's. */
 #include "a64.h"
 #include <stdio.h>
 #include <stdlib.h>

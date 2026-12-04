@@ -21,7 +21,7 @@
 
 namespace mkwvk {
 
-struct PackImage;   // (longshot: a texture pack's image, vk_texture.cpp; texture_pack.h)
+struct PackImage;   // (relink: a texture pack's image, vk_texture.cpp; texture_pack.h)
 
 struct Texture {
     VkImage image = VK_NULL_HANDLE;
@@ -87,10 +87,10 @@ struct Texture {
     uint64_t blocks_hash = 0;      // (relink) decoded ASTC: its blocks' hash at its last whole upload, 0 when unknown (astc_reuse.h)
     bool freed_listed = false;     // (finalized by the game and listed by blocks_hash: its image may serve a new texture)
     bool reuse_retire = false;     // (its image served one: it goes at the next texture_frame unless used again first)
-    PackImage* pack = nullptr;     // (longshot) a texture pack's image its sampled views use instead: texture_pack.h
+    PackImage* pack = nullptr;     // (relink) a texture pack's image its sampled views use instead: texture_pack.h
     uint32_t checked_epoch = 0;
     uint64_t last_frame = 0;  // the present it was last used in (the cache's age)
-    std::atomic<uint8_t> sieve_visited{0}; // (longshot) SIEVE (NSDI 2024) revisited bit: atomic for parallel recording fast path
+    std::atomic<uint8_t> sieve_visited{0}; // (relink) SIEVE (NSDI 2024) revisited bit: atomic for parallel recording fast path
     uint64_t first_render_frame = 0;   // the present it was first rendered into in (0: never)
     uint64_t last_value = 0;  // the timeline value of the last submission that used it
     uint64_t bytes = 0;       // device memory it holds (the texels', or a sparse image's chunks)
@@ -140,7 +140,7 @@ void texture_resident_flush(Texture* tex);
 void texture_begin_recording(VkCommandBuffer upload_cmd, uint64_t value);
 /// true when anything was recorded into the upload command buffer since texture_begin_recording
 bool texture_uploads_recorded();
-/// (longshot) Before an upload command buffer ends mid-recording (replay_flush_upload): the texel route's pending BC3 group is
+/// (relink) Before an upload command buffer ends mid-recording (replay_flush_upload): the texel route's pending BC3 group is
 /// recorded into it, so none is left for a command buffer that is no longer recording
 void texture_upload_chunk_ending();
 /// The recording's upload command buffer, to record into (its first use orders it after the work before)
@@ -159,7 +159,7 @@ bool texture_touch_quick(Texture* tex, bool for_sampling);
 uint32_t texture_epoch();
 /// Changes whenever a texture is destroyed (pointers to textures kept elsewhere go stale)
 uint64_t texture_destroy_generation();
-/// (longshot) Changes whenever a texture pack's override comes or goes, or its image becomes ready: the views texture_view_of
+/// (relink) Changes whenever a texture pack's override comes or goes, or its image becomes ready: the views texture_view_of
 /// resolved go stale (vk_texture.cpp; texture_pack.h)
 uint64_t texture_pack_generation();
 /// (RX_VK_EXACT_STALE) Whether what was resolved to the texture of creation number `id` at generation `since`
@@ -224,7 +224,7 @@ bool texture_stand_in_copy(VkCommandBuffer cmd, Texture* tex, VkImageView view, 
 /// (relink) The format rules texture_get and texture_view follow (vk_texture.cpp), shared with the pipeline state list
 VkFormat image_format_of(VkFormat vf, bool astc_decoded);
 VkFormat view_format_of(VkFormat image, bool astc_decoded, bool bc, int view_nvn, ViewUse use, VkFormat force_format);
-/// (longshot) A view's NVN format over a texture of NVN format tex_nvn: R11G11B10F over one of the game's R11G11B10F targets that
+/// (relink) A view's NVN format over a texture of NVN format tex_nvn: R11G11B10F over one of the game's R11G11B10F targets that
 /// the host made RGBX16F (host/scene_format.h: the scene's light, when a mod's tone map asks for it) is the texture's own, the format it holds; any
 /// other as it is
 inline int scene_view_format(int tex_nvn, int view_nvn) {

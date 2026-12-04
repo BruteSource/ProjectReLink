@@ -137,7 +137,7 @@ class SetjmpContextTests(unittest.TestCase):
         compiler = COMPILER or shutil.which("gcc") or shutil.which("clang")
         if not compiler:
             raise unittest.SkipTest("no C compiler")
-        cls.temporary = tempfile.TemporaryDirectory(prefix="longshot-setjmp-context-")
+        cls.temporary = tempfile.TemporaryDirectory(prefix="relink-setjmp-context-")
         cls.addClassCleanup(cls.temporary.cleanup)
         directory = Path(cls.temporary.name)
         production = (ROOT / "host/hos_setjmp.c").read_text(encoding="utf-8")

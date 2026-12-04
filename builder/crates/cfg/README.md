@@ -28,7 +28,7 @@ addresses become entries of their own.
 
 ## Used by / uses
 
-Used by `lift` (`lift::whole::discover`) and `longshot-builder` (`dev discover`, `dev sites`); its plan by `sites`,
+Used by `lift` (`lift::whole::discover`) and `relink-builder` (`dev discover`, `dev sites`); its plan by `sites`,
 `edits` and `lift` too. Uses `a64`, `image` and thiserror.
 
 ## Rules it keeps
@@ -53,6 +53,6 @@ bounded jump table, a call to `setjmp`, a PLT stub through a GOT slot; an entry 
 unbounded table reads until a target leaves the function; an index masked to two bits bounds its table at four.
 `src/plan.rs`'s own tests: `from_pcs` makes the runs from scattered addresses; an address belongs to the function that
 holds it. On a
-work folder, `longshot-builder dev discover --image <dir>/image` gives its counts and time.
+work folder, `relink-builder dev discover --image <dir>/image` gives its counts and time.
 
 See [the whole lift](../../../docs/dev/reference/builder.md#the-whole-lift) (step 1, discovery).

@@ -9,10 +9,10 @@ Write `cloth_matrices.cpp`, the host kernel for one routine of the game's Havok 
 4x4 matrix products in single precision), from the specification in this folder. TIME BOX: 30 minutes; at 30 minutes
 stop and report where you are.
 
-You may read ONLY these files in `C:\Repos\Longshot-work\longshot-dev\cloth-spec\matrices\`: `SPEC.md`, `INTERFACE.md`,
+You may read ONLY these files in `C:\Repos\ReLink-work\relink-dev\cloth-spec\matrices\`: `SPEC.md`, `INTERFACE.md`,
 `HARNESS.md`, `cloth_matrices.h`, `cloth_wlane.hpp`, `cloth_common.hpp`. Do NOT open or search anything else: not
-`check.py`'s source (run it, do not read it), not the harness folder `longshot-dev\cloth-rewrite-tools`, not any Longshot
-repository or worktree (`C:\Repos\Longshot*`) or its git history, not the translated game code
+`check.py`'s source (run it, do not read it), not the harness folder `relink-dev\cloth-rewrite-tools`, not any ReLink
+repository or worktree (`C:\Repos\ReLink*`) or its git history, not the translated game code
 (`build-hookshot\...\gen`), not the game image, not other folders under `longshot-dev` or `build-native`, not notes.
 Your only feedback is `check.py`'s output (pass or fail, and for a mismatch the case's inputs, the expected bytes and
 yours).
@@ -28,10 +28,10 @@ within measurement noise, for the game's float state and the clean one. Use SSE 
 5 says when host arithmetic gives the Arm's bits) and the lane-by-lane rules only where they are needed. If it stays
 slower, report which part and why.
 
-Check with (from `C:\Repos\Longshot-work`):
+Check with (from `C:\Repos\ReLink-work`):
 
 ```
-venv\Scripts\python.exe -I longshot-dev\cloth-spec\matrices\check.py G:\agent-runs\cloth-spec\matrices\cloth_matrices.cpp
+venv\Scripts\python.exe -I relink-dev\cloth-spec\matrices\check.py G:\agent-runs\cloth-spec\matrices\cloth_matrices.cpp
 ```
 
 then the same with `--bench --no-exact` for the speed (`--cases 2000 --seeds 11` is a quick exactness run while you

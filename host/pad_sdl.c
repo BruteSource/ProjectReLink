@@ -14,7 +14,7 @@
    GetSixAxisSensorStates gives the game; Motion sensitivity X/Y and Invert motion X/Y apply there. Off, or with no such pad, the game sees the pad
    lying still, as before.
 
-   (longshot) The Steam Deck's own sensors: started from Steam, SDL opens only Steam Input's stand-in pad, which has
+   (relink) The Steam Deck's own sensors: started from Steam, SDL opens only Steam Input's stand-in pad, which has
    none, so with no pad of that kind open the Deck's controller is read instead, by the builder (build_core::deck_imu,
    on the pads' connection: game_builder_deck_imu; the game opens no hidraw node): the same filter, and the pad path is
    never displaced while a pad has a gyroscope. */
@@ -105,7 +105,7 @@ static volatile LONG rumble_low, rumble_high;   /* 0..65535, set by the vibratio
    does, and that the controller rumbles at all) until when, hos_now_ns */
 static int64_t rumble_test_until;
 void hos_sdl_rumble_test(void) { __atomic_store_n(&rumble_test_until, hos_now_ns() + 400000000LL, __ATOMIC_RELAXED); }
-/* (longshot) The Deck's own sensors, the builder's (game_builder_deck_imu): wanted while want (Motion controls on and no
+/* (relink) The Deck's own sensors, the builder's (game_builder_deck_imu): wanted while want (Motion controls on and no
    pad with sensors of its own; HOS_DECK_IMU=0 never), else let go, their setting put back. 1 with a reading */
 static int deck_poll(int want, float accel[3], float gyro[3]) {
     static int on = -1;
@@ -292,7 +292,7 @@ static void motion_poll(int64_t now, int count) {
         }
         if (want && pads[i].motion_on && (pick < 0 || pads[i].used_ns > pads[pick].used_ns)) pick = i;
     }
-    /* (longshot) the Deck's reader is released whenever its fallback is not the source: Motion controls off, or an open
+    /* (relink) the Deck's reader is released whenever its fallback is not the source: Motion controls off, or an open
        pad with sensors of its own. Its setting goes back then, and it opens again if the fallback is needed later */
     if (!want || any) deck_poll(0, NULL, NULL);
     float a[3], g[3];

@@ -1,4 +1,4 @@
-# Modern dark: the default Menu theme, the Longshot Launcher's palette (a warm dark brown, cream ink, mustard focus and
+# Modern dark: the default Menu theme, the ReLink Launcher's palette (a warm dark brown, cream ink, mustard focus and
 # selection, light gold accents, sage for what is on). A theme is data only; what it leaves out comes from this one.
 # To make your own, copy this file into your mod (docs/modding/themes.md).
 name = "Modern dark"

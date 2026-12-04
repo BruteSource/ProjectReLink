@@ -6,7 +6,7 @@
 
 **It is TypeScript, as every example is, and its wrong calls are marked so**: it passes the API wrong types
 (`has(42)`, `flags.has()` with no argument, `player.set({ mana: 1 })`, an assignment to the frozen module), which the type
-check (`Longshot.exe mod check --types`) and the editor refuse, and those calls are exactly what its tests are for. Each carries a `// @ts-expect-error` saying
+check (`ReLink.exe mod check --types`) and the editor refuse, and those calls are exactly what its tests are for. Each carries a `// @ts-expect-error` saying
 what the types catch: the type check passes only while they still catch it, and the game, which strips the types and checks
 none, runs each wrong call as written. (An option `on()` does not have, `update.on(fn, { once: true })`, the
 types let through: `SubscribeOptions` is an empty object type, and the game's `ArgumentError` is what refuses it.)
@@ -40,11 +40,11 @@ fault above counts.
 tests show the check where it applies today, on the test's own `setPlayer` and `setState`; a mod-side case comes with
 the first function that takes a number.
 
-Run the tests from the root of a Longshot checkout (no game needed: they run headless on the game's own engine over a
-fake game; or `Longshot.exe mod test` in this folder); the endless loop takes 2 s:
+Run the tests from the root of a ReLink checkout (no game needed: they run headless on the game's own engine over a
+fake game; or `ReLink.exe mod test` in this folder); the endless loop takes 2 s:
 
 ```sh
-Longshot.exe mod test docs/modding/examples/misbehaving
+ReLink.exe mod test docs/modding/examples/misbehaving
 ```
 
 It is TypeScript, laid out as [the guide](../../scripting.md#getting-started) says:

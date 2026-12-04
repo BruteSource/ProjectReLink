@@ -226,7 +226,7 @@ impl Module {
         }
     }
 
-    /// The module made for LLVM's hot-cold splitting (a hot unit's, unless `LONGSHOT_HOT_SPLIT=0`; the compile's
+    /// The module made for LLVM's hot-cold splitting (a hot unit's, unless `RELINK_HOT_SPLIT=0`; the compile's
     /// `-hot-cold-split`): a
     /// branch whose block ran but that the profile never saw taken is weighted 0 to its block's count (else it has no
     /// weights), so that LLVM moves the region behind it, which never ran, out of the hot code; one into a block that ran
@@ -341,7 +341,7 @@ impl Module {
         let mut out = String::new();
         let _ = writeln!(
             out,
-            "; Written by longshot-builder (lifter/): {} functions of the game's code. Do not edit.",
+            "; Written by relink-builder (lifter/): {} functions of the game's code. Do not edit.",
             self.len()
         );
         if let Some(name) = &self.source_filename {

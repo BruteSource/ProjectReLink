@@ -7,12 +7,12 @@
 A mod can run **its own GLSL fragment shader over the picture**: a colour grade, a sepia print for photos, a vignette, a
 CRT look, an underwater tint. The renderer draws it as one full-screen pass at the point the mod names, before or after
 the upscaler, and always before the game's HUD. The shader sees the picture and its own params, nothing else, and
-nothing reads its output back into a script. This is `longshot/gfx` (the Modding API spec's 10.3), with the permission
+nothing reads its output back into a script. This is `relink/gfx` (the Modding API spec's 10.3), with the permission
 `gfx.shader`. Shapes and the mod's own glTF models drawn inside the scene (lines, boxes, billboards, `model`) are its
 world layer: [World drawing](world.md).
 
 ```js
-import gfx from "longshot/gfx";
+import gfx from "relink/gfx";
 
 using tone = gfx.effect({
   shader: "effects/tone.glsl",          // in the mod's folder: the game compiles it
@@ -79,11 +79,11 @@ check runs on what it compiled, every time. A shader that doesn't compile is the
 (`effects/tone.glsl:3: error: ...`), in the log and the Mods tab: that effect is off, and the game and the mod go on.
 A mod's package carries no `.spv` (`mod pack` leaves them out), and one beside the `.glsl` is not read.
 
-`Longshot.exe mod shaders [folder]` ([shaders](tools.md#shaders)) compiles every `.glsl` in the folder with the same
+`ReLink.exe mod shaders [folder]` ([shaders](tools.md#shaders)) compiles every `.glsl` in the folder with the same
 compiler, so you see an error, or the template's reason for refusing a shader, before you start the game. It writes
 the `.glsl.spv` beside each, for a look at the SPIR-V; `--check` compiles without writing.
 
-Longshot's own mods (the CRT filter, Colour vision) are the exception: their effects are compiled when Longshot is
+ReLink's own mods (the CRT filter, Colour vision) are the exception: their effects are compiled when ReLink is
 built (the `gen-shaders` crate), and the system mods' trust hash covers them ([system mods](system-mods.md)).
 
 ## Where it runs
@@ -170,17 +170,17 @@ void main() {
   made readable first as the upscalers make it (a layout change of the depth, which they then need no more), and keeps
   the frame's camera for it only while such an effect is on. Nothing is done while none is.
 
-A game without this (an older Longshot) refuses the `inputs` option with an `ArgumentError`, which a mod can catch to
+A game without this (an older ReLink) refuses the `inputs` option with an `ArgumentError`, which a mod can catch to
 make its effect without the depth.
 
 ## Output effects
 
 `gfx.outputEffect` runs a **chain of passes over the finished picture at present**: after the game's HUD, frame
-generation's made frames and the window's scaling, before Longshot's own overlays (the Insert menu, the mods' windows).
+generation's made frames and the window's scaling, before ReLink's own overlays (the Insert menu, the mods' windows).
 It is the place for a look of the whole screen: a CRT, a colour correction, a frame around the picture.
 
 ```js
-import gfx from "longshot/gfx";
+import gfx from "relink/gfx";
 
 using crt = gfx.outputEffect({
   passes: [
@@ -221,7 +221,7 @@ crt.info();                // { at: "output", ... }
 - **What the picture is.** On the SDR picture each pass sees it **as the display shows it**: sRGB-encoded, 0 to 1 (the
   values a CRT or a libretro shader expects; decode to light yourself where you mix light). With `hdr: true`, **while
   the game presents HDR** (the Insert menu's HDR on), the passes see **linear light in nits, Rec. 2020 primaries**
-  (SDR white at `paperWhite`), after Longshot's SDR-to-HDR expansion or the game's own HDR decoded, and their output is
+  (SDR white at `paperWhite`), after ReLink's SDR-to-HDR expansion or the game's own HDR decoded, and their output is
   encoded to HDR10 after them. Those nits are half floats; `nitsFormat: "rgba32f"` asks for full floats (the picture it
   is given and its last pass's image), allocated only while it runs, where an effect computes small differences of
   large values (Colour vision's dark channels of saturated colours lost up to 190 PQ codes in half floats). A small or
@@ -230,14 +230,14 @@ crt.info();                // { at: "output", ... }
   `unsupported` and `reason` says so.
 - **A live before/after**: `effect.setSplit(0.5)` shows the picture as it was given to the effect left of half the
   width and with the effect right of it, on the frame itself; `setSplit(null)` (the default) shows the effect over
-  all of it. It costs nothing more than the effect. `longshot/ui`'s `Compare` is the divider for it: give it no
+  all of it. It costs nothing more than the effect. `relink/ui`'s `Compare` is the divider for it: give it no
   pictures, only its value, and move the split as it moves:
   `<Compare value={split} onChange={(v) => crt.setSplit(v)} />` over the game ([ui.md](ui.md#a-live-before-and-after)).
 - An output effect counts as one of the mod's 8 effects; its passes (1 to 8) are measured and capped together, and its
   page in the Mods tab lists it with its switch, as `effect`'s.
 
 The example mod [scanlines](examples/scanlines) is two passes, an image of the mod's size, both kinds of input and
-`hdr`, with its tests. Longshot's own CRT filter and Colour vision are output effects of their system mods, through this same
+`hdr`, with its tests. ReLink's own CRT filter and Colour vision are output effects of their system mods, through this same
 API: `game/mods/crt` (a raster of the mod's size, then one of four libretro filters, the SDR picture only) and
 `game/mods/colour-vision` (one pass, in nits in HDR).
 
@@ -254,7 +254,7 @@ keep the decode to light and the encode back.
 
 `gfx.screenshot({ name? })` (permission `gfx.capture`, low) saves the next frame shown as a PNG at the picture's own
 size: the game's output after the output effects (the player's ReShade preset and every mod's effects included),
-without Longshot's overlays (the Insert menu, the mods' UI, the FPS counter). It goes to the player's
+without ReLink's overlays (the Insert menu, the mods' UI, the FPS counter). It goes to the player's
 `screenshots/<mod>/` folder beside the mods' storage (the id's two parts as two folders: `some/photo/`), as `<name>.png`; a name is 1
 to 64 of `A-Z a-z 0-9 _ -`, and left out it is the time asked, UTC (`20261130-142501-123`). A name already there is
 written over. The Promise settles with the file's path once it is written whole (through a file of its own and a
@@ -324,7 +324,7 @@ frame. A mod has at most 64 hooks.
 | `patchCurve({ find, weights, curve })` | `gfx.curve` (low) | a curve of the mod's in place of a tone map fit, in every fragment program of the fit's shape whose code holds each of `find` (matched by content, not by key; below) |
 
 ```ts
-import gfx from "longshot/gfx";
+import gfx from "relink/gfx";
 // (the program and the word are the mod's to know: here, a compute program's radius, 4 times as far)
 const radius = gfx.programs.scaleConstant("383a566958350efe", { buffer: 3, word: 75, factor: 4 });
 radius.setFactor(2);
@@ -364,13 +364,13 @@ costs nothing more than the preset (only the right part is copied back) and show
 ## For contributors
 
 The game side's half is `api::services::gfx` (`game/crates/api/src/services/gfx.rs`: the list, its checks), published
-to the renderer by `longshot-game::post` (`game_post_passes`, `game_post_report`) and checked against the template by
-`longshot-game::spirv`; the renderer takes the shader passes with `gpu/vk/fx_list.h`, checks them again with the template
+to the renderer by `relink-game::post` (`game_post_passes`, `game_post_report`) and checked against the template by
+`relink-game::spirv`; the renderer takes the shader passes with `gpu/vk/fx_list.h`, checks them again with the template
 `gpu/vk/fx_spirv.h` and draws them in `gpu/vk/vk_effects.cpp`; the renderer's rules are
 [architecture: screen effects](../dev/reference/architecture.md#screen-effects). Checked by
 `api::services::gfx`'s tests and `tests/test_gfx_effects.py`. `RX_VK_FX=0` draws no mod's effect, for an A/B.
 
-The program hooks: `api::services::gfx_programs` (their checks), published by `longshot-game::programs`
+The program hooks: `api::services::gfx_programs` (their checks), published by `relink-game::programs`
 (`game_program_hooks`, `game_programs_seen`; the history blend MkwVkHost version 73), taken by `gpu/vk/program_hooks.h` (game-free; `tests/program_hooks_test.cpp`
 through `tests/test_program_hooks.py`) and applied by `gpu/vk/vk_program_hooks.cpp` and `vk_draw.cpp`; the renderer's
 rules are [architecture: program hooks](../dev/reference/architecture.md#program-hooks).

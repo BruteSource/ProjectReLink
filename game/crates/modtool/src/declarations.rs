@@ -10,7 +10,7 @@
 //! a problem naming the place, and nothing is written. Each export's signatures are read from those declarations,
 //! through `export { a as b } from "./x.js"` and `export * from` into the modules they name.
 //!
-//! The imports of other packages the declarations need (`"longshot"`'s `Value`) go inside the module's block; a type
+//! The imports of other packages the declarations need (`"relink"`'s `Value`) go inside the module's block; a type
 //! the library declares in its own files is named, not carried, so a library's exports should take and return the
 //! API's types or types written inline.
 
@@ -429,7 +429,7 @@ pub(crate) fn of_mod(dir: &Path, m: &ModManifest) -> Result<std::result::Result<
         body.push('\n');
     }
     Ok(Ok(format!(
-        "// The published declarations of {} {}, written by Longshot.exe mod types --lib from its manifest's \"exports\".\n\
+        "// The published declarations of {} {}, written by ReLink.exe mod types --lib from its manifest's \"exports\".\n\
          // A call to another mod is asynchronous: each export returns a Promise (docs/modding/mods-together.md).\n\
          declare module \"mod:{}\" {{\n{body}}}\n",
         m.id, m.version, m.id
@@ -454,7 +454,7 @@ mod tests {
         let s = Scratch::new("decl");
         s.write(
             "src/main.ts",
-            "import type { Value } from \"longshot\";\n\
+            "import type { Value } from \"relink\";\n\
              export { greet as hello } from \"./greet.js\";\n\
              export * from \"./more.js\";\n\
              /** Adds two numbers.\n * @param a one */\n\
@@ -469,7 +469,7 @@ mod tests {
         let m = manifest(r#"["add", "add2", "hello", "later", "twice"]"#);
         let text = of_mod(s.path(), &m).expect("read").expect("no problems");
         assert!(
-            text.contains("declare module \"mod:me/lib\" {\n  import type { Value } from \"longshot\";\n"),
+            text.contains("declare module \"mod:me/lib\" {\n  import type { Value } from \"relink\";\n"),
             "{text}"
         );
         assert!(text.contains("  /** Adds two numbers. */\n"), "{text}");

@@ -1,6 +1,6 @@
 //! The environment variables only the real environment may set: the sandbox's switches and what the builder hands
 //! the game (its pipes, its fds: what the game needs before its channel's `hello`, which says the rest,
-//! crate::channel::Start). Never from a player's `longshot_env.txt`, nor from the file `HOS_ENV_FILE`
+//! crate::channel::Start). Never from a player's `relink_env.txt`, nor from the file `HOS_ENV_FILE`
 //! names (which a confined run may be able to write): a run must not be able to turn the next run's sandbox off, or
 //! hand it another builder's pipes, through a file (docs/dev/reference/sandbox.md).
 //!
@@ -13,16 +13,16 @@
 /// The names, each whole.
 pub const OWN: [&str; 7] = [
     "HOS_SANDBOX",
-    "LONGSHOT_BUILDER_PIPES",
-    "LONGSHOT_PADS_FD",
-    "LONGSHOT_FILES_FD",
-    "LONGSHOT_CRASH_BLOCK",
-    "LONGSHOT_NUP_HANDLE",
+    "RELINK_BUILDER_PIPES",
+    "RELINK_PADS_FD",
+    "RELINK_FILES_FD",
+    "RELINK_CRASH_BLOCK",
+    "RELINK_NUP_HANDLE",
     crate::portable::DATA_VAR,
 ];
 
 /// And every name that starts with this (the sandbox's own switches).
-pub const OWN_PREFIX: &str = "LONGSHOT_SANDBOX_";
+pub const OWN_PREFIX: &str = "RELINK_SANDBOX_";
 
 /// The name endings of a switch whose value is a path.
 pub const PATH_TAILS: [&str; 7] = ["_FILE", "_DIR", "_DIRS", "_PATH", "_STORE", "_ROOT", "_HOME"];
@@ -44,13 +44,13 @@ pub const PATH_BY_NAME: [&str; 33] = [
     "HOS_MOD_TESTS",
     "HOS_MOD_TESTS_OUT",
     "HOS_PRESENT_TRACE",
-    "LONGSHOT_BUILDER_HOME",
-    "LONGSHOT_BUILDER_CHANNEL",
-    "LONGSHOT_DEV_MODS",
-    "LONGSHOT_PROFILE",
-    "LONGSHOT_SHADER_CACHE",
-    "LONGSHOT_SHADER_STORE",
-    "LONGSHOT_MOD_STORE",
+    "RELINK_BUILDER_HOME",
+    "RELINK_BUILDER_CHANNEL",
+    "RELINK_DEV_MODS",
+    "RELINK_PROFILE",
+    "RELINK_SHADER_CACHE",
+    "RELINK_SHADER_STORE",
+    "RELINK_MOD_STORE",
     "RX_VK_SHOTS",
     "RX_VK_SHOT_GO",
     "RX_VK_FRAMELOG",
@@ -97,9 +97,9 @@ mod tests {
 
     #[test]
     fn the_names() {
-        assert!(own("HOS_SANDBOX") && own("LONGSHOT_SANDBOX_ANYTHING") && own("LONGSHOT_PADS_FD"));
-        assert!(!own("HOS_CONTROL") && !own("RX_VK_NOOPT") && !own("LONGSHOT_PROFILE"));
-        assert!(names_path("RX_VK_DLSS_DIR") && names_path("HOS_PRESENT_TRACE") && names_path("LONGSHOT_SHADER_STORE"));
+        assert!(own("HOS_SANDBOX") && own("RELINK_SANDBOX_ANYTHING") && own("RELINK_PADS_FD"));
+        assert!(!own("HOS_CONTROL") && !own("RX_VK_NOOPT") && !own("RELINK_PROFILE"));
+        assert!(names_path("RX_VK_DLSS_DIR") && names_path("HOS_PRESENT_TRACE") && names_path("RELINK_SHADER_STORE"));
         assert!(!names_path("_DIR") && !names_path("RX_VK_NOOPT"));
     }
 }

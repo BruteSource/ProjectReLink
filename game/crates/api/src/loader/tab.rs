@@ -146,7 +146,7 @@ pub struct TabSnapshot {
     pub list_bad: bool,
     /// The last change could not be written (it is kept for the next write).
     pub unsaved: bool,
-    /// Longshot's own registries as the game resolves them: the Keybinds, Commands and HUD pages.
+    /// ReLink's own registries as the game resolves them: the Keybinds, Commands and HUD pages.
     pub shared: SharedView,
     /// The reload of the map after a change to its files, as the list's first line offers it
     /// ([`crate::services::reload::MapReload::offer`]).
@@ -287,7 +287,7 @@ impl TabHandle {
     }
 }
 
-/// A row as `longshot/mods` (`mods.control`, the control bridge) sees it.
+/// A row as `relink/mods` (`mods.control`, the control bridge) sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ControlRow {
     /// Its id.

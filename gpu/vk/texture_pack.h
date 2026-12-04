@@ -1,9 +1,9 @@
-// (longshot) Texture packs replaced at upload: the rules (vk_texture.cpp uses them; no Vulkan here; tests/test_texture_pack.py).
+// (relink) Texture packs replaced at upload: the rules (vk_texture.cpp uses them; no Vulkan here; tests/test_texture_pack.py).
 // The why is docs/dev/reference/architecture.md#texture-packs-replace-at-upload; a pack's author reads docs/modding/textures.md.
 //
 // A texture in the renderer has no name: it is a GPU address and a descriptor, and the game moves its textures (the game
 // side's texture compaction). So a texture is known by its bytes. The game side (game/game.h's game_texture_replacement,
-// game/crates/longshot-game textures.rs) gives the renderer, for each texture a pack replaces, the size of its data in the
+// game/crates/relink-game textures.rs) gives the renderer, for each texture a pack replaces, the size of its data in the
 // game's file, the shape-free signature of those bytes and their full hash. At a texture's first whole upload the renderer
 // looks it up in two stages: the signature (eight runs of 64 bytes, read where they are) for each replaced size near the
 // storage's, and only on a candidate the full XXH64, which an ASTC texture has already (astc_reuse.h, reuse_upload). On a

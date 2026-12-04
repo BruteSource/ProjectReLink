@@ -1,4 +1,4 @@
-"""The parity gates 3, 4 and 5 (docs/dev/reference/parity-gates.md): a refactor of how Longshot changes the game's code is
+"""The parity gates 3, 4 and 5 (docs/dev/reference/parity-gates.md): a refactor of how ReLink changes the game's code is
 proven to change nothing a player could see by playing one fixed scripted run on two builds and comparing.
 
     python -I scripts/parity_gates.py ab --a main=GAME_A --b branch=GAME_B [--out DIR] [--no-aa] [--save NAME] [--boot-save]
@@ -21,12 +21,12 @@ changed flags the bridge could not all report, no save written). SIGTERM (dev.py
 progress and its game.
 
 run: one game, the scenario below, from a save in the repository (assets/saves; kokiri-start by default) in a test profile of
-its own (scripts/longshot_bridge.py start_session: a profile and --user in the run folder, so the player's saves and options
+its own (scripts/relink_bridge.py start_session: a profile and --user in the run folder, so the player's saves and options
 are never read or written), with no mods (the profile's mods/ is empty) and none of the caller's own HOS_, RX_, A64_ or GAME_
 switches. It refuses to start a game outside a --mode shared job of the queue, on Windows, and with a run or game folder on a
 RAM file system. It writes <out>/<name>/: result.json (each checkpoint, the save files as they were when the game had stopped
 writing them, the process's threads and children for gate 5), saves/ (a copy of those files, made before the game was told
-to quit), steps.txt (what was sent, at which frame) and session/ (longshot_bridge's run folder: the game's log.txt and the run's
+to quit), steps.txt (what was sent, at which frame) and session/ (relink_bridge's run folder: the game's log.txt and the run's
 user folder). --watch-from: results of runs of the other build, whose changed flags this run reads at each checkpoint too.
 SIGTERM or Ctrl+C ends the game (the bridge's quit, then SIGTERM through its supervisor) and records why.
 
@@ -44,7 +44,7 @@ exactly; his position, facing and the camera's yaw within a tolerance (TOLERANCE
 of A differed by, never past CEILING; two runs of A further apart than CEILING fail); the flags either side saw change, each
 with a value on both sides, exactly, but those that differed between the two runs of A (at most MAX_NOISY_FLAGS). Gate 4
 (saves): a save the run wrote on each side, then the save files file by file, byte for byte, but caption.sav's six date
-fields and its picture (the wall clock's and a rendering: longshot_saves.py scrub's fields) and the bytes that differed
+fields and its picture (the wall clock's and a rendering: relink_saves.py scrub's fields) and the bytes that differed
 between the two runs of A (at most MAX_NOISY_SAVE_BYTES a file). nothing-started, gate 5: the run's log, its folders and its
 process (the rules above REQUIRED_LOG).
 
@@ -54,7 +54,7 @@ writes it as <out>/noise.json from the two runs of A.
 plan: the scenario, the switches and the checks, printed; no game.
 
 Linux (the bridge's Unix socket, /proc for gate 5's threads and children). Standard library only. The client is
-scripts/longshot_bridge.py; the driving (the title, the teleport and its refusals, a calm game) is scripts/tours/drive.py's.
+scripts/relink_bridge.py; the driving (the title, the teleport and its refusals, a calm game) is scripts/tours/drive.py's.
 """
 import argparse
 import hashlib
@@ -91,7 +91,7 @@ BASE_ENV = {
     "HOS_FPS_MAX": "60",
     "HOS_FPS_STEP": "0",              # (no frame-time step: it is off at the 60 cap anyway, and kept off for --env HOS_FPS_MAX)
     # (the game's settings for the run: Game speed Per frame, the output 640x360)
-    "LONGSHOT_SET": "system/gameplay:game_speed=0,system/graphics:output_res=640x360",
+    "RELINK_SET": "system/gameplay:game_speed=0,system/graphics:output_res=640x360",
     "HOS_RT_POOL_MB": "320",
     "HOS_GAME_TRACE_SAVES": "1",       # (save trace: a line each save request)
     "RX_VK_FRAMEGEN": "0",
@@ -183,7 +183,7 @@ RESERVED_PROCESSES = ("lsmod",)
 # (the sandbox's broker: every confined run starts it before it confines itself, mods or none, for crash reports,
 # links and folders opened as well as mods' network; listed, never a fail. Its mods' lines, "broker: trust: ",
 # stay RESERVED_LOG's)
-SANDBOX_PROCESSES = ("longshot-broker",)
+SANDBOX_PROCESSES = ("relink-broker",)
 CACHE_WALK_SKIP = ("romfs", "exefs")   # (the game's own files: large, read-only, never a cache)
 
 
@@ -202,7 +202,7 @@ _MODS = {}
 
 
 def module(name):
-    """scripts/<name>.py, loaded once (the tour's Game catches the client's Failed: one load of longshot_bridge for both)"""
+    """scripts/<name>.py, loaded once (the tour's Game catches the client's Failed: one load of relink_bridge for both)"""
     if name not in _MODS:
         _MODS[name] = load(name, os.path.join(ROOT, "scripts", name + ".py"))
     return _MODS[name]
@@ -219,8 +219,8 @@ def tour():
 def ctl():
     """the bridge's client, the one the tour's Game uses (so the gate catches the same Failed)"""
     tour()
-    import longshot_bridge
-    return longshot_bridge
+    import relink_bridge
+    return relink_bridge
 
 
 def scenario_hash():
@@ -544,7 +544,7 @@ def run_env(args):
 
 def drop_callers_switches(keep):
     """The caller's own HOS_, RX_, A64_ and GAME_ variables out of this process's environment, which the game's supervisor
-    inherits (longshot_bridge.py runs it with os.environ plus the run's): a player's RX_VK_X=1 in the shell would change one
+    inherits (relink_bridge.py runs it with os.environ plus the run's): a player's RX_VK_X=1 in the shell would change one
     side unsaid. Returns the names dropped"""
     gone = sorted(k for k in os.environ if k.startswith(SWITCH_PREFIXES) and k not in keep)
     for k in gone:
@@ -556,10 +556,10 @@ def queue_refusal():
     """Why a game may not start here: outside a --mode shared job of the PC's queue (AGENTS.md), or on Windows"""
     if WINDOWS:
         return "the gates run on Linux (the bridge's Unix socket, /proc): not on Windows"
-    if not os.environ.get("LONGSHOT_JOB"):
+    if not os.environ.get("RELINK_JOB"):
         return ("a game run goes through the PC's job queue: python -I scripts/dev.py queue run parity --mode shared -- "
                 "python -I scripts/parity_gates.py run ... (ab does it for you)")
-    mode = os.environ.get("LONGSHOT_JOB_MODE")
+    mode = os.environ.get("RELINK_JOB_MODE")
     if mode != "shared":
         return "a game run is a --mode shared job (this job's mode is %s)" % mode
     return None
@@ -628,7 +628,7 @@ def run(args):
         print("parity_gates: %s is not empty: give another --name or --out" % run_dir, file=sys.stderr)
         return 2
     os.makedirs(run_dir, exist_ok=True)
-    options = os.path.join(run_dir, "longshot_options.ini")
+    options = os.path.join(run_dir, "relink_options.ini")
     with open(options, "w", encoding="utf-8", newline="\n") as f:
         f.write(BASE_OPTIONS)
     result = {"schema": SCHEMA, "scenario": SCENARIO_VERSION, "scenario_hash": scenario_hash(), "name": args.name,
@@ -649,7 +649,7 @@ def drive(args, game, run_dir, env, watch, result):
     try:
         t, c = tour(), ctl()
         session = c.start_session(game, run=os.path.join(run_dir, "session"), profile="test", repo_save=args.save,
-                                  repo=ROOT, options=os.path.join(run_dir, "longshot_options.ini"), env=env,
+                                  repo=ROOT, options=os.path.join(run_dir, "relink_options.ini"), env=env,
                                   ready="bridge", timeout=FIRST_FRAME_S)
         info = session.info()
         result.update(session=os.path.relpath(info["run"], run_dir), user=info["user"], cwd=info["cwd"],
@@ -900,8 +900,8 @@ def compare_behaviour(a, b, noise=None, a_again=None):
 
 def caption_mask(data):
     """caption.sav's bytes that are not the game's state: its six date values (the wall clock) and its picture (a
-    rendering), as longshot_saves.py scrub finds them; [] when the layout is not the one known (compared whole)"""
-    saves = module("longshot_saves")
+    rendering), as relink_saves.py scrub finds them; [] when the layout is not the one known (compared whole)"""
+    saves = module("relink_saves")
     try:
         dates = saves.caption_dates(data)
         saves.caption_layout(data)
@@ -911,7 +911,7 @@ def caption_mask(data):
 
 
 def caption_picture_size(data):
-    saves = module("longshot_saves")
+    saves = module("relink_saves")
     try:
         return saves.jpeg_size(saves.caption_layout(data)["jpeg"])
     except saves.Fail:
@@ -980,7 +980,7 @@ def compare_saves(a, a_dir, b, b_dir, noise=None):
         if rel.endswith("caption.sav"):
             ma, mb = caption_mask(da), caption_mask(db)
             if ma and mb and ma[:-1] == mb[:-1]:   # (the same layout: the dates at the same places; the picture's
-                cut = module("longshot_saves").CAPTION_JPEG_LEN   # length and bytes are the rendering's, so compared
+                cut = module("relink_saves").CAPTION_JPEG_LEN   # length and bytes are the rendering's, so compared
                 da, db = da[:cut], db[:cut]                       # as a size alone)
                 masks += ma[:-1]
                 why.append("its date and picture")
@@ -1097,7 +1097,7 @@ def make_noise(runs):
             if rel.endswith("caption.sav"):   # (its date and picture: left out as compare_saves leaves them out)
                 ma, mb = caption_mask(da), caption_mask(db)
                 if ma and mb and ma[:-1] == mb[:-1]:
-                    cut = module("longshot_saves").CAPTION_JPEG_LEN
+                    cut = module("relink_saves").CAPTION_JPEG_LEN
                     da, db, skip = da[:cut], db[:cut], ma[:-1]
             if len(da) == len(db) and da != db:
                 ranges = [r for r in diff_ranges(da, db) if not inside(r, skip)]

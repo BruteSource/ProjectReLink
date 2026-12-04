@@ -1,6 +1,6 @@
 //! The commands that talk to the running game over its control bridge ([`crate::bridge`],
 //! docs/dev/reference/control-bridge.md): the one command line of the bridge. [`COMMANDS`] is their one list (`mod
-//! help`'s, and the docs are held to it); `scripts/longshot_ctl.py` hands these to the builder as they are.
+//! help`'s, and the docs are held to it); `scripts/relink_ctl.py` hands these to the builder as they are.
 //!
 //! Each takes `--socket ADDR` (default `HOS_CONTROL`, else the address `mod run` gives the game). A mod's id is the
 //! one given, else the `mod.toml` of `--mod DIR`, else of the folder here. `--output json`'s result is the bridge's
@@ -437,7 +437,7 @@ fn staged_at(path: &str, name: &str) -> bool {
 
 /// The staged shot moved to `to`: read through no link (the game can write its folder, so it could put one there:
 /// `O_NOFOLLOW`, and the open file's own metadata), a plain file of at most [`SHOT_MAX`] bytes, written whole at `to`
-/// (a new `.part`, then a rename); the staged file removed either way. scripts/longshot_bridge.py `take_shot` is the
+/// (a new `.part`, then a rename); the staged file removed either way. scripts/relink_bridge.py `take_shot` is the
 /// same for the Python tools: a change here goes there too.
 fn take_shot(staged: &Path, to: &Path) -> Result<()> {
     use std::io::{Read, Write};
@@ -1040,7 +1040,7 @@ mod docs_tests {
     use super::COMMANDS;
 
     /// Every command of the one list is in the modders' list (docs/modding/tools.md) and the bridge's page's
-    /// (docs/dev/reference/control-bridge.md), each as `Longshot.exe mod <name>`, and neither names one it lacks.
+    /// (docs/dev/reference/control-bridge.md), each as `ReLink.exe mod <name>`, and neither names one it lacks.
     #[test]
     fn the_docs_list_the_commands_as_the_builder_has_them() {
         let docs = [
@@ -1050,14 +1050,14 @@ mod docs_tests {
         let names: Vec<&str> = COMMANDS.iter().map(|(n, ..)| *n).collect();
         for (doc, text) in docs {
             for n in &names {
-                assert!(text.contains(&format!("Longshot.exe mod {n}")), "{doc} lacks Longshot.exe mod {n}");
+                assert!(text.contains(&format!("ReLink.exe mod {n}")), "{doc} lacks ReLink.exe mod {n}");
             }
-            // (the running game's block: a line `Longshot.exe mod <name>` of a name not in the list is a stale one)
+            // (the running game's block: a line `ReLink.exe mod <name>` of a name not in the list is a stale one)
             let block = text.split("<!-- the running game's commands -->").nth(1).expect("the block's marker");
             let block = block.split("```text\n").nth(1).and_then(|b| b.split("```").next()).expect("its code block");
             let want: Vec<String> = COMMANDS
                 .iter()
-                .map(|(n, args, _)| format!("Longshot.exe mod {n} {args}").trim_end().to_owned())
+                .map(|(n, args, _)| format!("ReLink.exe mod {n} {args}").trim_end().to_owned())
                 .collect();
             assert_eq!(block.lines().collect::<Vec<_>>(), want, "{doc}: its block is the list's, arguments too");
         }

@@ -70,8 +70,8 @@ int main(int argc, char** argv) {
                     mkwvk::store_on ? 1 : 0, mkwvk::store_on ? mkwvk::store->id() : 0u,
                     mkwvk::store_on ? mkwvk::store->folder().c_str() : "", mkwvk::disk_records.size());
         std::printf("log-begin\n%slog-end\n", mkwvk::test_log.c_str());
-        // (whether another Longshot could take the cache's lock now: a start that goes without the cache gives it back)
-        const std::string lock = mkwvk::test_cache_dir + "longshot_programs.bin.lock";
+        // (whether another ReLink could take the cache's lock now: a start that goes without the cache gives it back)
+        const std::string lock = mkwvk::test_cache_dir + "relink_programs.bin.lock";
 #ifdef _WIN32
         const HANDLE h = CreateFileA(lock.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
                                      OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);

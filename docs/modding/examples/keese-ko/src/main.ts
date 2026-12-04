@@ -4,9 +4,9 @@
 // its own (it does not kill the Keese by itself; the mod's log says how often a tree took it).
 // docs/modding/actors.md#answers. TypeScript: the game compiles src/ as it loads it.
 
-import { answer, removed } from "longshot/actors";
-import log from "longshot/log";
-import { state } from "longshot/player";
+import { answer, removed } from "relink/actors";
+import log from "relink/log";
+import { state } from "relink/player";
 
 /** Metres from Link. */
 const REACH = 2;

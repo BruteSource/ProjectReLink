@@ -1,15 +1,15 @@
-// A page's rows, each drawn as the game declares it (longshot/settings-host), from the store's rows
-// (longshot/settings-host/store): a line reads its own row (useRow) and is drawn again only when that row changes.
+// A page's rows, each drawn as the game declares it (relink/settings-host), from the store's rows
+// (relink/settings-host/store): a line reads its own row (useRow) and is drawn again only when that row changes.
 
-import { Text, memo, useMemo } from "longshot/ui";
-import type { StyleRef, UiNode } from "longshot/ui";
+import { Text, memo, useMemo } from "relink/ui";
+import type { StyleRef, UiNode } from "relink/ui";
 import { Button, Checkbox, Checklist, Choice, Column, Field, Keybind, Link, Note, PickList, Progress, Row, Section, Slider,
-  TextInput } from "longshot/ui/kit";
-import type { ChecklistItem } from "longshot/ui/kit";
-import * as host from "longshot/settings-host";
-import type { SettingsHostDecl, SettingsHostRow } from "longshot/settings-host";
-import { keptRow, useDecls, useRow, useRows, useStatus, useStatusOf } from "longshot/settings-host/store";
-import { t } from "longshot/i18n";
+  TextInput } from "relink/ui/kit";
+import type { ChecklistItem } from "relink/ui/kit";
+import * as host from "relink/settings-host";
+import type { SettingsHostDecl, SettingsHostRow } from "relink/settings-host";
+import { keptRow, useDecls, useRow, useRows, useStatus, useStatusOf } from "relink/settings-host/store";
+import { t } from "relink/i18n";
 import { BIND, CHOICES, FIXED_RESOLUTION_DEFAULT, RECORDING_ROWS, UPSCALER, askingOf, bindValue, countPageOf, helpOf,
   isFullScaleUpscaler, micTexts, nativeUpscalerOf, ownedOf, pageKeys, pageLines, pickPage, resolutionChoices,
   resolutionStopValues, rowState, shownOrder, snapRenderResolution, swapOf, upscalerEngine, upscalerEngines,

@@ -1,14 +1,14 @@
 """Field of view's hook site and its wiring, game-free: the site camera.lens (after the camera update's load of its
 vertical angle, game/sites/sites.toml) is in the supported build's table at its place, with its words, and its row
 gives it a slot and names its engine callback; the core installs its engine callback there (game/crates/game-core/src/engine.rs: the mods' field-of-view
-factors and their cameras, game_core::camera::lens), and the Field of view system mod is TypeScript over longshot/camera's
+factors and their cameras, game_core::camera::lens), and the Field of view system mod is TypeScript over relink/camera's
 setFovScale (game/mods/fov, no site of its own); the setting keeps the Insert menu row's key, range and old option id
-(51), so longshot_options.ini and input movies read the same.
+(51), so relink_options.ini and input movies read the same.
 
 The lens itself (the factor, the bounds, camera zero's gameplay view, events, broken links, the register written only
 when it changes) is tested in Rust: game/crates/game-core/src/camera/lens.rs, and its parity with the native mod it replaced
 was that file's test in the commit before the mod's crate went. The mod's factors are its own test (game/mods/fov/test,
-Longshot.exe mod test). This file was the C's check too (tests/fixtures/game_fov.c, compiled with the site's hook); that
+ReLink.exe mod test). This file was the C's check too (tests/fixtures/game_fov.c, compiled with the site's hook); that
 C and #2411's hos_game_fov export are gone.
 
 python -I -B tests/test_game_fov.py

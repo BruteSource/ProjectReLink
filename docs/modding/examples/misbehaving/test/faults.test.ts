@@ -1,11 +1,11 @@
 // The misbehaving test mod's tests: each misdeed becomes the fault the docs promise, and the fake game (and the test
 // runner) go on afterwards. Map names are the mod's own made-up ones.
 //
-// `Longshot.exe mod test` hands each test a strict fake game, where a fault fails the frames() that met it: that is how
+// `ReLink.exe mod test` hands each test a strict fake game, where a fault fails the frames() that met it: that is how
 // the first tests see each fault's name. The last ones need the game's own rule (a mod that faults 3 times in a minute
 // is stopped), so they make a lenient game for the same mod.
 
-import type { FakeGame, Tests } from "longshot/testing";
+import type { FakeGame, Tests } from "relink/testing";
 
 /** Runs body with the game started again as a lenient one (strict: false) for this mod, and stops it afterwards. */
 async function lenient(game: FakeGame, body: (g: FakeGame) => Promise<void>) {
@@ -22,7 +22,7 @@ export default {
 
   "a call without its permission: PermissionError, and the mod does not start": async (game, assert) => {
     game.revoke("state.read");
-    await assert.rejects(game.start(), /PermissionError: longshot\/game update\.on\(\) needs the permission "state\.read"/);
+    await assert.rejects(game.start(), /PermissionError: relink\/game update\.on\(\) needs the permission "state\.read"/);
     assert.deepEqual(game.logs, []);
   },
 
@@ -52,7 +52,7 @@ export default {
 
   "a number for a feature's name: ArgumentError": async (game, assert) => {
     game.enterMap("misbehave-wrong-type");
-    await assert.rejects(game.frames(1), /ArgumentError: longshot has\(\): argument 1 \(feature\) of has must be a feature's name, not a number/);
+    await assert.rejects(game.frames(1), /ArgumentError: relink has\(\): argument 1 \(feature\) of has must be a feature's name, not a number/);
   },
 
   "a name that is no feature of this API: false, not an error": async (game, assert) => {
@@ -64,7 +64,7 @@ export default {
 
   "a missing argument: ArgumentError": async (game, assert) => {
     game.enterMap("misbehave-no-argument");
-    await assert.rejects(game.frames(1), /ArgumentError: longshot\/game flags\.has\(\): game\.flags\.has takes 1 argument, not 0/);
+    await assert.rejects(game.frames(1), /ArgumentError: relink\/game flags\.has\(\): game\.flags\.has takes 1 argument, not 0/);
   },
 
   "a lone surrogate: ArgumentError, and nothing logged": async (game, assert) => {
@@ -75,7 +75,7 @@ export default {
 
   "an option on() does not have: ArgumentError, naming it": async (game, assert) => {
     game.enterMap("misbehave-bad-option");
-    await assert.rejects(game.frames(1), /ArgumentError: longshot\/game update\.on\(\): its options have no field "once"/);
+    await assert.rejects(game.frames(1), /ArgumentError: relink\/game update\.on\(\): its options have no field "once"/);
   },
 
   "the API's objects are frozen: assigning to one throws": async (game, assert) => {
@@ -101,7 +101,7 @@ export default {
   "writing a flag on the deny list: WriteRefusedError, and the flag untouched": async (game, assert) => {
     game.enterMap("misbehave-write-denied").setFlag("Sequence_IsChildhood", 1, { kind: "bool" });
     await assert.rejects(game.frames(1),
-      /WriteRefusedError: longshot\/game flags\.set\(\): "Sequence_IsChildhood" is on the deny list/);
+      /WriteRefusedError: relink\/game flags\.set\(\): "Sequence_IsChildhood" is on the deny list/);
     assert.equal(game.flag("Sequence_IsChildhood"), 1);
     assert.deepEqual(game.writes.map((w) => w.result), ["WriteRefusedError"]);
   },
@@ -109,7 +109,7 @@ export default {
   "more life than the heart containers: ArgumentError, not clamped, and nothing written": async (game, assert) => {
     game.enterMap("misbehave-write-too-much").setPlayer({ life: 8, maxLife: 12, rupees: 0 });
     await assert.rejects(game.frames(1),
-      /ArgumentError: longshot\/player set\(\): 16 is outside "PlayerStatus\.Life"'s range, 0 to 12/);
+      /ArgumentError: relink\/player set\(\): 16 is outside "PlayerStatus\.Life"'s range, 0 to 12/);
     assert.equal(game.flag("PlayerStatus.Life"), 8);
     assert.equal(game.flag("PlayerStatus.CurrentRupee"), 0, "player.set writes all of its fields or none");
   },
@@ -122,7 +122,7 @@ export default {
   "a flag of a kind no mod writes: WriteRefusedError": async (game, assert) => {
     game.enterMap("misbehave-write-enum").setFlag("example.option", 0, { kind: "enum" });
     await assert.rejects(game.frames(1),
-      /WriteRefusedError: longshot\/game flags\.set\(\): "example\.option" is a flag of a kind no mod writes/);
+      /WriteRefusedError: relink\/game flags\.set\(\): "example\.option" is a flag of a kind no mod writes/);
   },
 
   "a counter past 32 bits: ArgumentError": async (game, assert) => {
@@ -150,7 +150,7 @@ export default {
     game.revoke("state.write");
     game.enterMap("misbehave-write-paused").setFlag("example.switch", 0, { kind: "bool" });
     await assert.rejects(game.frames(1),
-      /PermissionError: longshot\/game flags\.set\(\) needs the permission "state\.write"/);
+      /PermissionError: relink\/game flags\.set\(\) needs the permission "state\.write"/);
     assert.deepEqual(game.writes, []);
   },
 

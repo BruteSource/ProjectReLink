@@ -15,7 +15,7 @@ callbacks, the player features, the game's settings, mods and the whole mod API.
 
 The crate `host-sys` binds `game_host.h` by its own names: every host call goes through that one place, and every
 declaration in it is a function or a global the host defines. Each side's declarations are generated from the other's
-(`ffi-gen`: `game.h` from `longshot-game`'s exports with cbindgen, host-sys's `ffi.rs` from `game_host.h`), checked in
+(`ffi-gen`: `game.h` from `relink-game`'s exports with cbindgen, host-sys's `ffi.rs` from `game_host.h`), checked in
 and compared in CI ([the C–Rust line](../docs/dev/reference/ffi.md)).
 
 ## Core and system mods
@@ -30,7 +30,7 @@ if the game needs it to run correctly on a PC, it is core.**
 
 A system mod is either native (a Rust crate implementing `api::Mod`) or a script (TypeScript, as `discord`,
 `mod-inspector`, `menu` and `mods-tab` are today). Both kinds use the mod API and only the mod API. (The one
-exception to the folder-per-built-in-mod rule below: the Insert menu's fallback, `longshot-game/src/menu_fallback.rs`,
+exception to the folder-per-built-in-mod rule below: the Insert menu's fallback, `relink-game/src/menu_fallback.rs`,
 is no mod at all but engine code, with a UI tree of the engine's own, `engine:menu-fallback`, shown only while
 `system/menu` or `system/mods-tab` fails to load or start; a player never sees it listed and cannot switch or remove
 it.) Each is one self-contained folder, laid out
@@ -48,7 +48,7 @@ helpers more than one user shares and the core's sites.
 
 ## The crates
 
-One Cargo workspace at the repository's root. One staticlib, `longshot-rs`; everything else is an `rlib`. The game and the builder are built in separate cargo invocations, never together (`cargo build -p longshot-rs`
+One Cargo workspace at the repository's root. One staticlib, `relink-rs`; everything else is an `rlib`. The game and the builder are built in separate cargo invocations, never together (`cargo build -p relink-rs`
 alone): the builder's `mod test` links `modtool`, which turns on host-sys's stand-in host (`fake`), and Cargo would turn
 it on for the game too. `host_sys::FAKE` says which a build has, and `game_init` refuses to start a game built with it. (The hook-site
 runtime is `game-sites`, since the builder has a crate `sites` already: the tables' reader.)
@@ -57,22 +57,22 @@ runtime is `game-sites`, since the builder has a crate `sites` already: the tabl
 |---|---|---|---|
 | `guest` | `game/crates/guest` | `GuestCtx` (a guest thread's registers, borrowed for one call), `GuestPtr<T>` (a checked guest address of a `Pod` type), `GuestAddr`, vector registers. The only crate that touches guest memory. | yes, each block with `// SAFETY:` |
 | `host-sys` | `game/crates/host-sys` | The FFI to `host/game_host.h`: raw `extern "C"` declarations by the header's names, the `Ctx` layout, and thin safe wrappers (log, options, clocks, input, keys and input movies, the menus' mouse, RomFS and `.zs` reads, named locations, the host's features and C site callbacks on game sites, guest ranges, words and marks, a read that cannot fault, system-region allocations, word waits and virtual cores, folders and switches, the trust file's change through the builder, the mods' network engine, the run's switches set and its quit), each with a `fake` branch for tests. The mods' controller (its watch, presses, rumble and pointer capture: `hos_pad_*`, `hos_pointer_*`, `hos_rumble_mod`). The walks hot reload makes of the mods' folders, and the builder's notices' type (`host_sys::watch`, over `host/mod_watch.h`). | yes, FFI only |
-| `binds` | `game/crates/binds` | The controls' bindings: which gamepad inputs and keys press each control, what a rebind takes from the others, Sprint's layout and the Layout presets. Pure: `longshot-game` keeps the table beside the settings and the host copies it. | no |
+| `binds` | `game/crates/binds` | The controls' bindings: which gamepad inputs and keys press each control, what a rebind takes from the others, Sprint's layout and the Layout presets. Pure: `relink-game` keeps the table beside the settings and the host copies it. | no |
 | `game-core` | `game/crates/game-core` | The game itself, typed: named addresses and field offsets, `#[repr(C)]` mirrors of the game's structs, `game_call` bindings, and the game services the API reads through (flags, actors, items, camera, pad, player, state, texts, pause, spawn, attach, rays, rewards, watch). Also the core fixes. No raw offset outside `game_core::layout`. | no |
 | `game-sites` | `game/crates/game-sites` | The hook-site runtime: each site's flag and slot (exported to the lifted code), handler chains, data-rule values and tables, outcome sites, retiring and reclaiming, the frame phases and the `MainThread` token. | yes: exports read by the lifted code |
-| `api` | `game/crates/api` | The mod API: the `Mod` trait, the value model, the bindings generated from the schema, every service, permissions, the undo journal, storage, settings, events, claims, the mod registry and loader, hot reload's watch. Without its `runtime` feature (default on), the manifest's reader alone, for `longshot-game`'s build. | no |
+| `api` | `game/crates/api` | The mod API: the `Mod` trait, the value model, the bindings generated from the schema, every service, permissions, the undo journal, storage, settings, events, claims, the mod registry and loader, hot reload's watch. Without its `runtime` feature (default on), the manifest's reader alone, for `relink-game`'s build. | no |
 | `content` | `game/crates/content` | What mods add to the game's files: the RomFS layers over the host's index and the resource size table fitted to them, the text layer (MSBT and the named tags), content packs, archives, patches, behaviour-tree edits, the BNTX textures and their BC7 blocks (bc7enc's port). | no |
 | `script` | `game/crates/script` | Script mods: the `Engine` trait, QuickJS-ng behind our own small FFI (`third_party/quickjs-ng`, compiled by the crate's `build.rs`), budgets and faults, the TypeScript compiler (oxc), source maps, workers. | yes: the QuickJS FFI |
-| `schema` | `game/crates/schema` | The API's schema (`game/modapi/schema/*.toml`) read and checked, and every output made from it: the Rust bindings (used by `api`'s `build.rs`), `longshot.d.ts`, `reference.md`, `permissions.md`, `schema.json`, the guide's generated blocks. | no |
+| `schema` | `game/crates/schema` | The API's schema (`game/modapi/schema/*.toml`) read and checked, and every output made from it: the Rust bindings (used by `api`'s `build.rs`), `relink.d.ts`, `reference.md`, `permissions.md`, `schema.json`, the guide's generated blocks. | no |
 | `ts-transform` | `game/crates/ts-transform` | The game's TypeScript compile (oxc): `script::ts`'s, re-exported, and the `api` build script's, which compiles the script system mods' TypeScript ahead into the program (`api::system::precompiled`). | no |
 | `mods-stamp` | `game/crates/mods-stamp` | The mods a build took (the build record's `"mods"`): the canonical list, its hashes and what changed since; SHA-256 and hex (`api::system` re-exports them). Shared with the builder (`game_files::code_mods`), so both sides make the stamp by one code. | no |
-| `profile-mods` | `game/crates/profile-mods` | The Mod API's part of a launcher profile (docs/dev/reference/profiles.md's Mods), over the builder's `launcher-profile` (`profile.json` v1 kept whole, the folder's layout): `"mods"` read and written in place, the profile's trust file and `mods/`, the mods' switches `LONGSHOT_PROFILE` stands for, and its mods' stamp (over `mods-stamp`). For the game (`api`'s list, `longshot-game`'s start) and the builder (`play::mods_stamp`). | no |
+| `profile-mods` | `game/crates/profile-mods` | The Mod API's part of a launcher profile (docs/dev/reference/profiles.md's Mods), over the builder's `launcher-profile` (`profile.json` v1 kept whole, the folder's layout): `"mods"` read and written in place, the profile's trust file and `mods/`, the mods' switches `RELINK_PROFILE` stands for, and its mods' stamp (over `mods-stamp`). For the game (`api`'s list, `relink-game`'s start) and the builder (`play::mods_stamp`). | no |
 | `mod-format` | `game/crates/mod-format` | `mod format`: a mod's JavaScript and TypeScript formatted with oxc's formatter, for the builder's `modtool`. | no |
 | `schema-gen` | `game/tools/schema-gen` | The dev tool that writes the schema's outputs into the repository (`--check` compares). Replaces `modapi/generate.py`. | no |
-| `ffi-gen` | `game/tools/ffi-gen` | The dev tool that writes the C–Rust declarations into the repository: `game/game.h` from `longshot-game`'s exports (cbindgen) and host-sys's `ffi.rs` from `host/game_host.h` (`--check` compares). | no |
-| `longshot-game` | `game/crates/longshot-game` | `game/game.h`'s functions, `extern "C"`: start-up (the loader's scan), the frame, input hooks, the control bridge, the input movie's hooks, menu rows, the Mods tab's rows and edits, the options file's game lines, post-process passes, the world layer, the mods' UI (UI: `game_ui_present`), the mods' audio mix and its Ogg Vorbis decoder, the client of the builder's channel and connections (`builder_link`: the mod ops, the pads, the files). Wires the crates together (the services' host parts, the loader's packages, `content.read`'s reader, the effects' SPIR-V check) and registers the native system mods (its `build.rs` makes their registry from `game/mods/*`). | yes: exports |
-| `game-ui` | `game/crates/ui` | UI, the mods' UI (`longshot/ui`; "The mods' UI in Rust" below): the channel's ops checked, its trees, styles resolved into taffy's and parley's, taffy layout, parley text, the glyph atlas (skrifa's outlines rasterised by zeno), the behaviour widgets and the focus model, the draw list (the renderer's contract) and the UI thread; its reference renderer for the tests. | no |
-| `longshot-rs` | `longshot-rs/` | The one staticlib linked into the game binary. Depends on `longshot-game`; later on the host's and renderer's crates. | no |
+| `ffi-gen` | `game/tools/ffi-gen` | The dev tool that writes the C–Rust declarations into the repository: `game/game.h` from `relink-game`'s exports (cbindgen) and host-sys's `ffi.rs` from `host/game_host.h` (`--check` compares). | no |
+| `relink-game` | `game/crates/relink-game` | `game/game.h`'s functions, `extern "C"`: start-up (the loader's scan), the frame, input hooks, the control bridge, the input movie's hooks, menu rows, the Mods tab's rows and edits, the options file's game lines, post-process passes, the world layer, the mods' UI (UI: `game_ui_present`), the mods' audio mix and its Ogg Vorbis decoder, the client of the builder's channel and connections (`builder_link`: the mod ops, the pads, the files). Wires the crates together (the services' host parts, the loader's packages, `content.read`'s reader, the effects' SPIR-V check) and registers the native system mods (its `build.rs` makes their registry from `game/mods/*`). | yes: exports |
+| `game-ui` | `game/crates/ui` | UI, the mods' UI (`relink/ui`; "The mods' UI in Rust" below): the channel's ops checked, its trees, styles resolved into taffy's and parley's, taffy layout, parley text, the glyph atlas (skrifa's outlines rasterised by zeno), the behaviour widgets and the focus model, the draw list (the renderer's contract) and the UI thread; its reference renderer for the tests. | no |
+| `relink-rs` | `relink-rs/` | The one staticlib linked into the game binary. Depends on `relink-game`; later on the host's and renderer's crates. | no |
 | system mods | `game/mods/<name>` | One crate (or TypeScript folder) a mod. | no |
 
 Dependencies point one way:
@@ -82,11 +82,11 @@ host-sys  <-  guest  <-  game-sites  <-  game-core
 host-sys  <-  content
 game-core, game-sites, content  <-  api  <-  script
 api (and guest, for a site handler's registers)  <-  game/mods/*
-everything  <-  longshot-game  <-  longshot-rs
+everything  <-  relink-game  <-  relink-rs
 schema: a build dependency of api, the library of schema-gen
 ts-transform  <-  script, and api's build script
 mods-stamp  <-  api, and the builder's game-files
-mods-stamp, launcher-profile  <-  profile-mods  <-  api, longshot-game, and the builder's build-driver
+mods-stamp, launcher-profile  <-  profile-mods  <-  api, relink-game, and the builder's build-driver
 ```
 
 The loader in `api` starts script mods through a trait of its own (`api::script::ScriptHost`), which `script`
@@ -105,7 +105,7 @@ implements, so `api` does not depend on the interpreter. A system mod depends on
   `crates_v0.157.0`, the compiler's release (`third_party/oxc-formatter`, its `PROVENANCE.md`); the oxc crates they share
   with the compiler are crates.io's: one copy of each.
 - `miniz_oxide` (`content`): inflate for mods' zip packages and PNGs, pure Rust.
-- `lewton` (`longshot-game`): the mods' Ogg Vorbis sounds, decoded whole and streamed a packet at a time, in place of
+- `lewton` (`relink-game`): the mods' Ogg Vorbis sounds, decoded whole and streamed a packet at a time, in place of
   a C decoder: pure, safe Rust, no C to vendor.
 
 - `taffy` =0.16.0, `parley` =0.13.0 (its `complex-scripts` a `game-ui` feature), `skrifa` =0.49.0 (parley's own),
@@ -113,7 +113,7 @@ implements, so `api` does not depend on the interpreter. A system mod depends on
   tessellator (MIT or Apache-2.0, their data crates Unicode-3.0); `png` for the reference renderer's pictures only (`game-ui`'s `reference` feature, not the game's).
 
 Nothing else. The other oxc crates come from crates.io, pinned by checksum in `Cargo.lock` as the builder's are, not from
-`third_party/oxc/vendor`: players no longer compile Rust (they link the `liblongshot_rs.a` their builder carries), so the offline
+`third_party/oxc/vendor`: players no longer compile Rust (they link the `librelink_rs.a` their builder carries), so the offline
 vendor folder has no reader left.
 
 **Settings.** The builder's edition (2024), `rust-version`, `rustfmt.toml` (`max_width = 120`) and lints, with clippy's
@@ -167,7 +167,7 @@ the table. The lift and its key do not change.
   handler and no callback at run time: `add` and `set` refuse them with `SiteError::Outcome`. Their engine callback
   alone answers, since nothing would order a run-time answer with the game's other threads.
 - **A system mod on an outcome site** answers through an engine callback of its own crate (Voice language's
-  `options.voiceWritten`, in the mod's `sites.toml`): `longshot-game` installs it at start after the core's
+  `options.voiceWritten`, in the mod's `sites.toml`): `relink-game` installs it at start after the core's
   (the registry's `NATIVE_ENGINE`, each crate's `hooks::ENGINE_CALLBACKS`), whether the mod runs or not, and it reads a value the mod sets while it runs and puts back when
   it stops. Turning the mod off is a change of that value, never a change of the chain.
 - **Removing a handler** returns at once; a hook already in the chain on another thread may still run it. The removal
@@ -210,7 +210,7 @@ bindings do: the bindings call the same typed methods. Script system mods are fo
 `system_mods/`, trusted only when their files hash to the build's table.
 
 **The native mods' registry.** Native system mods are registered at compile time, by a generated list:
-`longshot-game`'s `build.rs` walks `game/mods/*/`, and each folder with a `Cargo.toml` is a built-in Rust mod (crate
+`relink-game`'s `build.rs` walks `game/mods/*/`, and each folder with a `Cargo.toml` is a built-in Rust mod (crate
 `sysmod-<name>`); one with no crate and no `runtime` is settings alone (`api::mods::Declarations`, which does nothing). For each it reads `mod.toml` with the game's own reader (`api::manifest::native::parse`, a
 build-dependency on `api` without its `runtime` feature: the manifest's code alone), so a bad file fails the build with
 the mod's name and the reader's error, and it writes `registry::NATIVE_MODS: [api::mods::NativeMod; N]`: the folder's
@@ -220,11 +220,11 @@ manifest; the constructor runs only when the loader starts the mod, which gets i
 Each crate's `lib.rs` has one entry point, `api::native_mod!(<the mod>, keys: [<the setting keys its code reads>])`:
 it is `pub fn new() -> impl Mod`, checks at compile time that each key is one its `mod.toml` declares
 (`api::manifest::native::declares`), and gives the crate's tests `manifest()`. The game reaches a mod's crate only
-through the registry, but for a few named bridges to the host (`longshot-game/tests/registry.rs`).
+through the registry, but for a few named bridges to the host (`relink-game/tests/registry.rs`).
 
 Adding a built-in Rust mod: its folder `game/mods/<name>/` (`mod.toml` with `id = "system/<name>"`, `Cargo.toml` with
 `name = "sysmod-<name>"`, `src/lib.rs` with its `api::native_mod!` line), and its crate in three lists cargo needs and
-a build script cannot write: the workspace's `members`, its `[workspace.dependencies]` and `longshot-game`'s
+a build script cannot write: the workspace's `members`, its `[workspace.dependencies]` and `relink-game`'s
 `[dependencies]` (`tests/registry.rs` holds the three to the folders).
 
 **TypeScript unless native code is needed.** A built-in mod is TypeScript, a script system mod over the public API
@@ -246,7 +246,7 @@ why:
 | `graphics`, `audio`, `controls`, `interface`, `gameplay`, `developer` | The area mods: no code, the declarations of the renderer's and the host's settings (#2434), which the game owns and the renderer and the host read as a snapshot made from them at the build (`game/settings_abi.h`, `schema-gen`); the native readers need it before any script runs | Nothing: their settings' effects are the renderer's and the host's |
 | `cheats` | Its Atmosphere cheat VM writes the game's memory at once and in the VM's order (`memory_write_now`, a read seeing the run's own writes), reads the bases and the raw controller (`pad_hid`) and other mods' `cheats/*.txt`: none of it a script may do, and the VM runs every cheat's program each frame | Immediate memory writes, the bases and raw HID as public permissions; the VM's cost per frame measured in a script first |
 
-Heart containers is TypeScript: `romfs.load` reads the eight dungeons' map files on Longshot's reader thread (zstd
+Heart containers is TypeScript: `romfs.load` reads the eight dungeons' map files on ReLink's reader thread (zstd
 with the game's dictionaries, `bcett.byml.zsdic` for a frame that names none), its own BYML reader finds each one's
 `Obj_Heart_Container` placement id, `game.flags.placement` reads their flags every 2 s, and `player.provideStat`
 gives the count to the core's map refresh (`game_core::travel`), which makes the pieces of heart from it; its BYML reader
@@ -256,7 +256,7 @@ fixture). Skip title screen is TypeScript over the engine's title skip, armed at
 opening's events, which leave their timelines (`Dm_Kokiri_0000`, `Dm_Kokiri_0030`, the only ones they start) unstarted
 as the core's own opening skip did. Damage taken is TypeScript over one last rule of `rules.damageTaken` (`last`: after the other mods' rules, at both of
 the game's writes of Link's life; its parity with the native mod on written hits in the commit before its crate went),
-gated on the Cheats mod's Debug tools through `"reads"`. Field of view is TypeScript over `longshot/camera`'s `setFovScale`, a factor the core's lens at `camera.lens` applies
+gated on the Cheats mod's Debug tools through `"reads"`. Field of view is TypeScript over `relink/camera`'s `setFovScale`, a factor the core's lens at `camera.lens` applies
 (`game_core::camera::lens`; its parity with the native lens on written hits in the commit before its crate went). Text speed
 and size went first: `rules.toml` on
 `text.letterStep` (a scale and a keep), its parity with the native handler on written hits in the commit before its
@@ -290,12 +290,12 @@ Every setting, the game's own included, is declared in a mod's `mod.toml` (`sett
 (`api::manifest::setting::read`, the fields of `docs/modding/settings.md`) and made a `SettingDecl`
 (`api::settings::decl::decl_of`): a script mod's at its start, a built-in Rust mod's at its registration. There is no
 built-in-only path: `store`, `place`, `presetExempt`, `shownIf`, `hints` and `defaultText` are any mod's, so a TypeScript
-mod's row in the Insert menu, kept in `longshot_options.ini`, is a Rust mod's (a button, and until input movies name
+mod's row in the Insert menu, kept in `relink_options.ini`, is a Rust mod's (a button, and until input movies name
 settings by key `legacyId`, are a system mod's alone):
 
 ```rust
 pub struct SettingDecl {
-    pub key: &'static str,          // the line in longshot_options.ini, or the id in mod.toml
+    pub key: &'static str,          // the line in relink_options.ini, or the id in mod.toml
     pub kind: SettingKind,          // Toggle, Choice{choices}, Slider{lo, hi, step}, Number, Text{max}, Color, Keybind
     pub default: SettingValue,
     pub label: &'static str,
@@ -303,26 +303,26 @@ pub struct SettingDecl {
     pub section: Section,           // its place: tab, heading, after/before a key, order
     pub restart: bool,
     pub preset_exempt: bool,
-    pub store: Store,               // Options (longshot_options.ini), Run, or the scope's: global, profile or save
+    pub store: Store,               // Options (relink_options.ini), Run, or the scope's: global, profile or save
     pub legacy_id: Option<u16>,     // the old HOS_OPT_* number, for input movies recorded before
     pub shown_if: Option<Cow<str>>, // shown only while this other setting is on
     pub format: Format,             // a slider's text: its unit ("%"), the default's own text ("100% (original)")
 }
 ```
 
-- **Keys never change.** A system mod's setting keeps today's key exactly, so `longshot_options.ini` reads the same and
+- **Keys never change.** A system mod's setting keeps today's key exactly, so `relink_options.ini` reads the same and
   `tests/test_menu_ini_keys.py`'s FROZEN stays as it is. Settings with `Store::Options` are kept in the options file
   through the host, as today.
 - **The `HOS_OPT_*` ids go away** on the game side: code reads a typed setting by key (`cx.settings().get::<bool>("sprint")`).
   `legacy_id` is kept only so an input movie that recorded an option change by number still replays.
 - **The menu.** Each setting's declaration says its place (tab, section, `after`/`before`, order). The **Menu** system
-  mod (`mods/menu`, TypeScript) reads every declaration and row through `longshot/settings-host`, draws them with the
+  mod (`mods/menu`, TypeScript) reads every declaration and row through `relink/settings-host`, draws them with the
   mods' UI as the Insert menu's body and sends the player's changes back by key. The renderer draws no row: it is handed
   the settings as a typed snapshot and says what this PC can run
   ([docs/dev/reference/settings-declarations.md](../docs/dev/reference/settings-declarations.md)).
 - **The engine's settings, the game's (#2434).** The renderer's and the host's settings are declared by the area mods
   (`game/mods/<area>`, [settings.md](../docs/modding/settings.md#the-engines-settings)) with their FROZEN keys; the game
-  reads and writes `longshot_options.ini` (`longshot-game` `options_store`: lines kept in place, values by codec, the
+  reads and writes `relink_options.ini` (`relink-game` `options_store`: lines kept in place, values by codec, the
   old files' moves); the renderer reads a typed snapshot, `LsSettings` (`game/settings_abi.h`, generated by `schema-gen`
   from the built-in native mods' `mod.toml`: every setting with an `"abi"`, the area mods' and an optional mod's such as
   `system/hdr`'s, which read their declared defaults while that mod is off), through one call (`MkwVkRenderer.settings_apply`, version 71), and reports what it
@@ -355,12 +355,12 @@ deadline, polled every 10,000 steps, with a watchdog for long builtins), stack l
 functions reach a script through the generated tables in `api::bindings`: the engine converts its values to
 `api::Value` and back, and never knows a service. Every budget and limit is the schema's.
 
-TypeScript is compiled with oxc 0.157.0 with these options (ES2023, JSX automatic from `longshot/ui`, a source
+TypeScript is compiled with oxc 0.157.0 with these options (ES2023, JSX automatic from `relink/ui`, a source
 map), behind `script::ts::compile`, and the builder's `mod test` compiles with the same module.
 
 ## Mods need no Node
 
-A mod's author needs the builder and nothing else: its `mod` command (the crate `modtool`, `Longshot.exe mod ...`)
+A mod's author needs the builder and nothing else: its `mod` command (the crate `modtool`, `ReLink.exe mod ...`)
 makes, checks, formats (`mod-format`), types, tests, packs, publishes and runs a mod, and installs mods from sources, on
 the game's own crates (`api`'s manifest reader, `script` for TypeScript and the engine, `content` for packages and
 assets). `mod test` runs a mod's tests on the game's own script engine and API services, with the game under them faked
@@ -370,7 +370,7 @@ from npm is vendored into the mod (`mod vendor`). A new tool goes into `modtool`
 ## The post-process interface
 
 The renderer draws post-process passes; the game decides which. Every one is a mod's: a screen effect at a point of the
-gameplay upscale (`gfx.effect`) or an output effect at present (`gfx.outputEffect`), Longshot's own CRT filter and
+gameplay upscale (`gfx.effect`) or an output effect at present (`gfx.outputEffect`), ReLink's own CRT filter and
 colour-vision correction among the latter. `game/game.h`:
 
 ```c
@@ -393,8 +393,8 @@ const GamePassList *game_post_passes(void);
 ```
 
 The CRT and colour-vision system mods (`game/mods/crt`, `game/mods/colour-vision`) are output effects through the public
-`longshot/gfx` (`ModApi::gfx`, the code a script mod's `gfx.outputEffect` reaches), their shaders in their folders
-(`effects/*.glsl`; their `.glsl.spv` compiled when Longshot is built, the `gen-shaders` crate, into `gen/shaders/mods`,
+`relink/gfx` (`ModApi::gfx`, the code a script mod's `gfx.outputEffect` reaches), their shaders in their folders
+(`effects/*.glsl`; their `.glsl.spv` compiled when ReLink is built, the `gen-shaders` crate, into `gen/shaders/mods`,
 and installed beside them under the system mods' trust hash). They stay Rust mods only because
 their settings are Insert-menu rows with options-file lines (`crt_filter`, `crt_lines`, `colour_vision`, frozen in
 `tests/test_menu_ini_keys.py`), which a script mod's settings have not. The renderer has no CRT or colour-vision pass,
@@ -424,7 +424,7 @@ and no fixed pass kind of a system mod's.
 The mods' UI was laid out and drawn by the renderer in C++ over Dear ImGui (`gpu/vk/vk_modui.cpp`,
 `modui_layout.cpp`, the theme header, `vk_imgui.cpp`) from a snapshot the game side built (the old service). The new UI
 replaces it: the game side owns the whole pipeline, and the renderer only uploads textures and draws one list of primitives.
-The mod API has not shipped, so its surface is new, with no shims: `longshot/ui` is the new UI's (`longshot/ui/kit` its
+The mod API has not shipped, so its surface is new, with no shims: `relink/ui` is the new UI's (`relink/ui/kit` its
 kit), and the old channel is gone (below, Later). The UI always runs (no switch).
 
 ```
@@ -445,9 +445,9 @@ bits and the theme's generation to one cached resolved style), `doc` (the UI thr
 `canvas` (a Canvas's commands, lyon's tessellator), `paint` (a laid-out root to its [draw list](../docs/dev/reference/ui-draw-list.md)),
 `widgets` and `nav` (the behaviour primitives and the one focus model), `core` (all of it, synchronous: what the tests
 and `mod test` drive) and `thread` (the UI thread around `core`). `api::services::ui` is the main thread's part;
-`longshot-game::ui` the C side (`game.h`'s `game_ui_*`).
+`relink-game::ui` the C side (`game.h`'s `game_ui_*`).
 
-### The wire format (`longshot/ui`)
+### The wire format (`relink/ui`)
 
 A batch is a JSON array of ops, committed once a frame by the reconciler (`native.commit`, the next group's) and
 checked whole by the main thread: the first op that breaks a rule refuses the batch (a fault, as today), and the

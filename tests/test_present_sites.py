@@ -100,7 +100,7 @@ FIXTURE = r'''#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "longshot_env.h"
+#include "relink_env.h"
 #ifdef _WIN32   /* (no unsetenv in Windows' C runtime: "NAME=" takes the variable away) */
 #define unsetenv(name) _putenv(name "=")
 #endif

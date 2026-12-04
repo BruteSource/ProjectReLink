@@ -4,7 +4,7 @@
 //!   ([`Entry::Manual`]), found by the loader's scan of that folder;
 //! - a **source mod**, `{ "id", "version", "hash", "on" }`: a version the builder installed into its mod store
 //!   ([`Entry::Source`]), read in place through the store's record ([`crate::store_disk`]) when the builder names the
-//!   store (`LONGSHOT_MOD_STORE`). Without it there are no source mods: the loader says so in one line and leaves them
+//!   store (`RELINK_MOD_STORE`). Without it there are no source mods: the loader says so in one line and leaves them
 //!   out, their entries kept.
 //!
 //! Any other key of an entry is kept as it is written (`super::list`).

@@ -22,8 +22,8 @@ fn why(validator: &jsonschema::Validator, v: &J) -> String {
 /// The refused vectors a schema cannot say: a value twice across lists or objects, a mod naming itself, a default
 /// against its own bounds, a pad's button names (case-insensitive), the reserved owners, all the origins together.
 const NOT_FOR_A_SCHEMA: [&str; 22] = [
-    "an id under longshot/",
-    "an id under system/ (Longshot's own system mods: never one a player installs)",
+    "an id under relink/",
+    "an id under system/ (ReLink's own system mods: never one a player installs)",
     "an optional permission that is required too",
     "a mod that depends on itself",
     "a mod named twice",
@@ -168,7 +168,7 @@ fn more_refusals_the_schema_says() {
     assert!(check.is_valid(&line), "fails the schema: {line}");
 }
 
-/// The manifests (mod.toml) of Longshot's built-in mods and its examples: each passes the schema and names it on its
+/// The manifests (mod.toml) of ReLink's built-in mods and its examples: each passes the schema and names it on its
 /// first line.
 #[test]
 fn every_built_in_and_example_manifest_passes() {

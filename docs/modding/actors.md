@@ -1,13 +1,13 @@
 # Actors
 
-The game's live actors (the spec's 9.3): Link, enemies, characters, objects with behaviour. `longshot/actors` gives a
+The game's live actors (the spec's 9.3): Link, enemies, characters, objects with behaviour. `relink/actors` gives a
 frozen list of them each frame, a handle per actor, and events when one appears, goes, dies, or is lifted, thrown or
 dropped. It needs the permission `actors.read` ("Can see the characters and enemies around you").
 
 ```ts
-import { died, list, spawned } from "longshot/actors";
-import { update } from "longshot/game";
-import log from "longshot/log";
+import { died, list, spawned } from "relink/actors";
+import { update } from "relink/game";
+import log from "relink/log";
 
 update.on(() => {
   for (const a of list({ type: "Enemy_Octorok" }))       // this frame's snapshots, frozen
@@ -33,7 +33,7 @@ frame and hides behind walls.
 | the fields below | what the game keeps of it, [each with its unit and how sure it is](#what-an-actor-reads) |
 
 Every actor file your game has (the names `spawn` and a `file` filter take) is in its `actors` list, made on your PC by
-[`Longshot.exe mod data`](tools.md#data) (the launcher's Game data page); these docs list none.
+[`ReLink.exe mod data`](tools.md#data) (the launcher's Game data page); these docs list none.
 
 `list(filter?)` gives every live actor in the order they appeared, at most 1,024. The list is made once a frame, at the
 frame's serial point after `update`: what it says is the actors as the game left them at the end of its last frame. A
@@ -83,7 +83,7 @@ it), and whether a run in the game has confirmed it yet ([docs/dev/reference/act
 
 `target` and `behaviour` are features of their own (`actors.info.target`, `actors.info.behaviour`: `has()` says
 whether this build reads them), and both are **Preview**: read from the game's code, not confirmed by a run yet.
-`behaviour`'s names come from the game you play, not from Longshot, so compare them with what you see in a run
+`behaviour`'s names come from the game you play, not from ReLink, so compare them with what you see in a run
 (`log.info(a.behaviour)` while the actor walks, attacks, flees) rather than with a list: there is none to give.
 
 **Not yet: alertness** (whether an actor has noticed Link, or is fighting): the game keeps no single field for it that
@@ -113,7 +113,7 @@ and, when that reaches 0, runs its own death (its animation, its drops, its remo
 not that it landed; `damaged`, `died` and the snapshots tell what happened.
 
 ```ts
-import { list } from "longshot/actors";
+import { list } from "relink/actors";
 
 const [link] = list({ type: "Player", limit: 1 });
 for (const a of list({ typePrefix: "Enemy_", near: { position: link.position!, within: 6 } }))
@@ -162,7 +162,7 @@ calling `list()` sees it all. When a mod starts listening, the actors already th
 them. Another actor in a gone one's place (a respawned enemy, or one whose type or file could not be read at first) is a new
 actor: `removed` for the old one, `spawned` for it, with a new key.
 
-**How the game shows its actors** ([docs/dev/reference/actors.md](../dev/reference/actors.md)): Longshot sees each actor the game updates in a
+**How the game shows its actors** ([docs/dev/reference/actors.md](../dev/reference/actors.md)): ReLink sees each actor the game updates in a
 frame. An actor the game stops updating for a while (perhaps one frozen far from Link) is removed, and spawns again with
 a new key when it moves again. Whether the game freezes far actors, and how far, is still to be seen in a run. A bomb
 put back in the bag is not deleted: the game hides it and keeps it to use again. While it is still updated it stays the
@@ -201,7 +201,7 @@ the blast are the game's. It answers false for an actor that cannot be lit this 
 ([docs/dev/reference/actors.md](../dev/reference/actors.md#bombs)).
 
 ```js
-import { light, list } from "longshot/actors";
+import { light, list } from "relink/actors";
 for (const b of list({ type: "Weapon_Bomb", nearest: true, limit: 1 })) light(b.actor);   // (the nearest bomb)
 ```
 
@@ -213,7 +213,7 @@ a high-risk one the player is asked about in words),
 a mod changes an actor, always **through the game's own setter** for that thing, never by writing its memory:
 
 ```ts
-import { died, list, setLife } from "longshot/actors";
+import { died, list, setLife } from "relink/actors";
 
 died.on((e) => {                                         // a defeated enemy's kin heal to full
   for (const a of list({ type: e.type }))
@@ -258,9 +258,9 @@ and the Promise settles with its **key** (`ActorInfo.key`: `list({ key })` gives
 mod that holds `actors.read`):
 
 ```ts
-import { remove, spawn } from "longshot/actors";
-import { after } from "longshot/game";
-import { state } from "longshot/player";
+import { remove, spawn } from "relink/actors";
+import { after } from "relink/game";
+import { state } from "relink/player";
 
 const at = state()?.position;
 if (at) {
@@ -288,7 +288,7 @@ frames (LimitError past either); all mods together, 128. A mod with `actors.spaw
 manifest must say `multiplayer = "all"` or `"host"` ([the manifest](manifest.md)): `"local"`, the default, is
 refused. In a **co-op room** `spawn` is NotAvailableError (its `feature` is
 `actors.spawn`): there an actor one player makes has to exist in every member's game, and spawning becomes a
-shared-world event when co-op lands ([#68](https://git.magicbean.dev/MagicBeanDev/Longshot/pulls/68)).
+shared-world event when co-op lands ([#68](https://github.com/pixl27/ProjectReLink/pulls)).
 
 The [octorok-ambush](examples/octorok-ambush) example spawns an Octorok a few seconds after Link enters a map
 and removes it a minute later. Spawning itself has run in the game (the feature tests spawn a pot and an Octorok), but this example has not; what a
@@ -304,7 +304,7 @@ own delete, the one its event action that deletes an actor uses, made at Link's 
 list's `removed` tells you when the actor is gone.
 
 ```ts
-import { despawn, list } from "longshot/actors";
+import { despawn, list } from "relink/actors";
 for (const pot of list({ type: "Pot", near: { position: here, within: 3 } }))
   despawn(pot.actor, { fade: true });
 ```
@@ -350,7 +350,7 @@ as `mode` says:
 The modes are this API's own words: the host maps each to one of the game's bind types.
 
 ```ts
-import { attach, attached, detach, list } from "longshot/actors";
+import { attach, attached, detach, list } from "relink/actors";
 
 const [link] = list({ type: "Player", limit: 1 });
 const [pot] = list({ file: "Obj_Pot_A_01", limit: 1 });   // (its file, what spawn takes; its type is "Pot", every pot's)
@@ -389,8 +389,8 @@ if (link && pot && attach(pot.actor, link.actor, { bone: "Head", offset: { x: 0,
   child again first when it was the mod's) on `game.mapLoaded`:
 
   ```js
-  import { attach, list, spawn } from "longshot/actors";
-  import game from "longshot/game";
+  import { attach, list, spawn } from "relink/actors";
+  import game from "relink/game";
 
   game.mapLoaded.on(async () => {
     const link = list({ type: "Player" })[0];
@@ -403,10 +403,10 @@ if (link && pot && attach(pot.actor, link.actor, { bone: "Head", offset: { x: 0,
   **co-op room** `attach` is NotAvailableError (its `feature` is `actors.attach`), as spawning is.
 - **Not offered: a bind to several bones** (`bones: [{ bone, weight }]`). No action of the game's builds one: its
   multi-bone bind (the model bind's type 5) comes only from an actor's own resource data, and making one would mean a
-  record of the game's kind in memory Longshot does not own. A single bone is all `attach` gives.
+  record of the game's kind in memory ReLink does not own. A single bone is all `attach` gives.
 - **Not offered: a physics joint** between two actors (`actors.join`, how the game carries a pot with weight). The
   game's joints are requests its physics step applies, and its actions only add or remove a joint an actor's own
-  physics resource already names; a joint of a mod's own would live in memory Longshot does not own, and what the
+  physics resource already names; a joint of a mod's own would live in memory ReLink does not own, and what the
   world does with it when one of the bodies is deleted was not found. Bind a bone (`attach`) instead:
   [docs/dev/reference/actors.md](../dev/reference/actors.md#attaching) says what is known.
 
@@ -425,7 +425,7 @@ is written into the skeleton's local transforms as the game makes each frame's m
 frame, on top of whatever the game's animation does, until it is cleared.
 
 ```ts
-import { clearPose, list, pose, poseBone } from "longshot/actors";
+import { clearPose, list, pose, poseBone } from "relink/actors";
 
 const [link] = list({ type: "Player", limit: 1 });
 const bones = link ? pose(link.actor) : null;            // null the first time: the skeleton is found at the next frame
@@ -497,7 +497,7 @@ actor's bones go by their own names.
 `freeze(actor, false)` lets it go: it goes on from where it stood.
 
 ```ts
-import { freeze, list, poseBone } from "longshot/actors";
+import { freeze, list, poseBone } from "relink/actors";
 
 for (const e of list({ typePrefix: "Enemy_", limit: 8 }))
   freeze(e.actor, true);
@@ -527,7 +527,7 @@ game asks. The permission **`actors.animate`** (medium: a game behaviour waits f
 changes what an actor does, not only its picture) plays, speeds, stops and changes animations.
 
 ```ts
-import { animSlots, animation, clearAnimRate, expression, faceNames, list, setAnimRate } from "longshot/actors";
+import { animSlots, animation, clearAnimRate, expression, faceNames, list, setAnimRate } from "relink/actors";
 
 const [link] = list({ type: "Player", limit: 1 });
 const faces = faceNames(link.actor) ?? [];     // the face states his animation set has
@@ -596,8 +596,8 @@ its own, and may be nothing you can see: an Octorok answered `isDead` true fight
 tree asks the question but does not die of the answer. **Answering `isDead` does not kill an actor.**
 
 ```ts
-import { answer } from "longshot/actors";
-import { state } from "longshot/player";
+import { answer } from "relink/actors";
+import { state } from "relink/player";
 
 const hook = answer("isDead", { type: "Enemy_Keese" }, (keese) => {
   const me = state()?.position, at = keese.position;
@@ -641,8 +641,8 @@ of its own, run from this page's snapshot and events and writing through this pa
 mod's new actors by `content.actor`'s `scripts`, or to any of the game's types with `attach`:
 
 ```ts
-import { attach, component } from "longshot/behaviour";
-import log from "longshot/log";
+import { attach, component } from "relink/behaviour";
+import log from "relink/log";
 
 const glow = component("mymod.Glow", {
   state: () => ({ hits: 0 }),
@@ -686,7 +686,7 @@ only one that never returns, after 2 s, as any callback); in the game each call 
 ## Not yet
 
 - **Spawning and attaching in a co-op room**: NotAvailableError until co-op lands, where each becomes a shared-world
-  event ([#68](https://git.magicbean.dev/MagicBeanDev/Longshot/pulls/68)).
+  event ([#68](https://github.com/pixl27/ProjectReLink/pulls)).
 - **A physics joint** between two actors' bodies, and the game's multi-bone bind: not offered, [Attaching](#attaching)
   says why.
 - **Other questions** of the trees (an actor's life, whether it is carried): [docs/dev/reference/actors.md](../dev/reference/actors.md#answers)

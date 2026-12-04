@@ -1,4 +1,4 @@
-/* (longshot) The scene's light in RGBA16F with the PsychoV35 tone mapper (nvn_native.c made_desc: nvnTextureBuilderGetStorageSize,
+/* (relink) The scene's light in RGBA16F with the PsychoV35 tone mapper (nvn_native.c made_desc: nvnTextureBuilderGetStorageSize,
    ...Alignment and nvnTextureInitialize; tests/test_scene_format_rgba16f.py)
 
    The game draws its scene (the sky, the world, the clouds, the sun and the fog over it), and the copies and the bloom made of it,

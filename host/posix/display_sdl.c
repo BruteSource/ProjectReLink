@@ -48,10 +48,10 @@ void hos_vk_note_bridge_key_press(unsigned key);   /* (the same, a press the con
 volatile LONG64 hos_present_count;   /* (nvn_native.c: the game's presents) */
 __attribute__((visibility("default"))) volatile uint8_t hos_posix_keys[256];
 __attribute__((visibility("default"))) volatile int hos_posix_window[4];   /* focused, screen width, screen height, fullscreen */
-/* (longshot) 1 while a key the control bridge pushed is held (keys_update, kBridgeHoldMs): a scripted run's key counts as
+/* (relink) 1 while a key the control bridge pushed is held (keys_update, kBridgeHoldMs): a scripted run's key counts as
    the game's though its window has no focus (game_host.c hos_input_taken, through win32_posix.c hos_bridge_key_held) */
 __attribute__((visibility("default"))) volatile int hos_posix_bridge_held;
-/* (longshot) Pause in background (host/background_pause.c): SDL's focus events wake a held game; a minimised window is
+/* (relink) Pause in background (host/background_pause.c): SDL's focus events wake a held game; a minimised window is
    not asked for here (the window loses the keyboard's focus when it is minimised, on X11 and Wayland alike) */
 #include "../background_pause.h"
 int hos_window_minimized(void) { return 0; }
@@ -89,7 +89,7 @@ void hos_display_first_frame(void) {
 }
 int hos_mouse_pointer(MkwVkPointer *out) { return hos_pointer_take(&pointer, out); }
 
-/* (longshot, tests) the control bridge's pointer (hos_display_pointer): while on, its point and buttons stand for the real
+/* (relink, tests) the control bridge's pointer (hos_display_pointer): while on, its point and buttons stand for the real
    mouse's in every sample, so a click lands where the test put it whatever the real cursor does; off again with its leave */
 static volatile int bridge_ptr_on;
 static volatile int32_t bridge_ptr_x, bridge_ptr_y;
@@ -129,7 +129,7 @@ static void pointer_update(uint32_t pressed, int wheel) {
 }
 static uint32_t sdl_button_bit(int b) { return b == 1 ? HOS_MOUSE_LEFT : b == 3 ? HOS_MOUSE_RIGHT : b == 2 ? HOS_MOUSE_MIDDLE : 0; }
 
-/* ---- (longshot) the cursor over the window, as host/display.c's on Windows (gm_cursor_shown): shown until the pads or the keys
+/* ---- (relink) the cursor over the window, as host/display.c's on Windows (gm_cursor_shown): shown until the pads or the keys
    are used (nn_hid.c: hos_player_input_ns), and again once the mouse is (moved, or a button pressed). Before, it was hidden
    only while the mouse was captured, so a player on a controller had it in the middle of the picture. It hides after the
    mouse has been still for the idle delay while the window has the focus, too, unless the Insert menu has the pointer (its
@@ -172,7 +172,7 @@ static void gm_mouse_moved(float x, float y) {
     gm_mx = x, gm_my = y;
     gm_mouse_used();
 }
-/* (longshot, MkwVkHost.cursor, version 88) the cursor's shape UI asks for over what is under the pointer (gpu/vk/ui_draw.h's
+/* (relink, MkwVkHost.cursor, version 88) the cursor's shape UI asks for over what is under the pointer (gpu/vk/ui_draw.h's
    MKW_UI_CURSOR_*): the presenting thread keeps it here when it changes, this thread sets it at its next turn; the arrow while
    the cursor is hidden or the mouse captured, the shape back with the cursor */
 static volatile int cursor_wanted;
@@ -262,8 +262,8 @@ static int ui_key_vk(int keycode, int scancode) {
     default: return vk;
     }
 }
-/* (longshot) a key the control bridge pushed is held for kBridgeHoldMs from its press (hos_display_push_key): its down
-   and up arrive in one batch, so SDL's state never shows it, and what reads held keys (a mod's action key, longshot/input,
+/* (relink) a key the control bridge pushed is held for kBridgeHoldMs from its press (hos_display_push_key): its down
+   and up arrive in one batch, so SDL's state never shows it, and what reads held keys (a mod's action key, relink/input,
    game_host.c hos_key_down) would never see it. Its press still goes to the renderer's queue as the bridge's (key_press).
    Held whether or not the window has the focus, as the bridge's presses count (a test's windowed run) */
 enum { kBridgeHoldMs = 150 };
@@ -315,7 +315,7 @@ static void key_press(const HosSdlEvent *e) {
    only while one has it (hos_text_focus), so no input method opens over the game; its editing keys, repeats too; paste ---- */
 static volatile int paste_asked;
 void hos_display_paste(void) { __atomic_store_n(&paste_asked, 1, __ATOMIC_RELEASE); }   /* (the menu's Paste: on this thread) */
-/* (longshot, UI's text fields: rx_backend.c's version 66) the input method's windows by the caret, and the clipboard written,
+/* (relink, UI's text fields: rx_backend.c's version 66) the input method's windows by the caret, and the clipboard written,
    both done on this thread at its next turn */
 static volatile int text_area_asked, clipboard_asked;
 void hos_display_text_area(void) { __atomic_store_n(&text_area_asked, 1, __ATOMIC_RELEASE); }
@@ -353,7 +353,7 @@ static volatile int renderer;   /* the renderer presents into the window */
 int rx_start_failure_claim(void);   /* rx_backend.c: coordinate with every close path */
 static HANDLE renderer_up;   /* (set once rx_start has returned, ready or not: hos_renderer_wait) */
 static int fullscreen;
-/* (longshot) the control bridge's key command (host/control.c, a test's keyboard): the key pressed then let go, on SDL's
+/* (relink) the control bridge's key command (host/control.c, a test's keyboard): the key pressed then let go, on SDL's
    event queue as the keyboard's own, so it comes through the window's loop below; 0 with no window (HOS_HEADLESS) */
 int hos_display_push_key(int scancode) {
     if (!__atomic_load_n(&window, __ATOMIC_ACQUIRE) || scancode <= 0 || scancode > 255) return 0;
@@ -364,7 +364,7 @@ int hos_display_push_key(int scancode) {
     }
     return hos_sdl_push_key(scancode, 1) && hos_sdl_push_key(scancode, 0);
 }
-/* (longshot) the control bridge's pointer command (host/control.c, a test's mouse): action 0 moves it to x, y (the window's
+/* (relink) the control bridge's pointer command (host/control.c, a test's mouse): action 0 moves it to x, y (the window's
    pixels, the swapchain's as a rule: MkwVkPointer), 1 presses button there (HOS_MOUSE_* bits), 2 lets it go, 3 gives the
    mouse back to the real one. Published at once, as the window's own samples are, whether or not the window has the focus
    (as the bridge's keys count); not while the game has the mouse captured. 0 with no window (HOS_HEADLESS) or no size yet */
@@ -567,7 +567,7 @@ int hos_display_init(void) {
     if (hos_sdl_desktop_size(&w, &h)) hos_posix_window[1] = w, hos_posix_window[2] = h;
     refresh_monitors();
     /* (the screen's shape before the game's settings are first read, here on the main thread before the game's: an older
-       file's Aspect ratio migrates to it, longshot-game options_store.rs migrate's version 6. The current or main
+       file's Aspect ratio migrates to it, relink-game options_store.rs migrate's version 6. The current or main
        monitor's, since the saved fullscreen monitor is itself a setting; hos_main.c sets it the same way on Windows) */
     {
         extern float hos_screen_ratio;
@@ -631,7 +631,7 @@ void hos_display_loop(void) {
     __atomic_store_n(&hos_posix_window[0], 1, __ATOMIC_RELEASE);
     {   /* the window's icon: relink.png in the game folder (relink-builder puts the compact mark there),
            for X11 and the compositors that take one from the window; the others find it through the menu entry. (The folder, not
-           the exe's: the game was bin/longshot in an older packaged builder's folder, and the icon was looked for in bin/) */
+           the exe's: the game was bin/relink in an older packaged builder's folder, and the icon was looked for in bin/) */
         char png[MAX_PATH];
         DWORD n = hos_game_path_a(png, MAX_PATH);
         while (n && png[n - 1] != '/') n--;

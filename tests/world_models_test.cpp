@@ -16,7 +16,7 @@ static_assert(sizeof(GameModelPart) == 36 && sizeof(GameModelTexture) == 16 && s
                   offsetof(GameModelMesh, vertices) == 24 && sizeof(GameWorldModel) == 96 &&
                   offsetof(GameWorldModel, transform) == 16 && offsetof(GameWorldModel, color) == 64 &&
                   offsetof(GameWorldModel, occlude) == 80 && sizeof(GameWorldModelList) == 24,
-              "the models as game/crates/longshot-game/src/world.rs lays them out");
+              "the models as game/crates/relink-game/src/world.rs lays them out");
 #endif
 
 static int failed = 0;

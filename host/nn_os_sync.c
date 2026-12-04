@@ -19,7 +19,7 @@
 #include <pthread.h>   /* (HOS_OBJ_CACHE=sets: a thread's cache freed as it ends) */
 #endif
 #ifdef TRACY_ENABLE
-#define HT_WRAP_LOCKS   /* (LONGSHOT_TRACY: this file's locks that have to wait are zones) */
+#define HT_WRAP_LOCKS   /* (RELINK_TRACY: this file's locks that have to wait are zones) */
 #include "hos_tracy.h"
 /* (a blocked guest thread's zone: the object's guest address and the guest caller, which tell the game's waits apart) */
 #define HT_GUEST_TEXT(z, key) HT_ZONE_TEXTF(z, "%#llx, lr %#llx", (unsigned long long)(key), \
@@ -34,8 +34,8 @@ _Static_assert(K_TIMER < 16, "obj_ident keeps a kind in 4 bits (K_TIMER: the las
 typedef struct Obj {
     uint64_t key;
     int kind;
-    uint32_t id;   /* (longshot) its number (obj_new_locked, obj_of_id), 0 for none: HOS_OBJ_CACHE=sets keeps numbers */
-    /* (longshot) the key and kind as one word (obj_ident), set with the kind (obj_kind_set) and read by obj_is in one load.
+    uint32_t id;   /* (relink) its number (obj_new_locked, obj_of_id), 0 for none: HOS_OBJ_CACHE=sets keeps numbers */
+    /* (relink) the key and kind as one word (obj_ident), set with the kind (obj_kind_set) and read by obj_is in one load.
        Kept like life */
     uint64_t ident;
     SRWLOCK lk;
@@ -75,7 +75,7 @@ typedef struct Obj {
     struct Obj *spare;   /* (on the spare list: see spares) */
 } Obj;
 
-/* (longshot) An object's key and kind as one word, which obj_is reads with one load: the kind in the top 4 bits over a key
+/* (relink) An object's key and kind as one word, which obj_is reads with one load: the kind in the top 4 bits over a key
    under 2^60 (a guest address: the Switch's are under 2^39); 0, which no lookup asks for, for kind 0 (a tombstone) or a
    larger key (such an object is left to the table's lock: never a cache hit) */
 static inline uint64_t obj_ident(uint64_t key, int kind) { return kind && !(key >> 60) ? key | (uint64_t)kind << 60 : 0; }
@@ -185,7 +185,7 @@ static Obj *find_dead_locked(uint64_t key) {
     }
 }
 
-/* (longshot, HOS_SYNC_TABLE_COMPACT: on unless set off) Half the slots used, live objects and tombstones alike, with under a
+/* (relink, HOS_SYNC_TABLE_COMPACT: on unless set off) Half the slots used, live objects and tombstones alike, with under a
    quarter of them live: the table is rehashed where it is, at its size. The game makes and finalizes objects at new heap
    addresses all the time, each leaving a tombstone; doubling at every half-full table (=0, as before) grew it, the objects
    a full table holds and the old tables (kept for find_unlocked's readers) for the whole session, about 7 MB a minute in
@@ -312,7 +312,7 @@ static Obj *obj(uint64_t key, int kind) {
     if (__atomic_load_n(&obj_cache_due, __ATOMIC_RELAXED)) obj_cache_flush();   /* (HOS_OBJ_CACHE only: below) */
     return o;
 }
-/* (longshot) obj for the hottest calls, LockMutex and UnlockMutex: with HOS_MUTEX_GUEST_ID (on unless set off) the
+/* (relink) obj for the hottest calls, LockMutex and UnlockMutex: with HOS_MUTEX_GUEST_ID (on unless set off) the
    mutex's number in its guest struct (obj_by_word, below); =0, obj's own lookup */
 static Obj *obj_by_word(uint64_t key, int kind, int mode);
 static int mutex_guest_id(void);   /* (HOS_MUTEX_GUEST_ID: 0 off, 1 or 2; below, with the caches' switches) */
@@ -326,7 +326,7 @@ static Obj *obj_mutex(uint64_t key, int kind) {
 /* obj without the checkpoint, for lookups under a host lock: a checkpoint there can give the core up and wait for one
    while the lock is held, and a thread that holds a core can then block on that lock (wait_any's scan under mw_lock vs
    poke_multiwait: a stall until the 250 ms vcore escape) */
-/* (longshot) HOS_OBJ_CACHE=<entries> (16384 when unset): the per-thread cache with that many entries (256 to 65536,
+/* (relink) HOS_OBJ_CACHE=<entries> (16384 when unset): the per-thread cache with that many entries (256 to 65536,
    rounded up to a power of two), made on the heap at the thread's first lookup, instead of the fixed 1024; and a log
    line every 10 s with its lookups and misses. The game's f_80364080 (under the graphics front end's record pass,
    0x806602e0) searches a table whose every slot has its own mutex, locking and unlocking each slot it passes: a search
@@ -383,7 +383,7 @@ static int mutex_guest_id(void) {
     }
     return m;
 }
-/* (longshot) HOS_OBJ_CACHE=sets or HOS_MUTEX_GUEST_ID set on (1 or 2): objects numbered as the table makes them, kept in
+/* (relink) HOS_OBJ_CACHE=sets or HOS_MUTEX_GUEST_ID set on (1 or 2): objects numbered as the table makes them, kept in
    chunks of 1024 that are never freed (objects never are: spares), so a number always names an object's memory: that
    cache and the guest word keep numbers, not pointers. Past the numbered ones (4M objects), or if a chunk cannot be had,
    an object is made alone, with no number, and both leave it out. With neither (HOS_MUTEX_GUEST_ID set off, =0, and
@@ -410,7 +410,7 @@ static Obj *obj_new_locked(void) {   /* (table_lock held) a zeroed object with i
     o->id = id;
     return o;
 }
-/* (longshot, HOS_MUTEX_GUEST_ID: 2 unless set; 1, or 0 off) A mutex's host object found through the guest's own MutexType: its
+/* (relink, HOS_MUTEX_GUEST_ID: 2 unless set; 1, or 0 off) A mutex's host object found through the guest's own MutexType: its
    number kept in the struct's internal critical-section word (MUTEX_GUEST_WORD; nn::os's own mutex code is its only user,
    and the HLE functions stand in for all of it: Atmosphere's os::MutexType has state, is_recursive, lock_level,
    nest_count and owner_thread before it). obj_mutex's lookup (obj_by_word) takes the object the word names, with =1
@@ -493,7 +493,7 @@ static void obj_cache_flush(void) {
                 (double)__atomic_load_n(&table_log_max_hold_ns, __ATOMIC_RELAXED) / 1e6);
     }
 }
-/* (longshot) HOS_OBJ_CACHE=sets (experiment): the per-thread cache as 2048 sets of 8 ways, a set one 64-byte line (8 tags,
+/* (relink) HOS_OBJ_CACHE=sets (experiment): the per-thread cache as 2048 sets of 8 ways, a set one 64-byte line (8 tags,
    then the 8 objects' numbers), 128 KB a thread made at its first lookup (in place of the default sized cache's 256 KB)
    and freed as the thread ends; an address in either of two sets (two hashes), which makes a full set rarer, though
    both of an address's sets can fill while others are empty. A miss replaces a way of the address's tag whose object is
@@ -590,7 +590,7 @@ static Obj *obj_lookup_sets(uint64_t key, int kind) {
     return o;
 }
 static Obj *obj_nockpt(uint64_t key, int kind) {
-    /* (longshot: 128 still missed: obj_lookup was the busiest leaf in dense Kokiri, 3.2% of all samples, 4.3% of the instants when one
+    /* (relink: 128 still missed: obj_lookup was the busiest leaf in dense Kokiri, 3.2% of all samples, 4.3% of the instants when one
        thread alone ran; each actor has its own mutexes) */
     static _Thread_local struct { uint64_t key; Obj *o; } cache[1024];
     const int mode = obj_cache_mode_read();
@@ -1861,9 +1861,9 @@ HLE(_ZN2nn2os24InitializeLightSemaphoreEPNS0_18LightSemaphoreTypeEii) { sema_ini
 HLE(_ZN2nn2os22FinalizeLightSemaphoreEPNS0_18LightSemaphoreTypeE) { drop(ARG(0)); }
 HLE(_ZN2nn2os21AcquireLightSemaphoreEPNS0_18LightSemaphoreTypeE) { sema_acquire(obj(ARG(0), K_SEMA)); }
 HLE(_ZN2nn2os21ReleaseLightSemaphoreEPNS0_18LightSemaphoreTypeE) { sema_release(obj(ARG(0), K_SEMA), 1); }
-/* (longshot) the count overload, which the game imports: left to the guest SDK it would bypass the host's state */
+/* (relink) the count overload, which the game imports: left to the guest SDK it would bypass the host's state */
 HLE(_ZN2nn2os21ReleaseLightSemaphoreEPNS0_18LightSemaphoreTypeEi) { sema_release(obj(ARG(0), K_SEMA), (int)ARG(1)); }
-/* (longshot) the timed and try acquires: left to the guest SDK they read its count words, which the HLE never writes, and
+/* (relink) the timed and try acquires: left to the guest SDK they read its count words, which the HLE never writes, and
    wait on a kernel key no HLE release signals (the C library's timed semaphore wait and NVIDIA's OS layer call
    TimedAcquireSemaphore). */
 HLE(_ZN2nn2os21TimedAcquireSemaphoreEPNS0_13SemaphoreTypeENS_8TimeSpanE) { RET(sema_acquire_for(obj(ARG(0), K_SEMA), (int64_t)ARG(1))); }

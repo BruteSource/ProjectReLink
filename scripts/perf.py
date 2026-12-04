@@ -14,7 +14,7 @@ Other recordings:
   chain     a HOS_CHAIN recording: each frame's critical path, walked back from its present through waits and signals
   ab        frame traces of a run with HOS_AB (an A/B within one run): each side's frame times and their difference
 
---maps <folder>: the build's symbols, to name the frames: on Linux the game folder (its longshot and relink_vk.so), on
+--maps <folder>: the build's symbols, to name the frames: on Linux the game folder (its relink and relink_vk.so), on
 Windows a folder with relink.map and relink_vk.map of the same build. By default RX_MAPS, else build-linux/dev-work/build (report:
 the game folder the profile folder is in, else the folder's own `symbols` file: the renderer's symbols the run wrote). The profiling/ package beside this file holds the readers; `<subcommand>
 --help` says more of each. The pages and files name lifted functions by their guest address: keep them on this PC (cpu

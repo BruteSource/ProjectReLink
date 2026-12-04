@@ -86,7 +86,7 @@ use crate::mem;
 
 // ---- shared by the core fixes ----
 
-/// Whether a switch's text means off, by the switches' one rule (gpu/vk/compat/longshot_env.h `env_value_off`): empty
+/// Whether a switch's text means off, by the switches' one rule (gpu/vk/compat/relink_env.h `env_value_off`): empty
 /// once spaces and tabs are trimmed (and line ends at its end), or `0`, `false`, `off`, `no` in any case.
 #[must_use]
 pub(crate) fn value_off(v: &str) -> bool {
@@ -1368,7 +1368,7 @@ mod tests {
     #[test]
     fn a_held_frame_runs_phase_0_with_no_step_and_skips_the_counting_modules() {
         // (a sound event queued for one frame is taken by phase 0's run of that frame: at 144 fps the Lens of Truth's
-        // on and off sounds were lost on the held ones, Longshot #2721)
+        // on and off sounds were lost on the held ones, ReLink #2721)
         for fps in [120.0f32, 144.0, 165.0, 240.0] {
             let step = 60.0 / fps;
             let (mut g, mut runs, mut clock) = (SoundGate::default(), 0u32, 0.0f32);

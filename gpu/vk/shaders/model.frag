@@ -1,5 +1,5 @@
 #version 450
-// (longshot) The world layer's models' fragments (gpu/vk/vk_world_layer.cpp draw_models): the part's base colour (its factor,
+// (relink) The world layer's models' fragments (gpu/vk/vk_world_layer.cpp draw_models): the part's base colour (its factor,
 // its texture sampled as linear colour), its alpha as the part's mode takes it (opaque, masked at its cutoff, blended), lit
 // by one light from above (not the game's lights: an overlay object, the spec's 10.1), then tested against the scene's
 // depth at its pixel as world.frag tests the shapes (the same bias; hidden, or a third of its alpha, by its occlude mode).

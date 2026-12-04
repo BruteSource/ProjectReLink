@@ -1,6 +1,6 @@
-//! Longshot's store, the server's generic package registry (docs/dev/reference/releases.md, "tools.lock"): a tool's
+//! ReLink's store, the server's generic package registry (docs/dev/reference/releases.md, "tools.lock"): a tool's
 //! archive downloaded, asked after and uploaded, with curl (as the builder's other downloads: crate::runtimes). Also the
-//! server's release API, read the same way ([`json`], [`download_checked`]: `longshot-packager release fetch-bases`).
+//! server's release API, read the same way ([`json`], [`download_checked`]: `relink-packager release fetch-bases`).
 //! Anyone downloads with no account; an upload takes a token with write access to the organization's packages
 //! (`RELEASE_TOKEN`), and goes to `FORGEJO_UPLOAD_API` (`<server>/api/v1`, past Cloudflare's 100 MB limit) when set.
 
@@ -28,7 +28,7 @@ pub fn download(url: &str, to: &Path, most: u64) -> Result<(), String> {
     let output = build_core::child::output(
         build_core::child::command(curl()?)
             .args(crate::runtimes::CURL)
-            .args(["-A", "longshot-tools", "--max-filesize", &most.to_string(), "-o"])
+            .args(["-A", "relink-tools", "--max-filesize", &most.to_string(), "-o"])
             .arg(to)
             .arg(url),
     )
@@ -66,7 +66,7 @@ pub fn json(url: &str) -> Result<serde_json::Value, String> {
         let out = build_core::child::output(
             build_core::child::command(curl()?)
                 .args(crate::runtimes::CURL_SAFE)
-                .args(["-fsSL", "--max-time", "120", "-A", "longshot-tools", "-H", "Accept: application/json"])
+                .args(["-fsSL", "--max-time", "120", "-A", "relink-tools", "-H", "Accept: application/json"])
                 .arg(url),
         );
         last = match out {
@@ -134,7 +134,7 @@ pub fn exists(p: &Part) -> InStore {
         let out = build_core::child::output(
             build_core::child::command(&c)
                 .args(crate::runtimes::CURL_SAFE)
-                .args(["-sSL", "--max-time", "60", "-A", "longshot-tools", "-H", "Accept: application/json"])
+                .args(["-sSL", "--max-time", "60", "-A", "relink-tools", "-H", "Accept: application/json"])
                 .args(["-w", "\n%{http_code}"])
                 .arg(&api),
         );
@@ -199,7 +199,7 @@ pub fn put(path: &Path, t: &Part, mut say: impl FnMut(&str)) -> Result<(), Strin
     // (the token by stdin, never on the command line: `-H @-`)
     let mut put = build_core::child::command(curl()?);
     put.args(put_protocols(&to))
-        .args(["-sS", "-X", "PUT", "--max-time", "1800", "-A", "longshot-tools"])
+        .args(["-sS", "-X", "PUT", "--max-time", "1800", "-A", "relink-tools"])
         .args(["-H", "@-", "-H", "Content-Type: application/zstd", "--upload-file"])
         .arg(path)
         .args(["-w", "\n%{http_code}"])

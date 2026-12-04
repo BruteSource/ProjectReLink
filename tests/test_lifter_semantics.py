@@ -1,5 +1,5 @@
 """The new lifter's instruction semantics against Unicorn, instruction by instruction: random words over every integer,
-memory, system, floating-point and Advanced SIMD encoding group, each lifted as a function of its own (`longshot-builder
+memory, system, floating-point and Advanced SIMD encoding group, each lifted as a function of its own (`relink-builder
 dev words`), compiled with clang and run from random register, flag, SIMD and FP register, FPCR and memory states (floats
 rich in NaNs, infinities, zeros and subnormals; FPCR with FZ and DN at random; a register offset's index with the bits
 its extend drops or sign-extends at random); Unicorn (its "max" CPU: LSE, FlagM, CRC32, FP16, RDM, the dot product,
@@ -22,7 +22,7 @@ builder/crates/sem/src/fpfast.rs). The functions count how often each ran (`word
 unless both did: the NaN-rich and subnormal-rich lanes, with FZ at random, send many runs down the slow path.
 
 A slow path of FPAdd, FPSub, FPMul, FPDiv, FPMulX or FPMulAdd may have a middle path (a lift's hot units have it by
-default, LONGSHOT_FP_NAN_MID=0 turns it off; the other units never; `dev words --fp-nan-mid`): where no operand lane and
+default, RELINK_FP_NAN_MID=0 turns it off; the other units never; `dev words --fp-nan-mid`): where no operand lane and
 no lane of the fast value is subnormal, the NaN choice inline instead of the helper. `--fp-nan-mid` lifts every word and
 sequence so, and the check then fails unless the middle path and the helper both ran (`lifter_mid_checks`, the third
 counter). Whatever it says, fixed NaN cases (nan_cases: one quiet NaN lane beside finite ones, NaNs in both operands, a
@@ -32,7 +32,7 @@ under every FPCR of FZ and DN: without the middle path, with it (both must match
 state, and the second must have run the fast path, the middle path and the helper) and with its wrong test
 (`--fp-nan-mid-broken`: the operands' lanes untested), which must differ: the negative control.
 
-`--hot-flags` compiles the words as a hot unit is compiled with the hot split on (the default; LONGSHOT_HOT_SPLIT=0
+`--hot-flags` compiles the words as a hot unit is compiled with the hot split on (the default; RELINK_HOT_SPLIT=0
 turns it off): at the hot units' -O2 with the build's -ffp-contract=off and the hot units' flags
 (builder/crates/build-compile/src/hotsplit.rs), plus a splitting threshold of HOT_SPLIT_THRESHOLD so that every region
 LLVM takes for cold moves out, however small: a float's slow path
@@ -40,7 +40,7 @@ LLVM takes for cold moves out, however small: a float's slow path
 outlined functions. `--hot-split` (with `--hot-flags`) also lifts them as the switch makes a hot unit (`words
 --hot-split`), so that `--hot-flags` alone and `--hot-split` compare the writer's two modes at the same compile. (A
 word's function has no branch with profile counts, so the writer's weights are not reached here: the lifted code with
-them is run in builder/crates/longshot-builder/tests/hot_split.rs.) Both apply to the NaN cases' modules too, so that
+them is run in builder/crates/relink-builder/tests/hot_split.rs.) Both apply to the NaN cases' modules too, so that
 `--fp-nan-mid --hot-flags --hot-split` runs the middle path as a build's hot unit has it. `--march` compiles the lifted
 code for that CPU level (x86-64-v2, x86-64-v3: the shipped builds' targets; none: clang's default), as a player's build
 is.
@@ -449,8 +449,8 @@ def build(a, tmp, word_list, seq_words, flags=(), name="words", pc=CODE):
     (and --hot-split's), compiled (compile_flags) and loaded; and the count of fast paths given a middle path (None:
     not asked)"""
     lifter = os.path.join(ROOT, "builder")
-    subprocess.run([a.cargo, "build", "--locked", "--release", "-q", "-p", "longshot-builder"], cwd=lifter, check=True)
-    exe = os.path.join(os.environ.get("CARGO_TARGET_DIR", os.path.join(ROOT, "target")), "release", "longshot-builder")
+    subprocess.run([a.cargo, "build", "--locked", "--release", "-q", "-p", "relink-builder"], cwd=lifter, check=True)
+    exe = os.path.join(os.environ.get("CARGO_TARGET_DIR", os.path.join(ROOT, "target")), "release", "relink-builder")
     words_in, seq_in, ll, listing = (os.path.join(tmp, name + n) for n in (".txt", ".seq.txt", ".ll", ".list.txt"))
     with open(words_in, "w") as f:
         f.write("".join("%08x\n" % w for w in word_list))
@@ -484,8 +484,8 @@ def build(a, tmp, word_list, seq_words, flags=(), name="words", pc=CODE):
 
 def lift_listing(a, tmp, word_list):
     """The listing of `dev words` for `word_list` alone: which words lift, and their operands"""
-    exe = os.path.join(os.environ.get("CARGO_TARGET_DIR", os.path.join(ROOT, "target")), "release", "longshot-builder")
-    subprocess.run([a.cargo, "build", "--locked", "--release", "-q", "-p", "longshot-builder"],
+    exe = os.path.join(os.environ.get("CARGO_TARGET_DIR", os.path.join(ROOT, "target")), "release", "relink-builder")
+    subprocess.run([a.cargo, "build", "--locked", "--release", "-q", "-p", "relink-builder"],
                    cwd=os.path.join(ROOT, "builder"), check=True)
     words_in, ll, listing = (os.path.join(tmp, n) for n in ("words.txt", "listing.ll", "list.txt"))
     with open(words_in, "w") as f:
@@ -656,7 +656,7 @@ def main():
     from unicorn import arm64_const as A
 
     rng = random.Random(a.seed)
-    tmp = tempfile.mkdtemp(prefix="longshot-lifter-sem-")
+    tmp = tempfile.mkdtemp(prefix="relink-lifter-sem-")
     edges = edge_cases(rng)
     edge_words = sorted({w for w, _ in edges})
     word_list = words(rng, a.words) + edge_words

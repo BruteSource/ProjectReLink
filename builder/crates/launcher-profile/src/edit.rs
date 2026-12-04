@@ -1,6 +1,6 @@
 //! The profile's edit lock: held for the moment of a change to `profile.json` (the mods' list, a name, the copy), so the
 //! builder serving a playing game's channel, the launcher and `mod` commands never write the file over each other.
-//! Not the playing lock (`.longshot.lock`, held while the game runs): a profile that plays can be edited.
+//! Not the playing lock (`.relink.lock`, held while the game runs): a profile that plays can be edited.
 //!
 //! The lock is a file made whole or not at all (`create_new`) holding its holder's process id and the time it was
 //! taken. A lock whose holder is dead (Linux: no `/proc/<pid>`) or that has been held longer than [`STALE_AFTER`] (an
@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// The lock's file in a profile folder.
-pub const EDIT_LOCK: &str = ".longshot-edit.lock";
+pub const EDIT_LOCK: &str = ".relink-edit.lock";
 
 /// How long a lock may be held before it is taken as stale whoever holds it.
 pub const STALE_AFTER: Duration = Duration::from_secs(30);

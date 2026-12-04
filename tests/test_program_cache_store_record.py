@@ -1,14 +1,14 @@
 """A game started by itself keeps the program cache its build prepared in another shader store, through the record beside
-the cache (gpu/vk/vk_progcache.cpp disk_init, longshot_shader_store_ref.txt).
+the cache (gpu/vk/vk_progcache.cpp disk_init, relink_shader_store_ref.txt).
 
-Since #2629 / #2632 longshot-builder prepares in a store of its own and names it to the games it starts
-(LONGSHOT_SHADER_STORE). A game started without the variable opened the player's default store, found the cache "in another
+Since #2629 / #2632 relink-builder prepares in a store of its own and names it to the games it starts
+(RELINK_SHADER_STORE). A game started without the variable opened the player's default store, found the cache "in another
 shader store" and started it over: every prepared program of the build gone. The real disk_init (cut from
 vk_progcache.cpp from its globals to its end, built with tests/program_cache_store_record_test.cpp) runs once a case, in a
 folder of its own, with the default store made where the game looks for it (Windows: LOCALAPPDATA; Linux: HOME, no
-XDG_CACHE_HOME, so ~/.cache/longshot/shaders) and the build's store elsewhere:
+XDG_CACHE_HOME, so ~/.cache/relink/shaders) and the build's store elsewhere:
 
-- no variable, the cache's longshot_shader_store_ref.txt naming the build's store: that store opened, every key kept;
+- no variable, the cache's relink_shader_store_ref.txt naming the build's store: that store opened, every key kept;
 - no variable and no record (every folder prepared before the record): as main, the file starts over against the store this
   start opened, and the record is written; the next start is warm (the records added since kept);
 - a record of another store than the cache's head names (a write of it that failed), a relative record, one with a control
@@ -30,7 +30,7 @@ XDG_CACHE_HOME, so ~/.cache/longshot/shaders) and the build's store elsewhere:
   begun from the default's copy; a store named through a folder removed later (Linux): recorded canonical, found; a
   recorded store reached through a link and .. (Linux): that store, not the default; a pipe where the record goes (Linux):
   not read; a store folder ending in a backslash, or a link of such a name (Linux): no record;
-- as before: the variable naming another store (one made again) starts the file over; LONGSHOT_SHADER_STORE=0, no store and
+- as before: the variable naming another store (one made again) starts the file over; RELINK_SHADER_STORE=0, no store and
   the file of a store started over; a cache of another stamp starts over; a store that does not open: kept, lock held (as
   main).
 
@@ -111,7 +111,7 @@ def build(cxx, text, folder):
     if WINDOWS:
         source = (ROOT / "builder/crates/build-compile/src/generated/res.rs").read_text(encoding="utf-8")
         manifest = source.split('pub const MANIFEST: &str = r#"', 1)[1].split('"#;', 1)[0].encode("utf-8")
-        res = folder / "longshot_manifest.res"
+        res = folder / "relink_manifest.res"
         def entry(kind, name, content, flags=0, language=0):
             head = struct.pack("<IIHHHHIHHII", len(content), 32, 0xffff, kind, 0xffff, name, 0, flags, language, 0, 0)
             return head + content + bytes(-len(content) % 4)
@@ -121,7 +121,7 @@ def build(cxx, text, folder):
             windres = shutil.which("windres", path=RUNTIME_DIR + os.pathsep + os.environ.get("PATH", ""))
             if not windres:
                 raise SystemExit("FAIL: windres is needed to link the Windows test manifest")
-            res_input = folder / "longshot_manifest.o"
+            res_input = folder / "relink_manifest.o"
             subprocess.run([windres, "-J", "res", "-O", "coff", str(res), str(res_input)], check=True)
         resources.append(str(res_input))
     else:
@@ -151,15 +151,15 @@ class Case:
         self.cache = self.home / "game" / "cache"
         self.cache.mkdir(parents=True)
         self.env = {k: v for k, v in os.environ.items()
-                    if not k.startswith(("LONGSHOT_", "RX_VK_")) and k not in ("XDG_CACHE_HOME", "LOCALAPPDATA", "HOME")}
+                    if not k.startswith(("RELINK_", "RX_VK_")) and k not in ("XDG_CACHE_HOME", "LOCALAPPDATA", "HOME")}
         if RUNTIME_DIR:   # (the compiler's own runtime libraries, for an exe that needs them: llvm-mingw's libc++)
             self.env["PATH"] = RUNTIME_DIR + os.pathsep + self.env.get("PATH", "")
         if WINDOWS:
             self.env["LOCALAPPDATA"] = str(self.home / "local")
-            self.default = self.home / "local" / "Longshot" / "shaders"
+            self.default = self.home / "local" / "ReLink" / "shaders"
         else:
             self.env["HOME"] = str(self.home / "user")
-            self.default = self.home / "user" / ".cache" / "longshot" / "shaders"
+            self.default = self.home / "user" / ".cache" / "relink" / "shaders"
         self.built = self.home / "builder" / "shader-store"
         self.ids = set()
 
@@ -190,7 +190,7 @@ class Case:
 
     def record(self):
         """The record's (id, folder), or None"""
-        p = self.cache / "longshot_shader_store_ref.txt"
+        p = self.cache / "relink_shader_store_ref.txt"
         if not p.is_file():
             return None
         line = p.read_bytes().decode("utf-8", "surrogateescape").strip()   # (as the game wrote it)
@@ -198,7 +198,7 @@ class Case:
 
     def write_record(self, store_id, folder):
         line = "%08x %s" % (store_id, folder) + chr(10)
-        (self.cache / "longshot_shader_store_ref.txt").write_bytes(line.encode("utf-8", "surrogateescape"))
+        (self.cache / "relink_shader_store_ref.txt").write_bytes(line.encode("utf-8", "surrogateescape"))
 
 
 def other(x, k):
@@ -227,26 +227,26 @@ def run_cases(exe, tmp):
     c = Case(exe, tmp, "record")
     c.store(c.default)
     a = c.store(c.built)
-    cache_file(c.cache / "longshot_programs.bin", a)
+    cache_file(c.cache / "relink_programs.bin", a)
     c.write_record(a, c.built)
     o = c.start()
     check("the record: the cache on, its 3 keys kept", o.get("disk_on") == "1" and o.get("keys") == "3", o)
     check("the record: the build's store opened", o.get("store_id") == "%08x" % a and same(o.get("store_folder"), c.built), o)
-    check("the record: the log says so", "longshot_shader_store_ref.txt names" in o["log"], o["log"])
+    check("the record: the log says so", "relink_shader_store_ref.txt names" in o["log"], o["log"])
 
     # (b) no record (every folder prepared before the record): as main, the file starts over against the store this start
     # opened, and the record is written; the next start is warm
     c = Case(exe, tmp, "no-record")
     b = c.store(c.default)
     a = c.store(c.built)
-    cache_file(c.cache / "longshot_programs.bin", a)
+    cache_file(c.cache / "relink_programs.bin", a)
     o = c.start()
     check("no record: the file starts over, as main", o.get("disk_on") == "1" and o.get("keys") == "0" and
           "another shader store (%08x, this one %08x): prepared again" % (a, b) in o["log"], o)
     check("no record: the record written, of the store this start opened", recorded(c, b, c.default), c.record())
     check("no record: the start keeps the cache's lock", o.get("lock_free") == "0", o)
     # (the programs this start would have translated and saved, appended as its records are; the next start keeps them)
-    with open(c.cache / "longshot_programs.bin", "ab") as f:
+    with open(c.cache / "relink_programs.bin", "ab") as f:
         for k in range(2):
             payload = struct.pack("<II", 0, k)
             f.write(struct.pack("<QQ", 0x2000 + k, len(payload)) + payload)
@@ -260,7 +260,7 @@ def run_cases(exe, tmp):
     d = c.store(c.default)
     a = c.store(c.built)
     stale = c.store(c.home / "named" / "shader-store")   # (three ids of their own: Case.store)
-    cache_file(c.cache / "longshot_programs.bin", stale)
+    cache_file(c.cache / "relink_programs.bin", stale)
     c.write_record(a, c.built)
     o = c.start()
     check("a stale record: its store not opened, the file starts over against the default", o.get("keys") == "0" and
@@ -271,7 +271,7 @@ def run_cases(exe, tmp):
     c = Case(exe, tmp, "remade")
     c.store(c.default)
     a = c.store(c.built)
-    cache_file(c.cache / "longshot_programs.bin", other(a, 0x5A5A5A5A))   # (an id that store no longer has)
+    cache_file(c.cache / "relink_programs.bin", other(a, 0x5A5A5A5A))   # (an id that store no longer has)
     c.write_record(other(a, 0x5A5A5A5A), c.built)
     o = c.start()
     check("a store made again: the file starts over", o.get("disk_on") == "1" and o.get("keys") == "0" and
@@ -280,17 +280,17 @@ def run_cases(exe, tmp):
     # A deleted custom store leaves the primary cache intact and uses a separate warm fallback.
     c = Case(exe, tmp, "gone")
     c.store(c.default)
-    cache_file(c.cache / "longshot_programs.bin", 0x12345678)
+    cache_file(c.cache / "relink_programs.bin", 0x12345678)
     gone = c.home / "deleted" / "shader-store"
     gone.mkdir(parents=True)
     (gone / "spirv.lock").write_bytes(b"")
     c.write_record(0x12345678, gone)
-    before = (c.cache / "longshot_programs.bin").read_bytes()
+    before = (c.cache / "relink_programs.bin").read_bytes()
     o = c.start()
-    check("a recorded store's files deleted (its lock left): the file kept", (c.cache / "longshot_programs.bin").read_bytes()
+    check("a recorded store's files deleted (its lock left): the file kept", (c.cache / "relink_programs.bin").read_bytes()
           == before and "out of reach" in o["log"] and o.get("store_on") == "1", o)
     check("a recorded store's files deleted: no store made in its folder", not (gone / "spirv.zpack").exists())
-    fallback = c.cache / "longshot_programs.fallback.bin"
+    fallback = c.cache / "relink_programs.fallback.bin"
     check("the missing store has a writable fallback cache", fallback.is_file(), o)
     if fallback.is_file():
         fallback_id = int(o["store_id"], 16)
@@ -298,14 +298,14 @@ def run_cases(exe, tmp):
         warm = c.start()
         check("the missing store's next start is warm", warm.get("keys") == "2", warm)
         check("the missing store's original cache and record survive",
-              (c.cache / "longshot_programs.bin").read_bytes() == before and recorded(c, 0x12345678, gone), warm)
+              (c.cache / "relink_programs.bin").read_bytes() == before and recorded(c, 0x12345678, gone), warm)
 
     if not WINDOWS:
         import fcntl
         c = Case(exe, tmp, "blocked-store")
         c.store(c.default)
         a = c.store(c.built)
-        original = c.cache / "longshot_programs.bin"
+        original = c.cache / "relink_programs.bin"
         before = cache_file(original, a)
         c.write_record(a, c.built)
         with (c.built / "spirv.lock").open("r+b") as lock:
@@ -330,14 +330,14 @@ def run_cases(exe, tmp):
     for label, where, make in unreach:
         c = Case(exe, tmp, "unreachable-" + label.replace(" ", "-").replace("?", ""))
         c.store(c.default)
-        before = cache_file(c.cache / "longshot_programs.bin", 0x12345678)
+        before = cache_file(c.cache / "relink_programs.bin", 0x12345678)
         make(c)
         c.write_record(0x12345678, where(c))
         o = c.start()
         if not WINDOWS and label == "no access":
             os.chmod(c.home / "locked", 0o755)
         check("a recorded store out of reach (%s): the cache file's bytes as they were" % label,
-              (c.cache / "longshot_programs.bin").read_bytes() == before, o)
+              (c.cache / "relink_programs.bin").read_bytes() == before, o)
         check("a recorded store out of reach (%s): the log says so" % label, "out of reach" in o["log"], o["log"])
         check("a recorded store out of reach (%s): the fallback runs and the original lock is given back" % label,
               o.get("disk_on") == "1" and o.get("store_on") == "1" and o.get("lock_free") == "1", o)
@@ -346,20 +346,20 @@ def run_cases(exe, tmp):
     # (d6) the record names a folder that is there and empty (a mount point whose volume is not mounted): not known, kept
     c = Case(exe, tmp, "empty-mount-point")
     c.store(c.default)
-    before = cache_file(c.cache / "longshot_programs.bin", 0x11223344)
+    before = cache_file(c.cache / "relink_programs.bin", 0x11223344)
     mp = c.home / "mnt" / "store"
     mp.mkdir(parents=True)
     c.write_record(0x11223344, mp)
     o = c.start()
     check("an empty recorded folder: the cache file's bytes as they were",
-          (c.cache / "longshot_programs.bin").read_bytes() == before, o)
+          (c.cache / "relink_programs.bin").read_bytes() == before, o)
     check("an empty recorded folder: no store made in it", not any(mp.iterdir()), sorted(x.name for x in mp.iterdir()))
     # (d7) a record with a NUL in it: taken as none
     c = Case(exe, tmp, "nul-record")
     c.store(c.default)
     a = c.store(c.built)
-    cache_file(c.cache / "longshot_programs.bin", a)
-    (c.cache / "longshot_shader_store_ref.txt").write_bytes(("%08x %s" % (a, c.built)).encode("utf-8")
+    cache_file(c.cache / "relink_programs.bin", a)
+    (c.cache / "relink_shader_store_ref.txt").write_bytes(("%08x %s" % (a, c.built)).encode("utf-8")
                                                      + bytes([0]) + bytes([10]))
     o = c.start()
     check("a record with a NUL: taken as none (the file starts over against the default, the build's store not opened)",
@@ -370,50 +370,50 @@ def run_cases(exe, tmp):
     c = Case(exe, tmp, "no-index")
     c.store(c.default)
     a = c.store(c.built)
-    before = cache_file(c.cache / "longshot_programs.bin", a)
+    before = cache_file(c.cache / "relink_programs.bin", a)
     pack_before = (c.built / "spirv.zpack").read_bytes()
     os.remove(c.built / "spirv.zidx")
     c.write_record(a, c.built)
     o = c.start()
     check("a recorded store without its index: the file kept, the pack left as it is",
-          (c.cache / "longshot_programs.bin").read_bytes() == before and (c.built / "spirv.zpack").read_bytes() == pack_before,
+          (c.cache / "relink_programs.bin").read_bytes() == before and (c.built / "spirv.zpack").read_bytes() == pack_before,
           o)
 
     # (d10) the recorded store's index cut to nothing (its pack whole): not known, kept, the pack left as it is
     c = Case(exe, tmp, "empty-index")
     c.store(c.default)
     a = c.store(c.built)
-    before = cache_file(c.cache / "longshot_programs.bin", a)
+    before = cache_file(c.cache / "relink_programs.bin", a)
     pack_before = (c.built / "spirv.zpack").read_bytes()
     (c.built / "spirv.zidx").write_bytes(b"")
     c.write_record(a, c.built)
     o = c.start()
     check("a recorded store with an empty index: the file kept, the pack left as it is",
-          (c.cache / "longshot_programs.bin").read_bytes() == before and (c.built / "spirv.zpack").read_bytes() == pack_before,
+          (c.cache / "relink_programs.bin").read_bytes() == before and (c.built / "spirv.zpack").read_bytes() == pack_before,
           o)
 
     # (d11) the recorded store's heads with their id words zeroed (magic and version whole): not a store, not known, kept
     c = Case(exe, tmp, "zero-ids")
     c.store(c.default)
     a = c.store(c.built)
-    before = cache_file(c.cache / "longshot_programs.bin", a)
+    before = cache_file(c.cache / "relink_programs.bin", a)
     for name in ("spirv.zpack", "spirv.zidx"):
         data = bytearray((c.built / name).read_bytes())
         data[8:12] = bytes(4)
         (c.built / name).write_bytes(bytes(data))
     c.write_record(a, c.built)
     o = c.start()
-    check("a recorded store with its ids zeroed: the file kept", (c.cache / "longshot_programs.bin").read_bytes() == before, o)
+    check("a recorded store with its ids zeroed: the file kept", (c.cache / "relink_programs.bin").read_bytes() == before, o)
 
     # (d8) no default folder at all (no LOCALAPPDATA / HOME), the record's store out of reach: kept
     c = Case(exe, tmp, "no-home")
-    before = cache_file(c.cache / "longshot_programs.bin", 0x0BADF00D)
+    before = cache_file(c.cache / "relink_programs.bin", 0x0BADF00D)
     c.write_record(0x0BADF00D, c.home / "mnt" / "x" / "shader-store")
     for k in ("LOCALAPPDATA", "HOME", "XDG_CACHE_HOME"):
         c.env.pop(k, None)
     o = c.start()
     check("no default folder, the record's store out of reach: the file kept",
-          (c.cache / "longshot_programs.bin").read_bytes() == before, o)
+          (c.cache / "relink_programs.bin").read_bytes() == before, o)
 
     # (d4) the record names the default store and its files are deleted (the launcher's Free up space), or its whole
     # folder: as main, the default made again there, the cache starts over against it, the record names the new store, and
@@ -422,7 +422,7 @@ def run_cases(exe, tmp):
                           ("folder", lambda d: shutil.rmtree(d))):
         c = Case(exe, tmp, "default-deleted-" + label)
         b = c.store(c.default)
-        cache_file(c.cache / "longshot_programs.bin", b)
+        cache_file(c.cache / "relink_programs.bin", b)
         c.write_record(b, c.default)
         delete(c.default)
         o = c.start()
@@ -432,7 +432,7 @@ def run_cases(exe, tmp):
               (c.default / "spirv.zpack").is_file(), o)
         check("the default store's %s deleted: the record names the new store" % label,
               bool(r) and r[0] != b and o.get("store_id") == "%08x" % r[0] and same(r[1], c.default), (r, o))
-        with open(c.cache / "longshot_programs.bin", "ab") as f:
+        with open(c.cache / "relink_programs.bin", "ab") as f:
             for k in range(2):
                 payload = struct.pack("<II", 0, k)
                 f.write(struct.pack("<QQ", 0x3000 + k, len(payload)) + payload)
@@ -451,7 +451,7 @@ def run_cases(exe, tmp):
             print("case-fold check skipped: the test-owned parent is case-sensitive")
         else:
             b = c.store(c.default)
-            cache_file(c.cache / "longshot_programs.bin", b)
+            cache_file(c.cache / "relink_programs.bin", b)
             c.start()   # (the record, through LOCALAPPDATA as it is)
             check("the default with LOCALAPPDATA as it is: the record written (the case below needs it)",
                   recorded(c, b, c.default), c.record())
@@ -462,7 +462,7 @@ def run_cases(exe, tmp):
             check("the default folder deleted, LOCALAPPDATA in another case: as main, made again, the file starts over",
                   (c.default / "spirv.zpack").is_file() and o.get("store_on") == "1" and o.get("disk_on") == "1" and
                   bool(r) and o.get("store_id") == "%08x" % r[0] and
-                  struct.unpack("<I", (c.cache / "longshot_programs.bin").read_bytes()[4:8])[0] == r[0] and
+                  struct.unpack("<I", (c.cache / "relink_programs.bin").read_bytes()[4:8])[0] == r[0] and
                   (same_id or (o.get("keys") == "0" and "prepared again" in o["log"])), (o, r))
     # (d4e) Windows, a case-sensitive folder (fsutil, per directory): the record names a store there, LOCALAPPDATA names
     # the same folder but for case, which is another folder there with another store: the recorded store opened, kept
@@ -473,10 +473,10 @@ def run_cases(exe, tmp):
         if subprocess.run(["fsutil", "file", "setCaseSensitiveInfo", str(cs), "enable"], capture_output=True).returncode:
             check("a case-sensitive folder: fsutil could not make one (the case below needs it)", False)
         else:
-            built = cs / "Local" / "Longshot" / "shaders"
-            c.store(cs / "local" / "Longshot" / "shaders")   # (the default there, another store)
+            built = cs / "Local" / "ReLink" / "shaders"
+            c.store(cs / "local" / "ReLink" / "shaders")   # (the default there, another store)
             a = c.store(built)
-            cache_file(c.cache / "longshot_programs.bin", a)
+            cache_file(c.cache / "relink_programs.bin", a)
             c.write_record(a, built)
             o = c.start(LOCALAPPDATA=str(cs / "local"))
             check("a case-sensitive folder, the default's name but for case: the recorded store opened, its 3 keys kept",
@@ -486,9 +486,9 @@ def run_cases(exe, tmp):
         c = Case(exe, tmp, "default-dot")
         xdg = c.home / "xdg"
         c.env["XDG_CACHE_HOME"] = str(xdg) + "/."
-        dflt = xdg / "longshot" / "shaders"
+        dflt = xdg / "relink" / "shaders"
         b = c.store(dflt)
-        cache_file(c.cache / "longshot_programs.bin", b)
+        cache_file(c.cache / "relink_programs.bin", b)
         c.start()   # (the record written by the game, through that spelling)
         shutil.rmtree(dflt)
         o = c.start()
@@ -503,15 +503,15 @@ def run_cases(exe, tmp):
                 real.mkdir()
                 os.symlink(real, c.home / "xdg-link")
                 c.env["XDG_CACHE_HOME"] = str(c.home / "xdg-link")
-                dflt = c.home / "xdg-link" / "longshot" / "shaders"
+                dflt = c.home / "xdg-link" / "relink" / "shaders"
                 b = c.store(dflt)
-                cache_file(c.cache / "longshot_programs.bin", b)
+                cache_file(c.cache / "relink_programs.bin", b)
                 c.start()
             else:
                 c.env["XDG_CACHE_HOME"] = str(c.home / "xdg2")
-                dflt = c.home / "xdg2" / "longshot" / "shaders"
+                dflt = c.home / "xdg2" / "relink" / "shaders"
                 b = c.store(dflt)
-                cache_file(c.cache / "longshot_programs.bin", b)
+                cache_file(c.cache / "relink_programs.bin", b)
                 c.write_record(b, spell(dflt))
             shutil.rmtree(dflt)
             o = c.start()
@@ -525,8 +525,8 @@ def run_cases(exe, tmp):
         c = Case(exe, tmp, "record-" + label.replace(" ", "-"))
         c.store(c.default)
         a = c.store(c.built)
-        cache_file(c.cache / "longshot_programs.bin", a)
-        (c.cache / "longshot_shader_store_ref.txt").write_bytes(raw(a, c.built))
+        cache_file(c.cache / "relink_programs.bin", a)
+        (c.cache / "relink_shader_store_ref.txt").write_bytes(raw(a, c.built))
         o = c.start()
         check("a record with %s: taken as none (the file starts over against the default)" % label,
               o.get("keys") == "0" and "prepared again" in o["log"], o)
@@ -535,7 +535,7 @@ def run_cases(exe, tmp):
         c.store(c.default)
         folder = str(c.home / "foo") + chr(92)
         a = c.store(folder + "/")   # (a store inside the folder named with a backslash at its end)
-        cache_file(c.cache / "longshot_programs.bin", a)
+        cache_file(c.cache / "relink_programs.bin", a)
         c.write_record(a, folder)
         o = c.start()
         check("a record ending in a backslash: taken as none (the file starts over against the default), no store beside it",
@@ -544,8 +544,8 @@ def run_cases(exe, tmp):
     # runs would be "out of reach" and keep the file)
     c = Case(exe, tmp, "relative-record")
     c.store(c.default)
-    cache_file(c.cache / "longshot_programs.bin", 0x13572468)
-    (c.cache / "longshot_shader_store_ref.txt").write_text("13572468 shader-store" + chr(10))
+    cache_file(c.cache / "relink_programs.bin", 0x13572468)
+    (c.cache / "relink_shader_store_ref.txt").write_text("13572468 shader-store" + chr(10))
     (c.cache / "shader-store").mkdir()
     r = subprocess.run([str(exe), "start", str(c.cache)], capture_output=True, text=True, timeout=60, cwd=c.cache, env=c.env)
     check("a relative record: taken as none (the file starts over)", "prepared again" in r.stdout, r.stdout)
@@ -553,11 +553,11 @@ def run_cases(exe, tmp):
     # (d3) the default store does not open this run (its folder is a file), no record: kept for the next, the lock held (main)
     c = Case(exe, tmp, "unopened")
     a = c.store(c.built)
-    before = cache_file(c.cache / "longshot_programs.bin", a)
+    before = cache_file(c.cache / "relink_programs.bin", a)
     c.default.parent.mkdir(parents=True)
     c.default.write_bytes(b"not a folder")
     o = c.start()
-    check("no store opened: the cache file's bytes as they were", (c.cache / "longshot_programs.bin").read_bytes() == before, o)
+    check("no store opened: the cache file's bytes as they were", (c.cache / "relink_programs.bin").read_bytes() == before, o)
     check("no store opened: kept for the next (the old line)", "did not open" in o["log"] and o.get("disk_on") == "0", o)
     check("no store opened, no record: the cache's lock held, as main", o.get("lock_free") == "0", o)
 
@@ -565,16 +565,16 @@ def run_cases(exe, tmp):
     c = Case(exe, tmp, "named")
     c.store(c.default)
     a = c.store(c.built)
-    cache_file(c.cache / "longshot_programs.bin", a)
-    o = c.start(LONGSHOT_SHADER_STORE=str(c.built))
+    cache_file(c.cache / "relink_programs.bin", a)
+    o = c.start(RELINK_SHADER_STORE=str(c.built))
     check("the variable: the 3 keys kept", o.get("disk_on") == "1" and o.get("keys") == "3", o)
     check("the variable: the record names its store", recorded(c, a, c.built), c.record())
     # (a relative variable is recorded as the absolute folder it was)
     c = Case(exe, tmp, "relative")
     a = c.store(c.cache / "rel-store")
-    cache_file(c.cache / "longshot_programs.bin", a)
+    cache_file(c.cache / "relink_programs.bin", a)
     r = subprocess.run([str(exe), "start", str(c.cache)], capture_output=True, text=True, timeout=60, cwd=c.cache,
-                       env=dict(c.env, LONGSHOT_SHADER_STORE="rel-store"))
+                       env=dict(c.env, RELINK_SHADER_STORE="rel-store"))
     check("a relative variable: recorded absolute", r.returncode == 0 and recorded(c, a, c.cache / "rel-store"), c.record())
 
     # (a store folder with a tab in its name, Linux: not recorded, since the reader refuses it)
@@ -582,8 +582,8 @@ def run_cases(exe, tmp):
         c = Case(exe, tmp, "tab")
         tab = c.home / ("tab" + chr(9) + "store")
         a = c.store(tab)
-        cache_file(c.cache / "longshot_programs.bin", a)
-        o = c.start(LONGSHOT_SHADER_STORE=str(tab))
+        cache_file(c.cache / "relink_programs.bin", a)
+        o = c.start(RELINK_SHADER_STORE=str(tab))
         check("a store folder with a tab: opened, its keys kept, no record", o.get("keys") == "3" and c.record() is None,
               (o, c.record()))
 
@@ -591,8 +591,8 @@ def run_cases(exe, tmp):
         c = Case(exe, tmp, "del-folder")
         delf = c.home / ("del" + chr(0x7f) + "store")
         a = c.store(delf)
-        cache_file(c.cache / "longshot_programs.bin", a)
-        o = c.start(LONGSHOT_SHADER_STORE=str(delf))
+        cache_file(c.cache / "relink_programs.bin", a)
+        o = c.start(RELINK_SHADER_STORE=str(delf))
         check("a store folder with a DEL: opened, its keys kept, no record", o.get("keys") == "3" and c.record() is None,
               (o, c.record()))
 
@@ -603,8 +603,8 @@ def run_cases(exe, tmp):
             c = Case(exe, tmp, "backslash-" + label.replace(" ", "-"))
             bs = str(c.home / "shaders") + chr(92) + end
             a = c.store(bs)
-            cache_file(c.cache / "longshot_programs.bin", a)
-            o = c.start(LONGSHOT_SHADER_STORE=bs)
+            cache_file(c.cache / "relink_programs.bin", a)
+            o = c.start(RELINK_SHADER_STORE=bs)
             check("a store folder ending in a backslash (%s): opened, its keys kept, no record" % label,
                   o.get("keys") == "3" and c.record() is None, (o, c.record()))
 
@@ -615,21 +615,21 @@ def run_cases(exe, tmp):
         link = str(c.home / "store") + chr(92)
         os.symlink(real, link)
         a = c.store(link)
-        cache_file(c.cache / "longshot_programs.bin", a)
-        o = c.start(LONGSHOT_SHADER_STORE=link)
+        cache_file(c.cache / "relink_programs.bin", a)
+        o = c.start(RELINK_SHADER_STORE=link)
         check("a link whose name ends in a backslash: no record (not its target)", c.record() is None, c.record())
 
     # (f) the default store, the cache's own: kept, the record names the default
     c = Case(exe, tmp, "default")
     b = c.store(c.default)
-    cache_file(c.cache / "longshot_programs.bin", b)
+    cache_file(c.cache / "relink_programs.bin", b)
     o = c.start()
     check("the default store: the 3 keys kept", o.get("disk_on") == "1" and o.get("keys") == "3", o)
     check("the default store: the record names it", recorded(c, b, c.default), c.record())
     # (f2) the record names the default store and that store was made again: the file starts over (a store known gone)
     c = Case(exe, tmp, "default-remade")
     b = c.store(c.default)
-    cache_file(c.cache / "longshot_programs.bin", other(b, 0x0F0F0F0F))
+    cache_file(c.cache / "relink_programs.bin", other(b, 0x0F0F0F0F))
     c.write_record(other(b, 0x0F0F0F0F), c.default)
     o = c.start()
     check("the default store made again (recorded): the file starts over", o.get("keys") == "0" and "prepared again" in o["log"],
@@ -640,7 +640,7 @@ def run_cases(exe, tmp):
     c = Case(exe, tmp, "translator-update")
     b = c.store(c.default)
     a = c.store(c.built)
-    cache_file(c.cache / "longshot_programs.bin", a, stamp=STAMP ^ 1)
+    cache_file(c.cache / "relink_programs.bin", a, stamp=STAMP ^ 1)
     c.write_record(a, c.built)
     cache_file(c.default / ("spirv.pack.programs-%016x" % STAMP), b)
     o = c.start()
@@ -651,11 +651,11 @@ def run_cases(exe, tmp):
     if not WINDOWS:
         c = Case(exe, tmp, "default-spelling")
         b = c.store(c.default)
-        cache_file(c.cache / "longshot_programs.bin", b)
+        cache_file(c.cache / "relink_programs.bin", b)
         anchor = c.default.parent / "anchor"
         anchor.mkdir()
         spelled = str(anchor / ".." / c.default.name)
-        o = c.start(LONGSHOT_SHADER_STORE=spelled)
+        o = c.start(RELINK_SHADER_STORE=spelled)
         anchor.rmdir()
         o = c.start()
         check("a store named through a folder removed later: recorded as it is (canonical), the next start keeps the keys",
@@ -671,7 +671,7 @@ def run_cases(exe, tmp):
         a = c.store(real)
         os.symlink(elsewhere, c.default.parent / "link")
         via = str(c.default.parent / "link" / ".." / c.default.name)
-        cache_file(c.cache / "longshot_programs.bin", a)
+        cache_file(c.cache / "relink_programs.bin", a)
         c.write_record(a, via)
         o = c.start()
         o2 = c.start()
@@ -683,14 +683,14 @@ def run_cases(exe, tmp):
     if not WINDOWS:
         c = Case(exe, tmp, "fifo")
         b = c.store(c.default)
-        cache_file(c.cache / "longshot_programs.bin", b)
-        os.mkfifo(c.cache / "longshot_shader_store_ref.txt")
+        cache_file(c.cache / "relink_programs.bin", b)
+        os.mkfifo(c.cache / "relink_shader_store_ref.txt")
         try:
             o = c.start()
             check("a pipe where the record goes: not read, the 3 keys kept", o.get("keys") == "3", o)
         except subprocess.TimeoutExpired:
             check("a pipe where the record goes: the start blocked", False)
-        os.remove(c.cache / "longshot_shader_store_ref.txt")
+        os.remove(c.cache / "relink_shader_store_ref.txt")
 
     # (f3) a folder with no cache, begun from the store's copy of a store made again since (the copy names the old id), with
     # a record of that old store out of reach: the copy starts over, as before, never kept (no cache of this translator: no
@@ -707,22 +707,22 @@ def run_cases(exe, tmp):
     # (g) as before: the variable naming another store, =0, another stamp
     c = Case(exe, tmp, "named-other")
     a = c.store(c.built)
-    cache_file(c.cache / "longshot_programs.bin", a)
-    o = c.start(LONGSHOT_SHADER_STORE=str(c.home / "elsewhere"))
+    cache_file(c.cache / "relink_programs.bin", a)
+    o = c.start(RELINK_SHADER_STORE=str(c.home / "elsewhere"))
     check("the variable naming another store: the file starts over", o.get("keys") == "0" and "prepared again" in o["log"], o)
     c = Case(exe, tmp, "zero")
     a = c.store(c.built)
-    cache_file(c.cache / "longshot_programs.bin", a)
+    cache_file(c.cache / "relink_programs.bin", a)
     c.write_record(a, c.built)
-    o = c.start(LONGSHOT_SHADER_STORE="0")
-    check("LONGSHOT_SHADER_STORE=0: no store, the record not taken", o.get("store_on") == "0" and
-          "LONGSHOT_SHADER_STORE=0" in o["log"], o)
-    check("LONGSHOT_SHADER_STORE=0: a file of a store starts over, as before", o.get("keys") == "0", o)
-    check("LONGSHOT_SHADER_STORE=0: the record left as it is", recorded(c, a, c.built), c.record())
+    o = c.start(RELINK_SHADER_STORE="0")
+    check("RELINK_SHADER_STORE=0: no store, the record not taken", o.get("store_on") == "0" and
+          "RELINK_SHADER_STORE=0" in o["log"], o)
+    check("RELINK_SHADER_STORE=0: a file of a store starts over, as before", o.get("keys") == "0", o)
+    check("RELINK_SHADER_STORE=0: the record left as it is", recorded(c, a, c.built), c.record())
     c = Case(exe, tmp, "stamp")
     a = c.store(c.built)
     c.store(c.default)
-    cache_file(c.cache / "longshot_programs.bin", a, stamp=STAMP ^ 1)
+    cache_file(c.cache / "relink_programs.bin", a, stamp=STAMP ^ 1)
     o = c.start()
     check("another stamp: the file starts over", o.get("disk_on") == "1" and o.get("keys") == "0", o)
     return bad
@@ -763,7 +763,7 @@ BROKEN = [
      "        if (!given.empty() && given.back() == '\\\\') return std::string();\n", "",
      "a link whose name ends in a backslash", not WINDOWS),
     ("a recorded store out of reach started over",
-     'path = cache_path("longshot_programs.fallback.bin");', 'path = cache_path("longshot_programs.bin");',
+     'path = cache_path("relink_programs.fallback.bin");', 'path = cache_path("relink_programs.bin");',
      "a recorded store out of reach ("),
     ("a folder with no record kept (round 1's rule)",
      "} else if (!disk_zstd) {\n            store_on", "} else if (!disk_zstd && rec_ok) {\n            store_on",

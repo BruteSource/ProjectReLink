@@ -17,11 +17,11 @@ What it shows:
 Its permissions: `actors.read` for the actors, `state.read` for Link's position (and `useGame`), `ui.hud` for the HUD.
 
 Its tests ([test/minimap.test.ts](test/minimap.test.ts)) place Link and actors and read the draw list with the fake
-game's `game.ui.canvas()` and the badge with `game.ui.image()`. Run them from the root of a Longshot checkout (no game
-needed: they run headless on the game's own engine over a fake game; or `Longshot.exe mod test` in this folder):
+game's `game.ui.canvas()` and the badge with `game.ui.image()`. Run them from the root of a ReLink checkout (no game
+needed: they run headless on the game's own engine over a fake game; or `ReLink.exe mod test` in this folder):
 
 ```sh
-Longshot.exe mod test docs/modding/examples/minimap
+ReLink.exe mod test docs/modding/examples/minimap
 ```
 
 It is TSX, laid out as [the guide](../../scripting.md#getting-started) says:

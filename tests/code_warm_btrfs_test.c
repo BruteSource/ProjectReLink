@@ -10,11 +10,11 @@
 #include <sys/sysmacros.h>
 #include <unistd.h>
 
-static const char kExe[] = "/home/u/Games/x/longshot";
+static const char kExe[] = "/home/u/Games/x/relink";
 static const char kMaps[] =
-    "558d32d6f000-558d34c28000 r--p 00000000 00:1f 77991326                   /home/u/Games/x/longshot\n"
-    "558d34c28000-558d62a3b000 r-xp 01eb8000 00:1f 77991326                   /home/u/Games/x/longshot\n"
-    "558d62a3b000-558d62f4c000 rw-p 2fcca000 00:1f 77991326                   /home/u/Games/x/longshot\n"
+    "558d32d6f000-558d34c28000 r--p 00000000 00:1f 77991326                   /home/u/Games/x/relink\n"
+    "558d34c28000-558d62a3b000 r-xp 01eb8000 00:1f 77991326                   /home/u/Games/x/relink\n"
+    "558d62a3b000-558d62f4c000 rw-p 2fcca000 00:1f 77991326                   /home/u/Games/x/relink\n"
     "7f3a1c028000-7f3a1c1a6000 r-xp 00028000 103:02 77991326 /usr/lib/libc.so.6\n"
     "7f3b00000000-7f3b00002000 r-xp 00000000 00:25 77991326 /tmp/other\n"
     "7ffc348fe000-7ffc34900000 r-xp 00000000 00:00 0                          [vdso]\n";

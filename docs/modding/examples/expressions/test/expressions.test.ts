@@ -1,7 +1,7 @@
 // Expressions' tests, against the fake game: Link's animation controller has a body slot (0) and a face slot (4),
 // with the face animations game.setFaces gave it; game.animation reads what plays in each slot and its speed.
 
-import type { FakeGame, Tests } from "longshot/testing";
+import type { FakeGame, Tests } from "relink/testing";
 
 const said = (game: FakeGame) => game.logs.map((l) => l.text);
 const scene = (game: FakeGame) =>

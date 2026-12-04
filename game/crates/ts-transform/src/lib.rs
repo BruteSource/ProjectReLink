@@ -1,5 +1,5 @@
 //! The game's TypeScript compile (Modding API spec 7.2), oxc 0.157.0 called from Rust: types stripped, JSX for the
-//! automatic runtime of `longshot/ui/jsx-runtime`, what is newer than ES2023 lowered, and a source map. A feature
+//! automatic runtime of `relink/ui/jsx-runtime`, what is newer than ES2023 lowered, and a source map. A feature
 //! lowered with one of oxc's runtime helpers imports it (`using`'s `@oxc-project/runtime/helpers/usingCtx`): the game
 //! serves the helpers of [`HELPERS`] (third_party/oxc-runtime, embedded) and refuses a module that needs another.
 //!
@@ -20,7 +20,7 @@ use oxc_transformer::{EnvOptions, JsxOptions, JsxRuntime, TransformOptions, Tran
 
 /// The compiler and its options, as the cache key and the log name them.
 pub const VERSION: &str =
-    "longshot_ts 2 (oxc 0.157.0; es2023, jsx automatic longshot/ui, source map, helpers usingCtx)";
+    "relink_ts 2 (oxc 0.157.0; es2023, jsx automatic relink/ui, source map, helpers usingCtx)";
 
 /// The runtime helpers the game provides as modules.
 pub const HELPERS: &[&str] = &["usingCtx"];
@@ -34,14 +34,14 @@ pub fn helper(name: &str) -> Option<&'static str> {
 }
 
 /// The transform options: the old mod tools' `OXC_OPTIONS` as oxc-transform turned them into these: `{ target:
-/// "es2023", jsx: { runtime: "automatic", importSource: "longshot/ui" }, sourcemap: true }`, every other option its
+/// "es2023", jsx: { runtime: "automatic", importSource: "relink/ui" }, sourcemap: true }`, every other option its
 /// default.
 pub fn options() -> Result<TransformOptions, String> {
     Ok(TransformOptions {
         env: EnvOptions::from_target("es2023")?,
         jsx: JsxOptions {
             runtime: JsxRuntime::Automatic,
-            import_source: Some("longshot/ui".to_string()),
+            import_source: Some("relink/ui".to_string()),
             ..JsxOptions::enable()
         },
         ..TransformOptions::default()

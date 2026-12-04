@@ -33,7 +33,7 @@ pub struct Unmapped;
 
 /// The game's memory, by guest address.
 ///
-/// Only what the game was given counts (the image, the heap, the address regions it mapped), never Longshot's own:
+/// Only what the game was given counts (the image, the heap, the address regions it mapped), never ReLink's own:
 /// a range that is not all inside it is refused with [`Unmapped`], and nothing of it is read or written.
 pub trait Memory {
     /// Copies the `buf.len()` bytes at `address` into `buf`.

@@ -1,5 +1,5 @@
 //! The sun's shadow cascades on a picture wider than 16:9 (issue 2274): the one place their sizes are decided. The
-//! render targets' pool (`host/nn_applet.c`) asks [`res_wide`] and [`ResSwitch::parse`] through `longshot-game`'s
+//! render targets' pool (`host/nn_applet.c`) asks [`res_wide`] and [`ResSwitch::parse`] through `relink-game`'s
 //! `game_shadow_res_wide` and `game_shadow_res_switch` (`host/shadow_res.h`) for the room it gives, and the cascade
 //! hook draws at the size the pool says it has room for (`hos_shadow_res_granted`).
 //!

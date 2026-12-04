@@ -133,7 +133,7 @@ bool disk_zstd = false;   // (relink) RX_VK_PROGRAM_CACHE_ZSTD=1: records compre
 // its place. A stage's code in a record is [u64 words][the words], as format 1 had it, or [u64 words | kStoreWords][i64 place]
 // [u64 hash a][u64 hash b] for words in the store (spirv_pack::hash_words: the store gives only those words for it). The file's head names the store its records name (its second word, 0: none), and a file of another
 // store starts over (a store made again, the variable naming another, or no record of where the file's store is), except a
-// file whose record (longshot_shader_store_ref.txt) names its store and that store is out of reach this run: kept as it is, this
+// file whose record (relink_shader_store_ref.txt) names its store and that store is out of reach this run: kept as it is, this
 // run uses a separate writable cache (disk_init). Not with RX_VK_PROGRAM_CACHE_ZSTD, whose records are compressed whole
 // (never destroyed, as the other globals here: its files closed at a DLL's detach after ExitProcess could wait on a stream lock
 // a compile thread ended holding)
@@ -175,20 +175,20 @@ void idx_write(const std::string& path, uint64_t stamp, const std::vector<std::p
 }
 
 
-// (longshot) The per-user copy of a prepared program cache, beside the shader store whose SPIR-V its records name: what the
+// (relink) The per-user copy of a prepared program cache, beside the shader store whose SPIR-V its records name: what the
 // last preparation of this translator made (program_cache_publish), the start of a game folder that has none of its own
 // (disk_init), so that a new folder, or a new build of an unchanged translator, translates nothing again. Named under the
 // store's names of format 1 (spirv.pack.*, spirv.idx.*; not yet the launcher's names for the files of now) so that the launcher's Free up space and its count of the store take them
-// with it (LongshotLauncher ShaderCaches.StoreFiles), and a store made again leaves no copy naming its old blobs: a copy of
+// with it (ReLinkLauncher ShaderCaches.StoreFiles), and a store made again leaves no copy naming its old blobs: a copy of
 // another store is dropped by disk_init's own check of the file's head anyway. A copy is written beside its place and put
-// there whole (rename): a Longshot reading the old one keeps it, and the folder's own file is never shared between two
-// Longshots (its lock below)
+// there whole (rename): a ReLink reading the old one keeps it, and the folder's own file is never shared between two
+// ReLinks (its lock below)
 std::string seed_path(bool idx, uint64_t stamp) {
     char name[64];
     snprintf(name, sizeof name, "%s.programs-%016llx", idx ? "spirv.idx" : "spirv.pack", (unsigned long long)stamp);
     return (std::filesystem::path(store->folder()) / name).string();
 }
-/// path opened to read, another program free to rename a file over it meanwhile (Windows: FILE_SHARE_DELETE, so a Longshot
+/// path opened to read, another program free to rename a file over it meanwhile (Windows: FILE_SHARE_DELETE, so a ReLink
 /// publishing a new copy under the store's lock is not refused while this one copies the old one out): nullptr when it can't be
 FILE* open_shared(const std::string& path) {
 #ifdef _WIN32
@@ -207,7 +207,7 @@ FILE* open_shared(const std::string& path) {
     return fopen(path.c_str(), "rb");
 #endif
 }
-/// The name a copy is written under before it is renamed to its place: this process's own, so two Longshots copying at once
+/// The name a copy is written under before it is renamed to its place: this process's own, so two ReLinks copying at once
 /// never write one file; the store's prune takes such a name only once it is an hour old (spirv_pack::prune_program_copies)
 std::string fresh_name(const std::string& to) { return to + ".new-" + std::to_string((unsigned long)GetCurrentProcessId()); }
 /// Everything `from` holds, from its start, written to fresh: true when all of it was
@@ -250,16 +250,16 @@ uint32_t cache_store_of(const std::string& path, uint32_t magic, uint64_t stamp)
     return same ? head[1] : 0;
 }
 
-// (longshot) The shader store a folder's cache was written with: <cache folder>/longshot_shader_store_ref.txt, one line, the
-// store's id (8 hex digits), a space and its folder (absolute). Since #2629 / #2632 longshot-builder prepares in a store of
-// its own (<its cache>/shader-store) and names it to the games it starts (LONGSHOT_SHADER_STORE). A game started by itself
+// (relink) The shader store a folder's cache was written with: <cache folder>/relink_shader_store_ref.txt, one line, the
+// store's id (8 hex digits), a space and its folder (absolute). Since #2629 / #2632 relink-builder prepares in a store of
+// its own (<its cache>/shader-store) and names it to the games it starts (RELINK_SHADER_STORE). A game started by itself
 // (from its folder, a developer's tools, a test harness) has no variable and opens the player's default store
 // (spirv_pack::default_dir), where the cache's programs are not: the cache started over, every prepared program of the build
 // lost. So every start that opens a store writes it here, and a start with no variable opens the folder written here first
 // (disk_init). The id says which store the record is of: one of another store than the cache's head names (a write of it
 // that failed after the cache moved to another store) says nothing about where the cache's is. Written through a file of
 // this process's own and a rename, and only when it changes
-std::string store_record_path() { return cache_path("longshot_shader_store_ref.txt"); }
+std::string store_record_path() { return cache_path("relink_shader_store_ref.txt"); }
 /// The record's line, without its line end; "" for none (no record, an empty one, or more than one line)
 std::string store_record_line() {
     std::string s;
@@ -411,7 +411,7 @@ RecordedStore open_recorded(const StoreRecord& rec, spirv_pack::Store& candidate
         // one made again, so the cache's is gone; a head that is not whole, of another version, or an index of another id
         // than its pack, is a store Store::open would make again over the pack: not opened, not known)
         const auto head_id = [](const fs::path& p, uint32_t magic) -> int64_t {
-            FILE* f = open_shared(p.string());   // (Windows: a Longshot replacing the file meanwhile is not refused)
+            FILE* f = open_shared(p.string());   // (Windows: a ReLink replacing the file meanwhile is not refused)
             if (!f) return -1;
             uint32_t h[4]{};
             const bool whole = fread(h, 4, 4, f) == 4;
@@ -510,7 +510,7 @@ void disk_init() {
         const auto take_lock = [&] {
 #ifdef _WIN32
             // (no FILE_SHARE_DELETE: the lock's file can't be deleted or renamed away while held, which would let a second
-            // Longshot make a new one and lock that. A lock file that can't be opened at all counts as free, as on Linux)
+            // ReLink make a new one and lock that. A lock file that can't be opened at all counts as free, as on Linux)
             held = CreateFileA((path + ".lock").c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
                                nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
             OVERLAPPED ov{};
@@ -586,13 +586,13 @@ void disk_init() {
         // is taken when its stamp is the cache's, its sizes fit in the file and the last record's head in the file is the one
         // it names; the records past it (written by a build without the index, or after a run that ended between the two
         // writes) are read as before. Anything else: all of them read as before, and the index written again)
-        const std::string idx_path = fallback ? cache_path("longshot_programs.fallback.idx")
+        const std::string idx_path = fallback ? cache_path("relink_programs.fallback.idx")
                                               : path.substr(0, path.size() - 4) + ".idx";
         // (a folder with no program cache of this translator: the store's copy, when a preparation left one. Under the store's
         // lock, as program_cache_publish writes it: the copy and its index both of one preparation, never one of another
-        // Longshot's that replaced them between the two)
+        // ReLink's that replaced them between the two)
         // (only the opens under the lock: the copy, hundreds of MB, is made from the files opened there, outside it, so
-        // another Longshot's start or publish does not wait for it; what it reads is still the pair that was there together)
+        // another ReLink's start or publish does not wait for it; what it reads is still the pair that was there together)
         if (store_on && !cache_of_stamp(path, magic, stamp)) {
             FILE *seed = nullptr, *seed_idx = nullptr;
             store->with_lock([&] {
@@ -1336,7 +1336,7 @@ void program_cache_publish() {
     if (disk_idx) fflush(disk_idx);
     const uint64_t stamp = program_cache_stamp();
     const std::string idx_path = disk_path.substr(0, disk_path.size() - 4) + ".idx";
-    // (copied beside their places outside the store's lock (this folder's files are this Longshot's alone: their lock); under
+    // (copied beside their places outside the store's lock (this folder's files are this ReLink's alone: their lock); under
     // it only the two renames, so disk_init opens the copy and its index as one pair, and the prune)
     const std::string fresh = fresh_name(seed_path(false, stamp)), fresh_idx = fresh_name(seed_path(true, stamp));
     bool ok = false;

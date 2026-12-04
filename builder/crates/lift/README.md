@@ -24,7 +24,7 @@ gen/ the compile builds, with a key that skips an unchanged lift.
 
 ## Used by / uses
 
-Used by `build-driver` and `longshot-builder`. Uses `a64`, `build-core`, `cfg`, `edits`, `image`, `llvm`, `mir`, `passes`,
+Used by `build-driver` and `relink-builder`. Uses `a64`, `build-core`, `cfg`, `edits`, `image`, `llvm`, `mir`, `passes`,
 `profile`, `sem` and `sites`.
 
 ## Rules it keeps
@@ -51,7 +51,7 @@ cargo test -p lift
 instruction stopping the guest, the key list against the dependencies. [`src/whole/tests.rs`](src/whole/tests.rs): the
 whole lift on a small synthetic image: every file written and compiled, an unchanged lift skipped and a change
 rewriting its units, a unit's text made on demand the same as its file, the store giving a lift to another folder.
-The tests that compile and run need clang (or `CC`); without it they fail, unless `LONGSHOT_NO_CLANG=1`.
+The tests that compile and run need clang (or `CC`); without it they fail, unless `RELINK_NO_CLANG=1`.
 
 See [the whole lift](../../../docs/dev/reference/builder.md#the-whole-lift),
 [the lift's cache](../../../docs/dev/reference/builder.md#the-lifts-cache),

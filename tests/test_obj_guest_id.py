@@ -41,7 +41,7 @@ for the first MiB, the sets cache reading its mode before the switch at the firs
 unset).
 
 python -I -B tests/test_obj_guest_id.py [--cc COMPILER]   (test_obj_cache_size.compiler: --cc, else $CC; then on Windows
-LONGSHOT_MINGW's clang before cc, clang or gcc on PATH, elsewhere those before it)
+RELINK_MINGW's clang before cc, clang or gcc on PATH, elsewhere those before it)
 """
 import argparse
 import os
@@ -263,7 +263,7 @@ def main():
     a = ap.parse_args()
     cc = cache_test.compiler(a.cc)
     if not cc:
-        raise SystemExit("SKIP: no C compiler (--cc, CC, LONGSHOT_MINGW, or cc, clang or gcc on PATH)")
+        raise SystemExit("SKIP: no C compiler (--cc, CC, RELINK_MINGW, or cc, clang or gcc on PATH)")
     src = (ROOT / "host/nn_os_sync.c").read_text(encoding="utf-8")
     new = "static Obj *obj_new_locked(void) {"
     pieces = [p.replace(new, new + "\n    if (!numbered) return (Obj *)calloc(1, sizeof(Obj));", 1)

@@ -18,10 +18,10 @@ What it shows:
 What a Keese's tree does with the answer has not been seen in a game run yet: [docs/dev/reference/actors.md](../../../../docs/dev/reference/actors.md#what-a-game-run-has-to-confirm).
 
 Its tests ([test/ko.test.ts](test/ko.test.ts)) read the query's answers from the fake game's `answers("isDead")`. Run
-them from the root of a Longshot checkout:
+them from the root of a ReLink checkout:
 
 ```sh
-Longshot.exe mod test docs/modding/examples/keese-ko
+ReLink.exe mod test docs/modding/examples/keese-ko
 ```
 
 Nothing is built: the game compiles `src/` as it loads the mod (`entry = "src/main.ts"`), as the fake game does.

@@ -16,7 +16,7 @@ use crate::sha256::{Digest, Sha256};
 /// What a system mod's folder holds at its top that is not shipped (its tests, its tools' files, the types
 /// the old mod tools wrote for its type check); anything hidden is left out at every level.
 const LEFT_OUT_TOP: [&str; 7] =
-    ["test", "types", "node_modules", "package.json", "package-lock.json", "tsconfig.json", "longshot-env.d.ts"];
+    ["test", "types", "node_modules", "package.json", "package-lock.json", "tsconfig.json", "relink-env.d.ts"];
 /// A shipped file's bytes, at most.
 const FILE_MAX: u64 = 4 << 20;
 
@@ -82,7 +82,7 @@ pub fn compiled_dir(root: &Path, name: &str) -> PathBuf {
 /// The built-in native mods' folders of the repository at `root`, sorted by name: each folder of `game/mods/` with a
 /// manifest (`mod.toml`) and either a `Cargo.toml` (its crate, `sysmod-<name>`) or no runtime (its
 /// settings' declarations alone, which the game and the native sides read: no code to run). The one walk of them: the
-/// game's registry (`longshot-game`'s build) and the tools' list of them (`api::system::native`) both take it.
+/// game's registry (`relink-game`'s build) and the tools' list of them (`api::system::native`) both take it.
 pub fn native_folders(root: &Path) -> Result<Vec<Folder>, SchemaError> {
     Ok(every_folder(root)?.into_iter().filter_map(|(f, native)| native.then_some(f)).collect())
 }
@@ -123,7 +123,7 @@ fn every_folder(root: &Path) -> Result<Vec<(Folder, bool)>, SchemaError> {
     Ok(out)
 }
 
-/// The folders whose `mod.d.ts` `longshot.d.ts` includes (a library system mod's published declarations), sorted by
+/// The folders whose `mod.d.ts` `relink.d.ts` includes (a library system mod's published declarations), sorted by
 /// name; any folder of `game/mods/` with no `Cargo.toml`.
 pub(crate) fn declaration_files(root: &Path) -> Result<Vec<(String, PathBuf)>, SchemaError> {
     let base = paths::SYSTEM_MOD_DIR;
@@ -325,13 +325,13 @@ pub fn read_leaving(schema: &Schema, leave_uncompiled: bool) -> Result<(SystemMo
         let J::Obj(sys_members) = sysd else {
             return fail(
                 at,
-                "\"system\" is an object of \"enabled\", \"required\" and \"titleSkip\" (a run sets a setting with LONGSHOT_SET)",
+                "\"system\" is an object of \"enabled\", \"required\" and \"titleSkip\" (a run sets a setting with RELINK_SET)",
             );
         };
         if sys_members.iter().any(|(k, _)| !allowed.contains(&k.as_str())) {
             return fail(
                 at,
-                "\"system\" is an object of \"enabled\", \"required\" and \"titleSkip\" (a run sets a setting with LONGSHOT_SET)",
+                "\"system\" is an object of \"enabled\", \"required\" and \"titleSkip\" (a run sets a setting with RELINK_SET)",
             );
         }
         let enabled = match sysd.get("enabled") {

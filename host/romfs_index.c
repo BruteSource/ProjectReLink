@@ -1,4 +1,4 @@
-/* (longshot) The RomFS index's reader: romfs_index.h says what it is, builder/crates/game-files/src/romfs.rs has the
+/* (relink) The RomFS index's reader: romfs_index.h says what it is, builder/crates/game-files/src/romfs.rs has the
    format and writes it. */
 #include "romfs_index.h"
 #include "romfs.h"   /* (HOS_ROMFS_PATH, hos_romfs_fold: declarations only) */
@@ -69,7 +69,7 @@ RomfsFile romfs_os_open(const char *path) {
     /* (overlapped: each read waits for its own, so threads reading one handle at once are not served one at a time. No
        FILE_SHARE_DELETE, on purpose: the index names the .nup by its path, so a .nup moved or renamed is refused at the
        next start (nup_moved) whatever this handle allows. Without it Windows refuses the move while the game runs, and
-       says the file is open in Longshot, at the moment the player tries it, rather than the game going on and the next
+       says the file is open in ReLink, at the moment the player tries it, rather than the game going on and the next
        start stopping. Linux has no such lock: there the move works and the next start says nup_moved) */
     return CreateFileW(w, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
                        FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OVERLAPPED, NULL);
@@ -202,7 +202,7 @@ static int fold(HosRomfsIndex *ix) {
     return 1;
 }
 
-/* The .nup's handle: on Windows, the one the sandbox's outer process opened and passed (LONGSHOT_NUP_HANDLE, taken once
+/* The .nup's handle: on Windows, the one the sandbox's outer process opened and passed (RELINK_NUP_HANDLE, taken once
    and cleared), when it is a disk file's; else the .nup opened by its path.
    *denied: it is there, and this process may not read it (an AppContainer's grant that failed), not gone */
 static RomfsFile nup_open(const char *path, int *denied, int *passed) {

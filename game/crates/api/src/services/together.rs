@@ -1,4 +1,4 @@
-//! `longshot/mods`' calls, events and registries between mods (Modding API spec 9.8; `docs/modding/mods-together.md`),
+//! `relink/mods`' calls, events and registries between mods (Modding API spec 9.8; `docs/modding/mods-together.md`),
 //! the host's half of `game/modapi/together/runtime.js`.
 //!
 //! Everything between two mods goes through here, which copies the values (JSON text: [`Json`]) and knows who is
@@ -48,7 +48,7 @@ pub const REG_ENTRIES: usize = 256;
 pub const ARGS: usize = 16;
 /// Rounds of calls and answers in one frame's step: the rest wait for the next frame.
 pub const ROUNDS: usize = 8;
-/// Longshot's own registries, made at the start.
+/// ReLink's own registries, made at the start.
 pub const BUILT_IN_REGISTRIES: [&str; 7] = ["keybinds", "hud", "markers", "commands", "items", "locations", "actors"];
 
 /// What a queued value costs its sender's heap besides its text (the C's `sizeof` of its record).
@@ -124,7 +124,7 @@ struct Entry {
 #[derive(Debug)]
 struct Registry {
     name: String,
-    /// The mod that made it (`None`: one of Longshot's): only a mod makes its own registries.
+    /// The mod that made it (`None`: one of ReLink's): only a mod makes its own registries.
     owner: Option<ModId>,
     entries: Vec<Entry>,
     watchers: Vec<(ModId, LiveKey)>,
@@ -251,7 +251,7 @@ pub fn full_ok(s: &str) -> Option<&str> {
     (!id.is_empty() && id.len() <= 129 && local_ok(local) && id_valid(id)).then_some(id)
 }
 
-/// A registry's name: one of Longshot's, or `"owner/name:local"`.
+/// A registry's name: one of ReLink's, or `"owner/name:local"`.
 #[must_use]
 pub fn registry_ok(s: &str) -> bool {
     BUILT_IN_REGISTRIES.contains(&s) || full_ok(s).is_some()
@@ -348,7 +348,7 @@ impl Services {
         if optional && !system_optional {
             return Err(format!(
                 "import \"mod:{id}\": an optional dependency is not imported (it may not be there): use `await \
-                 load(\"{id}\")` of \"longshot/mods\", which gives its exports or null"
+                 load(\"{id}\")` of \"relink/mods\", which gives its exports or null"
             ));
         }
         if !matches!(kind, Some(DepKind::Required | DepKind::Unordered)) && !system_optional {
@@ -391,7 +391,7 @@ impl Services {
         let kind = self.dep_kind(cx.mod_id, id);
         if kind.is_none() || kind == Some(DepKind::Incompatible) {
             return Err(ApiError::argument(format!(
-                "longshot/mods load(\"{id}\"): not one of {}'s dependencies (a mod loads only what its manifest names; \
+                "relink/mods load(\"{id}\"): not one of {}'s dependencies (a mod loads only what its manifest names; \
                  \"? {id}\" for an optional one)",
                 cx.mod_id
             )));
@@ -470,7 +470,7 @@ impl Services {
     pub fn together_listen(&self, cx: &mut CallCx<'_>, full: &str, on: bool) -> ApiResult<Value> {
         let main = in_mod(cx, "event()")?;
         if full_ok(full).is_none() {
-            return Err(ApiError::argument(format!("longshot/mods event(): \"{full}\" is not an event's name")));
+            return Err(ApiError::argument(format!("relink/mods event(): \"{full}\" is not an event's name")));
         }
         let me = cx.mod_id.clone();
         if on {
@@ -501,7 +501,7 @@ impl Services {
     pub fn together_emit(&self, cx: &mut CallCx<'_>, local: &str, data: &Value) -> ApiResult<Value> {
         in_mod(cx, "emit()")?;
         if !local_ok(local) {
-            return Err(ApiError::argument(format!("longshot/mods emit(): \"{local}\" is not an event's short name")));
+            return Err(ApiError::argument(format!("relink/mods emit(): \"{local}\" is not an event's short name")));
         }
         let full = format!("{}:{local}", cx.mod_id);
         let frame = self.frame_no.get();
@@ -532,12 +532,12 @@ impl Services {
         Ok(Value::Null)
     }
 
-    /// The registry `who` adds to or watches: an existing one, one of Longshot's, or one of its own made now.
+    /// The registry `who` adds to or watches: an existing one, one of ReLink's, or one of its own made now.
     fn registry_for(t: &mut TogetherService, who: &ModId, name: &str) -> ApiResult<usize> {
         if let Some(i) = t.registry(name) {
             return Ok(i);
         }
-        // (registry_ok checked it is "owner/name:reg"; Longshot's own are made at the start)
+        // (registry_ok checked it is "owner/name:reg"; ReLink's own are made at the start)
         let owner = name.rsplit_once(':').map_or("", |(o, _)| o);
         if owner != who.as_str() {
             return Err(ApiError::argument(format!(
@@ -646,7 +646,7 @@ impl Services {
         ))
     }
 
-    /// A registry's entries as the engine reads them (`shared.rs`, Longshot's own registries): each mod's, in load
+    /// A registry's entries as the engine reads them (`shared.rs`, ReLink's own registries): each mod's, in load
     /// order, then the order added, with its number.
     pub(crate) fn registry_entries(&self, name: &str) -> Vec<(ModId, u32, Json)> {
         let order = self.load_order.borrow();
@@ -972,7 +972,7 @@ impl Services {
 /// The main thread's token of a call from the mod's own runtime: a worker's (or the content module's) is refused.
 fn in_mod<'a>(cx: &CallCx<'a>, what: &str) -> ApiResult<&'a MainThread> {
     if cx.context != Context::Mod {
-        return Err(ApiError::new(ErrorClass::Context, format!("longshot/mods {what}: a worker has no mods API")));
+        return Err(ApiError::new(ErrorClass::Context, format!("relink/mods {what}: a worker has no mods API")));
     }
     cx.main()
 }

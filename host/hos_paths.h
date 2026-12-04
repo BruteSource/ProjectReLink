@@ -1,6 +1,6 @@
 /* The game folder's path, for the files the game keeps there (image.bin, romfs, saves, settings, caches, logs).
    The game is the folder's relink-game(.exe) (build_core::game_layout::program_name). An older builder's folder
-   had it as bin\relink-game.exe (bin/longshot on Linux) beside its launcher, the game and its DLLs in bin\, the game's files in the folder. hos_game_path_a/_w answer as
+   had it as bin\relink-game.exe (bin/relink on Linux) beside its launcher, the game and its DLLs in bin\, the game's files in the folder. hos_game_path_a/_w answer as
    GetModuleFileName(NULL, ...) does, but with the folder's path when the exe is in a "bin" folder beside image.bin, so code that
    strips the exe's name and adds a file's finds the folder's file. Modules (DLLs) are still loaded from beside the exe itself. */
 #pragma once
@@ -57,8 +57,8 @@ static inline DWORD hos_game_path_a(char *buf, DWORD size) {
 #include <unistd.h>
 #include <windows.h>   /* (linux: host/posix's, for DWORD and GetModuleFileNameA) */
 #define HOS_PATH_CAP MAX_PATH   /* (host/posix's: 4096) */
-/* (Linux) the same bin/ layout when an older packaged builder built the folder: longshot in the folder was the
-   launcher script, and the game bin/longshot. A development build has no bin/ and this is GetModuleFileName. */
+/* (Linux) the same bin/ layout when an older packaged builder built the folder: relink in the folder was the
+   launcher script, and the game bin/relink. A development build has no bin/ and this is GetModuleFileName. */
 static inline DWORD hos_game_path_a(char *buf, DWORD size) {
     DWORD n = GetModuleFileNameA(NULL, buf, size);
     if (!n || n >= size) return n;

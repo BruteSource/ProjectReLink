@@ -1,11 +1,11 @@
-//! `longshot/settings-host`: the game's settings for the system mod that draws the Insert menu (`system/menu`,
+//! `relink/settings-host`: the game's settings for the system mod that draws the Insert menu (`system/menu`,
 //! TypeScript), which lays them out itself (its tabs, pages and headings its own, each row by its place): the
 //! declarations, each row's state and its values' texts, the player's changes made by key, and the renderer's status
 //! (its questions, the microphone test's levels). Data only: the mod draws everything. Its permission,
 //! `settings.host`, is a system mod's alone (`docs/dev/reference/settings-declarations.md`).
 //!
 //! #2434: every declaration, row state, text and change is the settings service's (every setting with a place:
-//! Longshot's own area mods' and any mod's). What only this PC knows comes from the renderer's capabilities
+//! ReLink's own area mods' and any mod's). What only this PC knows comes from the renderer's capabilities
 //! (`host_sys::settings_link`): the lists a choice goes on with (`choicesFrom`), a row a capability hides (`needs`), the
 //! settings locked here and why, an upscaler's reason. The renderer's buttons are pressed through its typed action; the
 //! Play recording page is the host's recordings (`super::recordings`), the Controls grid the game's bindings.
@@ -304,7 +304,7 @@ fn list_choices(list: &str, caps: Option<&LsCapabilities>) -> Vec<J> {
         "audioOutputs" => c.outputs().iter().map(|n| name_json(n)).collect(),
         "microphones" => c.mics().iter().map(|n| name_json(n)).collect(),
         "reshadeFiles" => c.reshade_files().iter().map(|n| name_json(n)).collect(),
-        // (every mod's presets, the game's own list: Longshot's own names are translated, another mod's are not)
+        // (every mod's presets, the game's own list: ReLink's own names are translated, another mod's are not)
         "reshadePresets" => {
             let installed = crate::reshade::installed();
             installed
@@ -345,7 +345,7 @@ fn list_choices(list: &str, caps: Option<&LsCapabilities>) -> Vec<J> {
 }
 
 /// The choices `list` (a row's `choicesFrom`) goes on with now, each as its English text (`"%ux%u"` with its numbers):
-/// the control bridge's rows (longshot-game's menu.rs), which name a choice by its text.
+/// the control bridge's rows (relink-game's menu.rs), which name a choice by its text.
 #[must_use]
 pub fn list_choice_texts(list: &str) -> Vec<String> {
     list_choices(list, link::capabilities().as_ref()).iter().map(plain_text).collect()

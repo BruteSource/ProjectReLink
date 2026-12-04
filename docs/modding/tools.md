@@ -1,13 +1,13 @@
-# The tools: Longshot.exe mod
+# The tools: ReLink.exe mod
 
-Every mod tool is the builder's: the program the launcher runs to build your game (`Longshot.exe` on Windows, the
-builder's binary of the same name elsewhere) answers `Longshot.exe mod <command>`. It makes, checks, tests, packs and
+Every mod tool is the builder's: the program the launcher runs to build your game (`ReLink.exe` on Windows, the
+builder's binary of the same name elsewhere) answers `ReLink.exe mod <command>`. It makes, checks, tests, packs and
 publishes a mod, and installs mods from sources, on the game's own crates: the same manifest reader, TypeScript
-compiler (oxc), script engine and package reader the game uses. Nothing needs Node, npm, Python or a Longshot checkout.
-`Longshot.exe mod help` lists every command and its options.
+compiler (oxc), script engine and package reader the game uses. Nothing needs Node, npm, Python or a ReLink checkout.
+`ReLink.exe mod help` lists every command and its options.
 
 ```text
-Longshot.exe [--profile DIR] [--output text|json] mod <command> [options]
+ReLink.exe [--profile DIR] [--output text|json] mod <command> [options]
 ```
 
 - `--profile DIR` is the launcher profile a command works on (`run`, `install`, `installed`, `add`...); the builder's
@@ -15,8 +15,8 @@ Longshot.exe [--profile DIR] [--output text|json] mod <command> [options]
   commands that only read (`installed`, `resolve`, `source list`, `search`, `tags`, `emulators`, `permissions`...)
   answer for a profile not set up yet, one whose `profile.json` names no game files: a launcher shows mods and sources
   before the player has chosen the game ([What the game will do](#what-the-game-will-do)).
-- The builder's cache, where the mod store and the sources' listings are, is `LONGSHOT_CACHE`'s ([the mod
-  store](https://git.magicbean.dev/MagicBeanDev/Longshot/src/branch/main/docs/dev/reference/mod-store.md)).
+- The builder's cache, where the mod store and the sources' listings are, is `RELINK_CACHE`'s ([the mod
+  store](https://github.com/pixl27/ProjectReLink/blob/main/docs/dev/reference/mod-store.md)).
 - `--output json` prints one JSON document and nothing else on stdout, for a launcher or an agent:
 
   ```json
@@ -67,7 +67,7 @@ or contacts npm; `install` never runs a mod's code either.
 ### init
 
 ```text
-Longshot.exe mod init [folder] [--id OWNER/NAME] [--test]
+ReLink.exe mod init [folder] [--id OWNER/NAME] [--test]
 ```
 
 A new mod in the folder (made when it is not there): `mod.toml` (its first line, `#:schema <url>`, naming the
@@ -75,28 +75,28 @@ manifest's [schema](#schema) for taplo and Even Better TOML), `src/main.ts` (it 
 `types/` (as [`types`](#types) writes it), a `.gitignore` and a README. With `--test` it writes a starter test too,
 `test/main.test.ts` (two tests of the hearts it logs, which [`test`](#test) runs and passes); without it, no test. The
 id is `--id`'s (`owner/name`; `owner.name` is taken too), else `local/<the folder's name>`: the owner `local` is for a
-mod never published, and `longshot` and `system` are Longshot's own. A folder that has a `mod.toml` already is refused;
+mod never published, and `relink` and `system` are ReLink's own. A folder that has a `mod.toml` already is refused;
 a file of the others that is there already is kept.
 
 Result: `{"id", "dir", "written": [...], "kept": [...]}`.
 
 The `tsconfig.json` is the one every example uses: `target` and `lib` ES2023, the language the game runs; `module`
 ESNext with `moduleResolution` Bundler, so an import names a `.js` file the game finds as its `.ts`; TSX through
-`longshot/ui`; `strict`, `isolatedModules`, `verbatimModuleSyntax` and `noEmit`; `include` `src`, `test` and `types`.
+`relink/ui`; `strict`, `isolatedModules`, `verbatimModuleSyntax` and `noEmit`; `include` `src`, `test` and `types`.
 
 ### types
 
 ```text
-Longshot.exe mod types [folder] [--game] [--lib]
+ReLink.exe mod types [folder] [--game] [--lib]
 ```
 
 Writes the API's TypeScript types into the mod's `types/`, for your editor and tsgo (the game never reads them: it
 strips types as it compiles):
 
-- `types/longshot.d.ts`: the API's declarations (`longshot`, `longshot/game`, ...), those of the builder that wrote
-  them: run `types` again after a Longshot update;
-- `types/longshot-testing.d.ts`: the test API (`longshot/testing`: `Tests`, `FakeGame`, `Assert`; [testing](testing.md));
-- `types/longshot-env.d.ts`: the mod's own, from `mod.toml`: its required features (the API's types give a field a
+- `types/relink.d.ts`: the API's declarations (`relink`, `relink/game`, ...), those of the builder that wrote
+  them: run `types` again after a ReLink update;
+- `types/relink-testing.d.ts`: the test API (`relink/testing`: `Tests`, `FakeGame`, `Assert`; [testing](testing.md));
+- `types/relink-env.d.ts`: the mod's own, from `mod.toml`: its required features (the API's types give a field a
   build can lack as `T | null`; a required one is `T`) and its declared settings (`settings.get` and `set` take only
   their ids, each with its value's type). Run `types` again after changing `requires` or `settings`;
 - `types/mod.schema.json`: `mod.toml`'s JSON Schema, a copy of what [`schema`](#schema) prints, for an editor with no
@@ -109,11 +109,11 @@ them out. Result: `{"api": "<API version>", "files": [{"file", "written"}]}`.
 `--game` also writes the types made from **your own copy of the game**, read where the builder has your game's files
 (the game it built, as [`data`](#data) reads them), beside mod.toml:
 
-- `longshot-components.d.ts`: a type for each actor component type with its paths (through the files it names:
+- `relink-components.d.ts`: a type for each actor component type with its paths (through the files it names:
   `LifeParameters/MaxLife`) and their types, and `ContentComponents` augmented with each component reference, so an
   actor's `components` ([content](content.md#component-types)) is typed;
-- `longshot-components.json`: the same as data (`{"written", "refs", "types"}`);
-- `longshot-ainb-schema.txt`: the node classes a behaviour tree's [new nodes](behaviour.md#new-nodes) may be, the
+- `relink-components.json`: the same as data (`{"written", "refs", "types"}`);
+- `relink-ainb-schema.txt`: the node classes a behaviour tree's [new nodes](behaviour.md#new-nodes) may be, the
   schema the game makes of your game's trees.
 
 They are made of the game's files: **never commit or ship them** (the mod's `.gitignore` lists them, and
@@ -134,24 +134,24 @@ aside).
 ### schema
 
 ```text
-Longshot.exe mod schema
+ReLink.exe mod schema
 ```
 
 Prints `mod.toml`'s JSON Schema (draft 2020-12): every field with its description, the permissions, the patterns of
 ids and versions, and the rules between fields ([the manifest](manifest.md#every-field)). It is made from the game's
-own reader of manifests, so it is this Longshot's. A mod's `mod.toml` names the served copy,
-`"$schema": "https://longshot.magicbean.dev/schemas/mod.schema.json"`, and [`init`](#init) and [`types`](#types) write a copy into `types/mod.schema.json`.
-Longshot's own built-in mods' fields are in it too (`rust`, a setting's `native` and `place`, `ipc`,
+own reader of manifests, so it is this ReLink's. A mod's `mod.toml` names the served copy,
+`"$schema": "https://raw.githubusercontent.com/pixl27/ProjectReLink/main/website/public/schemas/mod.schema.json"`, and [`init`](#init) and [`types`](#types) write a copy into `types/mod.schema.json`.
+ReLink's own built-in mods' fields are in it too (`rust`, a setting's `native` and `place`, `ipc`,
 `system`), each said to be theirs alone. Result: `{"url", "schema"}`.
 
 ### permissions
 
 ```text
-Longshot.exe mod permissions
+ReLink.exe mod permissions
 ```
 
-Lists the Mod API's permissions as this Longshot's game asks the player for them: each one's name, risk and the words
-of its prompt, and whether only Longshot's own built-in mods may hold it. The table is the API schema's, made into the
+Lists the Mod API's permissions as this ReLink's game asks the player for them: each one's name, risk and the words
+of its prompt, and whether only ReLink's own built-in mods may hold it. The table is the API schema's, made into the
 game at its build, so this command is the stable way to read it: a launcher or a tool asks here, keeps no copy of its
 own, and never reads the schema's files (whose folder may move). Result: `{"format": 1, "permissions": [...]}`, in the
 schema's order; within a format, keys are only ever added. Each permission: `{"name", "risk", "told", "system",
@@ -165,13 +165,13 @@ a hooks tier each tier above it).
 ### check
 
 ```text
-Longshot.exe mod check [folder] [--types]
+ReLink.exe mod check [folder] [--types]
 ```
 
 The mod as the game would take it, without running it:
 
 - its manifest, by the game's own reader, and the lint rules: permissions declared and used, imports, data reads, the
-  package's files, budgets, its `api` against this Longshot's;
+  package's files, budgets, its `api` against this ReLink's;
 - every module it ships compiled as the game compiles it (TypeScript by oxc; JavaScript parsed) and linked from its
   entry and its content module as the game links them: each import an API module this version has (the content
   module's only those it may), a `mod:` dependency, or a file of the mod that ships;
@@ -193,7 +193,7 @@ problem has a place).
 ### format
 
 ```text
-Longshot.exe mod format [folder] [--check]
+ReLink.exe mod format [folder] [--check]
 ```
 
 The mod's JavaScript and TypeScript (`.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`, `.jsx`) formatted with oxc's
@@ -208,7 +208,7 @@ Result: `{"files", "changed": [...], "failed": [...]}`.
 ### test
 
 ```text
-Longshot.exe mod test [folder] [--filter TEXT] [--echo]
+ReLink.exe mod test [folder] [--filter TEXT] [--echo]
 ```
 
 The mod's tests, headless, in the game's own script engine over the API's own services, with the game under them faked
@@ -219,8 +219,8 @@ Result: `{"mod", "tests": [{"name", "file", "ok", "status", "ms", "frames", "err
 "skipped"}` (`error` null when it passed, why it was skipped when it was).
 
 ```text
-Longshot.exe mod test [folder] --game [--save NAME] [--window] [--timeout S]
-Longshot.exe mod test [folder] --live [--filter TEXT] [--socket ADDR] [--timeout S]
+ReLink.exe mod test [folder] --game [--save NAME] [--window] [--timeout S]
+ReLink.exe mod test [folder] --live [--filter TEXT] [--socket ADDR] [--timeout S]
 ```
 
 The same test files in the real game ([testing](testing.md#in-the-game)):
@@ -240,7 +240,7 @@ Each test's line is printed as above, then `N passed, N failed (in the game)`. R
 ### run
 
 ```text
-Longshot.exe mod run [folder] [--eval] [-- game arguments]
+ReLink.exe mod run [folder] [--eval] [-- game arguments]
 ```
 
 The dev loop. The mod is checked as `check` checks it (without `--types`), then the profile is played through the
@@ -264,7 +264,7 @@ The command ends when the game does: **its exit status is the game's**. Result: 
 ### vendor
 
 ```text
-Longshot.exe mod vendor [folder] [--condition NAME]...
+ReLink.exe mod vendor [folder] [--condition NAME]...
 ```
 
 The npm packages the mod imports, copied into `vendor/` with its imports rewritten to them, so the game loads them as
@@ -277,7 +277,7 @@ like (`npm install left-pad`); `vendor` reads `node_modules/` and never contacts
 - It copies only the files reached, into `vendor/<name>@<version>/`, with each package's licence files and each
   module's TypeScript declarations.
 - It rewrites each import into the relative path of the vendored file (`../vendor/left-pad@1.3.0/index.js`).
-- It records `vendor/longshot-vendor.json` (it ships): each package's name, version, licence, content hash and files,
+- It records `vendor/relink-vendor.json` (it ships): each package's name, version, licence, content hash and files,
   and what each rewritten import was, so the next run updates them and removes a package no longer imported. A folder
   of `vendor/` it did not make is never touched.
 - It refuses Node's built-in modules (`node:fs`), native addons, a package exported only for `require`, files the game
@@ -286,12 +286,12 @@ like (`npm install left-pad`); `vendor` reads `node_modules/` and never contacts
 
 Nothing is written unless all of it can be done. Result: `{"packages": [{"name", "version", "license", "sha256",
 "files"}], "rewritten": [{"file", "from", "to"}], "removed": ["<name>@<version>"], "record":
-"vendor/longshot-vendor.json"}`.
+"vendor/relink-vendor.json"}`.
 
 ### pack
 
 ```text
-Longshot.exe mod pack [folder] [--out FILE]
+ReLink.exe mod pack [folder] [--out FILE]
 ```
 
 The mod's package, `<owner>.<name>_<version>.lsmod` in its folder (or `--out`): its shipped files in a zip. The mod is
@@ -306,7 +306,7 @@ hash](publishing.md#the-content-hash), the same for the folder and the package.
 ### anim
 
 ```text
-Longshot.exe mod anim <file.gltf|.glb> [--out FILE] [--fps 30] [--loop] [--name NAME]
+ReLink.exe mod anim <file.gltf|.glb> [--out FILE] [--fps 30] [--loop] [--name NAME]
 ```
 
 A glTF's named animations written as an animation file the game plays (`.anim.bfres`; [assets](assets.md)): `--out`
@@ -318,7 +318,7 @@ Result: `{"file", "size", "animations": [{"name", "frames", "bones"}]}`.
 ### skeleton
 
 ```text
-Longshot.exe mod skeleton --model <ModelProjectName>.<FmdbName> [--out FILE.skeleton.gltf]
+ReLink.exe mod skeleton --model <ModelProjectName>.<FmdbName> [--out FILE.skeleton.gltf]
 ```
 
 A model's skeleton from **your own copy of the game**, as a glTF to animate against ([assets](assets.md)): a node a
@@ -333,7 +333,7 @@ Result: `{"file", "bones"}`.
 ### sites port
 
 ```text
-Longshot.exe mod sites port [folder] --to IMAGE [--from IMAGE] [--write] [--json]
+ReLink.exe mod sites port [folder] --to IMAGE [--from IMAGE] [--write] [--json]
 ```
 
 A mod's own hook sites (`sites.toml`: an [unsafe mod](unsafe.md)'s, or a built-in mod's in `game/mods/<name>`) found in
@@ -362,7 +362,7 @@ A screen effect's shader ([gfx](gfx.md)) is a `.glsl` file, and the game compile
 here, to see the errors before a start:
 
 ```sh
-Longshot.exe mod shaders [folder] [--check]
+ReLink.exe mod shaders [folder] [--check]
 ```
 
 `shaders` compiles every `.glsl` in the mod's folder (outside dot folders, `node_modules` and `dist`) as a fragment
@@ -376,11 +376,11 @@ Result: `{"files", "ok", "failed"}` (the `.glsl` files, `/`-separated, relative 
 ## publish
 
 ```text
-Longshot.exe mod publish [folder] [--git] [--url URL] [--repo DIR --key FILE [--name NAME]]
-Longshot.exe mod publish --new-key FILE
+ReLink.exe mod publish [folder] [--git] [--url URL] [--repo DIR --key FILE [--name NAME]]
+ReLink.exe mod publish --new-key FILE
 ```
 
-A release of the mod and its entry in a repo's index (`longshot-repo.json` v1: [publishing](publishing.md)). The mod is
+A release of the mod and its entry in a repo's index (`relink-repo.json` v1: [publishing](publishing.md)). The mod is
 checked first, as `check` checks it.
 
 The release is one of two kinds:
@@ -396,11 +396,11 @@ Either way the entry's `sha256` is the mod's content hash, `size` the package's 
 files' bytes), and `api` and `permissions` the manifest's.
 
 - **With `--repo DIR`** (a static repo's folder, served as it is): the release is added to the mod in the folder's
-  `longshot-repo.json` (made when missing, named `--name` or the folder's name, its key yours), the package copied
-  beside it, and the file signed with your key (`--key FILE`) into `longshot-repo.json.sig`. **A version can't be
+  `relink-repo.json` (made when missing, named `--name` or the folder's name, its key yours), the package copied
+  beside it, and the file signed with your key (`--key FILE`) into `relink-repo.json.sig`. **A version can't be
   published twice**: one the repo has already is refused, as is a key that is not the repo's.
 - **Without `--repo`**, the entry is printed: put it in a pull request to a git-based repo (one that keeps its
-  `longshot-repo.json` in git, signed by its maintainer).
+  `relink-repo.json` in git, signed by its maintainer).
 
 **Keys.** `--new-key FILE` writes a new Ed25519 key pair for your repo: the private key to `FILE` (a PKCS#8 PEM; keep
 it private and backed up) and the public key, in base64, printed: the key players accept when they add your repo.
@@ -413,7 +413,7 @@ the package written, `null` when none); with `--new-key`, `{"key", "file"}`.
 ## data
 
 ```text
-Longshot.exe mod data [--out FILE] [--json] [--lists a,b] [--language L]
+ReLink.exe mod data [--out FILE] [--json] [--lists a,b] [--language L]
 ```
 
 The game data reference, from **your own game**: the names of its actors, maps, items, flags, songs, sounds, messages,
@@ -424,10 +424,10 @@ input's when it is a dump's folder; with the game's own readers. It fetches noth
 - Without `--json` or `--out` it says each list's count; `--json` prints the document; `--out FILE` writes it.
 - `--lists actors,flags` takes only those lists (default: all ten). `--language` is the texts' language (an archive's
   code such as `USen`, or a language such as `en-US`; default: the game's).
-- The document: `{"data": 1, "notice", "longshot", "made", "game": {"language", "languages"}, "lists": {name:
+- The document: `{"data": 1, "notice", "relink", "made", "game": {"language", "languages"}, "lists": {name:
   [rows]}}`, each row an object with a `"name"`, each list sorted, so two runs on one game give the same lists.
 
-**Never share it.** It carries a notice near its start: *"longshot mod data: made on this PC from the player's own game
+**Never share it.** It carries a notice near its start: *"relink mod data: made on this PC from the player's own game
 (its names and texts). Keep it on this PC: never put it in a mod, a package, a repository, an issue or a chat."*
 **`--out` inside a mod's folder is refused**, and `check`, `pack` and `publish` refuse a mod folder that holds a file
 with the notice. With `--output json` the result is the document when `--json` is given, else `{"file", "counts"}`.
@@ -437,9 +437,9 @@ with the notice. With `--output json` the result is the document when `--json` i
 A player's mods come from **sources**: a repo (an index of many mods, signed), or a single mod (a git repository, or an
 `.lsmod` at an HTTPS URL). What they are and how they are trusted is in [publishing](publishing.md); where installed
 mods are kept is the [mod
-store](https://git.magicbean.dev/MagicBeanDev/Longshot/src/branch/main/docs/dev/reference/mod-store.md). These commands
+store](https://github.com/pixl27/ProjectReLink/blob/main/docs/dev/reference/mod-store.md). These commands
 are the operations the launcher and the game's Mods tab use ([the mod
-operations](https://git.magicbean.dev/MagicBeanDev/Longshot/src/branch/main/docs/dev/reference/mod-ops.md)): with
+operations](https://github.com/pixl27/ProjectReLink/blob/main/docs/dev/reference/mod-ops.md)): with
 `--output json`, each result is the operation's.
 
 | Command | What it does |
@@ -510,7 +510,7 @@ With `--output json` these are stable: keys are only ever added. `null` is a val
   `null`.
 - `source refresh`: the `source list` array.
 
-A repo's `longshot-repo.json` may give a release `dependencies` (as `mod.toml` writes them), `licence`, `withdrawn`,
+A repo's `relink-repo.json` may give a release `dependencies` (as `mod.toml` writes them), `licence`, `withdrawn`,
 `api_minor` and `replaces_game_files`, and a mod `categories`.
 
 ### What the game will do
@@ -521,7 +521,7 @@ but what `settings --set` and `--reset` change. A launcher shows them and keeps 
 
 | Command | What it does |
 |---|---|
-| `installed` | Every mod the next start sees: the profile's (its `mods/` and the store's), Longshot's built-in ones, then the profile's entries whose files are not there |
+| `installed` | Every mod the next start sees: the profile's (its `mods/` and the store's), ReLink's built-in ones, then the profile's entries whose files are not there |
 | `resolve [--on ID]... [--off ID]...` | The load order at the next start, why each mod that is on does not load, and where each one's dependencies stand; with `--on` and `--off`, as if those mods were switched so (a preview: nothing is written) |
 | `build-state` | The code and ExeFS patches the last build put into the game, against what the mods have now |
 | `settings <id> [--set KEY=VALUE]... [--reset [KEY]...] [--user DIR]` | A mod's declared settings with their values; `--set` and `--reset` (every key, or those named) change them as the Mods tab does |
@@ -530,12 +530,12 @@ but what `settings --set` and `--reset` change. A launcher shows them and keeps 
 They read the game folder the profile's next play uses: `builds/<stamp>` of the version folder for the profile's code
 mods, else `builds/default` (`game.built` is `false` when the code mods have no build yet: everything with code waits
 for one). What the game knows only while it runs is not decided: the API features its build has (`requires`), its game
-build (`game.builds`), and its release when the version folder has no `longshot_version.txt`.
+build (`game.builds`), and its release when the version folder has no `relink_version.txt`.
 
 Each result is a document with `"format": 1`; within a format, keys are only ever added. `game` is `{"profile",
 "version_dir", "folder", "stamp", "built"}`, or `null` while the profile is not set up: its `profile.json` names no game
 files yet (no `"game"`). The commands answer all the same, for what they can without the game: `installed` lists the
-profile's mods and Longshot's built-in ones, `resolve` the load order of those. While no game folder is built for the
+profile's mods and ReLink's built-in ones, `resolve` the load order of those. While no game folder is built for the
 profile's next start, each built-in mod (from the build's own table: no folder of the game is read) is `installed`'s
 state `not-built` ("not built yet": it comes with the game's build at the next Play), with no `load_order`; a built-in
 script mod's `version` and `manifest` are then `null`. Only `build-state` needs the game: on a profile not set up it
@@ -546,11 +546,11 @@ fails with the code `no_game` (exit status 1).
   first). `list` is the list file's own state, `{"state", "path", "old_lists"}`: `state` `profile` (the profile's
   `profile.json`, the one list the game reads), `none` (no profile, or no `profile.json` yet) or `not-a-list` (one the
   game cannot read as a list: no switch of it is read); `old_lists` the lists from before profiles the game folder still holds
-  (`mods.json`, `longshot_mods.txt`), which neither the game nor the build reads. `skipped`: the entries of `mods/` left
+  (`mods.json`, `relink_mods.txt`), which neither the game nor the build reads. `skipped`: the entries of `mods/` left
   out by name (a `-` or `_` first), `[{"path", "why"}]`. Each mod: `{"id", "name", "version", "kind", "system",
   "native", "required", "on", "live", "folder", "state", "why", "load_order", "manifest", "manifest_problem",
   "code_hash", "trust", "warning", "build", "content", "in_profile", "sha256", "source", "pinned", "update", "path"}`.
-  - `system`: one of Longshot's built-in mods. `required`: a built-in mod the player cannot switch off (a launcher
+  - `system`: one of ReLink's built-in mods. `required`: a built-in mod the player cannot switch off (a launcher
     shows its switch on and locked; switching it off answers `system_required`). Every other built-in mod switches as
     the player's own do, its switch kept in `profile.json`, and `on` is that switch.
   - `in_profile`: `profile.json` has an entry for it. `content`: what it brings, `{"romfs_files", "romfs_more",
@@ -582,7 +582,7 @@ fails with the code `no_game` (exit status 1).
 - `resolve`: `{"format", "game", "switched", "order", "off", "needs"}`. `switched`: `--on` and `--off` as
   `[{"id", "on"}]` (`[]` without them); a mod the profile has no entry of is read as if it had `{"id", "on"}`. `order`: the ids that load, in load order. `off`: each mod
   that is on and does not load, `{"id", "reason", "other", "text"}`: the resolver's reason (`not-installed`,
-  `version-not-installed`, `api`, `longshot`, `dependency-missing`, `dependency-disabled`, `dependency-failed`,
+  `version-not-installed`, `api`, `relink`, `dependency-missing`, `dependency-disabled`, `dependency-failed`,
   `dependency-version`, `incompatible`, `claim`, `cycle`) or the loader's own (`broken`: its `mod.toml` is refused or
   two copies claim its id; `held`: its code waits for its warning or a build); `other` the mod, feature or claim it
   names; `text` the Mods tab's words. `needs`: by id, for each mod that is on, its dependencies on other mods,
@@ -606,29 +606,29 @@ fails with the code `no_game` (exit status 1).
   `refused` (a setting of scope `save` follows the save slot; one of `store` `run` lives for a run alone), and
   `game_running` while the game plays the profile: the game's own Mods tab and Insert menu edit its settings live,
   holding them in memory and writing them over a change made beside it, so a running game's settings are changed
-  there. `--user DIR`: the game's user folder (default the one the game chooses: `%APPDATA%\Longshot`,
-  `$XDG_DATA_HOME/longshot` or `~/.local/share/longshot`).
+  there. `--user DIR`: the game's user folder (default the one the game chooses: `%APPDATA%\ReLink`,
+  `$XDG_DATA_HOME/relink` or `~/.local/share/relink`).
 
 ## serve
 
 ```text
-Longshot.exe mod serve
+ReLink.exe mod serve
 ```
 
 The mod operations as JSON lines on stdin and stdout, for a launcher that keeps one builder open: `{"id": N, "op":
 "...", "args": {...}}` in, `{"id": N, "ok": true, "result": ...}` or `{"id": N, "ok": false, "code", "text"}` out, and
 the events (`progress`, `done`, `profile_changed`) as they come. The protocol is [the mod
-operations](https://git.magicbean.dev/MagicBeanDev/Longshot/src/branch/main/docs/dev/reference/mod-ops.md).
+operations](https://github.com/pixl27/ProjectReLink/blob/main/docs/dev/reference/mod-ops.md).
 
 ## where and doctor
 
 ```text
-Longshot.exe mod where [--socket ADDR]
-Longshot.exe mod doctor [--socket ADDR]
+ReLink.exe mod where [--socket ADDR]
+ReLink.exe mod doctor [--socket ADDR]
 ```
 
 `where` says where the builder keeps what a mod author looks for: the profile and its `mods/`, the game input, the
-built game, its program and its log (`logs/longshot_log.txt`), the cache and the store, the control bridge's address,
+built game, its program and its log (`logs/relink_log.txt`), the cache and the store, the control bridge's address,
 and whether a game answers there. Result: `{"profile", "profile_mods", "game_input", "game", "exe", "log", "cache",
 "store", "bridge", "running"}` (`running`: the bridge's `status`, or `null`).
 
@@ -639,33 +639,33 @@ missing); a running game is a note. Its result adds `"checks": [{"what", "ok", "
 
 <!-- the running game's commands -->
 ```text
-Longshot.exe mod status
-Longshot.exe mod log [id] [--lines N] [--follow]
-Longshot.exe mod reload [id]
-Longshot.exe mod restart [id] [--timeout S]
-Longshot.exe mod relaunch [--timeout S]
-Longshot.exe mod eval <code> | -f FILE [--id ID] [--timeout S]
-Longshot.exe mod shot [PATH] [--after FRAME] [--timeout S]
-Longshot.exe mod press <BUTTONS> [--frames N] [--at N] [--exclusive | --no-exclusive] [--no-wait] [--timeout S]
-Longshot.exe mod stick <L|R> <X> <Y> [the same options]
-Longshot.exe mod sequence <SCRIPT|FILE> [--units frames|hos] [the same options]
-Longshot.exe mod release [--all]
-Longshot.exe mod wait <EVENT> [--frames N] [--frame N] [--state S] [--map NAME] [--timeout S]
-Longshot.exe mod teleport [INDEX|MAP] [--arrive S] [--no-wait] [--timeout S]
-Longshot.exe mod age [child|adult] [--arrive S] [--no-wait] [--timeout S]
-Longshot.exe mod option get [NAME] | option set NAME VALUE
-Longshot.exe mod saves
-Longshot.exe mod slots [--thumbs DIR]
-Longshot.exe mod watch [--events LIST] [--every N] [--log TEXT] [--flags LIST] [--changes] [--count N]
-Longshot.exe mod mem read ADDR SIZE [--format hex|base64|u8|u16|u32|u64|f32] | mem write ADDR HEX
-Longshot.exe mod quit
-Longshot.exe mod raw <JSON> [--timeout S]
+ReLink.exe mod status
+ReLink.exe mod log [id] [--lines N] [--follow]
+ReLink.exe mod reload [id]
+ReLink.exe mod restart [id] [--timeout S]
+ReLink.exe mod relaunch [--timeout S]
+ReLink.exe mod eval <code> | -f FILE [--id ID] [--timeout S]
+ReLink.exe mod shot [PATH] [--after FRAME] [--timeout S]
+ReLink.exe mod press <BUTTONS> [--frames N] [--at N] [--exclusive | --no-exclusive] [--no-wait] [--timeout S]
+ReLink.exe mod stick <L|R> <X> <Y> [the same options]
+ReLink.exe mod sequence <SCRIPT|FILE> [--units frames|hos] [the same options]
+ReLink.exe mod release [--all]
+ReLink.exe mod wait <EVENT> [--frames N] [--frame N] [--state S] [--map NAME] [--timeout S]
+ReLink.exe mod teleport [INDEX|MAP] [--arrive S] [--no-wait] [--timeout S]
+ReLink.exe mod age [child|adult] [--arrive S] [--no-wait] [--timeout S]
+ReLink.exe mod option get [NAME] | option set NAME VALUE
+ReLink.exe mod saves
+ReLink.exe mod slots [--thumbs DIR]
+ReLink.exe mod watch [--events LIST] [--every N] [--log TEXT] [--flags LIST] [--changes] [--count N]
+ReLink.exe mod mem read ADDR SIZE [--format hex|base64|u8|u16|u32|u64|f32] | mem write ADDR HEX
+ReLink.exe mod quit
+ReLink.exe mod raw <JSON> [--timeout S]
 ```
 
 These talk to the game [`run`](#run) started, over its control bridge (a local socket the builder listens on for the
-game; [the protocol](https://git.magicbean.dev/MagicBeanDev/Longshot/src/branch/main/docs/dev/reference/control-bridge.md)).
-They are the bridge's one command line: the developers' `scripts/longshot_ctl.py` hands its commands to these (the
-builder of its run, else on Linux the one listening at the socket, else `LONGSHOT_BUILD`'s, else `longshot-builder` on
+game; [the protocol](https://github.com/pixl27/ProjectReLink/blob/main/docs/dev/reference/control-bridge.md)).
+They are the bridge's one command line: the developers' `scripts/relink_ctl.py` hands its commands to these (the
+builder of its run, else on Linux the one listening at the socket, else `RELINK_BUILD`'s, else `relink-builder` on
 `PATH`). Each takes
 `--socket ADDR` for another game's bridge (default `HOS_CONTROL`, else `run`'s own). A mod's `id` is the one given, else
 the `mod.toml` of `--mod DIR`, else of the folder you are in. With nothing answering they fail with `no_game`; a refusal
@@ -697,7 +697,7 @@ where the picture is, `game_path` where the game wrote it; `slots`: the slots).
 ## allow
 
 ```text
-Longshot.exe mod allow [id] [--grant PERMISSION]...
+ReLink.exe mod allow [id] [--grant PERMISSION]...
 ```
 
 A mod of the profile trusted as the game's Mods tab asks it: the builder's own window shows the mod (its version,
@@ -708,5 +708,5 @@ declares, granted on Accept too. A coding agent cannot answer the window. Exit 1
 
 ## What the builder's tools do not do yet
 
-The game binary's old `longshot mod` (and Node's `longshot-mod` before it) had commands the builder has not taken over:
-`lint` (part of `check`). `longshot mod ...` on the game's exe now says to use `Longshot.exe mod`.
+The game binary's old `relink mod` (and Node's `relink-mod` before it) had commands the builder has not taken over:
+`lint` (part of `check`). `relink mod ...` on the game's exe now says to use `ReLink.exe mod`.

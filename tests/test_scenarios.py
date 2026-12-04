@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-import longshot_bridge  # noqa: E402
+import relink_bridge  # noqa: E402
 import scenarios  # noqa: E402
 
 
@@ -26,7 +26,7 @@ class FakeSession:
         if self.fault_after is not None and len(self.sent) >= self.fault_after:
             self.text += "[hos 1] FATAL: guest fault\n"
         if cmd in self.fail:
-            raise longshot_bridge.Failed("%s failed" % cmd)
+            raise relink_bridge.Failed("%s failed" % cmd)
         return {"ok": True}
 
     def log(self, lines=100, since=None, limit=65536):
@@ -37,7 +37,7 @@ class FakeSession:
     def expect_log(self, pattern, since, timeout=10, regex=False):
         import re
         if not re.search(pattern, self.text.encode()[since:].decode()):
-            raise longshot_bridge.Failed("not seen")
+            raise relink_bridge.Failed("not seen")
 
     def info(self):
         return {"state": "running"}
@@ -100,7 +100,7 @@ class Scenarios(unittest.TestCase):
 
     def test_no_start(self):
         def start(save):
-            raise longshot_bridge.Failed("no game")
+            raise relink_bridge.Failed("no game")
         results = []
         scenarios.run_group(start, "x", [{"name": "a", "save": "x"}], self.d, results)
         self.assertEqual(results[0]["result"], "not run")

@@ -1,4 +1,4 @@
-//! `longshot/hooks` (hooks.c): hook sites, in three tiers (a row of the game's own sites heard `hooks.observe`, changed
+//! `relink/hooks` (hooks.c): hook sites, in three tiers (a row of the game's own sites heard `hooks.observe`, changed
 //! `hooks.change`; a site of the mod's own `hooks.unsafe`: [`Row::tier`]). A mod declares its sites in its `sites.toml`;
 //! the build gives each built one a slot of game-sites' pool and says what it did in the game folder's
 //! `mod_sites.txt` (a line a site: mod, hash, site, slot, thread, shape, at, can_return, rule, args, engine, note; a
@@ -28,7 +28,7 @@
 //! kept until the grace period). The handler keeps the same rules, and passes a serial filter's answer on to the next
 //! mod's handler of that site (a thread's own note). Two mods that both answer in one chain, or a mod's answer used
 //! over the game's own where they differ, are a clash: said once in the log, and each mod's Mods tab row names the
-//! site and the other side ([`Services::sites_note`]). A row naming an outcome site, or a site this Longshot does not
+//! site and the other side ([`Services::sites_note`]). A row naming an outcome site, or a site this ReLink does not
 //! have, is listed with that note and never hooked.
 
 use std::cell::Cell;
@@ -90,7 +90,7 @@ struct Row {
     /// Each argument's place in its slot's visit (two mods' sites sharing a slot read its registers together).
     arg_index: Arc<[usize]>,
     note: String,
-    /// One of the game's sites that takes no mod's handler (an outcome site, or none of this Longshot's): never
+    /// One of the game's sites that takes no mod's handler (an outcome site, or none of this ReLink's): never
     /// hooked, its note says why.
     refused: bool,
     place: usize,
@@ -518,7 +518,7 @@ impl HooksService {
             return Ok(());
         }
         let Some(site) = SiteId::by_name(&r.engine) else {
-            return Err(ApiError::limit(format!("the game's site {} is not one of this Longshot's", r.engine)));
+            return Err(ApiError::limit(format!("the game's site {} is not one of this ReLink's", r.engine)));
         };
         let shared = Arc::clone(&self.shared);
         let handler = Handler::Shared(Arc::new(move |cx: &mut SiteCx<'_, '_>| engine_visit(&shared, i, cx)));
@@ -702,11 +702,11 @@ fn parse_line(line: &str, format: u8) -> Option<Row> {
         r.args = args.into();
     }
     r.arg_index = (0..r.args.len()).collect();
-    // (one of the game's sites: one this Longshot has, and not an outcome site, whose answer only its engine callback
+    // (one of the game's sites: one this ReLink has, and not an outcome site, whose answer only its engine callback
     // gives; else listed with why and never hooked)
     if !r.engine.is_empty() {
         let why = match SiteId::by_name(&r.engine) {
-            None => Some(format!("this Longshot has no hook site {}", r.engine)),
+            None => Some(format!("this ReLink has no hook site {}", r.engine)),
             Some(s) if s.is_outcome() => Some(SiteError::Outcome(s.name()).to_string()),
             Some(_) => None,
         };
@@ -897,7 +897,7 @@ impl Services {
         let text = String::from_utf8_lossy(&bytes);
         let Some((rows, bad)) = read_list(&text) else {
             host_sys::log::warn(&format!(
-                "mods: {} is not a list this Longshot reads: no mod's own sites are used",
+                "mods: {} is not a list this ReLink reads: no mod's own sites are used",
                 path.display()
             ));
             return 0;
@@ -990,7 +990,7 @@ impl Services {
                     continue;
                 }
                 if at.is_empty() {
-                    at = format!("longshot/hooks listener of site {}", r.name);
+                    at = format!("relink/hooks listener of site {}", r.name);
                 }
                 let args = args_record(&r.args, &r.arg_index, &visit.visit);
                 if r.shape != Shape::Filter {
@@ -1064,7 +1064,7 @@ impl Services {
                         let (args, at) = told.get_or_insert_with(|| {
                             (
                                 args_record(&r.args, &r.arg_index, &v),
-                                format!("longshot/hooks listener of site {}", r.name),
+                                format!("relink/hooks listener of site {}", r.name),
                             )
                         });
                         let _ = scripts.call_kept(main, self, m, *cb, &[args.clone(), Value::Bool(false)], at);

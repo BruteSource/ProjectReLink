@@ -20,7 +20,7 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
-#include "../gpu/vk/compat/longshot_env.h"
+#include "../gpu/vk/compat/relink_env.h"
 #include "../gpu/vk/fallback_loaded.h"
 #include "../gpu/vk/spirv_pack.h"
 #include "../gpu/vk/program_hooks.h"   // (a Program's CURVE hook: program_hooks::Curve)
@@ -228,7 +228,7 @@ std::vector<int64_t> places(const std::unordered_map<uint64_t, std::vector<DiskR
 }
 
 void test_give_back(const std::string& dir) {
-    const std::string path = dir + "/longshot_programs.bin";
+    const std::string path = dir + "/relink_programs.bin";
     disk_out = std::fopen(path.c_str(), "wb");
     CHECK(disk_out != nullptr);
     const uint64_t header[2] = {0x31505348u, 0x123456789abcdef0ull};

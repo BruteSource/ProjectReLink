@@ -1,5 +1,5 @@
 """The Rust workspace's checks, the same three as CI's `rust` job and `mise run rust`: its formatting (rustfmt), its lints
-(clippy, warnings as errors) and `cargo test` of the whole workspace (the builder, its lifter and longshot-rs). Here so
+(clippy, warnings as errors) and `cargo test` of the whole workspace (the builder, its lifter and relink-rs). Here so
 that tests/run_all.py runs them with the other checks, with two differences from that job: llvm-mc is named, so the
 A64 decoder's check against it word for word (builder/crates/a64/tests/llvm_mc.rs) runs rather than skips, and the
 tests run in release. Game-free: every word is generated.

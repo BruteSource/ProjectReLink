@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// (longshot) The pipeline notes' records without their zeros (longshot_pipelines.bin, vk_draw.cpp). A note is the draw state as
-// it lies in memory, ~27 KB of which ~105 bytes are not zero: 38,774 notes were 1.05 GB, 99.7% of it zeros (Longshot #1649).
+// (relink) The pipeline notes' records without their zeros (relink_pipelines.bin, vk_draw.cpp). A note is the draw state as
+// it lies in memory, ~27 KB of which ~105 bytes are not zero: 38,774 notes were 1.05 GB, 99.7% of it zeros (ReLink #1649).
 //
 // The file's head is [stamp u64][word u64]. word == the note's size: records of that size, as before. word == the size | kPacked:
 // records of [length u32][length bytes], the bytes a run of [zeros u16][literals u16][the literals], which give back exactly the

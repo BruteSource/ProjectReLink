@@ -1,6 +1,6 @@
 // The Insert menu's layout, the menu mod's own: its tabs, the pages their links open, and on each its headings in
 // order, its links to pages and its own lines. No row is named here: each goes where its setting's declaration's
-// `place` says (game/mods/<area>/mod.toml for Longshot's own rows, any mod's the same way), laid out by view.ts
+// `place` says (game/mods/<area>/mod.toml for ReLink's own rows, any mod's the same way), laid out by view.ts
 // laidOut. A link or line here is placed as a row is: in the section of the heading before it (the page's top before
 // the first), after or before a row or link of its page, by its order. Two lines are the menu's own: the Microphone
 // level meter (the renderer's status) and the empty Play recording page's line.

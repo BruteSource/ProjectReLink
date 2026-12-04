@@ -371,7 +371,7 @@ def detect_cxx() -> str:
     if env_cxx:
         return env_cxx
     if os.name == "nt":
-        mingw = os.environ.get("LONGSHOT_MINGW", "").strip()
+        mingw = os.environ.get("RELINK_MINGW", "").strip()
         if mingw:
             cand = Path(mingw) / "bin" / "clang++.exe"
             if cand.is_file():

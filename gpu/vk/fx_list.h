@@ -1,4 +1,4 @@
-// (longshot) The mods' screen effects taken from the game side's post-process passes (game/game.h game_post_passes): each
+// (relink) The mods' screen effects taken from the game side's post-process passes (game/game.h game_post_passes): each
 // GAME_PASS_SHADER pass, in the list's order, as the renderer's MkwVkEffect (mod_gfx.h) with its SPIR-V, and each output
 // effect (GAME_PASS_OUTPUT_FX: its passes listed together under its id, one entry each) with its passes' SPIR-V, images and
 // inputs (the CRT filter's and colour vision's are output effects of their system mods'). A screen effect that samples the

@@ -2,7 +2,7 @@
    lifter's float model (builder/crates/sem/src/fp.rs): rounding to nearest, FPCR.FZ (subnormal operands and results are
    zeros of their sign) and FPCR.DN (every NaN result the default NaN) read from the context, Arm's NaNs (a signalling
    operand first, in operand order, quieted; else the first quiet one; an invalid operation gives 0x7fc00000), and no
-   cumulative FPSR flags. Written into gen/rt/ by `longshot-builder dev lift`. */
+   cumulative FPSR flags. Written into gen/rt/ by `relink-builder dev lift`. */
 #include "a64.h"
 #include <math.h>
 

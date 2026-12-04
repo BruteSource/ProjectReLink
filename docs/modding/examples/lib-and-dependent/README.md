@@ -16,7 +16,7 @@ What it shows:
   answered at the frame's serial phase, so the dependent logs its line when the answer comes. A call the library does
   not answer (it stopped) rejects with `ModCallError`, which the dependent logs as a warning. Only a required (or `~`)
   dependency is imported; an optional one would be `load()`ed.
-- **A shared event.** The library emits `counted` (`event("counted")` of `longshot/mods`) each time it counts for
+- **A shared event.** The library emits `counted` (`event("counted")` of `relink/mods`) each time it counts for
   another mod, with the total; the dependent hears it as `"local/example-lib:counted"` and says so every tenth count.
   `caller()` tells the library a call is another mod's.
 - **Published declarations.** The library's [`mod.d.ts`](lib/mod.d.ts), beside its `mod.toml`, declares
@@ -43,7 +43,7 @@ What it shows:
 - **Two TypeScript modules, one import.** The library's entry imports `./format.js`, which the game (and the fake
   game) finds as `src/format.ts`: a `.js` name that is not there is its `.ts`. Its tests import the helper the same way
   (`../src/format.js`).
-- **Packing.** `Longshot.exe mod pack` packs `lib/` and `dependent/` into `.lsmod` archives (`mod.toml`, `src/`, the
+- **Packing.** `ReLink.exe mod pack` packs `lib/` and `dependent/` into `.lsmod` archives (`mod.toml`, `src/`, the
   library's `mod.d.ts`, the README; not tests or the TypeScript settings), as
   [packages.md](../../packages.md#making-a-package) shows. The resolve cases above copy these files' manifests by hand:
   change both together.
@@ -63,13 +63,13 @@ running; such a mod calls `load("local/example-lib")` instead, which gives null 
 Both mods are TypeScript (`src/`, `test/*.test.ts`, `tsconfig.json`), with nothing to build: the game compiles `src/`
 as it loads it. After changing the library's exports, update its `mod.d.ts` to match and commit it.
 
-Run the tests with `Longshot.exe mod test` in each mod's folder (`Longshot.exe mod check --types` for the types), or
-from the root of a Longshot checkout, one mod at a time; they run headless on the game's own engine over a fake game, no
+Run the tests with `ReLink.exe mod test` in each mod's folder (`ReLink.exe mod check --types` for the types), or
+from the root of a ReLink checkout, one mod at a time; they run headless on the game's own engine over a fake game, no
 game needed:
 
 ```sh
-Longshot.exe mod test docs/modding/examples/lib-and-dependent/lib
-Longshot.exe mod test docs/modding/examples/lib-and-dependent/dependent
+ReLink.exe mod test docs/modding/examples/lib-and-dependent/lib
+ReLink.exe mod test docs/modding/examples/lib-and-dependent/dependent
 ```
 
 and the manifest and package checks (they need a C compiler):

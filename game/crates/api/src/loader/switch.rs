@@ -10,7 +10,7 @@
 //! its entry by them.
 //!
 //! What lives here is the decision, as data: [`parse`] reads the build's table, [`apply`] says which bytes to set;
-//! `longshot-game` writes them into guest memory. Which switch is on is the loader's ([`super::Loader::switch_on`]:
+//! `relink-game` writes them into guest memory. Which switch is on is the loader's ([`super::Loader::switch_on`]:
 //! the mod it names is on at this start).
 
 /// A byte of the table that is the game's own (every switch off).

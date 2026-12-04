@@ -1,4 +1,4 @@
-// The fake game's members of a test's `game` (`Longshot.exe mod test`): what runner.js's fake mode adds to the game it
+// The fake game's members of a test's `game` (`ReLink.exe mod test`): what runner.js's fake mode adds to the game it
 // gives each test, over the fake game's calls (`native.fake(op, args)`, game/crates/modtool/src/testing_game/hooks.rs).
 // The mod runs in the game's own engine over the API's own services; the game under them is faked in Rust. What a test
 // sets up (a map, Link, flags, settings, permissions) and inspects (the mod's UI as it wrote it) goes through here; what
@@ -6,7 +6,7 @@
 //
 // It is one function expression, called once with the runner's `native`, returning { extend(game, runner),
 // stepped(kind, info) }: extend gives a test's game these members, stepped is told of the fake game's steps.
-(function longshotFakeGame(native) {
+(function relinkFakeGame(native) {
   "use strict";
 
   // A call of the fake game's: its arguments and result as JSON; a failure's text comes back after a "!"
@@ -73,7 +73,7 @@
     return s;
   }
 
-  // ---- longshot/ipc's fake programs (game.ipc): an endpoint is the text the mod connects to, its variable left in.
+  // ---- relink/ipc's fake programs (game.ipc): an endpoint is the text the mod connects to, its variable left in.
   // net.rs hands over each IPC open no fake Discord took; here it is reached, or closes as the engine closes it ----
 
   const listeners = new Map();   // (endpoint -> its onConnect functions)
@@ -81,7 +81,7 @@
   const ipcAttempts = [];
   const unsetVars = new Set();
   let ipcPlatform = "linux";
-  let gameStarted = 1700000000;   // (world.rs's, as longshot/time gives it)
+  let gameStarted = 1700000000;   // (world.rs's, as relink/time gives it)
 
   // Why the engine could not reach `endpoint` on this system ("unavailable": the variable not set, unix: on Windows,
   // pipe: elsewhere), or null
@@ -178,7 +178,7 @@
       unsetVars.add(variable);
       return ipc;
     },
-    /** The game's pid, as longshot/ipc's pid gives it (4242 in the fake game): set it before the mod starts */
+    /** The game's pid, as relink/ipc's pid gives it (4242 in the fake game): set it before the mod starts */
     get pid() { return ipcPid; },
     set pid(p) {
       if (!Number.isSafeInteger(p) || p < 1 || p > 0xffffffff)
@@ -366,10 +366,10 @@
 
   // ---- a test's game ----
 
-  // A fault as the runner reads it from the mod's log ("fault in longshot/game update listener: TypeError: ..."), as
+  // A fault as the runner reads it from the mod's log ("fault in relink/game update listener: TypeError: ..."), as
   // the fake game's tests name it: where ("game.update"), the error's class and its message
   function faultOf(f) {
-    const w = /^longshot\/([a-z]+) ([A-Za-z.]+) (listener|filter)$/.exec(f.where);
+    const w = /^relink\/([a-z]+) ([A-Za-z.]+) (listener|filter)$/.exec(f.where);
     const where = w ? `${w[1]}.${w[2]}` : f.where;
     const m = /^([A-Za-z]*Error|Timeout|InternalError|Fault): ([^]*)$/.exec(f.message);
     return { ...f, where, name: m ? m[1] : "Error", message: m ? m[2] : f.message };
@@ -744,7 +744,7 @@
       added.set(r.id, m);
       return m;
     }
-    // (mods.json's switches and longshot_options.ini's lines the test gives before the start; whether the mod is off)
+    // (mods.json's switches and relink_options.ini's lines the test gives before the start; whether the mod is off)
     let switches = {};
     let optionsFile = {};
     let turnedOff = false;
@@ -795,7 +795,7 @@
       /** What the renderer does now (settingsHost.status): { question: "restart" | "keep" | "", previewSeconds,
        *  restart: [keys] (the settings a restart applies; "mods" the mods), micState, micLevels: [in, out] }; null: none */
       status(st) { call("menuStatus", st ?? null); return menu; },
-      /** The menu's language as a code ("pt-BR"): what longshot/i18n looks texts up in (en until set) */
+      /** The menu's language as a code ("pt-BR"): what relink/i18n looks texts up in (en until set) */
       setLang(code) { call("menuSetLang", String(code)); return menu; },
       open(on = true) { call("menuOpen", !!on); return menu; },
       /** What the renderer answers the Output resolution's preview: { take, seconds (-1 waiting, positive shown, -2
@@ -820,7 +820,7 @@
       get view() { return call("cameraView"); },
     });
     const members = {
-      /** The renderer's frame statistics as longshot/stats reads them (null: none): longshot-testing.d.ts FakeStats */
+      /** The renderer's frame statistics as relink/stats reads them (null: none): relink-testing.d.ts FakeStats */
       frameStats(st) { call("frameStats", st ?? null); return self(); },
       /** What the mod's last stats.frame asked for ({ detail, render }); reading it forgets it */
       get frameStatsAsked() { return call("frameStatsAsked"); },
@@ -828,7 +828,7 @@
       get camera() { return camera; },
       get faults() { return faults(); },
       get logs() { return shown(log()); },
-      /** One of Longshot's system mods (game/mods/<name>): it holds what it lists, mods.inspect and mods.control too */
+      /** One of ReLink's system mods (game/mods/<name>): it holds what it lists, mods.inspect and mods.control too */
       get system() { return call("system"); },
       /** What a system mod's mods.control calls asked, in order (the fake game switches nothing itself) */
       get controls() { return call("controls"); },
@@ -854,12 +854,12 @@
       get time() { return call("time"); },
       get started() { return status().started; },
       get stopped() { return stoppedByTest || status().stopped !== null; },
-      /** UI (longshot/ui), laid out and drawn headless as the game does (game/crates/modtool/src/testing_game/ui.rs). */
+      /** UI (relink/ui), laid out and drawn headless as the game does (game/crates/modtool/src/testing_game/ui.rs). */
       get ui() { return ui; },
-      /** The Insert menu as the renderer declares it (longshot/settings-host): declarations, rows, texts, whether it is
+      /** The Insert menu as the renderer declares it (relink/settings-host): declarations, rows, texts, whether it is
        *  open, and what the mod asked ("set <key> <value>", "press <key>", "text <key> <text>") */
       get menu() { return menu; },
-      /** The Mods tab (longshot/mods-host): put(tab) gives it, edits() what the mod asked since the last look */
+      /** The Mods tab (relink/mods-host): put(tab) gives it, edits() what the mod asked since the last look */
       get modsTab() { return modsTab; },
       /** The game started again for this mod (a new session: a new world, every permission granted, the mod
        *  started again at the next frames(); the disk and its stores kept). { strict: false }: a fault fails no
@@ -958,7 +958,7 @@
           throw new TypeError("game.switches: { [id]: on }");
         switches = v;
       },
-      /** longshot_options.ini's lines (key -> text), there from the start: the settings kept there read them */
+      /** relink_options.ini's lines (key -> text), there from the start: the settings kept there read them */
       get optionsFile() { return optionsFile; },
       set optionsFile(v) {
         if (!v || typeof v !== "object")
@@ -1106,7 +1106,7 @@
       },
       /** The fake RomFS's names the content stage is checked against: `actors` (null: every actor has a pack) */
       get romfs() { return romfs; },
-      /** The numbers the mods gave Longshot (player.provideStat), as Longshot uses them: the last given, null for none */
+      /** The numbers the mods gave ReLink (player.provideStat), as ReLink uses them: the last given, null for none */
       get stats() { return call("stats"); },
       get sites() { return sites; },
       /** The mod's attachments as the game has them: { live, ended }, by the test's actor keys */
@@ -1136,7 +1136,7 @@
         return self();
       },
       get net() { return net; },
-      /** What longshot/time gameStarted() gives, Unix seconds */
+      /** What relink/time gameStarted() gives, Unix seconds */
       get gameStarted() { return gameStarted; },
       set gameStarted(at) {
         if (!Number.isSafeInteger(at))
@@ -1144,15 +1144,15 @@
         call("gameStarted", at);
         gameStarted = at;
       },
-      /** What longshot's version says for the session: { longshot, gameBuild }, each left as it is when left out */
+      /** What relink's version says for the session: { relink, gameBuild }, each left as it is when left out */
       setVersion(partial) {
         for (const k of Object.keys(partial ?? {}))
-          if ((k !== "longshot" && k !== "gameBuild") || typeof partial[k] !== "string")
-            throw new TypeError(`setVersion({ ${k} }): longshot or gameBuild, a string`);
+          if ((k !== "relink" && k !== "gameBuild") || typeof partial[k] !== "string")
+            throw new TypeError(`setVersion({ ${k} }): relink or gameBuild, a string`);
         call("setVersion", partial ?? {});
         return self();
       },
-      /** longshot/ipc's fake programs (docs/modding/ipc.md): listen, unset, platform, attempts, connections */
+      /** relink/ipc's fake programs (docs/modding/ipc.md): listen, unset, platform, attempts, connections */
       get ipc() { return ipc; },
       /** A fake Discord app on the PC at `endpoint` (Discord's first on Linux by default), as the Discord app speaks its
        *  IPC: { handshakes, activities, pongs, last(), stop() }. last(): the activity it shows now (null none). */

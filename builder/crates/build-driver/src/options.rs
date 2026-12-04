@@ -56,7 +56,7 @@ impl GameSource {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Upscaler {
-    /// NVIDIA DLSS: built against NVIDIA's NGX SDK (`LONGSHOT_NGX_SDK`), under NVIDIA's license.
+    /// NVIDIA DLSS: built against NVIDIA's NGX SDK (`RELINK_NGX_SDK`), under NVIDIA's license.
     Dlss,
     /// AMD FSR 4: AMD's MIT headers are in third_party/fidelityfx; AMD's runtime for Vulkan is put beside a Windows
     /// game (crate::runtimes), a Linux one loads the player's own.
@@ -99,7 +99,7 @@ impl Upscaler {
     }
 }
 
-/// What the shader preparation builds (`compile_shaders=` in the game folder's `longshot_options.ini`, which the
+/// What the shader preparation builds (`compile_shaders=` in the game folder's `relink_options.ini`, which the
 /// game's own preparations at a start follow: gpu/vk/vk_draw.cpp compile_all).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -209,7 +209,7 @@ pub enum GuestProfile {
     /// This file instead (a developer's).
     File(PathBuf),
     /// None: an instrumented build, whose units count their blocks and branches for a new profile
-    /// (`HOS_GUEST_PROFILE=<raw>` in a run, then `longshot-builder dev profile --map gen/profile_map.txt`).
+    /// (`HOS_GUEST_PROFILE=<raw>` in a run, then `relink-builder dev profile --map gen/profile_map.txt`).
     Generate,
 }
 
@@ -229,11 +229,11 @@ pub struct BuildOptions {
     pub out: PathBuf,
     /// The work folder (`None`: the per-user cache's, one per game folder: [`crate::layout::default_work`]).
     pub work: Option<PathBuf>,
-    /// The stores' folder (`None`: `LONGSHOT_STORE`, else the per-user cache's).
+    /// The stores' folder (`None`: `RELINK_STORE`, else the per-user cache's).
     pub store: Option<PathBuf>,
-    /// The builder's source tree (`None`: found beside the program, or `LONGSHOT_ROOT`).
+    /// The builder's source tree (`None`: found beside the program, or `RELINK_ROOT`).
     pub root: Option<PathBuf>,
-    /// Workers (`None`: `LONGSHOT_JOBS`, else one per CPU thread but one).
+    /// Workers (`None`: `RELINK_JOBS`, else one per CPU thread but one).
     pub jobs: Option<usize>,
     /// The game's language (`None`: the folder's, else the system's, else en-US).
     pub language: Option<String>,
@@ -256,7 +256,7 @@ pub struct BuildOptions {
     pub profile: Option<PathBuf>,
     /// A second log file, besides the work folder's.
     pub log: Option<PathBuf>,
-    /// A rebuild of a folder built before (`longshot-builder update`): its language is kept, its times recorded as an
+    /// A rebuild of a folder built before (`relink-builder update`): its language is kept, its times recorded as an
     /// update.
     pub update: bool,
     /// The guest profile (`--guest-profile`; a build's alone: an update lifts with the shipped one again).

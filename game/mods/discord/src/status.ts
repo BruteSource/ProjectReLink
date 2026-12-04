@@ -6,14 +6,14 @@
 // The texts are the player's, the mod's settings (mod.toml):
 //   text       the two lines, a template (DEFAULT_TEXT): in a map "Some Place - Adult" over
 //              "❤️ 2.75/3 · 🕷️ 12 · 💗 2"; with no location (the title screen) the version, "v3.0.0 RC7"
-//   image      the large picture: an art asset's key of the Discord application (a link is not taken: "longshot")
+//   image      the large picture: an art asset's key of the Discord application (a link is not taken: "relink")
 //   imageText  the picture's hover text, a template (DEFAULT_IMAGE_TEXT)
 // A template's parts:
 //   {location}  the place Link is, as the player's game names it in the player's language (main.ts reads it with
 //               content.read.mapName), else the map's own name; empty when he is not in a map (the title)
 //   {age}       Child or Adult, {map} the game's own name for the map: both empty when not in a map
 //   {hearts} 2.75, {max_hearts} 3, {rupees} 120, {skulltulas}, {heart_pieces}: all empty when not in a map
-//   {version} v3.0.0, {build} RC7, {commit} 25-g7a029028, {release} v3.0.0-rc.7-25-g7a029028: Longshot's version
+//   {version} v3.0.0, {build} RC7, {commit} 25-g7a029028, {release} v3.0.0-rc.7-25-g7a029028: ReLink's version
 //   {break}     the end of the first line: what follows is the second, smaller one
 //   {name|text} text (itself a template) when name is not empty; {!name|text} when it is; {{ and }} a brace
 // An empty part takes with it the brackets around it, its extra space and a dash or a middle dot it leaves at a line's
@@ -21,7 +21,7 @@
 //
 // Everything works on UTF-8 bytes, and the limits (128 bytes a line) are bytes.
 
-import type { Age } from "longshot";
+import type { Age } from "relink";
 
 /** The player's texts (the mod's settings; null: the default) and when this game started (time.gameStarted()) */
 export interface Options {
@@ -37,7 +37,7 @@ type Bytes = number[];
 /** A template's values by field name ("location", "hearts"...): "" or null (or left out) when not known */
 export type Fields = { readonly [name: string]: string | null | undefined };
 
-/** Longshot's version in the parts a template names */
+/** ReLink's version in the parts a template names */
 export interface VersionParts {
   version: string;
   build: string;
@@ -60,7 +60,7 @@ export interface Now {
   readonly rupees: number | null;
   readonly skulltulas: number | null;
   readonly heartPieces: number | null;
-  /** longshot.version.longshot */
+  /** relink.version.relink */
   readonly version: string;
   /** the player's texts and the game's start */
   readonly options: Options;
@@ -80,8 +80,8 @@ export interface Activity {
 
 export const DEFAULT_TEXT = "{location|{location} - {age}{break}{hearts|❤️ {hearts}/{max_hearts} · }"
   + "{skulltulas|🕷️ {skulltulas} · }{heart_pieces|💗 {heart_pieces}}}{!location|{version} {build}{!version| {commit}}}";
-export const DEFAULT_IMAGE = "longshot";
-export const DEFAULT_IMAGE_TEXT = "Longshot {version} {build}{!version| {commit}}";
+export const DEFAULT_IMAGE = "relink";
+export const DEFAULT_IMAGE_TEXT = "ReLink {version} {build}{!version| {commit}}";
 /** How long Link may go without an update and still be "in a map" (the pause menu, a cutscene, a load), ms */
 export const IN_MAP_MS = 90000;
 
@@ -321,7 +321,7 @@ function isHex(s: Bytes, from: number, to: number): boolean {
 }
 
 /**
- * Longshot's version (longshot.version.longshot, git describe's: "v3.0.0-rc.7-25-g7a029028-dirty") in parts: version
+ * ReLink's version (relink.version.relink, git describe's: "v3.0.0-rc.7-25-g7a029028-dirty") in parts: version
  * "v3.0.0", build "RC7" (rc.7 and rc7 alike; "beta.2" "Beta 2"; none on a release), commit "25-g7a029028-dirty" (none on
  * the release's own commit), release the whole before " (source". A name that is not v<numbers>: all of it the version
  * (a nightly, "nightly-486-09a20cd6": build "N486", commit "09a20cd6"), or a bare hash the commit.

@@ -1,4 +1,4 @@
-//! `longshot/actors`' animations and faces: an actor's slots read (`animation`, `faceNames`), an animation played
+//! `relink/actors`' animations and faces: an actor's slots read (`animation`, `faceNames`), an animation played
 //! (`play`, `expression`), a slot's speed held (`setAnimRate`), the animation controller's variables set
 //! (`setAnimVar`), the game's own plays changed or cancelled by rules (`setAnimationRules`) and told (`animated`),
 //! over `game_core::anim`. A held speed and a mod's rules are live effects in the journal: a mod that stops takes them

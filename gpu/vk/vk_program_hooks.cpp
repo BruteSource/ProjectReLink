@@ -1,4 +1,4 @@
-// (longshot) The mods' program hooks: the game side's list taken into program_hooks.h's table, the watched programs' draws
+// (relink) The mods' program hooks: the game side's list taken into program_hooks.h's table, the watched programs' draws
 // reported (vk_program_hooks.h). docs/dev/reference/architecture.md#program-hooks
 #include "vk_program_hooks.h"
 

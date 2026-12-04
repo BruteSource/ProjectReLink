@@ -1,8 +1,8 @@
-// Controller speaker's tests, on the fake game (Longshot.exe mod test game/mods/controller-speaker): its rows and their
-// lines in longshot_options.ini, the route each kind of the game's sounds takes (the names as host/audio_source.h's
+// Controller speaker's tests, on the fake game (ReLink.exe mod test game/mods/controller-speaker): its rows and their
+// lines in relink_options.ini, the route each kind of the game's sounds takes (the names as host/audio_source.h's
 // classes had them, its tests' cases), and a row's change moving its sounds.
 
-import type { Tests } from "longshot/testing";
+import type { Tests } from "relink/testing";
 
 /** [archive, asset, the row that has it, or null for a sound left with the rest] */
 const CASES: ReadonlyArray<readonly [string, string, string | null]> = [
@@ -70,7 +70,7 @@ export default {
     }
     game.setSetting("pad_speaker_ocarina", 0);
     await game.frames(1);
-    assert.equal(game.optionsLine("pad_speaker_ocarina"), "0", "kept as pad_speaker_ocarina= in longshot_options.ini");
+    assert.equal(game.optionsLine("pad_speaker_ocarina"), "0", "kept as pad_speaker_ocarina= in relink_options.ini");
   },
 
   "each kind of sound takes its row's route": async (game, assert) => {

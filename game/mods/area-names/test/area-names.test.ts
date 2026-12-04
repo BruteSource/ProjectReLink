@@ -1,9 +1,9 @@
-// Area names' tests, on the fake game (Longshot.exe mod test game/mods/area-names; cargo test -p modtool runs them
+// Area names' tests, on the fake game (ReLink.exe mod test game/mods/area-names; cargo test -p modtool runs them
 // too): the names (the Rust mod's table and rules, case for case), when the banner shows, fades and goes (through the
 // game's state; the fade is UI's, read at the fake game's frames' time), what it draws, and its row and its line in
-// longshot_options.ini.
+// relink_options.ini.
 
-import type { FakeGame, Tests, UiTreeNode } from "longshot/testing";
+import type { FakeGame, Tests, UiTreeNode } from "relink/testing";
 import { areaName } from "../src/places.ts";
 
 /** Seconds the banner is shown whole (its mount's for), then faded out over (its style's exit). */
@@ -58,7 +58,7 @@ export default {
   "on, entering an area shows its name at the top centre, then it fades and goes": async (game, assert) => {
     game.setSetting("area_name_banner", true);
     await game.frames(1);
-    assert.equal(game.optionsLine("area_name_banner"), "1", "kept as area_name_banner= in longshot_options.ini");
+    assert.equal(game.optionsLine("area_name_banner"), "1", "kept as area_name_banner= in relink_options.ini");
     game.enterMap("KokiriForest_Child");
     await game.frames(2);
     assert.equal(bannerText(game), "Kokiri Forest");

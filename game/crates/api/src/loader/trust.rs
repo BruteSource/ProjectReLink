@@ -76,7 +76,7 @@ impl TrustError {
     }
 }
 
-/// The trust file of the profile in `profile` (the folder `LONGSHOT_PROFILE` names): its `trust.json`, the only one.
+/// The trust file of the profile in `profile` (the folder `RELINK_PROFILE` names): its `trust.json`, the only one.
 #[must_use]
 pub fn path(profile: &std::path::Path) -> std::path::PathBuf {
     profile.join(FILE)

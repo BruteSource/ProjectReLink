@@ -1,4 +1,4 @@
-/* (longshot) The process sandbox's decisions, as plain C with no system call (host/sandbox_linux.c applies them; docs/dev/reference/sandbox.md
+/* (relink) The process sandbox's decisions, as plain C with no system call (host/sandbox_linux.c applies them; docs/dev/reference/sandbox.md
    says what they mean for a player): what the game reads itself: HOS_SANDBOX's mode, what a Landlock ABI restricts, whether a
    player's script may start (and why not), and the seccomp filter that takes the network from it. The Landlock rules and the
    private folders are the builder's (build_core::sandbox_linux, build_core::private_folders). tests/test_sandbox_linux.py
@@ -49,7 +49,7 @@
    confines the run (through the builder) wherever the platform allows it: a step the system refuses (no Landlock in the
    kernel, a rule refused, a drive with no ACLs) leaves the run unconfined with log lines saying why, and a player's script
    mod is then held (game/game.h game_set_confined). strict confines and refuses to start unconfined. Read from the real
-   environment only (the builder's build_core::game_env never takes it from longshot_env.txt or HOS_ENV_FILE's file, either
+   environment only (the builder's build_core::game_env never takes it from relink_env.txt or HOS_ENV_FILE's file, either
    of which a confined run could write). The builder's --prepare-shaders run, which runs no game, is not confined */
 enum { SBX_MODE_OFF = 0, SBX_MODE_ON = 1, SBX_MODE_STRICT = 2 };
 static inline int sbx_mode_of(const char *v) {
@@ -335,7 +335,7 @@ static inline int sbx_seccomp_build(uint32_t arch, SbxBpf *out, int cap) { retur
    user.max_user_namespaces=0, a Flatpak), a player's script waits as before and sbx_private_why says why and what lets it */
 #define SBX_HIDDEN_MAX 4
 #define SBX_PATH_MAX 4096
-#define SBX_PRIVATE_SOURCE "longshot-private"   /* (the tmpfs's source in /proc/self/mountinfo: how a restart knows it) */
+#define SBX_PRIVATE_SOURCE "relink-private"   /* (the tmpfs's source in /proc/self/mountinfo: how a restart knows it) */
 
 /* Whether path is dir or below it (whole paths, no trailing slash but the root's) */
 static inline int sbx_under(const char *path, const char *dir) {
@@ -451,10 +451,10 @@ static inline void sbx_private_why(const SbxPrivate *p, int abi, char *out, size
     else if (p->status == SBX_PRIVATE_PLAN)
         snprintf(what, sizeof what, "too many folders and sockets to bind back into them, or a path too long");
     else if (refused && p->flatpak)
-        snprintf(what, sizeof what, "user namespaces are refused inside a Flatpak (its own sandbox): run Longshot outside it");
+        snprintf(what, sizeof what, "user namespaces are refused inside a Flatpak (its own sandbox): run ReLink outside it");
     else if (refused && p->apparmor_restrict == 1)
         snprintf(what, sizeof what, "user namespaces are refused by Ubuntu's AppArmor restriction "
-                 "(kernel.apparmor_restrict_unprivileged_userns=1). To let Longshot make one, give %s an AppArmor profile "
+                 "(kernel.apparmor_restrict_unprivileged_userns=1). To let ReLink make one, give %s an AppArmor profile "
                  "with \"userns,\" (docs/dev/reference/sandbox.md#the-private-folders), or turn the restriction off: "
                  "sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0", p->exe && *p->exe ? p->exe : "the game's executable");
     else if (refused && p->userns_clone == 0)

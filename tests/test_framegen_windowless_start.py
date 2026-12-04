@@ -4,12 +4,12 @@ priority for the replay's queue, and the menu's row takes no restart for it.
 Frame generation runs in a window only (vk_framegen.cpp framegen_on: never offscreen), but vk_main.cpp's create_device
 read the menu's saved multiplier as frame generation at the start (device_policy.h framegen_at_start) and whether the
 replay's queue's level follows it (replay_priority_follows_framegen) from the menu and RX_VK_FRAMEGEN alone. A run with
-no window and 2x saved, as scripted and A/B runs are (scripts/devtools/ab.py --headless, longshot_bridge.py --headless),
+no window and 2x saved, as scripted and A/B runs are (scripts/devtools/ab.py --headless, relink_bridge.py --headless),
 then made the replay's queue at global priority low with NVIDIA's driver on Windows, which a run on main does not ask,
 while no frame was generated; and the menu's Frame generation row took a restart that had nothing to wait for.
 
 create_device's lines (frame generation at the start, the Debug tab's Game queue priority row, and whether the level
-follows frame generation) are cut out of the source and compiled with the real device_policy.h and longshot_env.h, on facts
+follows frame generation) are cut out of the source and compiled with the real device_policy.h and relink_env.h, on facts
 for NVIDIA's driver on Windows; each case runs them with its own environment and checks frame generation at the start, the
 replay's queue's level the policy asks, and whether it follows frame generation (the row's restart). With the Game queue
 priority row at Low:
@@ -40,7 +40,7 @@ FIXTURE = r"""
 /* SETTINGS */
 #include <cstdio>
 #include <cstdlib>
-#include "longshot_env.h"
+#include "relink_env.h"
 #include "device_policy.h"
 using namespace mkwvk;
 struct { int framegen = 0; } opts;

@@ -1,5 +1,5 @@
 //! Permissions (spec 12.4): what the player granted each mod, the game's own prompt that asks, the module
-//! `longshot/permissions` (`has`, `request`, `changed`).
+//! `relink/permissions` (`has`, `request`, `changed`).
 //!
 //! What a mod holds is its manifest's permissions and optional permissions that the player granted, kept in
 //! `profile.json` as the mod's `"granted"` list (the unsafe tier's in `trust.json`: the loader writes both). The
@@ -162,7 +162,7 @@ struct ModGrants {
     granted: Grants,
     /// Asked for at run time in this session and turned down: not asked again.
     declined: BTreeSet<ManifestPermission>,
-    /// The names of its `"granted"` list this Longshot does not know, as their JSON text: kept as they are.
+    /// The names of its `"granted"` list this ReLink does not know, as their JSON text: kept as they are.
     unknown: Vec<String>,
 }
 
@@ -415,7 +415,7 @@ impl Perms {
     pub fn prompt_start(&mut self, m: &ModManifest, missing: Vec<ManifestPermission>, update: bool) {
         if !self.prompts_drawn {
             host_sys::log::warn(&format!(
-                "mods: {}: it waits for permissions, and this Longshot cannot ask for them: grant them in profile.json",
+                "mods: {}: it waits for permissions, and this ReLink cannot ask for them: grant them in profile.json",
                 m.id
             ));
             return;
@@ -536,7 +536,7 @@ impl Perms {
 
     /// `permissions.request`: the running mod asks for one of its manifest's permissions; the promise settles with
     /// whether it holds it once the player answered (at once when it holds it already, or the player turned it down
-    /// this session, or it is one this Longshot does not have).
+    /// this session, or it is one this ReLink does not have).
     pub fn request(
         &mut self,
         _main: &MainThread,
@@ -554,7 +554,7 @@ impl Perms {
             )));
         }
         let Some(key) = asked else {
-            promise.resolve(Value::Bool(false)); // (one this Longshot does not have: never granted here)
+            promise.resolve(Value::Bool(false)); // (one this ReLink does not have: never granted here)
             return Ok(());
         };
         let origin = key.is_origin();

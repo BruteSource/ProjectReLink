@@ -616,7 +616,7 @@ impl ActorList {
 // ---- the site: the actor entering its frame, while a table is published ----
 
 /// The site `actors.write`'s work (`hos_actor_writes`, the inline C's call): the writes of the table for `actor`, each
-/// taken by its ticket and made the game's own way on this thread. (`longshot-game` exports `hos_actor_writes` around
+/// taken by its ticket and made the game's own way on this thread. (`relink-game` exports `hos_actor_writes` around
 /// this, with the table the lifted code hands it.)
 pub fn site_writes(g: &mut GuestCtx<'_>, table: &WriteTable, actor: u64) {
     let entries = table.entries();

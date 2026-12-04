@@ -4,7 +4,7 @@ and files.rs, built alone as build-core's example files_client_wine, a static li
 build_core::files_rules' tests. The server holds the roots (a game folder read, its cache\\ written, its language.txt written in
 place) and serves its file requests on a message-mode pipe it made and connected itself, as the builder does
 (build_core::sandbox_windows pipe_pair: the first instance, its client end passed to the child, its value in
-LONGSHOT_BUILDER_PIPES's files slot), and a second
+RELINK_BUILDER_PIPES's files slot), and a second
 process (not in an AppContainer: Wine has none, nor ACLs) installs the file layer in its import tables and is made to see
 every native open refused, as Windows refuses a container's (hos_file_test_force). It then uses the CRT and Win32 as the
 game does and checks what it gets:
@@ -18,7 +18,7 @@ game does and checks what it gets:
   of the cache, a junction in the cache that points out of it (when Wine can make one);
 - a malformed request: answered GAME_BUILDER_E_FRAME, and the connection dropped (no channel here to make another).
 
-    python -I -B tests/test_builder_files_wine.py     (needs LONGSHOT_MINGW, llvm-mingw's folder, wine and cargo; it builds
+    python -I -B tests/test_builder_files_wine.py     (needs RELINK_MINGW, llvm-mingw's folder, wine and cargo; it builds
                                                        the examples for x86_64-pc-windows-gnullvm)
 """
 import os
@@ -62,8 +62,8 @@ static long file_size(const char *p) {
 int main(int argc, char **argv) {
     if (argc < 2) return 2;
     snprintf(root, sizeof root, "%s", argv[1]);
-    /* (the game's client takes the files slot of LONGSHOT_BUILDER_PIPES itself, at its first request) */
-    if (!getenv("LONGSHOT_BUILDER_PIPES")) return printf("no builder's pipes\n"), 3;
+    /* (the game's client takes the files slot of RELINK_BUILDER_PIPES itself, at its first request) */
+    if (!getenv("RELINK_BUILDER_PIPES")) return printf("no builder's pipes\n"), 3;
     CHECK("the layer installed", hos_file_hooks_install());
     CHECK("the exe's imports patched", hos_file_patch_module(GetModuleHandleW(NULL)) == 0);   /* (once: install did them) */
     hos_file_test_force(1);
@@ -147,11 +147,11 @@ int main(int argc, char **argv) {
 
 
 def main():
-    mingw = os.environ.get("LONGSHOT_MINGW")
+    mingw = os.environ.get("RELINK_MINGW")
     clang = Path(mingw, "bin", "x86_64-w64-mingw32-clang") if mingw else None
     wine = shutil.which("wine")
     if not clang or not clang.exists():
-        print("SKIP: needs LONGSHOT_MINGW (llvm-mingw's folder, with bin/x86_64-w64-mingw32-clang)")
+        print("SKIP: needs RELINK_MINGW (llvm-mingw's folder, with bin/x86_64-w64-mingw32-clang)")
         return 0
     if not wine:
         print("SKIP: needs wine on PATH")

@@ -931,7 +931,7 @@ static void status_reply(int ci, const char *id, const char *sample, int64_t now
         buf_printf(&b, ",\"game_picture\":{\"texture_width\":%u,\"texture_height\":%u,\"width\":%u,\"height\":%u}",
                    picture.texture_width, picture.texture_height, picture.width, picture.height);
     else buf_puts(&b, ",\"game_picture\":null");
-    {   /* (longshot) what is up: the Insert menu, the page UI hosts, the focus (the renderer's JSON object) */
+    {   /* (relink) what is up: the Insert menu, the page UI hosts, the focus (the renderer's JSON object) */
         char ov[1024];
         const int n = G.game->overlays ? G.game->overlays(ov, sizeof ov) : 0;
         buf_puts(&b, ",\"overlays\":");
@@ -1627,7 +1627,7 @@ static void cmd_relaunch(int ci, const char *id) {
     G.game->relaunch();
 }
 
-/* (longshot, tests) keys on the window's own event queue, in order, in one go (key: scancode, or scancodes, a list of up to
+/* (relink, tests) keys on the window's own event queue, in order, in one go (key: scancode, or scancodes, a list of up to
    16): what a test types when the controller's presses are not enough (a binding's capture, the Insert menu's keys) */
 static void cmd_key(int ci, const JDoc *d, int req, const char *id) {
     Conn *c = &G.conns[ci];
@@ -1651,7 +1651,7 @@ static void cmd_key(int ci, const JDoc *d, int req, const char *id) {
     reply_end(c, &b);
 }
 
-/* (longshot, tests) the Insert menu's key, now and headless too: {"cmd":"menu_key","key":"down"} (control_menu_key.h's
+/* (relink, tests) the Insert menu's key, now and headless too: {"cmd":"menu_key","key":"down"} (control_menu_key.h's
    names). One press a request: the menu takes each key once a frame, so a test waits a frame or two between keys */
 static void cmd_menu_key(int ci, const JDoc *d, int req, const char *id) {
     Conn *c = &G.conns[ci];

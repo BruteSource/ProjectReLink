@@ -232,7 +232,7 @@ def samples_on_path(path, names, segs, top, maps=None):
                 cpu = not symbols.waiting(smp[k][1][0].rpartition("+")[0], frames)
                 state[(sn, cpu)] += 1
                 if not cpu:
-                    held["%s  %s" % (sn, next((f for f in frames if f.startswith(("longshot:", "relink_vk:"))), frames[0]))] += 1
+                    held["%s  %s" % (sn, next((f for f in frames if f.startswith(("relink:", "relink_vk:"))), frames[0]))] += 1
                 n += 1
     print("-- samples on the path: %d" % n)
     if not n:

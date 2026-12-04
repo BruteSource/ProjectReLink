@@ -1,4 +1,4 @@
-// The Discord status's tests, run with `Longshot.exe mod test game/mods/discord` over the fake game. Three parts:
+// The Discord status's tests, run with `ReLink.exe mod test game/mods/discord` over the fake game. Three parts:
 //   - src/status.ts and src/discord.ts against golden.json: what the engine's own C said (host/discord_activity.c,
 //     and discord_rpc.c, before the status became this mod) for a table of states, its maps made up: hearts, versions,
 //     500-odd templates and 270 whole states, each the same activity (its areas: the place a player's game would name
@@ -42,7 +42,7 @@ const PLACES = { USen: { [LOCATION]: { SunkenPeak: "Sunken Peak", QuietGlade: "Q
  *  SET_ACTIVITY, at the second */
 async function started(game, frames = 2) {
   game.contentData({ texts: PLACES, maps: { GiantStage: "Arena" } });
-  game.setVersion({ longshot: "v3.0.0-rc.7-25-g7a029028" });
+  game.setVersion({ relink: "v3.0.0-rc.7-25-g7a029028" });
   await game.frames(frames);
 }
 /** s seconds of game frames, one a second */
@@ -53,7 +53,7 @@ const EPS = 1e-6;
 /**
  * Mods that set the status: test/callers/<name> (each names system/discord in its dependencies, "opt" as optional),
  * and ask(id, op, activity), the driver (a stand-in) telling one of them to call setActivity ("set"), clearActivity
- * ("clear") or longshot/ipc itself ("ipc"), heard at the next serial phase
+ * ("clear") or relink/ipc itself ("ipc"), heard at the next serial phase
  */
 function callers(game, ...names) {
   game.setSetting("modsMaySet", true);   // (off until the player turns it on)
@@ -107,7 +107,7 @@ export default {
       //  engine sent a link the mod sends its own picture)
       // (a copy: the test's realm is QuickJS's, which has no structuredClone, in the game as in the fake game)
       const want = s.activity == null ? s.activity : JSON.parse(JSON.stringify(s.activity));
-      if (want?.assets && /^https?:/i.test(want.assets.large_image)) want.assets.large_image = "longshot";
+      if (want?.assets && /^https?:/i.test(want.assets.large_image)) want.assets.large_image = "relink";
       assert.deepEqual(discordActivity(activity(now)), want, JSON.stringify(s).slice(0, 400));
     }
   },
@@ -115,7 +115,7 @@ export default {
   "Discord's rules: 128 bytes at a whole letter, a line under 2 left out, the picture checked, JSON escaped": async (game, assert) => {
     assert.equal(utf8(line("é".repeat(100))).length, 128);
     assert.equal(line("a" + "é".repeat(64)), "a" + "é".repeat(63));   // (129 bytes: cut back to a whole letter)
-    assert.ok(imageOk("longshot") && imageOk("a_b-9"));
+    assert.ok(imageOk("relink") && imageOk("a_b-9"));
     // (an art asset's key only: Discord fetches a link itself, so a link would be a way off the PC that no net: grant
     //  covers; mp:, a Discord media path, is a link too)
     assert.ok(!imageOk("") && !imageOk("x".repeat(33)) && !imageOk("https://") && !imageOk("https://a b")
@@ -126,7 +126,7 @@ export default {
     const a = { details: "x", state: "a \"quoted\" \\ line\u0001", largeImage: "nope!", largeText: "", startTimestamp: 5 };
     const json = setActivity(a, 7, 99);
     assert.deepEqual(JSON.parse(json), { cmd: "SET_ACTIVITY", nonce: "7", args: { pid: 99, activity: {
-      state: "a \"quoted\" \\ line\u0001", timestamps: { start: 5 }, assets: { large_image: "longshot" } } } });
+      state: "a \"quoted\" \\ line\u0001", timestamps: { start: 5 }, assets: { large_image: "relink" } } } });
     assert.deepEqual(JSON.parse(setActivity(null, 8, 99)), { cmd: "SET_ACTIVITY", nonce: "8", args: { pid: 99 } });
     const f = frame(1, "{\"é\":1}");
     assert.deepEqual([...f.slice(0, 8)], [1, 0, 0, 0, 8, 0, 0, 0]);   // (op, then the JSON's bytes, both u32 LE)
@@ -162,7 +162,7 @@ export default {
     assert.equal(j.nonce, "1");
     assert.equal(j.args.pid, 4242);   // (the fake game's ipc.pid)
     assert.deepEqual(j.args.activity, { details: "v3.0.0 RC7", timestamps: { start: 1712345678 },
-      assets: { large_image: "longshot", large_text: "Longshot v3.0.0 RC7" } });
+      assets: { large_image: "relink", large_text: "ReLink v3.0.0 RC7" } });
   },
 
   "in a map: the place and his age over his hearts, tokens and pieces, 15 s after the first": async (game, assert) => {
@@ -380,7 +380,7 @@ export default {
     assert.equal(winner([]), null);
   },
 
-  "another mod sets the status: its lines and small picture over Longshot's picture; it is told it shows": async (game, assert) => {
+  "another mod sets the status: its lines and small picture over ReLink's picture; it is told it shows": async (game, assert) => {
     const d = fakeDiscord(game);
     const ask = callers(game, "a");
     await started(game);
@@ -390,7 +390,7 @@ export default {
     assert.deepEqual(answers(game, A), ['answer {"shown":true}']);
     await seconds(game, 2);
     assert.deepEqual(d.last(), { details: "Fishing: 12 caught", state: "Lake Hylia", timestamps: { start: 1700000000 },
-      assets: { large_image: "longshot", large_text: "Longshot v3.0.0 RC7", small_image: "fish", small_text: "Fishing" } });
+      assets: { large_image: "relink", large_text: "ReLink v3.0.0 RC7", small_image: "fish", small_text: "Fishing" } });
     assert.ok(game.logs.some((l) => l.text === `Discord: the status is ${A}'s now (priority 50)`), "the log says who");
   },
 
@@ -413,7 +413,7 @@ export default {
     assert.equal(d.last().details, "B as high");
   },
 
-  "clearActivity: the next slot shows, then Longshot's own again": async (game, assert) => {
+  "clearActivity: the next slot shows, then ReLink's own again": async (game, assert) => {
     const d = fakeDiscord(game);
     const ask = callers(game, "a", "b");
     await started(game);
@@ -432,7 +432,7 @@ export default {
     assert.ok(game.logs.some((l) => l.text === "Discord: the status is its own again"));
   },
 
-  "a mod that stops: its slot goes, and Longshot's own status shows again": async (game, assert) => {
+  "a mod that stops: its slot goes, and ReLink's own status shows again": async (game, assert) => {
     const d = fakeDiscord(game);
     const ask = callers(game, "a");
     await started(game);
@@ -540,7 +540,7 @@ export default {
     assert.equal(game.mod(A).granted.has("ipc"), false);
   },
 
-  "by default the player has not let mods set the status: a mod is told disabled-by-player, Longshot's own shows": async (game, assert) => {
+  "by default the player has not let mods set the status: a mod is told disabled-by-player, ReLink's own shows": async (game, assert) => {
     const d = fakeDiscord(game);
     game.addMod("test/callers/a");
     const driver = game.fakeMod("test/driver", {});
@@ -592,7 +592,7 @@ export default {
     game.enterMap("CopperFord_Child", { age: "child" }).setPlayer(PLAYER);
     await seconds(game, 16);
     assert.deepEqual(d.last(), { details: "CopperFord_Child", state: "120 rupees", timestamps: { start: 1700000000 },
-      assets: { large_image: "longshot" } });
+      assets: { large_image: "relink" } });
   },
 
   "a text changed in the Mods tab is sent (within 15 s of the last)": async (game, assert) => {

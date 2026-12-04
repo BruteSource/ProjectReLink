@@ -1,6 +1,6 @@
 # The game's moments: maps, saves, flags, the pause, songs and texts
 
-`longshot/game` tells a mod when something happens in the game, so it does not have to read the state every frame
+`relink/game` tells a mod when something happens in the game, so it does not have to read the state every frame
 and compare: a map begins and finishes loading, the game asks for a save, a flag the mod named changes, the game is
 paused or runs again, the ocarina recognises a song. Another,
 `textShown`, is a [filter](reference.md#textshown) over the texts the game shows; it is in the API and the fake game,
@@ -8,8 +8,8 @@ and Preview in the game (built, not yet run there). Every one needs `state.read`
 signature; [map-journal](examples/map-journal) uses every one of them.
 
 ```ts
-import { flagChanged, mapLoaded, mapLoading, saveWriting } from "longshot/game";
-import log from "longshot/log";
+import { flagChanged, mapLoaded, mapLoading, saveWriting } from "relink/game";
+import log from "relink/log";
 
 mapLoading.on((e) => log.info(`leaving ${e.from ?? "the title screen"}`));
 mapLoaded.on((e) => log.info(`in ${e.map}`));
@@ -31,7 +31,7 @@ last in the frame: after `update`, the other events, the frame's writes, `dev.re
 
 `mapLoading` comes the first frame the game says a map is loading, with `from`, the map being left (`null` from the
 title screen, or for the first load the mod sees). `mapLoaded` comes the first frame the load is over, with `map`, the
-map now loaded, and the same `from`. Map names are the game's own (`state().map` gives the same), until Longshot's
+map now loaded, and the same `from`. Map names are the game's own (`state().map` gives the same), until ReLink's
 name list exists.
 
 - A load always has both, a frame or more apart. A map that changes with no load seen between two frames is told as
@@ -58,8 +58,8 @@ mod's or another's), `paused` either. It is told the first frame either changes,
 mod's pause tells `game: true` with `paused` still true.
 
 ```ts
-import { paused } from "longshot/game";
-import log from "longshot/log";
+import { paused } from "relink/game";
+import log from "relink/log";
 
 paused.on((e) => { if (e.game) log.info("the pause menu is open"); else if (!e.paused) log.info("playing again"); });
 ```
@@ -95,13 +95,13 @@ for (const flag of ["PlayerStatus.Life", "PlayerStatus.CurrentRupee"])
 
 `songPlayed` tells which song the ocarina recognised, and how it was played: `"microphone"` (sung or played on an
 instrument, through the game's own Ocarina Mic Input option) or `"buttons"` (the controller's, the keyboard's,
-Longshot's note controls, or a mod's presses). A try at the ocarina is told once, at the first frame after the game
+ReLink's note controls, or a mod's presses). A try at the ocarina is told once, at the first frame after the game
 recognised the song, whatever the song then does (a warp the player turns down, a song nothing here answers). A filter
 keeps a listener to one song, one way of playing, or both:
 
 ```ts
-import { songPlayed } from "longshot/game";
-import log from "longshot/log";
+import { songPlayed } from "relink/game";
+import log from "relink/log";
 
 songPlayed.on((e) => log.info(`${e.song} on the ${e.source}`));
 songPlayed.on(() => log.info("the sun, sung"), { song: "sunsSong", source: "microphone" });
@@ -115,11 +115,11 @@ songPlayed.on(() => log.info("the sun, sung"), { song: "sunsSong", source: "micr
 
 **A flag bound to how it was played.** By the time `songPlayed` is told, the game has gone on with the song: its event
 flow has already branched. A flow that must branch on how the song was played (with a [typed patch](files.md))
-reads a content flag Longshot sets at the moment the song is recognised, on the game's own thread, before the flow goes
+reads a content flag ReLink sets at the moment the song is recognised, on the game's own thread, before the flow goes
 on: `bind: "ocarina.sung"` on a `bool` [content flag](content.md#flags), true heard and false on the buttons.
 
 ```ts
-import { flag } from "longshot/content";
+import { flag } from "relink/content";
 
 flag({ id: "Sung", kind: "bool", bind: "ocarina.sung" });   // a flow patch's "flag": ":Sung" reads it
 ```
@@ -137,14 +137,14 @@ say which message it is (as [`content.text`](content.md) names one) and cannot b
 `state.write`.
 
 The text's control codes (a colour, a button's icon, a page break, the player's name) are tags in the draft, as
-`content.text` writes them: a tag Longshot names by its name (`{page}`), any other by its numbers
+`content.text` writes them: a tag ReLink names by its name (`{page}`), any other by its numbers
 (`{tag:<group>.<type>:<hex>}`), and `{{` and `}}` for braces. Keep the tags you do not mean to change; add one as
 `content.text` takes it. A text whose tags do not read is shown as the game had it, and the log says why. A text longer
 than 4,096 bytes is not filtered.
 
 ```ts
-import { has } from "longshot";
-import { textShown } from "longshot/game";
+import { has } from "relink";
+import { textShown } from "relink/game";
 
 if (has("game.textShown"))
   textShown((draft) => {
@@ -158,7 +158,7 @@ Ask `has()` first, as above.
 
 ## In the fake game
 
-[`Longshot.exe mod test`](testing.md) runs them all. What a test scripts:
+[`ReLink.exe mod test`](testing.md) runs them all. What a test scripts:
 
 | The game | In a test |
 |---|---|

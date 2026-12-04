@@ -132,7 +132,7 @@ pub fn with_live<T: RuleTable, R>(id: TableId, f: impl FnOnce(Option<&T>) -> R) 
 }
 
 /// The table published for a rule now, as the hooks read it, lent to `f` (`None`: the rule off). For a fake game
-/// (the feature `fake`: `Longshot.exe mod test`), which plays the hooks; `T` must be the type it was published as.
+/// (the feature `fake`: `ReLink.exe mod test`), which plays the hooks; `T` must be the type it was published as.
 #[cfg(feature = "fake")]
 pub fn with_published<T: RuleTable, R>(id: TableId, f: impl FnOnce(Option<&T>) -> R) -> R {
     let p = TABLES[id.0].at.load(Ordering::SeqCst);

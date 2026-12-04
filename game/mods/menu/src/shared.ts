@@ -1,10 +1,10 @@
 // What the menu's parts share: their styles, a change's settling, the view's actions, and a row's value texts.
 
-import { styles } from "longshot/ui";
-import * as host from "longshot/settings-host";
-import type { SettingsHostDecl } from "longshot/settings-host";
-import { t } from "longshot/i18n";
-import log from "longshot/log";
+import { styles } from "relink/ui";
+import * as host from "relink/settings-host";
+import type { SettingsHostDecl } from "relink/settings-host";
+import { t } from "relink/i18n";
+import log from "relink/log";
 import { laidOut } from "./view.ts";
 import type { Asking, View } from "./view.ts";
 

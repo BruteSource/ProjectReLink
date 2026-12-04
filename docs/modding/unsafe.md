@@ -1,8 +1,8 @@
 # Unsafe mods
 
-> **Preview (API 0.1, milestone M11 of the [Plan](https://git.magicbean.dev/MagicBeanDev/Longshot/wiki/Modding-API-Plan)).**
+> **Preview (API 0.1, milestone M11 of the [Plan](https://github.com/pixl27/ProjectReLink/wiki/Modding-API-Plan)).**
 > Built and checked without the game; not yet played. The design is the
-> [Modding API Spec](https://git.magicbean.dev/MagicBeanDev/Longshot/wiki/Modding-API-Spec), sections 8.3 to 8.5, 12.4,
+> [Modding API Spec](https://github.com/pixl27/ProjectReLink/wiki/Modding-API-Spec), sections 8.3 to 8.5, 12.4,
 > 12.5 and 15.4.
 
 Most of what a mod wants, the named API gives safely: facts about play, writes inside a deny list and ranges, data rules,
@@ -19,12 +19,12 @@ before it is granted, and the mod's **Permissions** page lists the same words. W
 |---|---|---|
 | `memory.read` | Can read all of the running game's memory. Full access to the running game: only for mods you trust | unsafe |
 | `memory.write` | Can change the running game's memory directly, which can run any code on your PC, as you, with full access to your files: only for mods whose source you trust | unsafe (see below) |
-| `hooks.unsafe` | Hooks the game's own code where Longshot never named a place. Full access to the running game: only for mods you trust | unsafe |
+| `hooks.unsafe` | Hooks the game's own code where ReLink never named a place. Full access to the running game: only for mods you trust | unsafe |
 | `romfs.read` | Can read the game's own files on this PC (never with the network) | high |
 
 What that means, plainly:
 
-- **It can crash the game or damage a save.** Longshot checks every address and every write against the game's memory map,
+- **It can crash the game or damage a save.** ReLink checks every address and every write against the game's memory map,
   so a mistake is refused rather than a crash, but a mod that writes the wrong value in the right place can break your
   game. Keep a copy of your saves.
 - **`memory.write` is as much as running native code.** The game follows its own pointers without a check (the game's
@@ -36,7 +36,7 @@ What that means, plainly:
   also hold the network, a co-op room or your Discord status (`net:...`, `net.lan`, `session`, `discord.status`): the
   game refuses such a mod before it loads.
 - **The process sandbox, when on, is what bounds it.** It is off by default: an unsafe mod, like any script mod, can then
-  do what you can. With `HOS_SANDBOX=1` Longshot confines the game at its start (Landlock and seccomp on Linux,
+  do what you can. With `HOS_SANDBOX=1` ReLink confines the game at its start (Landlock and seccomp on Linux,
   an AppContainer on Windows; [the sandbox](../dev/reference/sandbox.md)): its own folders, and no network of its own.
   A player's script mod then runs only in a confined game, so an unsafe mod can do what the game can and no more.
 - **A yes to the unsafe tier lasts the run.** The grants are kept in the profile's `trust.json`, which a confined game may read
@@ -67,11 +67,11 @@ level and follows the same steps: [Using mods](../user/using-mods.md) has them.
 
 ## For authors
 
-### The game's memory: `longshot/memory`
+### The game's memory: `relink/memory`
 
 ```js
-import memory from "longshot/memory";
-import { MemoryError } from "longshot";
+import memory from "relink/memory";
+import { MemoryError } from "relink";
 
 const parts = memory.regions();                 // [{ start, size, kind, writable }]: code, readOnly, data, heap, region
 const bytes = new Uint8Array(memory.read(0x85001000, 16));   // a frozen ArrayBuffer copy, 1 to 65,536 bytes
@@ -79,7 +79,7 @@ memory.write(0x85001000, new Uint8Array([1, 0, 0, 0]));       // queued: made af
 ```
 
 - **Addresses are guest addresses**, as the game's code and a debugger see them. Every range is checked against the game's
-  memory map at the call: it must lie wholly in one part (`regions()`), and never in Longshot's own objects. A range
+  memory map at the call: it must lie wholly in one part (`regions()`), and never in ReLink's own objects. A range
   outside is refused with `MemoryError` (`reason`: `unmapped` or `system`; `address`: where, in hex), never a crash.
 - **A read is a copy made at the call**: a frozen `ArrayBuffer` of your own (read it through a view; changing it changes
   nothing in the game). The game's threads may be writing the same bytes as you read them. A part can have pages with
@@ -97,10 +97,10 @@ memory.write(0x85001000, new Uint8Array([1, 0, 0, 0]));       // queued: made af
 The named API is still the better way where it reaches: `game.flags`, `player.set` and the data rules keep their own rules
 and survive game updates; an address belongs to one game build.
 
-### The game's files: `longshot/romfs`
+### The game's files: `relink/romfs`
 
 ```js
-import romfs from "longshot/romfs";
+import romfs from "relink/romfs";
 
 const size = romfs.size("UI/LayoutArchive/Common.Product.110.sarc.zs");   // null when the game is served no such file
 const head = romfs.read("UI/LayoutArchive/Common.Product.110.sarc.zs", { offset: 0, length: 64 });
@@ -135,7 +135,7 @@ those (the Discord status holds `ipc`, so a raw-data mod never sets it): its exp
 its events and its registry entries are refused there ([mods together](mods-together.md)). The portal flags a raw-data
 mod that exports or emits for its reviewer.
 
-### Your own hook sites: `sites.toml` and `longshot/hooks`
+### Your own hook sites: `sites.toml` and `relink/hooks`
 
 A mod that needs a function the team has not named declares its own sites, in a `sites.toml` beside its `mod.toml`, and
 holds `hooks.unsafe`. It is in the one format of every owner's sites, the game's own and the built-in mods' alike,
@@ -160,7 +160,7 @@ builds.01234567 = { fn = "f_80012340" }   # (made up: the function in build 0123
 ```
 
 ```js
-import { listen, sites } from "longshot/hooks";
+import { listen, sites } from "relink/hooks";
 
 listen("letterStep", ({ anim }) => { /* at the next frame, once for each time a text pane stepped */ });
 ```
@@ -173,8 +173,8 @@ works on game versions you never saw, and never hooks a guess. An entry may give
 registers for that build (`builds.01234567 = { fn = "f_...", args = ["x1:ptr:anim"] }`): the same names and types in
 the same order, so your listener never sees a difference. The build checks your table and finds each site in the
 player's game: its log says, a line a mod, whether the sites were placed or why not, and the game folder's
-`mod_sites.txt` keeps the same with a line a site (the Mods tab shows the reason). `Longshot.exe mod check` reads a
-table without a build, with the builder's reader of it, and `Longshot.exe mod sites port` finds your sites in a new
+`mod_sites.txt` keeps the same with a line a site (the Mods tab shows the reason). `ReLink.exe mod check` reads a
+table without a build, with the builder's reader of it, and `ReLink.exe mod sites port` finds your sites in a new
 game version and adds each one's entry for it ([tools](tools.md#sites-port)).
 
 **What a table may hold** is what the repository's tables hold: names, offsets and a few instruction words, most with
@@ -301,7 +301,7 @@ game.romfs.add("UI/a.txt", "hello");                     // a file the game is s
 game.sites.reach("letterStep", { anim: 0x85001000 });    // the game reaches your site: { answer, args } of a serial one
 game.sites.notBuilt("letterStep", "not found");          // the build did not take it (before the first frame)
 game.sites.define("items.pouchAdd", { thread: "worker", shape: "event", args: ["w3:i32:count"] });   // a game's site by
-                                                          // name, where the fake game has no Longshot checkout to read
+                                                          // name, where the fake game has no ReLink checkout to read
 ```
 
 The examples: [memory-viewer](examples/memory-viewer) (a window that shows memory as hex) and
@@ -312,11 +312,11 @@ The examples: [memory-viewer](examples/memory-viewer) (a window that shows memor
 | Part | Where |
 |---|---|
 | The schema | `game/modapi/schema/memory.toml`, `romfs.toml`, `hooks.toml`; the permissions and `MemoryError` in `api.toml`; the generator's `bytes` parameters and results (a frozen `ArrayBuffer` out, a `Uint8Array` or `ArrayBuffer` in) |
-| The services | `api::services::memory` (memory over the host's map, `longshot-game::hosts::Memory`: `host/hos_mem.c`'s `hos_mem_region` and the main module's image; the RomFS over the files the game is served, `longshot-game::hosts::Served` over `content::layers`), `api::services::hooks` (`mod_sites.txt`, the listeners, the handler) |
+| The services | `api::services::memory` (memory over the host's map, `relink-game::hosts::Memory`: `host/hos_mem.c`'s `hos_mem_region` and the main module's image; the RomFS over the files the game is served, `relink-game::hosts::Served` over `content::layers`), `api::services::hooks` (`mod_sites.txt`, the listeners, the handler) |
 | The slots the lifted code reads | `game_sites::modsite` (`game/crates/game-sites/src/modsite.rs`): slot `k`'s `hos_site_on_modsite_s<k>`, `hos_site_fn_modsite_s<k>` (its trampoline into `hos_modsite_call`), `hos_modsite_value_<k>` |
 | The build | `build-driver`'s `modsites.rs` (which mods' sites are taken: `game_files::code_mods`, their permission, hash and acceptance), `sites::modsites` (the mods' rules, resolve, place each mod whole, `mod_sites.txt`), called by the lift (`lift::whole::mod_sites`, in its key); a manifest mod's `exefs/`: `game_files::code_mods::with_manifest_exefs`; the switches: `game_files::switches`, the functions their code changes lifted for each state (`lift::whole::switches`, `lift::switch`) |
-| The Mods tab | `api::loader` (a manifest mod's code, its `sites.toml` and with `exefs` its patch files, hashed (`code_hash`), accepted and held back until the build has it, or held with the build's reason); the switches set at the start: `api::loader::switch`, `longshot-game`'s `switches.rs` |
+| The Mods tab | `api::loader` (a manifest mod's code, its `sites.toml` and with `exefs` its patch files, hashed (`code_hash`), accepted and held back until the build has it, or held with the build's reason); the switches set at the start: `api::loader::switch`, `relink-game`'s `switches.rs` |
 | The fake game | `game/crates/modtool/src/testing_game/`: `memory.rs` (`game.memory`), `own_sites.rs` (a mod's own sites) |
 | The checks | the crates' own tests (`sites` (`modsites`, `src/tests/modsites.rs`), `lift` (`whole`), `game-files` (`code_mods`, `switches`), `build-driver` (`modsites`), `api::loader`, `api::services::memory`, `api::services::hooks`, `game_sites::modsite`), the examples' tests |
 
-Not built yet: placing a patch's code by Longshot's own pchtxt words (`@cave`, `@label`): a patch names its addresses.
+Not built yet: placing a patch's code by ReLink's own pchtxt words (`@cave`, `@label`): a patch names its addresses.

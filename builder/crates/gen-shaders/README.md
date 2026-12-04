@@ -1,6 +1,6 @@
 # gen-shaders
 
-Longshot's own shaders compiled with the pinned glslang (a program this runs): the renderer's SPIR-V headers and the built-in mods' screen effects. Nothing compiled is checked in; every path that builds Longshot runs this first. What is compiled, and how, is data: [`gpu/vk/shaders/recipes.toml`](../../../gpu/vk/shaders/recipes.toml).
+ReLink's own shaders compiled with the pinned glslang (a program this runs): the renderer's SPIR-V headers and the built-in mods' screen effects. Nothing compiled is checked in; every path that builds ReLink runs this first. What is compiled, and how, is data: [`gpu/vk/shaders/recipes.toml`](../../../gpu/vk/shaders/recipes.toml).
 
 ## Main parts
 
@@ -9,7 +9,7 @@ Longshot's own shaders compiled with the pinned glslang (a program this runs): t
 
 ## Used by / uses
 
-Used by `api` (its build script), `longshot-builder from-source` and, as the command, by `mise run shaders`, `dev.py`, the checks and CI. Uses no other crate of ours.
+Used by `api` (its build script), `relink-builder from-source` and, as the command, by `mise run shaders`, `dev.py`, the checks and CI. Uses no other crate of ours.
 
 ## Tests
 

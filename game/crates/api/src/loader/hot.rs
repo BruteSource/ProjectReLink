@@ -27,7 +27,7 @@ use crate::services::Services;
 /// Lines of paths changed the log names, a rebuild.
 const HOT_LINES: usize = 16;
 
-/// What a rebuild of the layers while the game runs needs of the game (`longshot-game`'s).
+/// What a rebuild of the layers while the game runs needs of the game (`relink-game`'s).
 pub trait LayersHost: Send {
     /// The layers the game's opens read.
     fn layers(&self) -> &content::layers::Layers;

@@ -129,7 +129,7 @@ fn render(sm: &SystemMods) -> String {
     let ipc: Vec<String> = sm.ipc.iter().map(|p| lit(p)).collect();
     let _ = writeln!(
         o,
-        "/// The local endpoints (longshot/ipc, docs/modding/ipc.md) the system mods declare in their \"ipc\": the only\n\
+        "/// The local endpoints (relink/ipc, docs/modding/ipc.md) the system mods declare in their \"ipc\": the only\n\
          /// ones the engine of mods' network opens, whoever asks.\npub static SYSTEM_IPC: [&str; {}] = [{}];\n",
         ipc.len(),
         ipc.join(", ")

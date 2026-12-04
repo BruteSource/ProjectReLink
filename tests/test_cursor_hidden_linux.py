@@ -131,7 +131,7 @@ class CursorHiddenLinuxTests(unittest.TestCase):
         cursor = between(DISPLAY, "int64_t hos_player_input_ns(void);\nstatic int gm_shown", "\n/* ---- keys:",
                          where="host/posix/display_sdl.c")
         # (the fixture declares the stand-ins first; the cut's own declaration of hos_player_input_ns stays, as in the source)
-        with tempfile.TemporaryDirectory(prefix="longshot-cursor-linux-") as temp:
+        with tempfile.TemporaryDirectory(prefix="relink-cursor-linux-") as temp:
             source, executable = Path(temp) / "fixture.c", Path(temp) / "fixture"
             capture = block(DISPLAY, "static void mouse_capture(int on) {", where="host/posix/display_sdl.c")
             source.write_text(FIXTURE.replace("@SETTINGS@", HOS_SETTING_C).replace("@CURSOR@", cursor).replace("@CAPTURE@", capture), encoding="utf-8")

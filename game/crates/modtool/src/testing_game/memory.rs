@@ -1,4 +1,4 @@
-//! The fake game's memory as the host maps it for `longshot/memory` (`game.memory`): the parts a test maps, each with
+//! The fake game's memory as the host maps it for `relink/memory` (`game.memory`): the parts a test maps, each with
 //! its kind and bytes, under the API's own memory service. Nothing here is the game's: the parts and their bytes are a
 //! test's.
 

@@ -4,14 +4,14 @@ A mod's tests are one file format, run in two places:
 
 | | The fake game | The real game |
 |---|---|---|
-| Command | `Longshot.exe mod test` | `Longshot.exe mod test --game` (or `--live`), the game started in its test mode (`--mod-tests <folder>`), or `dev.py game-tests` in a Longshot checkout |
-| What runs it | the builder: the game's own script engine and API services, the game under them faked in Rust | Longshot itself, in its test mode |
+| Command | `ReLink.exe mod test` | `ReLink.exe mod test --game` (or `--live`), the game started in its test mode (`--mod-tests <folder>`), or `dev.py game-tests` in a ReLink checkout |
+| What runs it | the builder: the game's own script engine and API services, the game under them faked in Rust | ReLink itself, in its test mode |
 | Needs | nothing more: no game, no dump, no Node | the game, a save, a few minutes |
 | `game` is | a `FakeGame`: you set up any state (actors, hits, texts) | the game, through the API: you reach a state by playing |
 | Good for | every change, in seconds | confirming the mod does what it should in the game |
 
 **The fake game runs the mod's code and its tests on your PC, as `npm test` does**: outside the game's sandbox. Run
-`Longshot.exe mod test` only on mods you trust ([what the tools run](tools.md#what-the-tools-run-on-your-pc)).
+`ReLink.exe mod test` only on mods you trust ([what the tools run](tools.md#what-the-tools-run-on-your-pc)).
 
 The fake game is not a stand-in written in another language: `mod test` runs your mod on the game's own engine
 (QuickJS-ng), compiled by the game's own compiler (oxc), through the API's own services, the same code that runs it in
@@ -27,11 +27,11 @@ and runs only there.
 
 Tests live in `test/**/*.test.ts` (or `.tsx`, `.mts`, `.js`, `.mjs`). `mod test` also reads `tests/` and a `*.test.ts`
 beside the sources in `src/`, which the game's test mode does not, so keep to `test/` for both. None of them ships in
-the mod's package. `Longshot.exe mod init --test` starts a mod with one, `test/main.test.ts`. The default export maps
+the mod's package. `ReLink.exe mod init --test` starts a mod with one, `test/main.test.ts`. The default export maps
 each test's name to a function, or to an object with options:
 
 ```ts
-import type { Tests } from "longshot/testing";
+import type { Tests } from "relink/testing";
 
 export default {
   // in both places: the save loaded, then a teleport and a look at what the mod logged
@@ -68,8 +68,8 @@ export default {
 Inside a test, `game.isReal` tells the two apart, and `game.skip("why")` ends a test as skipped (a feature the build
 lacks: `if (!game.hasFeature("world.ray")) game.skip("world.ray is not in this build")`).
 
-Import only types from `longshot/testing` in a test (`import type`): it is a module of declarations, which
-`Longshot.exe mod types` writes into `types/longshot-testing.d.ts` for your editor and tsgo; nothing of it runs. A test may import your
+Import only types from `relink/testing` in a test (`import type`): it is a module of declarations, which
+`ReLink.exe mod types` writes into `types/relink-testing.d.ts` for your editor and tsgo; nothing of it runs. A test may import your
 mod's own modules by their real name (`../src/format.ts`), as your mod's own imports do.
 
 ## The setup API
@@ -126,16 +126,16 @@ What the real game refuses: the fake game's own helpers (`setActor`, `damage`, `
 
 ## In the game
 
-The real game runs a mod's tests in its test mode. `Longshot.exe mod test --game [--save NAME] [--window]` plays your
-profile in it and prints the results the way `mod test` does; `Longshot.exe mod test --live` runs them now in the game
+The real game runs a mod's tests in its test mode. `ReLink.exe mod test --game [--save NAME] [--window]` plays your
+profile in it and prints the results the way `mod test` does; `ReLink.exe mod test --live` runs them now in the game
 `mod run` started ([the tools](tools.md#test)). Or start it yourself with the mod's folder:
 
 ```sh
-./Longshot -- --mod-tests ~/mods/my-mod    # or HOS_MOD_TESTS=~/mods/my-mod ./Longshot
+./ReLink -- --mod-tests ~/mods/my-mod    # or HOS_MOD_TESTS=~/mods/my-mod ./ReLink
 ```
 
-(`Longshot` is Longshot's own program, `Longshot.exe` on Windows: it starts the game with the arguments after `--`.) Nothing is built first: the game
-compiles your `src/` and your tests as it loads them. `HOS_HEADLESS=1` runs it with no window. In a Longshot checkout,
+(`ReLink` is ReLink's own program, `ReLink.exe` on Windows: it starts the game with the arguments after `--`.) Nothing is built first: the game
+compiles your `src/` and your tests as it loads them. `HOS_HEADLESS=1` runs it with no window. In a ReLink checkout,
 `python -I scripts/dev.py game-tests <mod folder> [--save NAME] [--window]` does it for you, from a copy of a repository
 save, as one job of the PC's queue, and prints the results the way `mod test` does ([run the game for a
 test](../dev/developing.md#run-the-game-for-a-test)).
@@ -143,7 +143,7 @@ test](../dev/developing.md#run-the-game-for-a-test)).
 In its test mode the game:
 
 - loads that mod alone (or every mod of a folder of mods), from where it is, in [dev mode](dev.md) (`dev.enabled()`
-  true), granted what its manifest lists, as development mods (`LONGSHOT_DEV_MODS`): your profile's own mods are not loaded, and its
+  true), granted what its manifest lists, as development mods (`RELINK_DEV_MODS`): your profile's own mods are not loaded, and its
   `profile.json` is neither read nor written;
 - loads your newest save, as Skip title screen does, and waits until Link is in play;
 - runs each test file of `test/` (`*.test.ts`, `.mts`, `.tsx`, `.js` or `.mjs`), as it is, in a script runtime of the
@@ -166,7 +166,7 @@ than counting on the one before. They play the game for real: use a save you can
 A test run grants each mod it tests the permissions its manifest lists, with no prompt, but of the unsafe tier
 (`native`, `memory.read`, `memory.write`, `hooks.unsafe`, `exefs`) only those the player's trust file grants that mod: running
 someone else's tests never gives their mod your PC. The trust file is the `trust.json` of the profile the game was started
-with (`LONGSHOT_PROFILE`); a test run reads it and never writes it. Without a profile there is none, and no unsafe
+with (`RELINK_PROFILE`); a test run reads it and never writes it. Without a profile there is none, and no unsafe
 permission is granted.
 
 Your tests' code holds what your mod holds, as it changes: an API your mod may not call throws `PermissionError` in a

@@ -1,9 +1,9 @@
-// The FPS counter's graph: the last 4 s of the renderer's columns (longshot/stats history, each stamped with its
+// The FPS counter's graph: the last 4 s of the renderer's columns (relink/stats history, each stamped with its
 // slot's start on the present clock), drawn into one Canvas when a new column comes (a few bulk commands from typed
 // arrays), which slides left a column's width a slot by its drift: the game moves it every present.
 
-import type { Draw, DrawColor } from "longshot/ui";
-import type { StatsHistory } from "longshot";
+import type { Draw, DrawColor } from "relink/ui";
+import type { StatsHistory } from "relink";
 
 /** The 64 columns shown, the one sliding out at the left, two waiting past the right edge (a hitch longer than a slot
  *  still finds the edge covered), the newest (filling); the strip's length in columns before it is anchored again. */

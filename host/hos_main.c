@@ -15,7 +15,7 @@
 #include "hos_tracy.h"
 #endif
 #ifdef TRACY_ENABLE
-/* (LONGSHOT_TRACY: the profiler's client, started by the game's main: host/hos_tracy.h) */
+/* (RELINK_TRACY: the profiler's client, started by the game's main: host/hos_tracy.h) */
 int hos_tracy_started;
 void hos_tracy_start(void) {
     ___tracy_startup_profiler();
@@ -37,18 +37,18 @@ void hos_tracy_start(void) {
 #include "game_settings.h"   /* (the Aspect ratio as the run started: HOS_SETTING_START) */
 #include "ws_floor.h"        /* (the game's memory kept in RAM: HOS_WS_FLOOR_MB) */
 #include "../gpu/vk/vk_api.h"
-#include "longshot_profile.h"
+#include "relink_profile.h"
 #include <errno.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 const char *hos_version(void);   /* (host/version.c: the one file builder/crates/build-compile gives the version to) */
-#ifndef LONGSHOT_VERSION   /* (a test that cuts a piece of this file out may give its own) */
-#define LONGSHOT_VERSION hos_version()
+#ifndef RELINK_VERSION   /* (a test that cuts a piece of this file out may give its own) */
+#define RELINK_VERSION hos_version()
 #endif
 #ifndef RELINK_VERSION
-#define RELINK_VERSION LONGSHOT_VERSION
+#define RELINK_VERSION RELINK_VERSION
 #endif
 
 #if defined(_WIN32) || defined(__EMSCRIPTEN__)
@@ -163,7 +163,7 @@ static void working_set_floor(void) {
 #endif
 
 #ifdef _WIN32
-/* (longshot) The game's memory kept in RAM under memory pressure: a soft working-set minimum (host/ws_floor.h, HOS_WS_FLOOR_MB) */
+/* (relink) The game's memory kept in RAM under memory pressure: a soft working-set minimum (host/ws_floor.h, HOS_WS_FLOOR_MB) */
 static void ws_floor(void) {
     uint64_t mb, ram_mb;
     unsigned long err;
@@ -263,7 +263,7 @@ static int reserve_guest(void) {
                     warned = 1;
                     const char *warning = "WARNING: /dev/udmabuf permission denied; GPU imports may be slower, especially on AMD/RADV. "
                         "Ask your administrator for access via its device group or a device-specific udev rule "
-                        "(see https://longshot.magicbean.dev/settings/advanced/, udmabuf). Do not run the game as root.";
+                        "(see https://github.com/pixl27/ProjectReLink, udmabuf). Do not run the game as root.";
                     hos_log("%s (%s)", warning, strerror(err));
                 }
             }
@@ -284,7 +284,7 @@ static int reserve_guest(void) {
                         "/dev/udmabuf cannot be opened");
         }
         if (asked ? asked == 2 : usable) {
-            const int fd = (int)syscall(SYS_memfd_create, "longshot-guest", 1u /* MFD_CLOEXEC */ | 2u /* MFD_ALLOW_SEALING */);
+            const int fd = (int)syscall(SYS_memfd_create, "relink-guest", 1u /* MFD_CLOEXEC */ | 2u /* MFD_ALLOW_SEALING */);
             if (fd >= 0 && ftruncate(fd, (off_t)GUEST_SPACE) == 0) {
                 fcntl(fd, 1033 /* F_ADD_SEALS */, 0x0002 /* F_SEAL_SHRINK */ | 0x0004 /* F_SEAL_GROW */);
                 void *p = mmap((void *)A64_HOST_BASE, GUEST_SPACE, PROT_READ | PROT_WRITE,
@@ -518,9 +518,9 @@ static void standalone_start(int argc, char **argv) {
     }
 }
 
-/* (longshot) The user folder: the builder's choice, said in its hello (build_core::user_folder, every start, confined or
-   not: --user, else the working folder's user/ for a game started with an image named, else $XDG_DATA_HOME/longshot or
-   %APPDATA%\Longshot, an older build's user/ beside the program moved in by the builder first, its journaled move and
+/* (relink) The user folder: the builder's choice, said in its hello (build_core::user_folder, every start, confined or
+   not: --user, else the working folder's user/ for a game started with an image named, else $XDG_DATA_HOME/relink or
+   %APPDATA%\ReLink, an older build's user/ beside the program moved in by the builder first, its journaled move and
    its cut states settled there). The game never moves its saves: a confined game could not, and one place decides.
    Taken before the sandbox (host/sandbox_linux.c, host/sandbox_windows.c): game_main keeps it. Its log lines go to the
    stderr the game was started with: the log is not open yet */
@@ -529,7 +529,7 @@ static void user_dir_early(void) {
     if (game_builder_said("user", said, sizeof said) > 0) hos_user_dir = said;
 }
 
-/* (longshot) What a write of a setting that a kill cut left (host/hos_atomic_file.h), at the start, before the game reads any
+/* (relink) What a write of a setting that a kill cut left (host/hos_atomic_file.h), at the start, before the game reads any
    setting: a "<name>.hosnew" beside the setting. language.txt is the game folder's (a game from before wrote it); mouse_sens.txt is the user folder's; the
    settings file is where the builder chose it (host/options_path.c: the profile's, else the game folder's). */
 static void recover_writes(void) {
@@ -565,7 +565,7 @@ static int memory_notice_text(unsigned long long ram_mb, unsigned long long swap
 #if defined(__linux__) && !defined(_WIN32)
     if (ram_mb < HOS_MEMORY_NEEDED_MB) {
         snprintf(out, cap,
-                 "This PC has %.1f GiB of RAM and %.1f GiB of swap. Longshot recommends 16 GB of RAM or more; "
+                 "This PC has %.1f GiB of RAM and %.1f GiB of swap. ReLink recommends 16 GB of RAM or more; "
                  "the game alone can use more than 13 GiB.\n\n"
                  "Swap can prevent an out-of-memory exit, but heavy swapping can make the game and desktop unresponsive. "
                  "Close other programs before playing. More swap is not a replacement for RAM. The game starts anyway.",
@@ -612,22 +612,22 @@ static void memory_notice(void) {
     int hos_sdl_load(void);
     hos_sdl_load();   /* (host/posix MessageBoxA shows it through the SDL already loaded) */
 #endif
-    MessageBoxA(NULL, text, "Longshot", MB_OK | MB_ICONWARNING);
+    MessageBoxA(NULL, text, "ReLink", MB_OK | MB_ICONWARNING);
 }
 #endif
-/* (longshot, linux) What driver_env_choose did with the driver's environment, said again in the game's own log once it is open
+/* (relink, linux) What driver_env_choose did with the driver's environment, said again in the game's own log once it is open
    (it runs before, when stderr is still the launcher's) */
 static char driver_env_said[1024];
 static void driver_env_log(void) {
     if (driver_env_said[0]) hos_log("%s", driver_env_said);
 }
 #ifdef _WIN32
-/* (longshot) On laptops with two GPUs, the drivers run a program on the dedicated one when it exports these (NVIDIA Optimus, AMD
+/* (relink) On laptops with two GPUs, the drivers run a program on the dedicated one when it exports these (NVIDIA Optimus, AMD
    PowerXpress): without them a laptop could put the game on its integrated GPU, 5 fps */
 __declspec(dllexport) unsigned long NvOptimusEnablement = 1;
 __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 
-/* (longshot) The game's paths are UTF-8 char strings through Windows' A functions and fopen: its manifest (builder/crates/build-compile/src/generated/res.rs)
+/* (relink) The game's paths are UTF-8 char strings through Windows' A functions and fopen: its manifest (builder/crates/build-compile/src/generated/res.rs)
    makes the process's code page UTF-8, from Windows 10 1903 on. Before that, or with the manifest missing, those take the system's
    ANSI code page, and a folder name it cannot spell (Japanese on a Western Windows, an emoji) comes back as "?": nothing opens and
    the game closed with no window and no log. The exe's own path through GetModuleFileNameA must name the exe (a name past HOS_PATH_CAP
@@ -643,29 +643,29 @@ static int narrow_paths_ok(int argc, char **argv) {
     int plain = 1;
     for (const wchar_t *c = w; *c; c++) plain &= *c < 0x80;
     if (n && n < HOS_PATH_CAP && GetFileAttributesA(a) != INVALID_FILE_ATTRIBUTES && (plain || GetACP() == CP_UTF8)) return 1;
-    fprintf(stderr, "longshot: this folder's path cannot be opened (code page %u, %s): move the game to a folder with a plain name\n",
+    fprintf(stderr, "relink: this folder's path cannot be opened (code page %u, %s): move the game to a folder with a plain name\n",
             GetACP(), n >= HOS_PATH_CAP ? "too long" : "has characters the code page lacks");
     int quiet = env_on("HOS_HEADLESS");
     quiet |= argc > 1 && !strcmp(argv[1], "--prepare-shaders");
     if (!quiet) {
         wchar_t text[HOS_PATH_CAP + 640];
         _snwprintf(text, sizeof text / sizeof text[0],
-                   L"Longshot can't open its files in this folder:\n\n%ls\n\n"
-                   L"%ls\n\nMove the game folder somewhere with a shorter name of plain letters and digits (for example C:\\Games\\Longshot), "
+                   L"ReLink can't open its files in this folder:\n\n%ls\n\n"
+                   L"%ls\n\nMove the game folder somewhere with a shorter name of plain letters and digits (for example C:\\Games\\ReLink), "
                    L"or update Windows.",
                    w, GetACP() == CP_UTF8 ? L"The path is too long."
                                           : L"Its name has characters this Windows can only give the game from Windows 10 version 1903 on.");
         text[sizeof text / sizeof text[0] - 1] = 0;
-        MessageBoxW(NULL, text, L"Longshot", MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
+        MessageBoxW(NULL, text, L"ReLink", MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
     }
     return 0;
 }
 
 #endif
 
-/* (longshot) The game process runs only as the builder's child: the builder (Longshot.exe, Longshot) is the game,
+/* (relink) The game process runs only as the builder's child: the builder (ReLink.exe, ReLink) is the game,
    and gives the process it starts its channel (host/builder_channel.h). Started any other way (a player opening the game
-   folder's longshot-game, a script), it says so and ends with 1, before it starts anything: a message box on
+   folder's relink-game, a script), it says so and ends with 1, before it starts anything: a message box on
    Windows, SDL's on Linux (none headless), and stderr. With the channel its hello is said at once, and a builder that
    refuses it or says no start (what it decided: the settings file, the sandbox's word; an older builder) ends the start
    too: the game never works those out itself (game/game.h game_builder_started). There is no other start, in an
@@ -677,37 +677,37 @@ static int started_by_builder(void) {
     }
     if (bc_claim() == 1) {
         if (game_builder_started()) return 1;
-        fprintf(stderr, "longshot: the builder's channel could not be used (the line above says why): the game does not start\n");
+        fprintf(stderr, "relink: the builder's channel could not be used (the line above says why): the game does not start\n");
         return 0;
     }
 #ifdef _WIN32
     MessageBoxW(NULL,
-                L"This is a part of Longshot that can't be started by itself.\n\n"
-                L"Start Longshot with Longshot.exe, or from the Longshot Launcher.",
-                L"Longshot", MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND);
+                L"This is a part of ReLink that can't be started by itself.\n\n"
+                L"Start ReLink with ReLink.exe, or from the ReLink Launcher.",
+                L"ReLink", MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND);
 #else
     {   /* (host/posix's MessageBoxA: stderr, and SDL's box when not headless) */
         const char *headless = getenv("HOS_HEADLESS");
-        const char *text = "This is a part of Longshot that can't be started by itself.\n\n"
-                           "Start Longshot with the Longshot program in its folder, or from the Longshot Launcher.";
-        if (headless && headless[0] && strcmp(headless, "0")) fprintf(stderr, "Longshot: %s\n", text);
-        else MessageBoxA(NULL, text, "Longshot", MB_OK);
+        const char *text = "This is a part of ReLink that can't be started by itself.\n\n"
+                           "Start ReLink with the ReLink program in its folder, or from the ReLink Launcher.";
+        if (headless && headless[0] && strcmp(headless, "0")) fprintf(stderr, "ReLink: %s\n", text);
+        else MessageBoxA(NULL, text, "ReLink", MB_OK);
     }
 #endif
     return 0;
 }
 
-/* (longshot) `longshot-builder game --wait-for-debugger`: LONGSHOT_WAIT_FOR_DEBUGGER=1 and the game waits here, its first
+/* (relink) `relink-builder game --wait-for-debugger`: RELINK_WAIT_FOR_DEBUGGER=1 and the game waits here, its first
    step after the builder's check, until a debugger is attached (the builder said its process id). Taken out of the
    environment, so what it starts again does not wait */
 static void wait_for_debugger(void) {
-    const char *v = getenv("LONGSHOT_WAIT_FOR_DEBUGGER");
+    const char *v = getenv("RELINK_WAIT_FOR_DEBUGGER");
     if (!v || strcmp(v, "1")) return;
 #ifdef _WIN32
-    _putenv_s("LONGSHOT_WAIT_FOR_DEBUGGER", "");
+    _putenv_s("RELINK_WAIT_FOR_DEBUGGER", "");
     while (!IsDebuggerPresent()) Sleep(50);
 #else
-    unsetenv("LONGSHOT_WAIT_FOR_DEBUGGER");
+    unsetenv("RELINK_WAIT_FOR_DEBUGGER");
     for (;;) {
         char buf[4096];
         const int fd = open("/proc/self/status", O_RDONLY | O_CLOEXEC);
@@ -733,7 +733,7 @@ static int game_module_first(int argc, char **argv) {
     if (hos_game_module_load(why, sizeof why)) return 1;
     for (int i = 1; i < argc; i++)
         if (i == 1 && !strcmp(argv[i], "--prepare-shaders")) return 1;
-    fprintf(stderr, "longshot: %s\n", why);
+    fprintf(stderr, "relink: %s\n", why);
     return 0;
 }
 
@@ -822,32 +822,32 @@ static int game_main(int argc, char **argv) {
 #endif
 #ifdef _WIN32   /* (the Windows start; Linux's main below does its own) */
     hos_start_mark("main");   /* (the executable and its libraries loaded: host/start_timeline.h) */
-    {   /* (longshot) --version, --help and `longshot mod` (which points at the builder's mod tools): game/game.h
+    {   /* (relink) --version, --help and `relink mod` (which points at the builder's mod tools): game/game.h
            game_mod_tool, in Rust: first, so it starts nothing of the game. -1: not the tools' command line, the game starts */
         const int tool = game_mod_tool(argc, argv);
         if (tool >= 0) return tool;
     }
     if (!game_module_first(argc, argv)) return 1;
 #ifdef TRACY_ENABLE
-    hos_tracy_start();   /* (LONGSHOT_TRACY: the profiler's client, in the game alone: host/hos_tracy.h) */
+    hos_tracy_start();   /* (RELINK_TRACY: the profiler's client, in the game alone: host/hos_tracy.h) */
 #endif
     if (!narrow_paths_ok(argc, argv)) return 1;
     if (!started_by_builder()) return 1;   /* (and the builder's channel ends kept from what the game starts) */
     if (standalone) standalone_start(argc, argv);   /* (relink: the user folder, the settings file, the sandbox) */
     wait_for_debugger();
     hos_start_mark("channel");
-    hos_game_layout();   /* (the game folder's cache/ and logs/, before anything writes there: longshot-game's layout.rs) */
+    hos_game_layout();   /* (the game folder's cache/ and logs/, before anything writes there: relink-game's layout.rs) */
     if (standalone) {   /* (relink: what the builder did for its game: its env file into the environment) */
         void hos_relaunch_keep_env(void);   /* (host/hos_relaunch.c: the environment before the file's lines, for a restart) */
         hos_relaunch_keep_env();
         load_relink_env();
     }
     hos_profiling_env();   /* (HOS_PROFILE=1, host/profiling.c: the environment the builder gave, its file's lines in it) */
-    /* (longshot) the game's test mode's switches (--mod-tests <folder>, or HOS_MOD_TESTS) and --mod-dev, before the
+    /* (relink) the game's test mode's switches (--mod-tests <folder>, or HOS_MOD_TESTS) and --mod-dev, before the
        options file, the sandbox and the mods are looked at (game/game.h game_start_args): -1 goes on, else the run did not
        start and this is its exit code. Inside the sandbox's container it runs after hos_sandbox_start below: the test mode
        reads the folder it is given (its mod.toml, or the mods in it), which the container reaches only through the
-       builder's file layer, and a start before it set LONGSHOT_DEV_MODS empty */
+       builder's file layer, and a start before it set RELINK_DEV_MODS empty */
     if (!hos_sandbox_in_container()) {
         const int code = game_start_args(argc, argv);
         if (code >= 0) return code;
@@ -858,7 +858,7 @@ static int game_main(int argc, char **argv) {
     hos_options_choose();
 #ifdef _WIN32
     // doc: docs/dev/reference/sandbox.md#windows
-    /* (longshot) the process sandbox (host/sandbox_windows.c): before the log is moved, anything starts a thread or SDL,
+    /* (relink) the process sandbox (host/sandbox_windows.c): before the log is moved, anything starts a thread or SDL,
        Vulkan or the image are loaded, and after the settings file is chosen. Inside the container it connects to the
        builder's pipes (0); outside one, a game the builder did not confine ends the start here (-1). Not for the
        builder's preparation, which runs no game; HOS_SANDBOX=0 turns it off (the builder works the plan out itself:
@@ -874,13 +874,13 @@ static int game_main(int argc, char **argv) {
         }
     }
     {   // (the whole process, not only the window's thread: the renderer asks the window's size from its own, and on a 4K screen at 150%
-        // Windows answered such a thread 2560 x 1440: the picture was that size, in the corner of the window. Longshot issues 15, 18, 20)
+        // Windows answered such a thread 2560 x 1440: the picture was that size, in the corner of the window. ReLink issues 15, 18, 20)
         typedef BOOL(WINAPI * SetAware)(void *);
         SetAware set = (SetAware)(void *)GetProcAddress(GetModuleHandleA("user32.dll"), "SetProcessDpiAwarenessContext");
         if (set && !env_on("HOS_DPI_UNAWARE")) set((void *)(intptr_t)-4);
     }
 #endif
-    /* (the game's log is the builder's: it turned the runs before over, made longshot_log.txt and copies everything this
+    /* (the game's log is the builder's: it turned the runs before over, made relink_log.txt and copies everything this
        process writes to its stderr into it, redacted, and to the stderr the builder was given (build_core::game_log), so
        the game opens, moves and names no file of its logs folder. Its crash record is the builder's too: the block it
        handed the game, host/hos_crash_record.h; none in a --prepare-shaders run) */
@@ -901,7 +901,7 @@ static int game_main(int argc, char **argv) {
     hos_game_layout_log();
     driver_env_log();
 #ifndef __EMSCRIPTEN__
-    {   /* (longshot) what the process sandbox did before the log was open (host/sandbox_linux.c, host/sandbox_windows.c), and
+    {   /* (relink) what the process sandbox did before the log was open (host/sandbox_linux.c, host/sandbox_windows.c), and
            the game side told whether this run is confined: a player's script mod starts only when files and the network both
            are, and on Linux the local services too (Landlock ABI 9, or below it the private folders: host/sandbox.h
            hos_sandbox_lets_scripts, hos_sandbox_held_why for why not; game/game.h game_set_confined; HOS_SANDBOX=0, the
@@ -913,10 +913,10 @@ static int game_main(int argc, char **argv) {
     }
 #endif
     void hos_control_start(const char *version);
-    hos_control_start(LONGSHOT_VERSION);   /* (HOS_CONTROL=<socket>: the control bridge, host/control.c) */
+    hos_control_start(RELINK_VERSION);   /* (HOS_CONTROL=<socket>: the control bridge, host/control.c) */
     const char *image = NULL;
-    /* (longshot) --compile-shaders all or most: what a preparation of this run builds (gpu/vk/vk_draw.cpp compile_all), over
-       compile_shaders= in longshot_options.ini; as RX_VK_COMPILE_SHADERS, set before --prepare-shaders runs, wherever it stands */
+    /* (relink) --compile-shaders all or most: what a preparation of this run builds (gpu/vk/vk_draw.cpp compile_all), over
+       compile_shaders= in relink_options.ini; as RX_VK_COMPILE_SHADERS, set before --prepare-shaders runs, wherever it stands */
     for (int i = 1; i + 1 < argc; i++)
         if (!strcmp(argv[i], "--compile-shaders")) {
 #ifdef _WIN32
@@ -927,20 +927,20 @@ static int game_main(int argc, char **argv) {
             setenv("RX_VK_COMPILE_SHADERS", argv[i + 1], 1);
 #endif
         }
-    hos_prepare_args_env(argc, argv);   /* (longshot) a supervised preparation's journal, skips and limit: prepare_args.h */
+    hos_prepare_args_env(argc, argv);   /* (relink) a supervised preparation's journal, skips and limit: prepare_args.h */
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--romfs") && i + 1 < argc) hos_romfs_dir = argv[++i];
         else if (!strcmp(argv[i], "--compile-shaders") && i + 1 < argc) i++;   /* (taken above) */
         else if (hos_prepare_arg_switch(argv[i]) && i + 1 < argc) i++;         /* (taken above) */
         else if (!strcmp(argv[i], "--user") && i + 1 < argc) i++;   /* (the builder's choice: user_dir_early) */
         else if (!strcmp(argv[i], "--trace")) hos_trace = 1;
-        /* (longshot) a build's last step: no game. Only as the first argument, as the builder starts it
+        /* (relink) a build's last step: no game. Only as the first argument, as the builder starts it
            (build_core::sandbox_linux prepare_run): anywhere else it starts no unconfined run */
         else if (i == 1 && !strcmp(argv[i], "--prepare-shaders")) {
 #ifdef _WIN32
-            _putenv("LONGSHOT_PREPARE_ONLY=1");
+            _putenv("RELINK_PREPARE_ONLY=1");
 #else
-            setenv("LONGSHOT_PREPARE_ONLY", "1", 1);
+            setenv("RELINK_PREPARE_ONLY", "1", 1);
 #endif
             int rx_prepare_shaders(void);
             if (rx_prepare_shaders()) {
@@ -955,7 +955,7 @@ static int game_main(int argc, char **argv) {
         else if (!image) image = argv[i];
     }
     static char beside_image[HOS_PATH_CAP], beside_romfs[HOS_PATH_CAP];
-    if (!image) {   /* (longshot) started with nothing, as a game is: everything beside the executable (the builder's folder) */
+    if (!image) {   /* (relink) started with nothing, as a game is: everything beside the executable (the builder's folder) */
         char dir[HOS_PATH_CAP];
         const DWORD len = hos_game_path_a(dir, HOS_PATH_CAP);
         char *slash = len ? strrchr(dir, SEP) : NULL;
@@ -975,7 +975,7 @@ static int game_main(int argc, char **argv) {
                 argv[0]);
         return 2;
     }
-    {   /* (longshot) The RomFS read in place from the player's .nup (romfs_index.h): the game folder has the index the
+    {   /* (relink) The RomFS read in place from the player's .nup (romfs_index.h): the game folder has the index the
            builder wrote beside image.bin, and no romfs folder. A .nup moved or replaced is said here, before the game starts */
         static char index_path[2048], romfs_beside[2048];
         if (!hos_romfs_index_beside(image, index_path, sizeof index_path))
@@ -998,12 +998,12 @@ static int game_main(int argc, char **argv) {
         hos_hle_stats_start();
     }
     if (!hos_user_dir) hos_user_dir = "user";   /* (no folder said: a start that keeps no saves) */
-    /* (longshot) The run's save folder: the builder's choice, said in its hello (the profile's saves/, made and tried:
+    /* (relink) The run's save folder: the builder's choice, said in its hello (the profile's saves/, made and tried:
        build_core::user_folder saves_of). One it refused is a plain fatal error, never a fall back to the user folder's
        saves, which may be another profile's */
     if (!hos_save_dir_choose()) {
         hos_log("fatal: the save folder can't be used: %s", hos_save_dir_refused());
-        fprintf(stderr, "longshot: the save folder can't be used: %s\n", hos_save_dir_refused());
+        fprintf(stderr, "relink: the save folder can't be used: %s\n", hos_save_dir_refused());
         hos_log_flush();
         return 1;
     }
@@ -1069,7 +1069,7 @@ static int game_main(int argc, char **argv) {
     }
     hos_start_mark("image");
     hos_mem_init(hos_image_end);
-    {   /* (longshot) Widescreen and ultrawide (the widescreen system mod): HOS_ASPECT=<ratio> (2.3889 for 3440x1440), else the Insert menu's
+    {   /* (relink) Widescreen and ultrawide (the widescreen system mod): HOS_ASPECT=<ratio> (2.3889 for 3440x1440), else the Insert menu's
            Aspect ratio (on unless it says 0) takes the main monitor's shape. The game's picture takes that shape at its own height (the
            world wider at the sides on an ultrawide screen, narrower on a 16:10 or 4:3 one), its 16:9 cameras the picture's ratio.
            An output that is not 16:9 takes precedence over both HOS_ASPECT and the Aspect ratio, matching the menu's picture. Wider
@@ -1084,7 +1084,7 @@ static int game_main(int argc, char **argv) {
             hos_monitor_prepare();   /* (the monitors, without the settings) */
             int sw=0,sh=0;
             /* (the screen's shape before the game's settings are read: an older file's 16:9 on a screen narrower than 16:9
-               moves to the monitor's shape there, longshot-game options_store.rs migrate's version 6. The current or main
+               moves to the monitor's shape there, relink-game options_store.rs migrate's version 6. The current or main
                monitor's, since the saved fullscreen monitor is itself a setting) */
             if (!hos_monitor_main_size(&sw,&sh)) {
                 sw=GetSystemMetrics(SM_CXSCREEN); sh=GetSystemMetrics(SM_CYSCREEN);
@@ -1122,7 +1122,7 @@ static int game_main(int argc, char **argv) {
 #ifndef A64_MEM_ZERO
     memory_notice();
 #endif
-    /* (longshot) the game side (game/game.h, liblongshot_rs.a): the core's engine sites installed, the mods found (the
+    /* (relink) the game side (game/game.h, librelink_rs.a): the core's engine sites installed, the mods found (the
        profile's mods and profile.json, the system mods: the loader's scan) and their RomFS files published, and the mod runtime's
        step added to the acquire phase (it starts the mods at its first run). After the RomFS index, before the guest's
        first instruction */
@@ -1136,10 +1136,10 @@ static int game_main(int argc, char **argv) {
     void hos_prof_start(void);
     hos_prof_start();   /* HOS_PROFILE_EVERY=<seconds>, the samplers, HOS_PROFILE=1 */
     void hos_code_warm_start(void);
-    hos_code_warm_start();   /* (longshot) the game's code kept in memory under pressure, HOS_CODE_WARM (host/code_warm.c) */
+    hos_code_warm_start();   /* (relink) the game's code kept in memory under pressure, HOS_CODE_WARM (host/code_warm.c) */
     void hos_chain_start(void);
     hos_chain_start();  /* HOS_CHAIN=<path> */
-    hos_ab_start();     /* (longshot) HOS_AB=<switch>=<value>: an A/B within the run (host/hos_ab.c), before the game's threads */
+    hos_ab_start();     /* (relink) HOS_AB=<switch>=<value>: an A/B within the run (host/hos_ab.c), before the game's threads */
 #ifdef _WIN32
     timeBeginPeriod(1);   /* 1 ms timer resolution: the 60 Hz vsync and the game's frame pacing sleep in short steps */
     no_power_throttling();
@@ -1175,11 +1175,11 @@ static int game_main(int argc, char **argv) {
     }
     hos_start_mark("module_init");   /* (nnMain entered next) */
     call_guest(c, im->entry_nnMain, sp, "nnMain");
-    /* (longshot) the game is over: RenHDrum's backends stop and let go of the pads (host/rumble_renhdrum.c) */
+    /* (relink) the game is over: RenHDrum's backends stop and let go of the pads (host/rumble_renhdrum.c) */
     void hos_sdl_vibration_shutdown(void);
     hos_sdl_vibration_shutdown();
     hos_log("nnMain returned");
-    void hos_pad_speaker_shutdown(void);   /* (longshot) host/pad_speaker.c */
+    void hos_pad_speaker_shutdown(void);   /* (relink) host/pad_speaker.c */
     hos_pad_speaker_shutdown();
     void hos_crash_clean_end(void);
     hos_crash_clean_end();
@@ -1198,13 +1198,13 @@ static DWORD WINAPI game_thread(void *p) {
     hos_crash_clean_end();
     ExitProcess(result);
 }
-/* (longshot, linux) Room in the drivers' own shader caches for what the preparation builds. The pipelines the notes predict (~43,000
-   in the game, vk_draw.cpp predict_run) are built into the driver's disk cache alone, not into longshot_vk_pipelines.bin, which is read in whole
+/* (relink, linux) Room in the drivers' own shader caches for what the preparation builds. The pipelines the notes predict (~43,000
+   in the game, vk_draw.cpp predict_run) are built into the driver's disk cache alone, not into relink_vk_pipelines.bin, which is read in whole
    at every start. NVIDIA's cache holds 1 GiB by default and cleans itself down to that as it is written: a full preparation filled
    it to the limit (1026 MB) and the pipelines it dropped were compiled again in play. Mesa's (RADV, ANV) has the same 1 GiB default.
-   Raised for this process only, before anything loads Vulkan; a value the player set (in the environment, or longshot_env.txt through the builder) is kept. Windows: the
+   Raised for this process only, before anything loads Vulkan; a value the player set (in the environment, or relink_env.txt through the builder) is kept. Windows: the
    NVIDIA driver takes its size from the control panel's Shader Cache Size alone (no environment variable), for every program;
-   the launcher raises it through NVIDIA's driver settings (LongshotLauncher's DriverSettings.RaiseShaderCache), and the game
+   the launcher raises it through NVIDIA's driver settings (ReLinkLauncher's DriverSettings.RaiseShaderCache), and the game
    reads it for the log and the pipeline cache file's rule (gpu/vk/nvidia_cache_limit.h) */
 static void driver_cache_room(void) {
     setenv("__GL_SHADER_DISK_CACHE_SIZE", "10737418240", 0);   /* (10 GiB, bytes) */
@@ -1212,12 +1212,12 @@ static void driver_cache_room(void) {
 }
 #include <errno.h>
 #include <sys/stat.h>
-/* (longshot, linux) NVIDIA's driver keeps no shader cache at all when __GL_SHADER_DISK_CACHE_PATH names a folder that does not exist:
+/* (relink, linux) NVIDIA's driver keeps no shader cache at all when __GL_SHADER_DISK_CACHE_PATH names a folder that does not exist:
    it neither creates it nor falls back to ~/.cache/nvidia, and every start compiles every pipeline again (a test of 300 pipelines:
    7.9 ms each at the first start and at the second, against 0.06 ms from the cache; driver 620.70). The folder a player or a
    launcher named is made here, before anything loads Vulkan. Mesa makes its own (MESA_SHADER_CACHE_DIR, parents too). Not needed:
-   NVIDIA files the cache by the program's file name alone (bin/longshot), not its folder, bytes or date, nor VkApplicationInfo, so
-   an update in place, a folder moved or copied and every Longshot folder on the PC share one cache (a cache of another driver or
+   NVIDIA files the cache by the program's file name alone (bin/relink), not its folder, bytes or date, nor VkApplicationInfo, so
+   an update in place, a folder moved or copied and every ReLink folder on the PC share one cache (a cache of another driver or
    GPU is the driver's to drop) */
 static void driver_cache_folder(void) {
     const char *dir = getenv("__GL_SHADER_DISK_CACHE_PATH");
@@ -1242,7 +1242,7 @@ static void driver_cache_folder(void) {
         *p = '/';
     }
 }
-/* (longshot, linux) RADV_FORCE_VRS_CONFIG_FILE dropped before anything loads Vulkan. The Steam Deck's Game Mode sets it for
+/* (relink, linux) RADV_FORCE_VRS_CONFIG_FILE dropped before anything loads Vulkan. The Steam Deck's Game Mode sets it for
    Steam and everything it starts, naming a file it writes the Half Rate Shading rate to (/tmp/radv_vrs.<random>, "1x1" when
    off). When that file exists, RADV forces VRS for the device and puts that into every graphics pipeline's key, so nothing
    built without it is found, in the driver's cache or in ours: measured on a Steam Deck OLED (RADV, Mesa 26.2.0-devel), the
@@ -1250,9 +1250,9 @@ static void driver_cache_folder(void) {
    or "1x1", and loaded them in 22 s without it or with it naming no file. The preparation (the Builder, a first start from the
    desktop) runs without it, so every start from Game Mode compiled again what it built. Dropped only when it names a file that
    exists, which is when RADV reads it; no other driver reads it. RX_VK_HALF_RATE_SHADING=1 keeps it: Steam's Half Rate Shading
-   works for Longshot then (little: RADV leaves a fragment program that reads its position at full rate, and nearly all of
+   works for ReLink then (little: RADV leaves a fragment program that reads its position at full rate, and nearly all of
    ours do), and the starts in Game Mode compile their own pipelines. RADV_FORCE_VRS, a rate someone set by hand, is kept.
-   The variable is named in LONGSHOT_DRIVER_ENV_SET for the renderer's driver cache line. A restart is a new start by the
+   The variable is named in RELINK_DRIVER_ENV_SET for the renderer's driver cache line. A restart is a new start by the
    builder, from its environment: dropped again */
 static void driver_env_choose(void) {
     const char *file = getenv("RADV_FORCE_VRS_CONFIG_FILE");
@@ -1266,10 +1266,10 @@ static void driver_env_choose(void) {
     } else {
         snprintf(driver_env_said, sizeof driver_env_said,
                  "vk: RADV_FORCE_VRS_CONFIG_FILE=%.300s dropped: with it RADV gives every graphics pipeline another key than the "
-                 "preparation's and compiles them all again; Steam's Half Rate Shading has no effect on Longshot "
+                 "preparation's and compiles them all again; Steam's Half Rate Shading has no effect on ReLink "
                  "(RX_VK_HALF_RATE_SHADING=1 keeps it)", file);
         unsetenv("RADV_FORCE_VRS_CONFIG_FILE");
-        setenv("LONGSHOT_DRIVER_ENV_SET", "RADV_FORCE_VRS_CONFIG_FILE", 1);
+        setenv("RELINK_DRIVER_ENV_SET", "RADV_FORCE_VRS_CONFIG_FILE", 1);
     }
     fprintf(stderr, "%s\n", driver_env_said);
 }
@@ -1277,7 +1277,7 @@ int main(int argc, char **argv) {
     hos_start_mark("main");   /* (the executable and its libraries loaded: host/start_timeline.h) */
 #ifndef __EMSCRIPTEN__
 #endif
-    {   /* (longshot) --version, --help and `longshot mod` (which points at the builder's mod tools): game/game.h
+    {   /* (relink) --version, --help and `relink mod` (which points at the builder's mod tools): game/game.h
            game_mod_tool, in Rust: first, so it starts nothing of the game. -1: not the tools' command line, the game starts */
         const int tool = game_mod_tool(argc, argv);
         if (tool >= 0) return tool;
@@ -1288,18 +1288,18 @@ int main(int argc, char **argv) {
     wait_for_debugger();
     hos_start_mark("channel");
 #ifdef TRACY_ENABLE
-    hos_tracy_start();   /* (LONGSHOT_TRACY: the profiler's client, in the game alone: host/hos_tracy.h) */
+    hos_tracy_start();   /* (RELINK_TRACY: the profiler's client, in the game alone: host/hos_tracy.h) */
 #endif
     int hos_display_init(void);
     void hos_display_loop(void);
-    hos_game_layout();   /* (the game folder's cache/ and logs/, before anything writes there, --prepare-shaders too: longshot-game's layout.rs) */
+    hos_game_layout();   /* (the game folder's cache/ and logs/, before anything writes there, --prepare-shaders too: relink-game's layout.rs) */
     if (standalone) {   /* (relink: what the builder did for its game: its env file into the environment) */
         void hos_relaunch_keep_env(void);   /* (host/hos_relaunch.c: the environment before the file's lines, for a restart) */
         hos_relaunch_keep_env();
         load_relink_env();
     }
     hos_profiling_env();   /* (HOS_PROFILE=1, host/profiling.c: the environment the builder gave, its file's lines in it) */
-    {   /* (longshot) the game's test mode's switches (--mod-tests <folder>, or HOS_MOD_TESTS) and --mod-dev, before the
+    {   /* (relink) the game's test mode's switches (--mod-tests <folder>, or HOS_MOD_TESTS) and --mod-dev, before the
            options file, the sandbox and the mods are looked at (game/game.h game_start_args): -1 goes on, else the run
            did not start and this is its exit code */
         const int code = game_start_args(argc, argv);
@@ -1318,7 +1318,7 @@ int main(int argc, char **argv) {
     }
 #ifndef __EMSCRIPTEN__
     // doc: docs/dev/reference/sandbox.md
-    /* (longshot) the game's part of the sandbox (host/sandbox_linux.c), every run: the user and save folders taken (the
+    /* (relink) the game's part of the sandbox (host/sandbox_linux.c), every run: the user and save folders taken (the
        builder's choice, its hello's), then the builder's word checked with the kernel, mods' network routed to the
        builder and the seccomp filter added, before SDL, the sound or Vulkan start a thread. The builder confined the
        files before the exec. Not for the builder's preparation, which runs no game. HOS_SANDBOX=strict that cannot

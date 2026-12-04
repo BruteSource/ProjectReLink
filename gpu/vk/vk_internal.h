@@ -430,7 +430,7 @@ void memory_recording_value(uint64_t value, uint64_t completed);
 // mirror made): a CPU read of GPU results that returned before such a part let the game write what that part still reads
 void memory_recording_part(uint64_t part);
 uint64_t memory_in_place_part();
-/// (longshot) The buffer pools have VRAM mirrors (vk_memory.cpp mirror_on): the GPU reads the copies the replay makes of guest
+/// (relink) The buffer pools have VRAM mirrors (vk_memory.cpp mirror_on): the GPU reads the copies the replay makes of guest
 /// memory, not guest memory itself (but for a pool bound in place: memory_in_place_part)
 bool memory_mirrors_on();
 /// RX_VK_TEX_CAPTURE (on with the capture; =0 off): the storage of a texture uploaded from guest memory joins the
@@ -548,10 +548,10 @@ void vk_timeline_wait(uint64_t v);
 /// gives it) to be done on the GPU: 1 when it is, 0 when the wait ran out, -1 when that part cannot be waited for (the recordings
 /// have no timeline of their own, RX_VK_PER_QUEUE_FENCES=0, no part number, or the part is not known)
 int vk_part_wait(uint64_t part, uint64_t timeout_ns);
-/// (longshot) As vk_part_wait, but a part with no entry of its own (it wrote nothing back at its end) is waited for through the
+/// (relink) As vk_part_wait, but a part with no entry of its own (it wrote nothing back at its end) is waited for through the
 /// first part submitted after it: the recordings run in order on the GPU, so that one's end is past it
 int vk_part_or_next_wait(uint64_t part, uint64_t timeout_ns);
-/// (longshot) HOS_FRAME_SKIP_TAIL=1 on a card with VRAM mirrors: the game's frame limiter waits for the frame before only up to its
+/// (relink) HOS_FRAME_SKIP_TAIL=1 on a card with VRAM mirrors: the game's frame limiter waits for the frame before only up to its
 /// gameplay upscale (vk_replay.cpp skip_tail_wait), and a capture's late pages for their writer's part (vk_memory.cpp)
 bool skip_tail_on();
 /// (vk_replay.cpp) the Skip Upscaler Wait row as the menu last applied it (menu/upscaler.cpp), for the threads that wait and

@@ -7,7 +7,7 @@
 //! Reads `game/modapi/schema/*.toml`, checks it, and writes every file of the repository made from it: the reference,
 //! the permission table and the guide's generated blocks. With `--check` it writes nothing, and exits 1 naming each
 //! file that differs, as `modapi/generate.py --check` did. The Rust bindings and the TypeScript declarations
-//! (`longshot.d.ts`) are not written here: `api`'s `build.rs` makes them, and the mod tools carry the declarations.
+//! (`relink.d.ts`) are not written here: `api`'s `build.rs` makes them, and the mod tools carry the declarations.
 //!
 //! Exit codes: 0 all written or all current; 1 something stale; 2 the schema (or a file it names) is wrong.
 

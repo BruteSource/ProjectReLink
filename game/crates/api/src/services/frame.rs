@@ -117,7 +117,7 @@ impl ApiServices for Services {
         self.feature(feature)
     }
 
-    fn longshot(&self) -> &dyn bindings::LongshotApi {
+    fn relink(&self) -> &dyn bindings::RelinkApi {
         self
     }
     fn log(&self) -> &dyn bindings::LogApi {

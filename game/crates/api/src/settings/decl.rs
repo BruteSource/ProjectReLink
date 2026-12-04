@@ -47,7 +47,7 @@ pub enum SettingKind {
     Color,
     /// A key and controller buttons.
     Keybind,
-    /// A control of the Controls page (Longshot's own `system/controls`): its gamepad's two inputs and its two keys,
+    /// A control of the Controls page (ReLink's own `system/controls`): its gamepad's two inputs and its two keys,
     /// which the host keeps (`pad_<name>`, `key_<name>`), and its Toggle column, the value (on: a press holds the
     /// button until the next press). Its value is the Toggle's, a [`SettingValue::Bool`].
     Binding {
@@ -85,7 +85,7 @@ pub enum SettingValue {
 /// Where a setting's value is kept.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Store {
-    /// The options file, `longshot_options.ini`, under the setting's key: the game's own settings, so a player's
+    /// The options file, `relink_options.ini`, under the setting's key: the game's own settings, so a player's
     /// file reads the same as before.
     Options,
     /// The mod's own storage, global (one value for the PC).
@@ -110,7 +110,7 @@ pub enum Reader {
 
 named_enum::named_enum!(Reader { Renderer => "renderer", Host => "host" });
 
-/// How a setting's value is written in `longshot_options.ini` and in the snapshot, when not as its whole number.
+/// How a setting's value is written in `relink_options.ini` and in the snapshot, when not as its whole number.
 /// Every form is the one the renderer's file had, so a player's file reads the same (`tests/test_menu_ini_keys.py`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
 pub enum Codec {
@@ -254,7 +254,7 @@ pub const CHOICE_LISTS: &[&str] = &[
     "nfcTags",
 ];
 
-/// What Longshot's own area mods (`system/graphics`, `system/audio`, ...) say of a setting beyond any mod's fields:
+/// What ReLink's own area mods (`system/graphics`, `system/audio`, ...) say of a setting beyond any mod's fields:
 /// who reads it natively, what it needs of the PC, how it is written. Empty for every other mod's setting.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct NativeUse {
@@ -300,10 +300,10 @@ pub struct NativeUse {
     pub choice_top: Option<String>,
     /// No row anywhere (`"hidden"`): a setting the game or a native side keeps for itself (Auto (this PC)'s
     /// fingerprint, the memory budget) or a developer's choice that was an environment switch. Kept, listed
-    /// (`--list-settings`) and set for a run (`LONGSHOT_SET`, `--set`) like any other; never in the menu or a mod's page.
+    /// (`--list-settings`) and set for a run (`RELINK_SET`, `--set`) like any other; never in the menu or a mod's page.
     pub hidden: bool,
     /// The environment switch that sets it for a run (`"switch"`: `RX_VK_...`, `HOS_...`, in the game's process
-    /// environment, which the builder makes with `longshot_env.txt` resolved), as `LONGSHOT_SET` would ([`switch_value`]); `gpu/vk/switches.def`'s `SETTING` row names it.
+    /// environment, which the builder makes with `relink_env.txt` resolved), as `RELINK_SET` would ([`switch_value`]); `gpu/vk/switches.def`'s `SETTING` row names it.
     pub switch: Option<String>,
     /// A choice's switch value per option (`"switchValues"`, `""` for an option no value gives): with none, a choice
     /// of Auto, Off, On takes a switch's off (`0`, `off`, `false`, `no`) as Off and any other value as On, and any
@@ -472,7 +472,7 @@ pub struct Section {
 /// One declared setting.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SettingDecl {
-    /// Its key: the line in `longshot_options.ini` for [`Store::Options`] (never changed: players' files and
+    /// Its key: the line in `relink_options.ini` for [`Store::Options`] (never changed: players' files and
     /// `tests/test_menu_ini_keys.py`'s FROZEN hold it), else its id in `mod.toml`.
     pub key: Cow<'static, str>,
     /// What it holds.
@@ -503,7 +503,7 @@ pub struct SettingDecl {
     pub locked_by: Option<crate::manifest::setting::LockedBy>,
     /// How a slider's or a number's value reads on its row (no effect on other kinds).
     pub format: Format,
-    /// What Longshot's own area mods say of it (empty for any other mod's).
+    /// What ReLink's own area mods say of it (empty for any other mod's).
     pub native: NativeUse,
 }
 

@@ -358,7 +358,7 @@ impl Loader {
                     let held = if j >= first { why[j - first].is_some() } else { !self.rows[j].live };
                     held && !self.rows[j].system
                         && self.row_manifest(&self.rows[j]).is_some_and(|m| {
-                            m.dependencies.iter().any(|d| d.kind.needs() && !d.is_longshot() && d.id == id)
+                            m.dependencies.iter().any(|d| d.kind.needs() && !d.is_relink() && d.id == id)
                         })
                 });
                 if needed_by_held {

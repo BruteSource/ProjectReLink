@@ -10,11 +10,11 @@
 // Its settings keep the Insert menu's keys, skip_title_screen and skip_opening ("store": "options"), and their rows'
 // places. The title row applies after a restart. Turning the mod off takes its skips away.
 
-import { frame } from "longshot/game";
-import log from "longshot/log";
-import { skips } from "longshot/rules";
-import settings, { changed } from "longshot/settings";
-import { saves } from "longshot/storage";
+import { frame } from "relink/game";
+import log from "relink/log";
+import { skips } from "relink/rules";
+import settings, { changed } from "relink/settings";
+import { saves } from "relink/storage";
 import { KEY, OPENING_EVENTS, OPENING_KEY } from "./skip.ts";
 
 // ---- Skip opening ----

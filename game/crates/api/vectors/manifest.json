@@ -1,5 +1,5 @@
 {
- "about": "Shared test vectors for mod.json and the dependency resolver (docs/modding/manifest.md). host/mod_manifest.c and host/mod_resolve.c pass them (tests/test_mod_manifest.py); the launcher's C# resolver must pass the same file. A manifest case is valid, or refused naming the top-level field at fault (\"\" for the file itself). A resolve case lists the mods that load, in load order, as id@version, and every enabled mod that does not, in the list's order, with its reason code and the mod, feature, build or claim it names (null for none). longshot and api are this Longshot's release and API version; game_build null and features null are not checked.",
+ "about": "Shared test vectors for mod.json and the dependency resolver (docs/modding/manifest.md). host/mod_manifest.c and host/mod_resolve.c pass them (tests/test_mod_manifest.py); the launcher's C# resolver must pass the same file. A manifest case is valid, or refused naming the top-level field at fault (\"\" for the file itself). A resolve case lists the mods that load, in load order, as id@version, and every enabled mod that does not, in the list's order, with its reason code and the mod, feature, build or claim it names (null for none). relink and api are this ReLink's release and API version; game_build null and features null are not checked.",
  "cases": [
   {
    "name": "the least a manifest holds (a file-only mod)",
@@ -76,7 +76,7 @@
     "name": "HD Grass",
     "version": "1.0.0",
     "dependencies": [
-     "longshot >= 0.9.0",
+     "relink >= 0.9.0",
      "a/b",
      "? a/c >= 1.1",
      "(?) a/d",
@@ -284,17 +284,17 @@
    }
   },
   {
-   "name": "an id under longshot/",
+   "name": "an id under relink/",
    "valid": false,
    "field": "id",
    "manifest": {
-    "id": "longshot/hud",
+    "id": "relink/hud",
     "name": "HD Grass",
     "version": "1.0.0"
    }
   },
   {
-   "name": "an id under system/ (Longshot's own system mods: never one a player installs)",
+   "name": "an id under system/ (ReLink's own system mods: never one a player installs)",
    "valid": false,
    "field": "id",
    "manifest": {
@@ -669,7 +669,7 @@
    }
   },
   {
-   "name": "longshot with a prefix",
+   "name": "relink with a prefix",
    "valid": false,
    "field": "dependencies",
    "manifest": {
@@ -677,7 +677,7 @@
     "name": "HD Grass",
     "version": "1.0.0",
     "dependencies": [
-     "? longshot >= 1.0.0"
+     "? relink >= 1.0.0"
     ]
    }
   },

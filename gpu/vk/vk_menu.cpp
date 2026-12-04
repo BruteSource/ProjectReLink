@@ -2,18 +2,18 @@
 // present (menu_record; vk_paint.h), so it costs nothing while closed and it never touches the game's picture, nor what
 // frame interpolation sees. F1 always opens and closes it, Insert too by default; the game gets no keyboard or gamepad
 // input while it is open.
-// (longshot) Its body is the menu system mod's settings page (game/mods/menu, TypeScript, the Mods tab system mod's in its
+// (relink) Its body is the menu system mod's settings page (game/mods/menu, TypeScript, the Mods tab system mod's in its
 // Mods slot), drawn with the mods' UI: this file draws no row. It keeps the frame (the dimmed game, the banner, the help
 // box, the prompts) and gives the hosted tree its keys, the gamepad's (vk_menu_keys.h: the buttons the Switch's A and B are
 // bound to confirm and go back) and the mouse's (UI's: vk_ui.cpp ui_tick; the window lets the mouse go while it is open: WM_APP + 8,
 // host/display.c and host/posix/display_sdl.c). When the menu mod does not run, the engine's fallback page is hosted
-// (longshot-game menu_fallback.rs).
+// (relink-game menu_fallback.rs).
 // The settings are the game's (game/mods/*/mod.toml, its settings service and options file): the renderer reads
 // them from the game's snapshot where it uses them (settings_now, settings_start: menu/settings_apply.h), a module's
 // applier running what follows when one moves (gpu/vk/menu/*.cpp: MENU_SETTINGS),
 // says what this PC has (menu_capabilities) and what it does now (menu_renderer_status), and acts on the game's typed
 // actions (menu_renderer_action: MENU_PRESS). It writes no setting back: what follows from its facts (this PC's
-// hardware for Auto (this PC), what it measured in play) is the game's rules' (longshot-game engine_rules).
+// hardware for Auto (this PC), what it measured in play) is the game's rules' (relink-game engine_rules).
 #include "menu/caps_name.h"   // (a name cut on a UTF-8 character's boundary)
 #include <atomic>
 #include <chrono>
@@ -45,8 +45,8 @@
 #include "../../game/game.h"   // (the game's: the Debug tab's inventory items, GAME_CHEAT_ITEMS)
 #include "vk_progress.h"   // (StartupView, version_text: the start-up screen)
 #include "vk_paint.h"   // (the renderer's side of the overlay: begin, fonts, record)
-#include "ui_draw.h"   // ((longshot) MKW_UI_OUT_*: what the hosted page asks
-#include "vk_ui.h"     // ((longshot) UI, the mods' UI in Rust: under the menu)
+#include "ui_draw.h"   // ((relink) MKW_UI_OUT_*: what the hosted page asks
+#include "vk_ui.h"     // ((relink) UI, the mods' UI in Rust: under the menu)
 #include "vk_effects.h"   // (the mods' screen effects: a mod's page lists them, each with the player's switch)
 #include "vk_ui_theme.h"
 #include "vk_menu_keys.h"   // (which gamepad buttons confirm and go back: those A and B are bound to)
@@ -87,7 +87,7 @@
 #include "threaded_rendering.h"   // (the Threaded rendering row's rule, and the one gate over its Auto)
 #include "vk_menu_i18n.h"
 #include "display_modes.h"   // (the Aspect ratio and Output resolution rows: the screen's sizes and their shapes)
-#ifndef LONGSHOT_ENV_H   // (env_on: the switches' one rule)
+#ifndef RELINK_ENV_H   // (env_on: the switches' one rule)
 #include "relink_env.h"
 #endif
 #include "pipeline_share.h"   // (Save my pipeline list: the zip for issue 14)
@@ -105,8 +105,8 @@ extern char** environ;
 #endif
 #include "vk_work.h"   // (after the others: counts the commands that do GPU work, for full_barrier)
 const char* mkwvk_version();   // (vk_version.cpp: the one renderer file builder/crates/build-compile gives the version to)
-#ifndef LONGSHOT_VERSION   // (a test or a screenshot fixture that compiles this file may give its own)
-#define LONGSHOT_VERSION mkwvk_version()
+#ifndef RELINK_VERSION   // (a test or a screenshot fixture that compiles this file may give its own)
+#define RELINK_VERSION mkwvk_version()
 #endif
 
 namespace mkwvk {
@@ -146,7 +146,7 @@ unsigned upscalers_available() {
 }
 /// (FSR 3.1 has inputs of its own; DLSS, FSR 4 and XeSS run on the frame chain they share, temporal_mode; Off is neither)
 int upscaler() { return fsr3_wanted() ? (int)ur::FSR3 : temporal_off() ? (int)ur::OFF : temporal_mode(); }
-/// (longshot) Under NVIDIA Streamline a change of the Upscaler to another than DLSS or DLAA waits for the restart (vk_temporal.h
+/// (relink) Under NVIDIA Streamline a change of the Upscaler to another than DLSS or DLAA waits for the restart (vk_temporal.h
 /// temporal_row): the row says After restart, and shows and steps from the value chosen, while what runs (upscaler) and the
 /// rows that follow it stay as they are until then
 bool upscaler_waits() { return temporal_row() != opts.dlss; }
@@ -182,15 +182,15 @@ bool held_now(const int* value) {
     return (value == &opts.upscale && !filter_needed()) ||
            (value == &opts.framegen_by && framegen_by_fixed());   // (its line says why)
 }
-// (longshot) Walk mode: how the Walk key (the Controls page) makes Link walk with the movement keys (host/nn_hid.c walk_held)
-// (longshot) Menu size: how large the overlays are drawn (vk_ui_theme.h unit), Medium unless the player chooses Small or Large. It
+// (relink) Walk mode: how the Walk key (the Controls page) makes Link walk with the movement keys (host/nn_hid.c walk_held)
+// (relink) Menu size: how large the overlays are drawn (vk_ui_theme.h unit), Medium unless the player chooses Small or Large. It
 // was Auto by default, Large in fullscreen at 1080 lines and up while a controller opened the menu: the menu changed size with
 // the input that opened it, and the version in its banner no longer fitted. An options file's menu_size=0 (that Auto): Medium
 bool pad_last = false;   // (a controller was the menu's last input: its buttons in the prompts)
 int pad_confirm = 0, pad_back = 1;   // (the face buttons that confirm and go back, HOS_PAD_*: menu_keys::confirm_back, each tick)
-int pad_paste = 3;   // (longshot: the one that pastes into a text field while it has the keyboard: menu_keys::paste)
+int pad_paste = 3;   // (relink: the one that pastes into a text field while it has the keyboard: menu_keys::paste)
 std::string gpu_saved_card;           // (the GPU device row's card as the options file saved it, gpu_device_id=: gpu_choice.h)
-/// (longshot) Who made the made frames lately (vk_framegen.cpp framegen_maker), with Frame generation on; nullptr: none made.
+/// (relink) Who made the made frames lately (vk_framegen.cpp framegen_maker), with Frame generation on; nullptr: none made.
 /// One name each for the FPS counter, "<engine> FG", as on the Frame generation by row; "DLSS FG paused" where DLSS FG
 /// showed the game's frames alone (the game's own menus: vk_dlss.cpp dlss_fg_holds). DLSS FG under NVIDIA Streamline too,
 /// where the row reads DLSS FG (Streamline): the counter is drawn under the banner while the menu is open, and at Large in
@@ -208,7 +208,7 @@ const char* framegen_maker_name() {
 
 std::atomic<bool> drs_probe_dirty{false};
 int ultrawide_read = 1;   // (ultrawide= as the run started: the Aspect ratio the Output resolution read with)
-/// (longshot) The Aspect ratio and Output resolution rows' ends from the screen's sizes and the player's own (known once the
+/// (relink) The Aspect ratio and Output resolution rows' ends from the screen's sizes and the player's own (known once the
 /// options are read), and the Aspect ratio of the size chosen: a size of a shape of its own is that shape,
 /// a 16:9 one is the monitor's shape or 16:9, as the start's ultrawide says (menu_init, before restart_init: what the run
 /// starts with). opts.ultrawide is the renderer's from here on: a place in output_shapes
@@ -230,13 +230,13 @@ bool menu_refresh = false;
 // each end; the other rows end it with "...". The drawing (fit) says how far it can slide, menu_tick moves it)
 bool mouse_read = false;   // (the menu has read the mouse since it opened)
 std::atomic<bool> menu_inited{false};   // (menu_init ran: a snapshot is applied to the options from then on)
-/// A row's line in longshot_options.ini (and its key over the control bridge, option_get and option_set). (longshot, #1633)
-// ---- (longshot) Save my pipeline list (the Debug tab, under Developer): longshot_pipeline_states.bin and the "Submit your pipelines" issue's
+/// A row's line in relink_options.ini (and its key over the control bridge, option_get and option_set). (relink, #1633)
+// ---- (relink) Save my pipeline list (the Debug tab, under Developer): relink_pipeline_states.bin and the "Submit your pipelines" issue's
 // template, filled in from this run, zipped into the Downloads folder (pipeline_share.h; the builders do the same with
-// longshot-builder share). Then the report on the clipboard, the folder shown and the issue opened in the browser, where the platform
+// relink-builder share). Then the report on the clipboard, the folder shown and the issue opened in the browser, where the platform
 // has them; never with HOS_HEADLESS (no screen to show them on). Nothing is uploaded: the player attaches the zip ----
 } // namespace   // (#1633: asked by the modules too, menu_module.h's "what modules ask the renderer")
-// (longshot) the rows' values and the options file, kept apart between menu_tick (the present's thread), menu_option_set
+// (relink) the rows' values and the options file, kept apart between menu_tick (the present's thread), menu_option_set
 // (the game's) and the control bridge's menu_setting and menu_setting_set (its own thread). Recursive: a setter reached from
 // inside menu_tick's frame on the same thread does not lock itself out
 std::recursive_mutex menu_mu;
@@ -259,7 +259,7 @@ StartupView startup;
 std::atomic<bool> startup_on{false};
 std::atomic<float> startup_fade{0};   // (the start-up screen's fade to black at its end, 0 to 1: startup_fade_to)
 std::atomic<int64_t> game_frames{0}, shown_frames{0};
-// The FPS counter is the system mod fps-counter's (game/mods/fps-counter), drawn on the mods' UI from longshot/stats:
+// The FPS counter is the system mod fps-counter's (game/mods/fps-counter), drawn on the mods' UI from relink/stats:
 // menu_tick writes what a mod asked for into stats_now (stats_fill), menu_frame_stats hands a copy to the game's thread
 std::mutex stats_mu;
 LsFrameStats stats_now{};
@@ -282,7 +282,7 @@ menu_hit::Map hits;      // (the menu's controls as last drawn: the mouse's, men
 ui::Ctx ui_ctx(uint32_t w, uint32_t h) {
     ui::Ctx c{ui::frame_list(), ui::fonts(), 1, (float)w, (float)h, 0, pad_last};
     c.confirm_dot = menu_keys::dot(pad_confirm), c.back_dot = menu_keys::dot(pad_back);
-    c.paste_dot = menu_keys::dot(pad_paste);   // (longshot: a text field's Paste)
+    c.paste_dot = menu_keys::dot(pad_paste);   // (relink: a text field's Paste)
     c.s = ui::unit((float)h, settings_now().menu_size, &c.safe);
     ui::set_theme(settings_now().menu_theme);   // (the Menu theme's palette, before anything is drawn)
     return c;
@@ -301,7 +301,7 @@ void bug_report_save() {
     if (bug_report::state() == bug_report::kSaving) return;
     if (host && host->log_flush) host->log_flush();   // (the log's queued lines into the file first: the builder copies it)
     bug_report::Inputs in;
-    in.version = LONGSHOT_VERSION;
+    in.version = RELINK_VERSION;
     in.gpu = device_report_text();
     if (host && host->game_settings_changed) {   // (#2434: the game's settings, every mod's: the game says which changed)
         static char changed[16384];
@@ -318,7 +318,7 @@ namespace {   // (#1633: the anonymous namespace again, after what the modules a
 
 
 
-// ---- (longshot) the mods in play: what the menu keeps of them now that the Mods tab is the mods-tab system mod's
+// ---- (relink) the mods in play: what the menu keeps of them now that the Mods tab is the mods-tab system mod's
 // (game/mods/mods-tab): each mod's keys (game.h game_mod_keys: a debug page's key opens it, a mod's keys close its focused
 // window) and the permission prompt, which opens the menu for the hosted tree to show (game_mod_prompt) ----
 /// The page the menu system mod shows, as the game told it (LS_ACTION_PAGE: the page of the rows it read last; it reads a
@@ -349,7 +349,7 @@ std::vector<std::vector<std::string>> mod_key_lines() {
     }
     return out;
 }
-/// (longshot) Each mod's debug page by its key (its Open debug page row), the menu closed: the key opens the page, and
+/// (relink) Each mod's debug page by its key (its Open debug page row), the menu closed: the key opens the page, and
 /// closes it again. The keys are read again when the mods with a page change and each time the menu closes (where the
 /// player sets one), never a frame: with no key set, a frame costs a string compare
 void mods_debug_keys() {
@@ -373,18 +373,18 @@ void mods_debug_keys() {
     for (const auto& k : keys)
         if (host->take_key_press(k.second)) ui_debug_toggle(k.first.c_str());
 }
-/// (longshot) The Mods tab's Open debug page line (mods-tab's edit "debug": renderer_action LS_ACTION_DEBUG):
+/// (relink) The Mods tab's Open debug page line (mods-tab's edit "debug": renderer_action LS_ACTION_DEBUG):
 /// the menu closes, and UI hosts that mod's debug page in play
 std::atomic<bool> close_for_debug{false};
 /// The game holds the menu's close for its question (the restart's): a close the player makes sets close_asked
 /// and leaves the menu open; the game's LS_ACTION_CLOSE then closes it (close_wanted, menu_tick)
 std::atomic<bool> close_held{false}, close_asked{false}, close_wanted{false};
 
-// ---- (longshot) the Insert menu's body drawn by the mods' UI: the menu system mod's tree (game/mods/menu, TypeScript: its tabs
-// and rows from the game's settings, longshot/settings-host) and, in its Mods tab's slot, the Mods tab system mod's
-// (game/mods/mods-tab, longshot/mods-host). When a menu system mod does not run (its script did
+// ---- (relink) the Insert menu's body drawn by the mods' UI: the menu system mod's tree (game/mods/menu, TypeScript: its tabs
+// and rows from the game's settings, relink/settings-host) and, in its Mods tab's slot, the Mods tab system mod's
+// (game/mods/mods-tab, relink/mods-host). When a menu system mod does not run (its script did
 // not start), UI hosts the engine's fallback page in system/menu's place (engine:menu-fallback,
-// game/crates/longshot-game/src/menu_fallback.rs, no mod; game_ui::core::Host's fallback). The menu keeps its frame: the
+// game/crates/relink-game/src/menu_fallback.rs, no mod; game_ui::core::Host's fallback). The menu keeps its frame: the
 // banner, opening and closing, the help box, the prompts; the keys go to the page (vk_ui.cpp ui_tick): Back to its "@no"
 // or "@back" control (else the menu closes), Enter on its "@close" control closes the menu.
 // docs/dev/reference/settings-declarations.md ----
@@ -392,14 +392,14 @@ constexpr const char* kHostedMod = "system/menu";
 /// The hosted page's rects are the game side's (game/crates/ui menu_layout.rs: the card it is in and the banner its tabs
 /// are in, from the window, the menu's unit and margin, and whether the menu is compact)
 constexpr float kNoRect[4] = {0, 0, 0, 0};
-/// (longshot) system/menu's page asked of UI while the menu is open and its draw has not asked yet
+/// (relink) system/menu's page asked of UI while the menu is open and its draw has not asked yet
 /// (vk_ui.cpp ui_tick): laid out from the menu's first tick, not after its first draw. Headless the menu is drawn only
 /// into a shot (RX_VK_SHOT_MENU), and asked for by the draw alone its first shots said "The menu is starting."
 } // namespace   // (vk_ui.cpp asks for it)
 void menu_host_ask() {
     ui_host(kNoRect, kNoRect, kHostedMod, 1);
 }
-/// (longshot) What is up, for the control bridge's status (MkwVkRenderer.control_state, version 69): a JSON object into out
+/// (relink) What is up, for the control bridge's status (MkwVkRenderer.control_state, version 69): a JSON object into out
 /// (cap bytes, cut short: "{}"), its length. Any thread: the menu's open flag and UI's snapshot of its last tick
 int menu_control_state(char* out, size_t cap) {
     if (!out || !cap) return 0;
@@ -430,9 +430,9 @@ int menu_control_state(char* out, size_t cap) {
 namespace {   // (the anonymous namespace again)
 /// The menu's page: the hosted tree (system/menu's, or the engine's fallback page) in the menu's column and its top Tabs'
 /// titles in the banner. Its frame (the game dimmed, the column, the banner, the help box, the prompts) is the game
-/// side's, drawn on UI under it (longshot-game screens/menu_frame.rs)
+/// side's, drawn on UI under it (relink-game screens/menu_frame.rs)
 void draw_options(ui::Ctx& c) {
-    ui_host(kNoRect, kNoRect, kHostedMod, 1);   // ((longshot) UI's page asked for)
+    ui_host(kNoRect, kNoRect, kHostedMod, 1);   // ((relink) UI's page asked for)
     if (!ui_hosted()) return;
     ui_draw_hosted(c.d);
     ui_draw_over_hosted(c.d);   // (the prompts, over the page that scrolls under them)
@@ -523,7 +523,7 @@ std::string startup_text(const ProgressText& t) {
 // (menu/crt.cpp); Test vibration's press, the host's rumble_test (as a strength change gives)
 const char* menu_dlss_why_text(int why) { return dlss_why_text(why); }
 void menu_redraw() { menu_refresh = true; }
-const char* menu_version() { return LONGSHOT_VERSION; }
+const char* menu_version() { return RELINK_VERSION; }
 /// (as the restart question's Restart now: the window closes, then the builder starts the game again, host/hos_close.c)
 void menu_restart_game() {
     logf("menu: restart");
@@ -542,7 +542,7 @@ bool menu_on_tab(const char* tab) {
 void menu_rumble_test() {
     if (host && host->rumble_test) host->rumble_test();
 }
-// (longshot, issue 1113) the input recordings' rows (menu/input_recording.cpp): the host's input_record, input_play and
+// (relink, issue 1113) the input recordings' rows (menu/input_recording.cpp): the host's input_record, input_play and
 // input_status (host/input_movie.c)
 static const char* input_refused;
 static bool input_status_stale = true;   // (a start or a stop: asked again at once)
@@ -608,7 +608,7 @@ void menu_input_play_file(int index) { input_play(1, index); }
 
 void startup_fade_to(float f) { startup_fade.store(f, std::memory_order_relaxed); }
 
-// (longshot) The Upscaler row's one-time questions: NVIDIA's NGX started (dlss_probe), AMD's FSR 4 loaded
+// (relink) The Upscaler row's one-time questions: NVIDIA's NGX started (dlss_probe), AMD's FSR 4 loaded
 // (fsr4_probe), Intel's XeSS context made once (xess_probe), FSR 3.1's GPU check. Asked at the menu's first open, on the
 // frame's thread, NGX's start alone holds that frame about 3 s: the game stands still and its sound runs on, out of
 // step with a cutscene. So they are asked once on a thread of their own while the start-up screen shows, where nobody waits on
@@ -634,7 +634,7 @@ static void probe_upscalers_soon() {
 
 void upscalers_probe_start() { probe_upscalers_soon(); }
 
-/// (version 78) The start-up screen as it is now, for the game side, which draws it on UI (longshot-game
+/// (version 78) The start-up screen as it is now, for the game side, which draws it on UI (relink-game
 /// screens/startup.rs): its texts in the menu's language, its serial moved on whenever they or the bar or the fade change
 void menu_unit_now(uint32_t h, float* unit, float* safe, float* share) {
     float m = 0, medium_margin = 0;
@@ -649,8 +649,8 @@ int menu_startup_view(LsStartupView* out) {
     *out = LsStartupView{};
     out->size = sizeof(LsStartupView);
     out->layout = LS_CAPS_LAYOUT;
-    static const std::string run_name = getenv("LONGSHOT_BUILD_NAME") ? getenv("LONGSHOT_BUILD_NAME") : "";
-    static const std::string version = version_text(LONGSHOT_VERSION);
+    static const std::string run_name = getenv("RELINK_BUILD_NAME") ? getenv("RELINK_BUILD_NAME") : "";
+    static const std::string version = version_text(RELINK_VERSION);
     const auto put = [](char* to, size_t cap, const std::string& t) {
         // (cut at a character, never inside one: UTF-8)
         size_t n = std::min(t.size(), cap - 1);
@@ -700,7 +700,7 @@ void startup_screen(const StartupView* view) {
         return;
     }
     StartupView v = *view;
-    if (v.version.empty()) v.version = version_text(LONGSHOT_VERSION);   // ("v2.0.5"; "v2.0.5 dev" between releases)
+    if (v.version.empty()) v.version = version_text(RELINK_VERSION);   // ("v2.0.5"; "v2.0.5 dev" between releases)
     {
         std::lock_guard lk(startup_mu);
         startup = v;
@@ -711,7 +711,7 @@ void startup_screen(const StartupView* view) {
 
 static bool start_pass = false;   // (menu::starting: apply_first_snapshot's pass over the appliers)
 /// The start pass (menu_init's): the snapshot the host handed over before the start (settings_now, settings_start; the
-/// environment's values the game holds for this run are in it: LONGSHOT_SET, the game's --set) over the modules'
+/// environment's values the game holds for this run are in it: RELINK_SET, the game's --set) over the modules'
 /// appliers, which take their held values and run no effect; menu_init's own steps follow. None when no snapshot came
 /// (a renderer with no game: a test)
 static void apply_first_snapshot() {
@@ -754,9 +754,9 @@ void menu_init() {
     menu_inited.store(true, std::memory_order_release);
 }
 
-/// (longshot) The Quality preset "Auto (this PC)", once the card is chosen (vk_main.cpp pick_device): the profile
+/// (relink) The Quality preset "Auto (this PC)", once the card is chosen (vk_main.cpp pick_device): the profile
 /// auto_settings.h picks from the hardware, and the hardware's fingerprint, both facts of the capabilities
-/// (menu_capabilities). What follows is the game's (longshot-game engine_rules auto_chooses): a first start (no settings
+/// (menu_capabilities). What follows is the game's (relink-game engine_rules auto_chooses): a first start (no settings
 /// file) starts on it, and with Auto on it is set again when the hardware it was chosen for changes (another card, its
 /// memory, the screen's size, a build with or without DLSS or FSR 4). The VRAM budgets are no preset's: one rule by the
 /// card (texture_budget.h, mirror_budget.h).
@@ -775,7 +775,7 @@ void menu_auto_for_gpu(const VkPhysicalDeviceProperties& props, ::auto_settings:
 }
 
 int menu_vsync() { return !opts.vsync && headset::on() ? 2 : opts.vsync; }
-/// (longshot) The Threaded rendering row, resolved once for the run (threaded_rendering.h): the setting as the run started
+/// (relink) The Threaded rendering row, resolved once for the run (threaded_rendering.h): the setting as the run started
 /// (settings_start: a reader can come before the device is picked, after the game's first snapshot), the physical cores among the
 /// logical processors the process may run on (usable_cores: its affinity mask, a core's SMT siblings counted once; the
 /// logical count where the cores cannot be read) and, for Auto, whether the mode is safe on this run. Known at the start and
@@ -903,7 +903,7 @@ int menu_upscaler_family() {
                   ur::FAMILY_FSR == HOS_UPSCALER_FSR && ur::FAMILY_XESS == HOS_UPSCALER_XESS, "upscaler_rows.h family: vk_api.h's numbers");
     return ur::family(upscaler());
 }
-// (longshot) what plays the controller used last, as the host wrote it back (menu_option_set)
+// (relink) what plays the controller used last, as the host wrote it back (menu_option_set)
 int menu_vibration_status_option() { return vibration_status_cache.load(std::memory_order_relaxed); }
 
 void menu_note_present_sizes(uint32_t picture_w, uint32_t picture_h, uint32_t window_w, uint32_t window_h) {
@@ -949,7 +949,7 @@ static void stats_put(char* out, size_t n, const std::string& t) {
     out[k] = 0;
 }
 
-/// The numbers longshot/stats hands a mod (LsFrameStats), four times a second at the detail asked (fps_stats.h Level): the
+/// The numbers relink/stats hands a mod (LsFrameStats), four times a second at the detail asked (fps_stats.h Level): the
 /// game's frame time over the last half second and the 1% low over 10 s; the Breakdown's parts and the GPU's time over the
 /// half second, the shaders built and the draws left out over the graph's 4 s; at Dev the renderer's counters every half
 /// second, by the frames presented in that time
@@ -1031,7 +1031,7 @@ static void fps_texts(int64_t now, int level, LsFrameStats& out) {
 /// (the render size, the upscaler and its anti-aliasing as the last frame drew them) while asked
 static void stats_footer(bool render, LsFrameStats& out) {
     if (!out.version[0]) {
-        stats_put(out.version, sizeof out.version, std::string("Longshot ") + version_text(LONGSHOT_VERSION));
+        stats_put(out.version, sizeof out.version, std::string("ReLink ") + version_text(RELINK_VERSION));
         stats_put(out.cpu, sizeof out.cpu, hardware_cpu_name(bug_report::cpu_name()));
         stats_put(out.gpu, sizeof out.gpu, hardware_gpu_name(device_name_text()));
         stats_put(out.driver, sizeof out.driver, driver_text());
@@ -1132,7 +1132,7 @@ static void stats_tick() {
         static fs::Frame col[LS_STATS_COLUMNS];
         static bool mark[LS_STATS_COLUMNS];
         (void)fps_graph(clock, LS_STATS_COLUMNS, col, mark, &work.scroll);   // (fixed slots, scrolled by how far into the newest one now is)
-        // (the newest slot's start on the host's clock, hos_now_ns: longshot/time's now() and the UI's presents', so a mod
+        // (the newest slot's start on the host's clock, hos_now_ns: relink/time's now() and the UI's presents', so a mod
         // slides its graph by it; stamped by the
         // slot, so it is the same to the ns at every reading: the renderer's slot start moved by one offset between the
         // clocks, taken again only when they part by a millisecond (a mod finds a column read twice by its stamp, and
@@ -1185,7 +1185,7 @@ static void menu_output_rebuilt(uint32_t width, uint32_t height) {
 
 void menu_option_set(int id, int value) {
     if (relink_option_set(id, value)) return;   // (relink: the game side's item counts and Link's age, menu/relink.cpp)
-    if (id == HOS_OPT_VIBRATION_STATUS) {   // (longshot: what plays the controller used last, host/pad_sdl.c)
+    if (id == HOS_OPT_VIBRATION_STATUS) {   // (relink: what plays the controller used last, host/pad_sdl.c)
         vibration_status_cache.store(value, std::memory_order_relaxed);
         return;
     }
@@ -1193,7 +1193,7 @@ void menu_option_set(int id, int value) {
         reshade::set_split(value < 0 || value > 10000 ? -1.0f : float(value) / 10000.0f);
         return;
     }
-    if (id == HOS_OPT_BACKGROUND_PAUSED) {   // (longshot: the game held by Pause in background goes on, host/background_pause.c)
+    if (id == HOS_OPT_BACKGROUND_PAUSED) {   // (relink: the game held by Pause in background goes on, host/background_pause.c)
         fps_hold_gap();
         return;
     }
@@ -1202,10 +1202,10 @@ void menu_option_set(int id, int value) {
 
 /// (the upscalers' answers asked for first: the capabilities say what runs)
 static void probe_upscalers_first() { (void)upscalers_available(), (void)dlss_why(); }
-/// (longshot) The Quality preset Auto (this PC) measured in play (auto_settings.h measure): each of the replay's 120-present
+/// (relink) The Quality preset Auto (this PC) measured in play (auto_settings.h measure): each of the replay's 120-present
 /// windows (vk_replay.cpp) of play gathered, and every 8 of them what they say (frames missed with the GPU the cause, the
 /// CPU holding the frame rate, room to spare, or held) reported in the status (auto_load, auto_load_serial). The game
-/// decides what follows (longshot-game engine_rules auto_tune: a step lighter or heavier, at most two, no seesaw, kept in
+/// decides what follows (relink-game engine_rules auto_tune: a step lighter or heavier, at most two, no seesaw, kept in
 /// its auto_steps and auto_tuned settings). Only under Auto, not with Frame generation on (the frames shown are not the
 /// game's). RX_VK_AUTO_TUNE=0: nothing measured
 static std::atomic<uint8_t> auto_load{0};
@@ -1235,7 +1235,7 @@ void menu_auto_tune(double gpu_ms, double draws, double fps) {
          cap, auto_tuning.gpu_mid, 1000.0 / cap, said[load]);
 }
 
-/// (longshot) Continuous framegen-aware host DRS (drs.h) for Render resolution = Auto (opts.resolution == 0).
+/// (relink) Continuous framegen-aware host DRS (drs.h) for Render resolution = Auto (opts.resolution == 0).
 /// Fed ~1 s native-present windows from vk_replay.cpp: never mutates saved opts.resolution or writes the options file.
 void menu_drs_tick(double gpu_ms, double draws, double native_fps) {
     if (!drs_enabled()) return;
@@ -1348,7 +1348,7 @@ int menu_renderer_effects(const char* mod_id, LsEffectStatus* out, int cap) {
 
 
 
-/// (longshot) The screen the window is on, followed while the game runs (every 30 presents): moved to another monitor, or its
+/// (relink) The screen the window is on, followed while the game runs (every 30 presents): moved to another monitor, or its
 /// desktop size changed, the sizes it has that are not offered yet (its modes, its own size, the common sizes of their shapes)
 /// join the Output resolution's choices after the player's own, so the numbers chosen keep their sizes; the Aspect ratio row
 /// keeps the shape it is at (the list can gain one), and so do the run's start and the restart question's. HOS_DISPLAY_MODES:
@@ -1392,7 +1392,7 @@ void outputs_follow_screen() {
 }
 
 void menu_tick() {
-    ui_tick();   // ((longshot) the mods' UI first: its input handed over, its newest frame taken; nothing with a host that has no UI)
+    ui_tick();   // ((relink) the mods' UI first: its input handed over, its newest frame taken; nothing with a host that has no UI)
     // (at every way out, after this present's keys were read)
     struct DropUntaken { ~DropUntaken() { ui_drop_untaken_keys(); } } drop_untaken;
     std::lock_guard lk(menu_mu);   // (the game's presses, presses_asked)
@@ -1453,7 +1453,7 @@ void menu_tick() {
         held[i] = down;
         if (press[i]) pad_last = false;   // (the keys: their names in the prompts)
     }
-    // (longshot) the gamepads, by position: Home, or Select and Start together, as Insert; the D-pad as the arrows; the
+    // (relink) the gamepads, by position: Home, or Select and Start together, as Insert; the D-pad as the arrows; the
     // buttons the Switch's A and B are bound to as Enter and Esc, as in the game (vk_menu_keys.h; with the Nintendo layout A
     // is the right face button), not while a binding waits for its button
     static uint32_t pad_held = 0;
@@ -1467,19 +1467,19 @@ void menu_tick() {
         if (force) pad_last = !strcmp(force, "pad");
     }
     auto pad = [&](int p) { return (pad_press >> p & 1) != 0; };
-    // (longshot) a DualShock 4's or DualSense's touchpad click is F1: it opens and closes the menu as the key does
+    // (relink) a DualShock 4's or DualSense's touchpad click is F1: it opens and closes the menu as the key does
     if (pad(HOS_PAD_TOUCHPAD)) press[6] = true;
     if (host && host->binding)   // (A and B as bound now: the Controls page or the Layout preset can change them)
         menu_keys::confirm_back(host->binding(HOS_BIND_PAD, HOS_SW_A, 0), host->binding(HOS_BIND_PAD, HOS_SW_B, 0), &pad_confirm,
                                 &pad_back);
-    pad_paste = menu_keys::paste(pad_confirm, pad_back);   // (longshot: a text field's paste, on a button neither is on)
+    pad_paste = menu_keys::paste(pad_confirm, pad_back);   // (relink: a text field's paste, on a button neither is on)
     {   // (the controller's own button for the menu: the Controller menu button row)
         const int pad_menu = settings_now().controller_menu_button;
         const int menu_pad = pad_menu == 1 ? (int)HOS_PAD_GUIDE : pad_menu == 2 ? (int)HOS_PAD_LPADDLE1
                            : pad_menu == 3 ? (int)HOS_PAD_RPADDLE1 : -1;
         if ((menu_pad >= 0 && pad(menu_pad)) || chord_now) press[0] = true;
     }
-    bool repeated[5] = {};   // (longshot: the presses this tick that are a held key's repeats: not the permission prompt's)
+    bool repeated[5] = {};   // (relink: the presses this tick that are a held key's repeats: not the permission prompt's)
     {   // holding an arrow or the D-pad repeats it: after 0.35 s, 12 a second, then 30 a second after 1.5 s held
         static int64_t held_since[5], next_repeat[5];
         const int pads[5] = {0, HOS_PAD_UP, HOS_PAD_DOWN, HOS_PAD_LEFT, HOS_PAD_RIGHT};
@@ -1499,11 +1499,11 @@ void menu_tick() {
         press[1] |= pad(HOS_PAD_UP), press[2] |= pad(HOS_PAD_DOWN), press[3] |= pad(HOS_PAD_LEFT);
         press[4] |= pad(HOS_PAD_RIGHT), press[5] |= pad(pad_back), press[7] |= pad(pad_confirm);
     }
-    bool unscripted[K_N];   // (longshot: the presses before RX_VK_MENU_SCRIPT's: the permission prompt takes only these)
+    bool unscripted[K_N];   // (relink: the presses before RX_VK_MENU_SCRIPT's: the permission prompt takes only these)
     for (int i = 0; i < K_N; i++) unscripted[i] = press[i];
     {   // RX_VK_MENU_SCRIPT (test runs, which never have the focus): timed menu keys, "<seconds>:<INS|UP|DOWN|LEFT|RIGHT|ESC|ENTER|TABL|TABR>,...";
         // and the gamepad's face buttons by position, PADS PADE PADW PADN (bottom, right, left, top), as a controller's press.
-        // (longshot) TYPE:<text> types the text up to the next comma, as the keyboard would; while a text field has the
+        // (relink) TYPE:<text> types the text up to the next comma, as the keyboard would; while a text field has the
         // keyboard ENTER, ESC, LEFT, RIGHT, HOME, END, BACK (Backspace) and DEL are its keys, and the pad's confirm and back too
         static const char* next = getenv("RX_VK_MENU_SCRIPT");
         static const bool at_confirmation = next && !strncmp(next, "confirm:", 8);
@@ -1521,7 +1521,7 @@ void menu_tick() {
             // (each scripted key in the log, and where it went: a test's walk read back against its shots)
             logf("vk: menu script: %s at %.1f s (%s)", key, (prof_now() - start) / 1e9,
                  ui_hosted() ? "to the hosted page" : open_now.load() ? "the menu open, no hosted page yet" : "the menu closed");
-            if (ui_hosted()) {   // ((longshot) UI's hosted page takes its input itself: the script's keys handed to it)
+            if (ui_hosted()) {   // ((relink) UI's hosted page takes its input itself: the script's keys handed to it)
                 static const struct { const char* name; uint32_t nav; } navs[] = {
                     {"UP", MKW_UI_NAV_UP}, {"DOWN", MKW_UI_NAV_DOWN}, {"LEFT", MKW_UI_NAV_LEFT}, {"RIGHT", MKW_UI_NAV_RIGHT},
                     {"ENTER", MKW_UI_NAV_CONFIRM}, {"ESC", MKW_UI_NAV_BACK}, {"TABL", MKW_UI_NAV_TAB_PREV},
@@ -1549,7 +1549,7 @@ void menu_tick() {
     if (press[12] && (GetAsyncKeyState(VK_SHIFT) & 0x8000)) tab_left = true, tab_right = false;
     bool changed = menu_refresh;
     menu_refresh = false;
-    // (longshot) the mouse, while the menu is open: the cursor in the window image's pixels (mx, my), tested against the
+    // (relink) the mouse, while the menu is open: the cursor in the window image's pixels (mx, my), tested against the
     // controls as last drawn (hits, vk_menu_hit.h), whether it moved since the last frame, and its clicks and wheel since then
     MkwVkPointer ptr{};
     int mx = -1, my = -1;
@@ -1566,8 +1566,8 @@ void menu_tick() {
         if (moved) pad_last = false;
         if (!mouse) ptr.pressed = 0, ptr.wheel = 0;
     }
-    mods_debug_keys();   // (longshot: a mod's debug page by its key, the Open debug page row's)
-    {   // (longshot) the permission prompt (game.h game_mod_prompt): a mod asks, and the menu opens once for it, on the Mods
+    mods_debug_keys();   // (relink: a mod's debug page by its key, the Open debug page row's)
+    {   // (relink) the permission prompt (game.h game_mod_prompt): a mod asks, and the menu opens once for it, on the Mods
         // tab (the menu mod shows it while a prompt waits, settingsHost status().prompt; the Mods tab system mod draws the
         // prompt over its pages); closed again when it opened for it and the prompt is answered. A close the player makes
         // while it waits stands (menu_keys::PromptOpens): the prompt waits in the Mods tab
@@ -1629,7 +1629,7 @@ void menu_tick() {
         // (the body drawn by the mods' UI: its keys are the page's; the restart question is its "@ask", whose
         // answer is the game's, #2434)
         if (ui_hosted()) {
-            // ((longshot) UI's page has the input (vk_ui.cpp took it): Back is the menu's only when the page did not
+            // ((relink) UI's page has the input (vk_ui.cpp took it): Back is the menu's only when the page did not
             // take it, or a "@close" control closes the menu)
             const uint32_t asks = ui_take_host_asks();
             for (int k : {1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12}) press[k] = false;   // (not 6, F1: the menu's own)
@@ -1648,7 +1648,7 @@ void menu_tick() {
             open_now = false;
         }
     }
-    {   // (longshot) the window lets the mouse go while the menu is open, or a mod's window has the focus (vk_ui.cpp), and
+    {   // (relink) the window lets the mouse go while the menu is open, or a mod's window has the focus (vk_ui.cpp), and
         // takes it back after (host/display.c): told from here alone for both, so the two never tell the window apart
         static bool told = false;
         const bool now_open = open_now.load();
@@ -1661,10 +1661,10 @@ void menu_tick() {
             PostMessageA(app_window(), WM_APP + 8, (WPARAM)free_mouse, (LPARAM)(now_open && esc_opens));
         }
     }
-    stats_tick();   // (#2434: the frame statistics a mod reads, longshot/stats; the FPS counter is the fps-counter mod's)
+    stats_tick();   // (#2434: the frame statistics a mod reads, relink/stats; the FPS counter is the fps-counter mod's)
 }
 
-/// (longshot) Once a present: the Vibration strength row changed with the menu open, and the new strength is felt at once,
+/// (relink) Once a present: the Vibration strength row changed with the menu open, and the new strength is felt at once,
 /// a short buzz, which also shows that the controller vibrates. Whatever changed it: the keys, the mouse
 void menu_rumble_tick() {
     static int was = -1;
@@ -1672,17 +1672,17 @@ void menu_rumble_tick() {
     if (was >= 0 && strength != was && menu_is_open() && host && host->rumble_test) host->rumble_test();
     was = strength;
 }
-/// (longshot) The painter's overlays of one frame, the window's (menu_record) and a headless shot's (menu_record_image)
+/// (relink) The painter's overlays of one frame, the window's (menu_record) and a headless shot's (menu_record_image)
 /// alike: the mods' UI (its HUDs, windows and world labels; the start-up screen and the FPS counter are its screens and
 /// a system mod's) over the game, then the Insert menu, its body the mods' UI's hosted page (draw_menu)
 void draw_overlays(ui::Ctx& c, bool ui, bool open) {
-    if (ui) ui_draw(c.d);   // ((longshot) UI: over the game and the start-up screen, under the menu)
+    if (ui) ui_draw(c.d);   // ((relink) UI: over the game and the start-up screen, under the menu)
     if (open) draw_menu(c);
 }
 void menu_record(VkCommandBuffer cmd, uint32_t index, uint32_t w, uint32_t h, int colour_vision) {
     const bool start = startup_on.load(std::memory_order_acquire);
     const bool open = open_now.load(std::memory_order_relaxed);
-    const bool ui = ui_shown();      // ((longshot) UI's frame: something to draw, or textures to take)
+    const bool ui = ui_shown();      // ((relink) UI's frame: something to draw, or textures to take)
     if (!start && !open && !ui) {   // (nothing shows: no painter's frame, no render pass)
         ui::idle();
         return;
@@ -1697,7 +1697,7 @@ void menu_record(VkCommandBuffer cmd, uint32_t index, uint32_t w, uint32_t h, in
 void menu_record_image(VkCommandBuffer cmd, VkImage image, VkImageView view, uint32_t w, uint32_t h, int colour_vision) {
     const bool open = open_now.load(std::memory_order_relaxed);
     ui_shot_size(w, h);
-    const bool ui = ui_shown();   // ((longshot) UI's frame, laid out at this size)
+    const bool ui = ui_shown();   // ((relink) UI's frame, laid out at this size)
     if (!open && !ui) return;
     if (!ui::begin(w, h)) return;
     ui::Ctx c = ui_ctx(w, h);
@@ -1714,7 +1714,7 @@ void menu_caps_audio(LsCapabilities* out);
 void menu_caps_output(LsCapabilities* out);   // (menu/output.cpp: the Aspect ratio's values)
 void menu_caps_nfc(LsCapabilities* out);      // (menu/nfc.cpp: the NFC folder's tags)
 void menu_caps_upscaler(LsCapabilities* out);   // (menu/upscaler.cpp: why DLSS, FSR and XeSS are not offered)
-// ---- (longshot, #2434) the game's settings as a typed snapshot, and what the renderer alone knows ----
+// ---- (relink, #2434) the game's settings as a typed snapshot, and what the renderer alone knows ----
 // (vk_api.h version 71: settings_apply, capabilities, renderer_status; game/settings_abi.h, game/settings_caps.h). The game
 // owns every setting: the renderer reads the snapshot where it uses a value, and a module's applier (MENU_SETTINGS) runs
 // its effect or takes a value it holds: nothing saved (the game writes the file), no Quality preset made Custom (the
@@ -2005,7 +2005,7 @@ MENU_LOCK(lock_upscaling, "upscaling")
 
 // (#2434: the Controls page's Reset to defaults, by its key apart from the rows)
 
-// ---- (longshot) the game side, through MkwVkHost (vk_api.h, version 49): its settings by key, the colour vision mode the
+// ---- (relink) the game side, through MkwVkHost (vk_api.h, version 49): its settings by key, the colour vision mode the
 // menu's palette follows (vk_menu.h's "the game side") ----
 namespace {
 /// The game side's table, or nullptr while there is none

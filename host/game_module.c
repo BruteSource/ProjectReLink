@@ -4,7 +4,7 @@
    The runtime (this executable: the host, the game's Rust, the built-in mods) never names the module's symbols. It
    reads the table once, first thing in main, and keeps what it needs:
    - linked into one executable (today's player build), ls_game_module is called directly;
-   - with LONGSHOT_GAME_MODULE=<path> (the builder's play, a module apart from the runtime: game.so / game.dll), or
+   - with RELINK_GAME_MODULE=<path> (the builder's play, a module apart from the runtime: game.so / game.dll), or
      with no game linked in, from game.so / game.dll beside the executable, the module is loaded and its
      ls_game_module looked up.
    A module of another table ABI or another lift ABI (a64_config.h's base and page count) is refused with a sentence.
@@ -115,18 +115,18 @@ static int beside_exe(char *out, size_t cap) {
 
 /* The game module loaded and its table taken: 1, else 0 and why in `why` (a sentence for the player). Where the game
    is, first found:
-   - LONGSHOT_GAME_MODULE=<path> (the builder's play, from its store);
+   - RELINK_GAME_MODULE=<path> (the builder's play, from its store);
    - linked into this executable (one executable: today's player build);
    - game.so / game.dll beside this executable (a development build's game folder with RX_GAME_MODULE, an export) */
 int hos_game_module_load(char *why, size_t n) {
     if (loaded) return 1;
-    const char *env = getenv("LONGSHOT_GAME_MODULE");
+    const char *env = getenv("RELINK_GAME_MODULE");
     const A64Module *m = NULL;
     char beside[1024];
     const char *path = env && *env ? env : NULL;
     if (!path && !ls_game_module) {
         if (!beside_exe(beside, sizeof beside)) {
-            snprintf(why, n, "This Longshot has no game in it, and LONGSHOT_GAME_MODULE names no game module: start the "
+            snprintf(why, n, "This ReLink has no game in it, and RELINK_GAME_MODULE names no game module: start the "
                              "game with the builder's play.");
             return 0;
         }
@@ -135,7 +135,7 @@ int hos_game_module_load(char *why, size_t n) {
     if (path) {
         HMODULE lib = open_module(path, why, n);
         if (!lib && path == beside)
-            snprintf(why, n, "This Longshot has no game in it, LONGSHOT_GAME_MODULE names no game module and %s did not "
+            snprintf(why, n, "This ReLink has no game in it, RELINK_GAME_MODULE names no game module and %s did not "
                              "load: start the game with the builder's play.", beside);
         if (!lib) return 0;
         typedef const A64Module *(*Entry)(uint32_t);
@@ -147,7 +147,7 @@ int hos_game_module_load(char *why, size_t n) {
         m = entry(A64_MODULE_ABI);
         const char *bad = hos_game_module_check(m);
         if (bad) {
-            snprintf(why, n, "The game module %s does not fit this Longshot: %s. Build the game again.", path, bad);
+            snprintf(why, n, "The game module %s does not fit this ReLink: %s. Build the game again.", path, bad);
             return 0;
         }
         take(m, 2);
@@ -157,7 +157,7 @@ int hos_game_module_load(char *why, size_t n) {
     m = ls_game_module(A64_MODULE_ABI);
     const char *bad = hos_game_module_check(m);
     if (bad) {
-        snprintf(why, n, "The game built into this Longshot does not fit it: %s.", bad);
+        snprintf(why, n, "The game built into this ReLink does not fit it: %s.", bad);
         return 0;
     }
     take(m, 1);

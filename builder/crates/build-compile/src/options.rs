@@ -112,46 +112,46 @@ impl Level {
 pub struct Settings {
     /// The game is built for Windows (on Windows, or `RX_TARGET=windows` with llvm-mingw).
     pub windows: bool,
-    /// `LONGSHOT_MINGW`: llvm-mingw's folder, whose clang, headers and libraries build the Windows game.
+    /// `RELINK_MINGW`: llvm-mingw's folder, whose clang, headers and libraries build the Windows game.
     pub mingw: Option<PathBuf>,
-    /// `LONGSHOT_LLVM`: the Linux compiler's folder (`bin/clang`, `bin/ld.lld`): the builder's tools/llvm (build-driver's
+    /// `RELINK_LLVM`: the Linux compiler's folder (`bin/clang`, `bin/ld.lld`): the builder's tools/llvm (build-driver's
     /// tools.rs), or a developer's LLVM release.
     pub llvm: Option<PathBuf>,
-    /// `EMSDK`: an emsdk checkout, where clang and lld are looked for (`upstream/bin`) when `LONGSHOT_LLVM` names none.
+    /// `EMSDK`: an emsdk checkout, where clang and lld are looked for (`upstream/bin`) when `RELINK_LLVM` names none.
     pub emsdk: PathBuf,
-    /// `LONGSHOT_SYSROOT`: the root a Linux build compiles and links against (tools.lock's `sysroot`).
+    /// `RELINK_SYSROOT`: the root a Linux build compiles and links against (tools.lock's `sysroot`).
     pub sysroot: Option<PathBuf>,
     /// `RX_MARCH`: the CPU level, else this PC's CPU.
     pub march: Option<String>,
-    /// `LONGSHOT_HEADERS`: the Vulkan, SPIR-V and VMA headers (tools.lock's `headers`), looked in first.
+    /// `RELINK_HEADERS`: the Vulkan, SPIR-V and VMA headers (tools.lock's `headers`), looked in first.
     pub headers: Option<PathBuf>,
-    /// `LONGSHOT_VULKAN_HEADERS`, `LONGSHOT_SPIRV_HEADERS`, `LONGSHOT_VMA_HEADERS`: a package root or its `include/`.
+    /// `RELINK_VULKAN_HEADERS`, `RELINK_SPIRV_HEADERS`, `RELINK_VMA_HEADERS`: a package root or its `include/`.
     pub header_dirs: [Option<PathBuf>; 3],
-    /// `LONGSHOT_FFMPEG`: a prefix with FFmpeg's static libraries and dav1d's (tools.lock's `ffmpeg`; Linux: else pkg-config's).
+    /// `RELINK_FFMPEG`: a prefix with FFmpeg's static libraries and dav1d's (tools.lock's `ffmpeg`; Linux: else pkg-config's).
     pub ffmpeg: Option<PathBuf>,
-    /// `LONGSHOT_SHADERC`: the folder of the mods' shader compiler's library (tools.lock's `shaderc`), for a game's Rust
+    /// `RELINK_SHADERC`: the folder of the mods' shader compiler's library (tools.lock's `shaderc`), for a game's Rust
     /// cargo builds here, for this system.
     pub shaderc: Option<PathBuf>,
-    /// `LONGSHOT_CARGO`: the cargo that builds the game's Rust when the program carries none for the tree (else the
+    /// `RELINK_CARGO`: the cargo that builds the game's Rust when the program carries none for the tree (else the
     /// PATH's; [`crate::rust`]).
     pub cargo: Option<PathBuf>,
-    /// `LONGSHOT_RUST_STORE_MB`: the size the store's game Rust (its libraries and its shared cargo target folders,
+    /// `RELINK_RUST_STORE_MB`: the size the store's game Rust (its libraries and its shared cargo target folders,
     /// [`crate::rust_store`]) is kept to, in MB; else [`crate::rust_store::DEFAULT_MB`].
     pub rust_store_mb: Option<u64>,
-    /// `LONGSHOT_SDL2`: `libSDL2-2.0.so.0` to put beside a Linux game (the file, or the folder that holds it).
+    /// `RELINK_SDL2`: `libSDL2-2.0.so.0` to put beside a Linux game (the file, or the folder that holds it).
     pub sdl2: Option<PathBuf>,
-    /// `LONGSHOT_SDL_DIR`: the folder of `SDL2.dll` and `SDL3.dll` for a Windows game (else the tree's third_party/sdl2).
+    /// `RELINK_SDL_DIR`: the folder of `SDL2.dll` and `SDL3.dll` for a Windows game (else the tree's third_party/sdl2).
     pub sdl_dir: Option<PathBuf>,
-    /// `LONGSHOT_NGX_SDK`: NVIDIA's NGX SDK (DLSS).
+    /// `RELINK_NGX_SDK`: NVIDIA's NGX SDK (DLSS).
     pub ngx_sdk: Option<PathBuf>,
-    /// `LONGSHOT_SL_SDK`: NVIDIA Streamline's SDK, a developer's (DLSS Frame Generation through Streamline, Windows),
+    /// `RELINK_SL_SDK`: NVIDIA Streamline's SDK, a developer's (DLSS Frame Generation through Streamline, Windows),
     /// else the tree's third_party/streamline for a Windows build with DLSS (packages::sl_sdk).
     pub sl_sdk: Option<PathBuf>,
-    /// `LONGSHOT_FSR=1`: AMD FSR 4.
+    /// `RELINK_FSR=1`: AMD FSR 4.
     pub fsr: bool,
-    /// `LONGSHOT_TRACY=1`: a Tracy build (a developer's).
+    /// `RELINK_TRACY=1`: a Tracy build (a developer's).
     pub tracy: bool,
-    /// `LONGSHOT_TRACY_FIBERS=1`: the game's fibers told to Tracy.
+    /// `RELINK_TRACY_FIBERS=1`: the game's fibers told to Tracy.
     pub tracy_fibers: bool,
     /// `RX_RELEASE=1`: a release (no console window; shaders prepared before the title).
     pub release: bool,
@@ -161,31 +161,31 @@ pub struct Settings {
     pub hot_level: Level,
     /// `RX_A64_RT_O2` (on unless off): the lift's runtime (`gen/rt/a64_rt.c`, `a64_fp.c`) at -O2.
     pub a64_rt_o2: bool,
-    /// The lifted units' level (`LONGSHOT_IR_LEVEL`, O1).
+    /// The lifted units' level (`RELINK_IR_LEVEL`, O1).
     pub ir_level: Level,
     /// `RX_COLD_OPT`: the level of the units of the functions the guest profile saw never run (`lifted_cold_*`, O0).
     pub cold_level: Level,
     /// `RX_GAME_MODULE`: the game's link ([`GameLink`]).
     pub game_link: GameLink,
-    /// `LONGSHOT_HOT_SPLIT` (on by default, `0` off: [`crate::hotsplit::on`]): the hot units compiled with LLVM's
+    /// `RELINK_HOT_SPLIT` (on by default, `0` off: [`crate::hotsplit::on`]): the hot units compiled with LLVM's
     /// hot-cold splitting ([`crate::hotsplit`]; the lift reads the same switch and writes them for it).
     pub hot_split: bool,
-    /// `LONGSHOT_MEM_GATE=0`: compilers start by the job count alone.
+    /// `RELINK_MEM_GATE=0`: compilers start by the job count alone.
     pub mem_gate: bool,
-    /// `LONGSHOT_OBJ_STORE`: one object store for every work folder; else the work folder's own.
+    /// `RELINK_OBJ_STORE`: one object store for every work folder; else the work folder's own.
     pub obj_store: Option<PathBuf>,
-    /// `LONGSHOT_THIRD_PARTY_OBJECTS`: the prebuilt third-party set (`None`: the tools' own; `Some(None)`: off).
+    /// `RELINK_THIRD_PARTY_OBJECTS`: the prebuilt third-party set (`None`: the tools' own; `Some(None)`: off).
     pub third_party_objects: Option<Option<PathBuf>>,
-    /// `LONGSHOT_JOBS`, as given (the driver's `--jobs` wins).
+    /// `RELINK_JOBS`, as given (the driver's `--jobs` wins).
     pub jobs_env: Option<String>,
-    /// `LONGSHOT_VERSION`: the release's name, else the tree's `VERSION` file or git's.
+    /// `RELINK_VERSION`: the release's name, else the tree's `VERSION` file or git's.
     pub version: Option<String>,
-    /// The builder's stamp the game says in its channel's `hello` (`LONGSHOT_BUILD_STAMP` in `host/version.c`): set by
+    /// The builder's stamp the game says in its channel's `hello` (`RELINK_BUILD_STAMP` in `host/version.c`): set by
     /// the driver from the record's stamp, which the builder that starts the game compares it with. `None`: none.
     pub build_stamp: Option<String>,
 }
 
-/// An on/off switch, the game's rule (`gpu/vk/compat/longshot_env.h`): unset or off ([`build_core::switch`]) is off,
+/// An on/off switch, the game's rule (`gpu/vk/compat/relink_env.h`): unset or off ([`build_core::switch`]) is off,
 /// any other value on.
 pub fn on(value: Option<&str>) -> bool {
     value.is_some_and(|v| build_core::switch(v) != Some(false))
@@ -209,7 +209,7 @@ impl Settings {
             if cfg!(windows) { PathBuf::from(r"C:\emsdk") } else { PathBuf::from(home).join("emsdk") }
         });
         let level = |name: &str, default: Level| get(name).and_then(|v| Level::parse(&v)).unwrap_or(default);
-        let third_party_objects = match get("LONGSHOT_THIRD_PARTY_OBJECTS").map(|v| v.trim().to_string()) {
+        let third_party_objects = match get("RELINK_THIRD_PARTY_OBJECTS").map(|v| v.trim().to_string()) {
             None => None,
             Some(v) if v.is_empty() => None,
             Some(v) if !on(Some(&v)) => Some(None),
@@ -217,42 +217,42 @@ impl Settings {
         };
         Settings {
             windows,
-            mingw: if windows { path(get("LONGSHOT_MINGW")) } else { None },
-            llvm: path(get("LONGSHOT_LLVM")),
+            mingw: if windows { path(get("RELINK_MINGW")) } else { None },
+            llvm: path(get("RELINK_LLVM")),
             emsdk,
-            sysroot: path(get("LONGSHOT_SYSROOT")),
+            sysroot: path(get("RELINK_SYSROOT")),
             march: get("RX_MARCH").map(|v| v.trim().to_string()).filter(|v| !v.is_empty()),
-            headers: path(get("LONGSHOT_HEADERS")),
+            headers: path(get("RELINK_HEADERS")),
             header_dirs: [
-                path(get("LONGSHOT_VULKAN_HEADERS")),
-                path(get("LONGSHOT_SPIRV_HEADERS")),
-                path(get("LONGSHOT_VMA_HEADERS")),
+                path(get("RELINK_VULKAN_HEADERS")),
+                path(get("RELINK_SPIRV_HEADERS")),
+                path(get("RELINK_VMA_HEADERS")),
             ],
-            ffmpeg: path(get("LONGSHOT_FFMPEG")),
-            shaderc: path(get("LONGSHOT_SHADERC")),
-            cargo: path(get("LONGSHOT_CARGO")),
-            rust_store_mb: get("LONGSHOT_RUST_STORE_MB").and_then(|v| v.trim().parse().ok()),
-            sdl2: path(get("LONGSHOT_SDL2")).map(|p| if p.is_dir() { p.join("libSDL2-2.0.so.0") } else { p }),
-            sdl_dir: path(get("LONGSHOT_SDL_DIR")),
-            ngx_sdk: path(get("LONGSHOT_NGX_SDK")),
-            sl_sdk: path(get("LONGSHOT_SL_SDK")),
-            fsr: get("LONGSHOT_FSR").as_deref() == Some("1"),
-            tracy: get("LONGSHOT_TRACY").as_deref() == Some("1"),
-            tracy_fibers: get("LONGSHOT_TRACY_FIBERS").as_deref() == Some("1"),
+            ffmpeg: path(get("RELINK_FFMPEG")),
+            shaderc: path(get("RELINK_SHADERC")),
+            cargo: path(get("RELINK_CARGO")),
+            rust_store_mb: get("RELINK_RUST_STORE_MB").and_then(|v| v.trim().parse().ok()),
+            sdl2: path(get("RELINK_SDL2")).map(|p| if p.is_dir() { p.join("libSDL2-2.0.so.0") } else { p }),
+            sdl_dir: path(get("RELINK_SDL_DIR")),
+            ngx_sdk: path(get("RELINK_NGX_SDK")),
+            sl_sdk: path(get("RELINK_SL_SDK")),
+            fsr: get("RELINK_FSR").as_deref() == Some("1"),
+            tracy: get("RELINK_TRACY").as_deref() == Some("1"),
+            tracy_fibers: get("RELINK_TRACY_FIBERS").as_deref() == Some("1"),
             release: get("RX_RELEASE").as_deref() == Some("1"),
             vk_pgo: Pgo::from(get("RX_VK_PGO")),
             hot_level: level("RX_HOT_OPT", Level::O2),
             // (on unless set off)
             a64_rt_o2: get("RX_A64_RT_O2").is_none_or(|v| build_core::switch(&v) != Some(false)),
-            ir_level: level("LONGSHOT_IR_LEVEL", Level::O1),
+            ir_level: level("RELINK_IR_LEVEL", Level::O1),
             cold_level: level("RX_COLD_OPT", Level::O0),
             game_link: GameLink::parse(get("RX_GAME_MODULE").as_deref()),
-            hot_split: crate::hotsplit::on(get("LONGSHOT_HOT_SPLIT").as_deref()),
-            mem_gate: get("LONGSHOT_MEM_GATE").as_deref() != Some("0"),
-            obj_store: path(get("LONGSHOT_OBJ_STORE")).filter(|p| p.as_os_str() != "0"),
+            hot_split: crate::hotsplit::on(get("RELINK_HOT_SPLIT").as_deref()),
+            mem_gate: get("RELINK_MEM_GATE").as_deref() != Some("0"),
+            obj_store: path(get("RELINK_OBJ_STORE")).filter(|p| p.as_os_str() != "0"),
             third_party_objects,
-            jobs_env: get("LONGSHOT_JOBS"),
-            version: get("LONGSHOT_VERSION"),
+            jobs_env: get("RELINK_JOBS"),
+            version: get("RELINK_VERSION"),
             build_stamp: None,
         }
     }
@@ -263,7 +263,7 @@ impl Settings {
 pub struct Options {
     /// The builder's source tree: `host/`, `gpu/`, `third_party/`, `assets/`.
     pub root: PathBuf,
-    /// The work folder: the Windows resources the driver writes (`longshot_game.res`), the toolchain's probes.
+    /// The work folder: the Windows resources the driver writes (`relink_game.res`), the toolchain's probes.
     pub work: PathBuf,
     /// The lift's output (docs/dev/reference/builder.md, "The gen/ folder"): `units.txt` and its units, `table.c`,
     /// `imports.c`, `locations.c`, `image.c`, `rt/`.
@@ -272,10 +272,10 @@ pub struct Options {
     pub build_dir: PathBuf,
     /// What to make.
     pub mode: Mode,
-    /// Compilers at once (`--jobs`); `None`: `LONGSHOT_JOBS`, else one per CPU thread but one.
+    /// Compilers at once (`--jobs`); `None`: `RELINK_JOBS`, else one per CPU thread but one.
     pub jobs: Option<usize>,
     /// The object store's folder: one the builder's updates leave alone (a per-user cache the driver chooses), else
-    /// `LONGSHOT_OBJ_STORE`, else the work folder's `objects/`.
+    /// `RELINK_OBJ_STORE`, else the work folder's `objects/`.
     pub store: Option<PathBuf>,
     /// The switches.
     pub settings: Settings,
@@ -286,8 +286,8 @@ pub struct Options {
     /// compile (their units go first): the driver starts the preparation then.
     pub early: Option<EarlyRenderer>,
     /// The build's memory gate, shared with what runs beside the compile (the shader preparation), so one
-    /// `LONGSHOT_MEM_LIMIT_GB` holds them all; `None`: the compile's own, from the environment. Unused when the
-    /// switches turn the gate off (`LONGSHOT_MEM_GATE=0`).
+    /// `RELINK_MEM_LIMIT_GB` holds them all; `None`: the compile's own, from the environment. Unused when the
+    /// switches turn the gate off (`RELINK_MEM_GATE=0`).
     pub gate: Option<std::sync::Arc<build_core::memory::Gate>>,
     /// The game's Rust the program carries, given only for a build of the tree it carries (build-driver's): linked
     /// instead of cargo's build when it is the game's platform's ([`crate::rust`]).
@@ -376,8 +376,8 @@ mod tests {
             ("RX_HOT_OPT", "O1"),
             ("RX_VK_PGO", "/p.profdata"),
             ("RX_A64_RT_O2", ""),
-            ("LONGSHOT_IR_LEVEL", "-O2"),
-            ("LONGSHOT_THIRD_PARTY_OBJECTS", "0"),
+            ("RELINK_IR_LEVEL", "-O2"),
+            ("RELINK_THIRD_PARTY_OBJECTS", "0"),
         ]);
         assert_eq!((s.hot_level, s.ir_level, s.cold_level), (Level::O1, Level::O2, Level::O1));
         assert_eq!(s.vk_pgo, Pgo::Use("/p.profdata".into()));

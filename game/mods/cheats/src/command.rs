@@ -8,7 +8,7 @@
 //! number replays them: whoever replays the movie, the Debug tab's buttons and the control bridge's `!cheat <n>` call
 //! [`run`].
 //!
-//! It works while the Cheats mod runs with Enable cheats on (a test run's `LONGSHOT_SET=system/cheats:debug_tools=1`), as the
+//! It works while the Cheats mod runs with Enable cheats on (a test run's `RELINK_SET=system/cheats:debug_tools=1`), as the
 //! menu's buttons did, which are shown only then; the mod says when ([`set_open`]).
 
 use std::sync::atomic::{AtomicBool, Ordering};

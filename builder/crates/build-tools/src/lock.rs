@@ -12,7 +12,7 @@
 //! `toolchain/<name>` what compiles a builder from source, carried by none.
 //!
 //! The first URL that gives the bytes the line names is taken; every URL is https and on the line's allowlist
-//! ([`hosts`]): Longshot's package store, or the one place upstream a tool of that name is published at.
+//! ([`hosts`]): ReLink's package store, or the one place upstream a tool of that name is published at.
 
 use crate::paths::relative_ok;
 use std::path::Path;
@@ -40,7 +40,7 @@ const UPSTREAM: [(&str, &str); 2] = [
     ("glslang", "https://github.com/KhronosGroup/glslang/releases/download/"),
 ];
 
-/// What a URL of the tool `name` may start with: Longshot's store (its edge, then its own address), then upstream's
+/// What a URL of the tool `name` may start with: ReLink's store (its edge, then its own address), then upstream's
 /// place for it. A tool of a name not known here comes from the store alone.
 pub fn hosts(name: &str) -> Vec<String> {
     let mut v: Vec<String> = [CDN, SERVER].iter().map(|s| format!("{s}/api/packages/{OWNER}/generic/")).collect();
@@ -72,7 +72,7 @@ impl Part {
         EXTS.into_iter().find(|e| self.urls.first().is_some_and(|u| u.ends_with(e))).unwrap_or(EXT)
     }
 
-    /// Its file in Longshot's package store: `(package, version, file)`; none for one of upstream's.
+    /// Its file in ReLink's package store: `(package, version, file)`; none for one of upstream's.
     pub fn in_store(&self) -> Option<(&str, &str, &str)> {
         let path = [CDN, SERVER].iter().find_map(|s| {
             self.urls.iter().find_map(|u| u.strip_prefix(&format!("{s}/api/packages/{OWNER}/generic/")))

@@ -83,7 +83,7 @@ VKX_DEVICE3(VKX_DEFINE)
 static PFN_vkGetInstanceProcAddr get_instance_proc;
 
 bool load_global() {
-    // (longshot: NVIDIA DLSS Frame Generation through Streamline, vk_dlssg.cpp) NVIDIA Streamline's loader in place of
+    // (relink: NVIDIA DLSS Frame Generation through Streamline, vk_dlssg.cpp) NVIDIA Streamline's loader in place of
     // vulkan-1.dll's when the rows as saved ask DLSS FG for frames and it started: it hooks the instance, the device, the
     // swapchain and the present, and gives vulkan-1.dll's own for the rest. Null in a build without it
     get_instance_proc = mkwvk::dlssg_load();
@@ -430,7 +430,7 @@ bool create_instance() {
         made = vkCreateInstance(&ci, nullptr, &dev.instance);
         if (with_layer) layers.pop_back();
         if (with_layer && made != VK_SUCCESS)
-            logf("vk: the instance was not made with Longshot's layer under Streamline (VkResult %d): made without it", (int)made);
+            logf("vk: the instance was not made with ReLink's layer under Streamline (VkResult %d): made without it", (int)made);
     }
     if (made != VK_SUCCESS) {
         logf("vk: vkCreateInstance failed");
@@ -592,7 +592,7 @@ static bool native_fadd_wanted(const char* env, VkDriverId driver, uint32_t devi
 }
 
 bool create_device() {
-    dlssg_device(dev.physical);   // (longshot: Streamline asked whether DLSS FG runs on the GPU chosen; no: it gives up, vk_dlssg.cpp)
+    dlssg_device(dev.physical);   // (relink: Streamline asked whether DLSS FG runs on the GPU chosen; no: it gives up, vk_dlssg.cpp)
     uint32_t n = 0;
     vkEnumerateDeviceExtensionProperties(dev.physical, nullptr, &n, nullptr);
     std::vector<VkExtensionProperties> exts(n);
@@ -843,7 +843,7 @@ bool create_device() {
     VkPhysicalDeviceDescriptorBufferFeaturesEXT descriptor_buffer{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_BUFFER_FEATURES_EXT};
     if (fsr_descriptor_buffer) *tail = &descriptor_buffer, tail = &descriptor_buffer.pNext;
     reflex_device_features(tail);   // (present ids, when NVIDIA Reflex's extensions are there)
-    dlssg_layer_device_features(tail);   // (longshot: present timing's, when its extensions were added)
+    dlssg_layer_device_features(tail);   // (relink: present timing's, when its extensions were added)
     VkPhysicalDevicePresentIdFeaturesKHR present_id{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR};
     VkPhysicalDevicePresentWaitFeaturesKHR present_wait{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR};
     if (want_present_wait) {
@@ -1307,7 +1307,7 @@ bool create_device() {
         logf("vk: vkCreateDevice failed");
         return false;
     }
-    // (longshot) Frame generation's row asks for a restart where the replay's queue's level follows it (above): the device
+    // (relink) Frame generation's row asks for a restart where the replay's queue's level follows it (above): the device
     // keeps the level it was made with, and frame generation keeps the kind it started with until then (framegen_hold).
     // With no room left in the menu for the row, each change runs at once, as without the level
     if (fg_restart && menu_row_takes_restart(&opts.framegen)) framegen_hold();
@@ -1334,7 +1334,7 @@ bool create_device() {
     if (dev.buffer_marker) buffer_markers_init();
     coopmat_init();
     reflex_device_created();
-    dlssg_device_made();   // (longshot: Streamline's plugins are loaded now: their functions, vk_dlssg.cpp)
+    dlssg_device_made();   // (relink: Streamline's plugins are loaded now: their functions, vk_dlssg.cpp)
     antilag_device_created();
     // (relink: on the Steam Deck the GPU held at amdgpu's peak power state while the game runs (RX_VK_GPU_CLOCK=0: not), gpu_clock.h;
     // the device's render node from VK_EXT_physical_device_drm, which needs no enabling to be asked)
@@ -1740,7 +1740,7 @@ bool create_swapchain(uint32_t width, uint32_t height) {
          vsync == 1 ? "On" : vsync == 2 ? "Off" : "Auto");
     swap_views_make(ci.imageUsage, mutable_view ? view_formats[1] : fmt.format);
     reflex_swapchain_created(sc);   // (NVIDIA Reflex: its sleep mode on the new swapchain)
-    dlssg_swapchain_made();   // (longshot: Streamline's DLSS FG, the toggle's hold from the screen's VRR floor, vk_dlssg.cpp)
+    dlssg_swapchain_made();   // (relink: Streamline's DLSS FG, the toggle's hold from the screen's VRR floor, vk_dlssg.cpp)
     return true;
 }
 
@@ -1863,7 +1863,7 @@ std::string skipped_path() { return cache_path("relink_prepare_skipped"); }
 //   (600 s), and a run that gets through it ends at once (prepare_end). Twice: a fault AMD's retry recovered from ("recovered
 //   with optimization disabled") counts as one, so on such a card every run is risky, and a save that is only slow should not be
 //   stopped at the parts' limit. Otherwise the save is only reported, and its lines stop after the parts' 300 s so that
-//   longshot-builder's 15 minutes with no line (build-driver shaders.rs SILENCE) still stop a save that never ends
+//   relink-builder's 15 minutes with no line (build-driver shaders.rs SILENCE) still stop a save that never ends
 /// (where the run is, for the watchdog: under one lock, so it reads a part with its own count)
 struct PrepareSeen {
     int part = -1;
@@ -1996,7 +1996,7 @@ void prepare_watchdog() {
                     logf("vk: preparation: still writing %s (%lld s): every pipeline is made, this is the disk", what,
                          (long long)still);
                 else
-                    continue;   // (silent from here: longshot-builder's 15 minutes with no line stop a save that never ends)
+                    continue;   // (silent from here: relink-builder's 15 minutes with no line stop a save that never ends)
             } else if (still >= quiet_s) {
                 if (stall_s > 0)
                     logf("vk: preparation: waiting: nothing in %s has finished for %lld s (%zu of %zu), %s. Stopped at %lld s if "
@@ -2445,7 +2445,7 @@ int start(void* hwnd) {
         switches::report(env, [](const char* line) { logf("%s", line); });
     }
     auto_profile();   // (the Quality preset Auto (this PC): before the game first asks its mode, which reads the options)
-    headset::start();   // (longshot: before the window's swapchain, which follows it: V-Sync Auto, Frame generation)
+    headset::start();   // (relink: before the window's swapchain, which follows it: V-Sync Auto, Frame generation)
     if (!hwnd) {   // (HOS_HEADLESS: no window; the frames are rendered all the same, RX_VK_SHOTS writes them out)
         dev.offscreen = true;
         dev.swap_extent = {1920, 1080};
@@ -2533,7 +2533,7 @@ bool prepare_compiler_busy() { return prepare_cpu_busy.load(std::memory_order_re
 // starts that crashed in a step are put back as this start found them (crash_markers.h): a quit is not a crash. Then, while the
 // shaders are prepared, their workers are stopped and what they made is kept (10 s at most: a driver can take longer on one
 // pipeline). Looked up by name, so an executable and a back end of different versions still close
-// (longshot) With NVIDIA Streamline's loader as the renderer's (vk_dlssg.cpp), Streamline is shut down instead of the
+// (relink) With NVIDIA Streamline's loader as the renderer's (vk_dlssg.cpp), Streamline is shut down instead of the
 // swapchain's retire below: it holds the presents and the queue until the process ends (dlssg_shutdown).
 extern "C"
 #ifdef _WIN32
@@ -2682,7 +2682,7 @@ static const MkwVkRenderer* init_body(const MkwVkHost* h) {
          dev.props.deviceName, VK_VERSION_MAJOR(dev.props.apiVersion), VK_VERSION_MINOR(dev.props.apiVersion),
          dev.props.driverVersion, mesh_note, dev.external_memory_host ? "yes" : "no",
          dev.graphics_pipeline_library ? "yes" : "no", dev.maintenance5 ? "yes" : "no");
-    logf("vk: driver: %s", driver_text().c_str());   // (the builders' Save my pipeline list reads it: longshot-builder share)
+    logf("vk: driver: %s", driver_text().c_str());   // (the builders' Save my pipeline list reads it: relink-builder share)
     // (what this PC is, what it gets for it, and which of those a switch set: device_policy.h)
     device_policy_log(dev.policy, dev.facts, [](const char* line) { logf("%s", line); });
     // (the crash report's facts, as the bug report words them: builder/crates/crash/src/facts.rs reads the last of each)

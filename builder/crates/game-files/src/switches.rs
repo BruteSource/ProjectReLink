@@ -140,7 +140,7 @@ pub fn table_text(main: &Nso, files: &[PatchFile]) -> Option<String> {
         return None;
     }
     let mut out = String::from(
-        "# exefs_switch.txt 1: the mods' ExeFS patches the game sets at its start (longshot-builder): switch <n> <mod>; \
+        "# exefs_switch.txt 1: the mods' ExeFS patches the game sets at its start (relink-builder): switch <n> <mod>; \
          write <offset from main> <byte> <game or n>\n",
     );
     let mut said = BTreeSet::new();

@@ -250,7 +250,7 @@ pub(crate) fn dispatch(i: usize, c: *mut Ctx) -> c_int {
     r
 }
 
-/// A fake game's hit of the site (the feature `fake`: `Longshot.exe mod test`), as the lifted code's hook there would
+/// A fake game's hit of the site (the feature `fake`: `ReLink.exe mod test`), as the lifted code's hook there would
 /// run it: its chain, or its plain owner. `c` is a context the fake game made, with the site's registers set.
 #[cfg(feature = "fake")]
 pub fn fake_hit(site: SiteId, c: &mut Ctx) -> c_int {

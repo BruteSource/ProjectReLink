@@ -19,5 +19,5 @@ game would fill with `where.gives` is filled with `give.item` instead. Both are 
 game's pouch does not know is left out, and the log says so. A later rule for the same content wins, across mods too. \
 A mod has at most 64 bottle rules at once."""
 params = [{ name = "rule", type = "BottleRule", doc = "The rule: which content, and what instead." }]
-returns = { type = "Rule", doc = "The rule, to remove later (`remove()` of `longshot/rules`, or `using`)." }
+returns = { type = "Rule", doc = "The rule, to remove later (`remove()` of `relink/rules`, or `using`)." }
 throws = ["ArgumentError", "LimitError"]

@@ -4,10 +4,10 @@
 //!
 //! The user folder: `--user` (relative to the game folder for a game started with nothing beside its image.bin, as
 //! the game's start goes there; else to the working folder); a game started with an image named, the working folder's
-//! `user/`; a game started with nothing, `$XDG_DATA_HOME/longshot` (`~/.local/share/longshot`) or `%APPDATA%\Longshot`,
-//! the folder the Longshot Launcher gives every build, so a rebuilt or updated game folder still finds its saves.
+//! `user/`; a game started with nothing, `$XDG_DATA_HOME/relink` (`~/.local/share/relink`) or `%APPDATA%\ReLink`,
+//! the folder the ReLink Launcher gives every build, so a rebuilt or updated game folder still finds its saves.
 //!
-//! Under a portable Longshot Launcher (crate::portable) a game started with nothing has its profile's `user/` instead,
+//! Under a portable ReLink Launcher (crate::portable) a game started with nothing has its profile's `user/` instead,
 //! so nothing goes in the player's own folders; what the shared place holds of the player's is copied there once
 //! ([`carry_shared`]), kept where it was.
 //!
@@ -24,7 +24,7 @@
 //! to the same folder (an entry that moves too: where it will be), and never entered. (Windows) An entry with a link
 //! or a junction in it is not made again: the old place keeps every entry.
 //!
-//! The save folder: the profile's `saves/` (`LONGSHOT_PROFILE`), made with its `save/`, `save-work/` and `modstore/`
+//! The save folder: the profile's `saves/` (`RELINK_PROFILE`), made with its `save/`, `save-work/` and `modstore/`
 //! and written to once, or refused (the game then does not start: it never falls back to the user folder's saves,
 //! which may be another profile's). As host/save_dir.h `hos_save_dir_check_from` (which a mod's save profile still
 //! uses).
@@ -84,8 +84,8 @@ fn whole(p: &OsStr, base: &Path) -> PathBuf {
     std::path::absolute(&p).unwrap_or(p)
 }
 
-/// The place the saves of a game started with nothing are kept: `<data>/longshot` (Linux: `$XDG_DATA_HOME` when a whole
-/// path, else `~/.local/share`) or `%APPDATA%\Longshot` (a drive's or a share's path); `None` when there is none.
+/// The place the saves of a game started with nothing are kept: `<data>/relink` (Linux: `$XDG_DATA_HOME` when a whole
+/// path, else `~/.local/share`) or `%APPDATA%\ReLink` (a drive's or a share's path); `None` when there is none.
 fn new_place(get: &dyn Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
     let set = |k: &str| get(k).filter(|v| !v.is_empty()).map(PathBuf::from);
     if cfg!(windows) {
@@ -93,12 +93,12 @@ fn new_place(get: &dyn Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
         let b = a.as_os_str().as_encoded_bytes();
         let whole = (b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && matches!(b[2], b'\\' | b'/'))
             || b.starts_with(br"\\");
-        return whole.then(|| a.join("Longshot"));
+        return whole.then(|| a.join("ReLink"));
     }
     let data = set("XDG_DATA_HOME")
         .filter(|d| d.is_absolute())
         .or_else(|| set("HOME").filter(|h| h.is_absolute()).map(|h| h.join(".local/share")))?;
-    Some(data.join("longshot"))
+    Some(data.join("relink"))
 }
 
 /// The user folder of the start of `program` with `args` in `cwd` (its environment `get`): `None` for the build's
@@ -131,7 +131,7 @@ pub fn user_of(
     let shared = new_place(get);
     // (a portable launcher's: the profile's user/, else the data folder's own)
     let portable = crate::portable::data_of(get, &exe).map(|data| {
-        let profile = get("LONGSHOT_PROFILE").filter(|p| !p.is_empty());
+        let profile = get("RELINK_PROFILE").filter(|p| !p.is_empty());
         profile.map_or(data, |p| whole(&p, cwd)).join("user")
     });
     let Some(new) = portable.clone().or_else(|| shared.clone()) else { return Some(old) };
@@ -146,7 +146,7 @@ pub fn user_of(
 }
 
 /// What of the player's the game keeps in its user folder outside a profile's saves and settings.
-const CARRIED: [&str; 4] = ["longshot_mod_items.txt", "mouse_sens.txt", "recordings", "screenshots"];
+const CARRIED: [&str; 4] = ["relink_mod_items.txt", "mouse_sens.txt", "recordings", "screenshots"];
 
 /// The mark that [`carry_shared`] is done.
 const CARRIED_MARK: &str = ".copied-from-shared";
@@ -494,7 +494,7 @@ pub fn settle(old: &Path, new: &Path, notes: &mut Vec<String>, cut: &mut dyn FnM
     let _ = std::fs::remove_dir(old);
     if let Some(game) = old.parent() {
         let text = format!(
-            "Longshot's saves are now in\n{}\n\nThey moved there from the user folder that was here.\n",
+            "ReLink's saves are now in\n{}\n\nThey moved there from the user folder that was here.\n",
             new.display()
         );
         let _ = crate::fsx::write_atomic(&game.join("saves-moved.txt"), text.as_bytes());
@@ -515,11 +515,11 @@ impl ConcatOs for [&OsStr; 2] {
     }
 }
 
-/// The save folder of a start whose environment is `get`: the profile's `saves/` (`LONGSHOT_PROFILE`), made with its
+/// The save folder of a start whose environment is `get`: the profile's `saves/` (`RELINK_PROFILE`), made with its
 /// `save/`, `save-work/` and `modstore/` and written to once; `Ok(None)` without a profile (the user folder's), `Err`
 /// a sentence for the player when it cannot be used.
 pub fn saves_of(get: &dyn Fn(&str) -> Option<OsString>) -> Result<Option<PathBuf>, String> {
-    let Some(profile) = get("LONGSHOT_PROFILE").filter(|p| !p.is_empty()) else { return Ok(None) };
+    let Some(profile) = get("RELINK_PROFILE").filter(|p| !p.is_empty()) else { return Ok(None) };
     let label = "the profile's saves folder";
     let mut b = profile.as_encoded_bytes().to_vec();
     while b.len() > 1 && (b.last() == Some(&b'/') || (cfg!(windows) && b.last() == Some(&b'\\'))) {
@@ -550,7 +550,7 @@ pub fn saves_of(get: &dyn Fn(&str) -> Option<OsString>) -> Result<Option<PathBuf
         }
     }
     // (written to once: a folder the game may read but not write would lose every save)
-    let probe = saves.join("save").join(".longshot-write-test");
+    let probe = saves.join("save").join(".relink-write-test");
     let wrote = std::fs::write(&probe, "ok").is_ok();
     let _ = std::fs::remove_file(&probe);
     if !wrote {
@@ -573,7 +573,7 @@ mod tests {
     fn tree(name: &str) -> Tree {
         let root = std::env::temp_dir().join(format!("l-user-folder-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        let (old, new) = (root.join("game/user"), root.join("data/longshot"));
+        let (old, new) = (root.join("game/user"), root.join("data/relink"));
         std::fs::create_dir_all(old.join("save/0000")).unwrap();
         std::fs::create_dir_all(old.join("save-work")).unwrap();
         std::fs::create_dir_all(old.join("recordings")).unwrap();
@@ -710,19 +710,19 @@ mod tests {
         let game = root.join("game");
         std::fs::create_dir_all(&game).unwrap();
         std::fs::write(game.join("image.bin"), "x").unwrap();
-        let exe = game.join("longshot-game");
+        let exe = game.join("relink-game");
         std::fs::write(&exe, "x").unwrap();
         let (shared, data) = (root.join("shared"), root.join("portable"));
         let profile = data.join("profiles/ana");
-        let from = shared.join(if cfg!(windows) { "Longshot" } else { "longshot" });
+        let from = shared.join(if cfg!(windows) { "ReLink" } else { "relink" });
         std::fs::create_dir_all(from.join("recordings")).unwrap();
         std::fs::write(from.join("recordings/a"), "movie").unwrap();
         std::fs::write(from.join("mouse_sens.txt"), "2").unwrap();
         std::fs::create_dir_all(from.join("save")).unwrap();
         let get = |k: &str| match k {
             "XDG_DATA_HOME" | "APPDATA" => Some(shared.clone().into_os_string()),
-            "LONGSHOT_PORTABLE_DATA" => Some(data.clone().into_os_string()),
-            "LONGSHOT_PROFILE" => Some(profile.clone().into_os_string()),
+            "RELINK_PORTABLE_DATA" => Some(data.clone().into_os_string()),
+            "RELINK_PROFILE" => Some(profile.clone().into_os_string()),
             _ => None,
         };
         let mut notes = Vec::new();
@@ -746,7 +746,7 @@ mod tests {
         let game = root.join("game");
         std::fs::create_dir_all(&game).unwrap();
         std::fs::write(game.join("image.bin"), "x").unwrap();
-        let exe = game.join("longshot-game");
+        let exe = game.join("relink-game");
         std::fs::write(&exe, "x").unwrap();
         // (as user_of has it: Windows takes the game folder as it is, never canonicalized to `\\?\`)
         let game = if cfg!(windows) { game } else { game.canonicalize().unwrap() };
@@ -755,7 +755,7 @@ mod tests {
             "XDG_DATA_HOME" | "APPDATA" => Some(data.clone().into_os_string()),
             _ => None,
         };
-        let new = if cfg!(windows) { data.join("Longshot") } else { data.join("longshot") };
+        let new = if cfg!(windows) { data.join("ReLink") } else { data.join("relink") };
         let os = |v: &[&str]| v.iter().map(OsString::from).collect::<Vec<_>>();
         let mut notes = Vec::new();
         let of = |a: &[&str], n: &mut Vec<String>| user_of(&exe, &os(a), &root, &get, true, n);
@@ -778,15 +778,15 @@ mod tests {
         let root = std::env::temp_dir().join(format!("l-saves-of-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let p = root.join("profile");
-        let get = |k: &str| (k == "LONGSHOT_PROFILE").then(|| p.clone().into_os_string());
+        let get = |k: &str| (k == "RELINK_PROFILE").then(|| p.clone().into_os_string());
         let s = saves_of(&get).unwrap().unwrap();
         assert_eq!(s, p.join("saves"));
         for sub in ["save", "save-work", "modstore"] {
             assert!(s.join(sub).is_dir(), "{sub}");
         }
-        assert!(!s.join("save/.longshot-write-test").exists());
+        assert!(!s.join("save/.relink-write-test").exists());
         assert_eq!(saves_of(&|_| None).unwrap(), None, "no profile: the user folder's");
-        let rel = |k: &str| (k == "LONGSHOT_PROFILE").then(|| OsString::from("relative/p"));
+        let rel = |k: &str| (k == "RELINK_PROFILE").then(|| OsString::from("relative/p"));
         assert!(saves_of(&rel).unwrap_err().contains("is not a whole path"));
         let _ = std::fs::remove_dir_all(&root);
     }

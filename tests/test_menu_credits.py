@@ -1,4 +1,4 @@
-"""The Insert menu's About page lists every third-party part Longshot ships (game/mods/menu/src/credits.ts): one entry
+"""The Insert menu's About page lists every third-party part ReLink ships (game/mods/menu/src/credits.ts): one entry
 for each folder of third_party/ but Tracy's (developer builds alone have it), each licence word found in that folder's
 PROVENANCE.md, so a part added or a licence changed cannot leave the page behind. No game.
 

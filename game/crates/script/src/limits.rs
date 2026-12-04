@@ -72,7 +72,7 @@ pub const SRCMAP_MAX: usize = 8 << 20;
 pub const REJECTIONS_KEPT: usize = 32;
 /// Arguments of one API call.
 pub const ARGS: usize = 64;
-/// Frames of a mod's script time kept for `longshot/mods` `inspect()`: about 2 s at 60 fps.
+/// Frames of a mod's script time kept for `relink/mods` `inspect()`: about 2 s at 60 fps.
 pub const HISTORY: usize = 120;
 /// Results numbered by their service a mod keeps a frame (`actors.list`'s answers).
 pub const KEYED: usize = 8;

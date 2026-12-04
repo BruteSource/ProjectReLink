@@ -39,7 +39,7 @@ inline uint32_t mma_wmma16_shared_limit = 0;
 // REQUIRE_FULL_SUBGROUPS (vk_draw.cpp pin_subgroup), so no subgroup has lanes missing; without it no program uses the tiles
 inline bool mma_wmma16_full_subgroups = false;
 inline uint32_t mma_wmma16_max_subgroups = 0;
-// (longshot) B through a workgroup memory tile per subgroup instead of shuffles (mma_software.h SoftwareMmaStagedB), in compute
+// (relink) B through a workgroup memory tile per subgroup instead of shuffles (mma_software.h SoftwareMmaStagedB), in compute
 // programs whose 32-lane subgroups are full: 0 never, else the device's maxComputeSharedMemorySize, which the program's own
 // workgroup memory and the tiles must fit (vk_coopmat.cpp's self-test, RX_VK_MMA_STAGE_B)
 inline uint32_t mma_software_staged_b = 0;

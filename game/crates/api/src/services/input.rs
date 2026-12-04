@@ -1,4 +1,4 @@
-//! `longshot/input` (input.c, services_input.c): actions on a keybind setting's key or controller chord, the
+//! `relink/input` (input.c, services_input.c): actions on a keybind setting's key or controller chord, the
 //! player's controller as the game last read it, presses held for the game, rumble, the mouse's movement captured,
 //! and the filter `input.pad.intercept`, whose draft is what the game reads until the next frame.
 //!
@@ -562,7 +562,7 @@ impl InputApi for Services {
         }
         if !key.is_empty() && host_sys::input::key_down(&key).is_none() {
             host_sys::log::warn(&format!(
-                "mod runtime: {id}: the action {setting:?}'s key {key:?} is not a key Longshot knows: only its controller buttons hold it"
+                "mod runtime: {id}: the action {setting:?}'s key {key:?} is not a key ReLink knows: only its controller buttons hold it"
             ));
         }
         let owner = id.clone();

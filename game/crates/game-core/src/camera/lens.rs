@@ -1,5 +1,5 @@
 //! The gameplay lens: camera zero's vertical angle at the hook site `camera.lens`, scaled by the mods' field-of-view
-//! factors (`longshot/camera`'s `setFovScale`), told to a mod's camera, and an override's angle put in its place. And
+//! factors (`relink/camera`'s `setFovScale`), told to a mod's camera, and an override's angle put in its place. And
 //! every 16:9 camera's angle on a picture narrower than 16:9, opened so the picture adds to the 16:9 frame.
 //!
 //! The site is after the camera update loads its vertical angle into s0, before the game builds its projection

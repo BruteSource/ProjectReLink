@@ -24,7 +24,7 @@ data at an address; the game loads `image.bin` whole at run time.
 
 ## Used by / uses
 
-Used by `cfg`, `sites`, `edits`, `lift` and `longshot-builder` (the reader), `build-driver` (its read stage, the
+Used by `cfg`, `sites`, `edits`, `lift` and `relink-builder` (the reader), `build-driver` (its read stage, the
 build) and `modtool`. Uses `build-core`, `game-files`, serde, serde_json and thiserror.
 
 ## Rules it keeps

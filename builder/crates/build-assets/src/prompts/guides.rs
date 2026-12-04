@@ -410,7 +410,7 @@ pub fn guide_layers(
             lines.push((pad, im));
         }
         if face == "switch" {
-            // (the game's own line where the pad input's is longshot's default's: taken out of what stays)
+            // (the game's own line where the pad input's is relink's default's: taken out of what stays)
             let default = super::faces::DEFAULT[sw(end)];
             let own = lines.iter().find(|l| l.0 == default).map(|l| l.1.clone());
             let around = game_line(&game[tx], bar, row).unwrap_or_else(|| {

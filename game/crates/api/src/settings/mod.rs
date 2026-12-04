@@ -15,7 +15,7 @@ pub mod when;
 #[cfg(all(test, feature = "runtime"))]
 mod rows_data_tests;
 
-/// Longshot's own area mods (`game/mods/<area>`): the declarations of the engine's settings, the renderer's and the
+/// ReLink's own area mods (`game/mods/<area>`): the declarations of the engine's settings, the renderer's and the
 /// host's, which the game owns (#2434). Each keeps its own keys.
 pub const AREA_MODS: &[&str] = &[
     "system/audio",

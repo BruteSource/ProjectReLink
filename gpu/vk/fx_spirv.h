@@ -1,4 +1,4 @@
-/* (longshot) A mod's screen effect as SPIR-V, checked against the effect template before anything else sees it (the Modding API
+/* (relink) A mod's screen effect as SPIR-V, checked against the effect template before anything else sees it (the Modding API
    spec's 10.3; docs/modding/gfx.md is the template for authors, docs/dev/reference/architecture.md#screen-effects the renderer's
    rules). Plain C with no Vulkan. The game side checks a shader when gfx.effect() is called with its Rust port of this
    file (game/crates/api/src/spirv.rs), so the mod gets the reason as an ArgumentError, and the renderer checks the
@@ -28,8 +28,8 @@
    fx_spirv_check also reads the params' names, offsets and sizes from the push constant block (FxShaderInfo), which is how
    a mod's `params` reach the shader by name. And fx_spirv_source gives the GLSL that `-g` keeps in the module, which the game
    side compares with the .glsl the mod ships (a stale .spv is refused). */
-#ifndef LONGSHOT_FX_SPIRV_H
-#define LONGSHOT_FX_SPIRV_H
+#ifndef RELINK_FX_SPIRV_H
+#define RELINK_FX_SPIRV_H
 
 #include <stddef.h>
 #include <stdint.h>

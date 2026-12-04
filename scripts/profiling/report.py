@@ -4,7 +4,7 @@ one markdown page of where the run's time went and what each stutter was.
     python -I scripts/perf.py report <profile folder> [--maps <folder>] [--out <file>] [--stutter-ms 50] [--top 20]
         [--from-s <s>] [--to-s <s>] [--stutters 15] [--no-trace]
 
---maps: the build's symbols, to name the samples' frames: on Linux the game folder (its longshot and relink_vk.so), on
+--maps: the build's symbols, to name the samples' frames: on Linux the game folder (its relink and relink_vk.so), on
 Windows a folder with relink.map and relink_vk.map of the same build (as every subcommand of scripts/perf.py takes them). By default
 the game folder the profile is in (<folder>/../..), else RX_MAPS. Without them the frames stay module+offset.
 --from-s / --to-s: the part of the run to read, in seconds from its first present (by default all of it; the loading and the

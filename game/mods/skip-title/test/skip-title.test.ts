@@ -1,9 +1,9 @@
-// Skip title screen's tests on the fake game (Longshot.exe mod test game/mods/skip-title; cargo test -p modtool runs
-// them too): its rows and their lines in longshot_options.ini, the skip asked for only with the row on, the row
+// Skip title screen's tests on the fake game (ReLink.exe mod test game/mods/skip-title; cargo test -p modtool runs
+// them too): its rows and their lines in relink_options.ini, the skip asked for only with the row on, the row
 // turned off when there is no save, and Skip opening turned on and off while the game runs. The skip itself (the
 // title graph and the pick) is the engine's: game/crates/api/src/title_skip.rs and its tests.
 
-import type { Tests } from "longshot/testing";
+import type { Tests } from "relink/testing";
 import { KEY, OPENING_EVENTS } from "../src/skip.ts";
 
 export default {
@@ -17,7 +17,7 @@ export default {
     assert.ok(skip!.presetExempt && opening!.presetExempt, "the quality presets leave them alone");
     game.setSetting("skip_opening", true);
     await game.frames(1);
-    assert.equal(game.optionsLine("skip_opening"), "1", "kept as skip_opening= in longshot_options.ini");
+    assert.equal(game.optionsLine("skip_opening"), "1", "kept as skip_opening= in relink_options.ini");
     assert.deepEqual([...OPENING_EVENTS], ["Opening_Introduction", "Opening_LoadingKokiriForest"]);
   },
 

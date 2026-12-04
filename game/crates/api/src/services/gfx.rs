@@ -1,8 +1,8 @@
-//! `longshot/gfx` (gfx.c, gfx_world.c): a mod's screen effects, its output effects and the world layer.
+//! `relink/gfx` (gfx.c, gfx_world.c): a mod's screen effects, its output effects and the world layer.
 //!
 //! **Effects.** Every effect, a mod's GLSL effect at a point of the gameplay upscale or an output effect of passes at
-//! present (Longshot's own CRT filter and colour-vision correction are output effects of their system mods'), is kept
-//! here and published whole to the renderer through [`PostSink`] (`longshot-game::post`) when anything changed, at the
+//! present (ReLink's own CRT filter and colour-vision correction are output effects of their system mods'), is kept
+//! here and published whole to the renderer through [`PostSink`] (`relink-game::post`) when anything changed, at the
 //! frame's end: by point, then order and load order, then the order made. A shader is a `.glsl` of the mod's folder (or
 //! one a built-in mod carries), compiled when the mod asks for the effect by the host's shader compiler (the game's
 //! caches each module by source and compiler; a system mod's comes compiled in the build, `.glsl.spv` beside it)
@@ -552,7 +552,7 @@ fn params_json(info: &ShaderInfo, block: &[u8]) -> serde_json::Value {
 
 impl Services {
     /// A mod's world shapes as it set them, in their order (a shape that follows an actor with its points as offsets
-    /// from it): for a fake game's `game.gfx.world.shapes` (`Longshot.exe mod test`). Each `{ id, kind, a, b, radius,
+    /// from it): for a fake game's `game.gfx.world.shapes` (`ReLink.exe mod test`). Each `{ id, kind, a, b, radius,
     /// color, width, occlude, maxDistance, fade, image, text, background, size, pixels, visible, follow }`; `id` is
     /// the handle's number, which the drawn shape's id carries in its high 32 bits.
     pub fn world_shapes_of(&self, id: &ModId) -> serde_json::Value {
@@ -594,7 +594,7 @@ impl Services {
         serde_json::Value::Array(list.collect())
     }
 
-    /// A mod's live effects as it made them, in their order: for a fake game's `game.gfx.effects` (`Longshot.exe mod
+    /// A mod's live effects as it made them, in their order: for a fake game's `game.gfx.effects` (`ReLink.exe mod
     /// test`). Each `{ id, shader, at, params, enabled }`: `id` the pass's (the handle's number, then its generation
     /// in the low 32 bits, as the renderer is given it), `params` each param's floats by name, read from the block. An
     /// output effect's (`at: "output"`) has its first pass's `shader` and `params`, and `passes` (each `{ shader,

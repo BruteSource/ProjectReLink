@@ -3,7 +3,7 @@ mod.toml declare them (label, help, choices, hints, hintWhen, textWhen, noteWhen
 verb, unit, defaultText, restartLabel; a text of paragraphs a text each) in the menu system mod's strings/
 (game/mods/menu/strings, keyed by the English); the t("...") texts of the menu and Mods tab system mods in their own
 strings/; the permissions' words (game/modapi/schema/api.toml `told`, and the risk names) in the Mods tab's, which shows
-them; the engine's own texts (tr("...") in game/crates/longshot-game: the menu frame's prompts, the fallback menu) in
+them; the engine's own texts (tr("...") in game/crates/relink-game: the menu frame's prompts, the fallback menu) in
 game/strings. A text left in English on purpose is a name (NAMES), a developer tool's (DEVELOPER: the Debug tab, the
 recordings page, the developer, FPS counter and mod inspector mods), a place or item name of the cheats (the game's own
 names stay English, as on main), or the same word in the languages SAME_WORD lists.
@@ -50,7 +50,7 @@ NAMES = {
     "AMD FSR 4", "AMD FSR 4 Native AA", "Intel XeSS", "Intel XeSS Native AA", "Snapdragon GSR 2", "DLSS 5", "DLSS FG",
     "DLSS FG (Streamline)", "FSR 3.1 FG", "CNN (E)", "CNN (F)", "FP16", "DualSense HD Haptics", "PlayStation 4",
     "PlayStation 5", "Steam Deck", "Switch", "Switch 2 Pro", "Xbox", "Catmull-Rom", "Lanczos", "zfast CRT",
-    "Hyllian Fast", "PsychoV35", "Vanilla", "Longshot", "DLAA before the bloom",
+    "Hyllian Fast", "PsychoV35", "Vanilla", "ReLink", "DLAA before the bloom",
 }
 # Texts some languages write the same as English (their strings file leaves them out): the languages that may.
 SAME_WORD = {
@@ -188,7 +188,7 @@ class I18nCompleteTests(unittest.TestCase):
 
     def test_engine_texts_are_translated(self):
         texts = set().union(*(string_literals(p.read_text(encoding="utf-8"), "tr")
-                              for p in sorted((ROOT / "game" / "crates" / "longshot-game" / "src").rglob("*.rs"))))
+                              for p in sorted((ROOT / "game" / "crates" / "relink-game" / "src").rglob("*.rs"))))
         self.assertTrue(texts)
         en = json.loads((ROOT / "game" / "strings" / "en.json").read_text(encoding="utf-8"))
         self.assertFalse(sorted(texts - set(en)), "engine texts game/strings/en.json lacks")

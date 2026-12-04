@@ -2,8 +2,8 @@
 // saved flag that makes the game remember it was opened. Without the flag the chest closes again at the next load.
 // `saved: true` needs the permission save.flags.
 
-import { flag, place } from "longshot/content";
-import log from "longshot/log";
+import { flag, place } from "relink/content";
+import log from "relink/log";
 
 place({ id: "Chest1", map: "KokiriForest", actor: "Obj_TreasureBox", position: [-60, 117, 10], age: "child" });
 

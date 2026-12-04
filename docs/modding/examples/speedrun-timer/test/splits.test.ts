@@ -1,7 +1,7 @@
-// Speedrun Timer's tests, run with `Longshot.exe mod test` on the game's engine over a fake game. Area names are made up: tests hold no
+// Speedrun Timer's tests, run with `ReLink.exe mod test` on the game's engine over a fake game. Area names are made up: tests hold no
 // game data. Most steps use a frame time of 0.25 s, which adds up exactly, so the splits are known to the hundredth.
 
-import type { FakeGame, Tests } from "longshot/testing";
+import type { FakeGame, Tests } from "relink/testing";
 
 const texts = (game: FakeGame): string[] => game.logs.map((l) => l.text);
 const quarter = { dt: 0.25 };
@@ -74,11 +74,11 @@ export default {
 
   "cannot start without state.read (frame needs none, update does)": async (game, assert) => {
     game.revoke("state.read");
-    await assert.rejects(game.start(), /PermissionError: longshot\/game update\.on\(\)/);
+    await assert.rejects(game.start(), /PermissionError: relink\/game update\.on\(\)/);
   },
 
   "a build without the frame event refuses the subscription (so mod.toml requires it)": async (game, assert) => {
     game.removeFeature("game.frame");
-    await assert.rejects(game.start(), /NotAvailableError: longshot\/game frame\.on\(\): this game build has no "game\.frame"/);
+    await assert.rejects(game.start(), /NotAvailableError: relink\/game frame\.on\(\): this game build has no "game\.frame"/);
   },
 } satisfies Tests;

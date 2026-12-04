@@ -3,7 +3,7 @@
 // answered here as the native code answered them there, over the same fixture byte for byte (./map-file.ts is its
 // `map_file_as`). Game-free: no fake game is needed.
 
-import type { Tests } from "longshot/testing";
+import type { Tests } from "relink/testing";
 import { bymlActorIds } from "../src/byml.ts";
 import { CONTAINER_GYAML, CONTAINERS, DUNGEONS, MAP_DICTIONARY, containerId, loadedLine, mapFile as path, taken }
   from "../src/containers.ts";

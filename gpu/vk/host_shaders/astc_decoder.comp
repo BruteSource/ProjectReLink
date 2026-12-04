@@ -26,7 +26,7 @@
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
-// (Longshot) The block footprint as specialization constants 1 and 2: the renderer makes a pipeline a footprint
+// (ReLink) The block footprint as specialization constants 1 and 2: the renderer makes a pipeline a footprint
 // (vk_texture.cpp astc_ready), so the driver folds the weight grid's steps and unrolls the texel loops. 0, a pipeline made
 // without them: the push constants' footprint
 layout(constant_id = 1) const uint kSpecBlockW = 0u;
@@ -57,7 +57,7 @@ layout(binding = BINDING_INPUT_BUFFER, std430) readonly restrict buffer InputBuf
 };
 
 #ifdef ASTC_TO_TEXELS
-// (Longshot, built with ASTC_TO_TEXELS: astc_texels_comp_spv.h) The texels go into a buffer, one word each (R | G << 8 | B << 16 |
+// (ReLink, built with ASTC_TO_TEXELS: astc_texels_comp_spv.h) The texels go into a buffer, one word each (R | G << 8 | B << 16 |
 // A << 24), layer after layer, row after row of level_w x level_h, from out_offset words: what bc3_texels.comp encodes. No image
 layout(binding = BINDING_OUTPUT_IMAGE, std430) writeonly restrict buffer OutputTexels {
     uint out_texels[];
@@ -456,7 +456,7 @@ uint UnquantizeTexelWeightArith(uint encoding, uint bitlen, uint bitval, uint D)
     return 0u;
 }
 
-// (Longshot) The texel weights' unquantized values, a table: kWeightAt[encoding * 6 + bits] is where the range's values start
+// (ReLink) The texel weights' unquantized values, a table: kWeightAt[encoding * 6 + bits] is where the range's values start
 // (0xFFFF: none in the table, a range texel weights never use), value D << bits | bitval there. Made from
 // UnquantizeTexelWeightArith above (every value of every range), which the decoder's fixture holds bit-exact
 const uint kWeightAt[18] = uint[](

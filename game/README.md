@@ -1,6 +1,6 @@
 # game/: the game
 
-Everything of Longshot's that is about the game, rather than the Switch it ran on. The host (`host/`) is the generic
+Everything of ReLink's that is about the game, rather than the Switch it ran on. The host (`host/`) is the generic
 Horizon OS layer: memory, threads, files, input, audio, video. The renderer (`gpu/`) is the generic NVN-to-Vulkan
 replay. Neither names the game's code: they reach it through `game/game.h`. This folder is the one that knows which
 game runs. (Some of the game's settings are still carried out host-side, by generic hooks the game sets: Camera speed in
@@ -27,8 +27,8 @@ A file of `host/` or `gpu/` names no `game_` or `hos_game_` symbol: the game's h
   the game's settings; the table below says where each is.
 - **No C of the game's own:** the Insert menu's Mods tab is the mods-tab system mod's, over the loader's rows
   (`crates/api`'s `loader`: the profile's `mods/` and `profile.json`, the ExeFS patches' state) through
-  `longshot/mods-host`. The Insert menu's setting rows are the game's and the system mods' settings, which the menu
-  system mod draws through `longshot/settings-host`; its own links and lines come from its layout, and the Play
+  `relink/mods-host`. The Insert menu's setting rows are the game's and the system mods' settings, which the menu
+  system mod draws through `relink/settings-host`; its own links and lines come from its layout, and the Play
   recording page's rows from the recordings service. What the mods serve is the Rust's (`content::layers`, published by
   the loader at `game_init`).
 - **The headers:** `game.h` (what the game gives the host and the renderer), `phases.h` (the frame phases' C names),
@@ -62,7 +62,7 @@ written as the camera's lens is:
   captures and the watches see it;
 - its tests run on the stand-in host (`host-sys`'s `fake`), with made-up guest memory.
 
-A player's build compiles no Rust: a release's `longshot-builder` carries `liblongshot_rs.a` for its platform, built
+A player's build compiles no Rust: a release's `relink-builder` carries `librelink_rs.a` for its platform, built
 from the tree it carries, and links a build of that tree with it (`builder/crates/build-compile/src/rust.rs`). A
 developer's build, of a checkout, runs cargo every time (quick once built): mise.toml's Rust, with its Windows target
 (`x86_64-pc-windows-gnullvm`).
@@ -83,9 +83,9 @@ where things are.
 | Path | What |
 |---|---|
 | `DESIGN.md` | The contract the code follows: crates, threads, the journal, settings, site chains, what moved where |
-| `game.h` | What the game side gives the host and the renderer (exported by `crates/longshot-game`) |
+| `game.h` | What the game side gives the host and the renderer (exported by `crates/relink-game`) |
 | `sites/` | The core's site table (`sites.toml`: each site with its entry for each supported build, the named locations, and the values and tables the rules read; each built-in mod's own is its `mods/<name>/sites.toml`), the one source of every site's flag and slot,, read by `crates/site-table` for the builder and `game-sites` |
-| `modapi/` | The mod API's schema (`schema/*.toml`, the source of `longshot.d.ts` and the reference) and the JavaScript Longshot ships to mods |
+| `modapi/` | The mod API's schema (`schema/*.toml`, the source of `relink.d.ts` and the reference) and the JavaScript ReLink ships to mods |
 | `crates/guest` | Guest memory and registers: the only `unsafe` for them |
 | `crates/host-sys` | The host's side of the boundary (`host/game_host.h`), as Rust |
 | `crates/game-sites` | The hook-site runtime and the frame phases |
@@ -95,10 +95,10 @@ where things are.
 | `crates/content` | What mods add to the game's files: RomFS layers, texts, packs, patches |
 | `crates/api` | The mod API: services, permissions, the undo journal, storage, settings, the loader |
 | `crates/script` | Script mods: QuickJS-ng, budgets, TypeScript |
-| `crates/profile-mods` | A launcher profile's mods over the builder's `launcher-profile`: `profile.json`'s `"mods"`, its trust file and `mods/`, `LONGSHOT_PROFILE`'s mods' switches, its mods' stamp |
+| `crates/profile-mods` | A launcher profile's mods over the builder's `launcher-profile`: `profile.json`'s `"mods"`, its trust file and `mods/`, `RELINK_PROFILE`'s mods' switches, its mods' stamp |
 | `crates/schema`, `tools/schema-gen` | The schema read, and everything made from it |
-| `tools/ffi-gen` | `game.h` from `crates/longshot-game`'s exports, `crates/host-sys/src/ffi.rs` from `host/game_host.h` |
-| `crates/longshot-game` | `game.h`'s functions; wires the crates and lists the native system mods |
+| `tools/ffi-gen` | `game.h` from `crates/relink-game`'s exports, `crates/host-sys/src/ffi.rs` from `host/game_host.h` |
+| `crates/relink-game` | `game.h`'s functions; wires the crates and lists the native system mods |
 | `mods/<name>` | The system mods, one folder each laid out as a mod (`mod.toml`; a Rust one's `sites.toml` and `src/hooks.rs`): a Rust crate each, or TypeScript (`discord`, `mod-inspector`) |
 
 ## What belongs here, and what doesn't
@@ -110,8 +110,8 @@ where things are.
 
 ## Building it
 
-One Cargo workspace at the repository's root; `liblongshot_rs.a` (the crate `longshot-rs/`) is the one static library
-the game links. Players link a prebuilt one; developers build it with `cargo build -p longshot-rs`. The schema's
+One Cargo workspace at the repository's root; `librelink_rs.a` (the crate `relink-rs/`) is the one static library
+the game links. Players link a prebuilt one; developers build it with `cargo build -p relink-rs`. The schema's
 outputs are written with `cargo run -p schema-gen`, `game.h` and host-sys's `ffi.rs` with `cargo run -p ffi-gen`
 ([the C–Rust line](../docs/dev/reference/ffi.md)); `--check` compares, as CI does.
 
@@ -128,7 +128,7 @@ What stands in for something not in this tree yet, or binds what will move:
 - `host_sys::sites` binds the host's C callbacks the core installs on sites: the zstd decodes (`host/hos_zstd.c`),
   declared in `game_host.h`. The renderer's sites (the scene format, dynamic resolution, the fixed scale) are Rust,
   `game_core::render`, reading and writing the host's state through `host_sys::render` (`host/nn_vi.c`'s variables).
-- `game.h` is one header for both host and renderer, generated from `longshot-game`'s exports (`ffi-gen`, cbindgen);
+- `game.h` is one header for both host and renderer, generated from `relink-game`'s exports (`ffi-gen`, cbindgen);
   every function in it is that crate's.
 - Host functions the Rust needs that the host's C did not have, in `host/game_host.h` (or the host headers it
   re-exports): `game_run` (`host/game_call.c`, a call on a hook's context with no registers put back); `hos_locations_resolved`, the build's named
@@ -141,7 +141,7 @@ What stands in for something not in this tree yet, or binds what will move:
   `hos_write_whole`, `hos_input_taken`, `hos_key_down`, `hos_switch_set` (`host/game_host.c`),
   `hos_quit` (`host/hos_close.c`), `hos_thread_background` (`host/hos_thread.c`), and the mods' network link
   `hos_net_*` (`host/net_link.c`, over `host/net_engine.c`).
-- `longshot-game/src/host.rs` declares the host calls `host-sys` does not mirror yet (`hos_zs_read`,
+- `relink-game/src/host.rs` declares the host calls `host-sys` does not mirror yet (`hos_zs_read`,
   `hos_fs_save_root`, `hos_fs_save_end`, `hos_mem_region`, `hos_game_language`); `hos_game_language` is a new export of
   `host/nn_applet.c` (the language it already worked out). They move into `host-sys` with the boundary.
 - The content stage runs at `game_init` (`Loader::content_stage`, `script::ContentModules`) and the merged-file step
@@ -164,7 +164,7 @@ What stands in for something not in this tree yet, or binds what will move:
   saved flags only while the run plays in its own save folder that is not vanilla-compatible
   (`Services::plays_in_flags_profile`). They do not record the mod-owned ids' table the spec names (mod-owned ids are
   derived the same on every PC, `content.md`), and the items' grant queue is still one a mod, not one a slot.
-  `storage.profile` is the launcher profile's (its list, the `profile.json` of `LONGSHOT_PROFILE`), not the mod's
+  `storage.profile` is the launcher profile's (its list, the `profile.json` of `RELINK_PROFILE`), not the mod's
   own save folder's.
 - Camera rigs (`game_core::camera::View`): a view on Link is his feet plus an offset turned by his facing, and
   `camera.follow` puts it on any actor the same way (its address published, checked each update with
@@ -183,14 +183,14 @@ What stands in for something not in this tree yet, or binds what will move:
 - The unsafe tier is built and checked without the game, not yet played: a mod's `sites.toml` placed by the lift
   (`sites::modsites`, `gen/mod_sites.txt` into the game folder, read at the start), a manifest mod's `exefs/` under
   `exefs`, `vslot` sites (`game_sites::vslot`, a host call's thunk in the slot; no site of the supported build's table
-  is one), and switching without a build for mods of ExeFS patches (`exefs_switch.txt`, `longshot-game`'s `switches.rs` over
+  is one), and switching without a build for mods of ExeFS patches (`exefs_switch.txt`, `relink-game`'s `switches.rs` over
   `loader::switch`; a function a mod's code changes translated for each state of its switches, `hos_patch_on`). Code modules (`exefs/subsdk*`) are placed after the
   game's last module and translated (`game_files::modules`, `exefs_modules.txt`); one that makes code memory at its
   start-up is left out. Not built:
   running an exlaunch-style start-up at build time in a confined emulator, reading a package's `sites.toml`
-  before the game has unpacked it, and a table checker without a build (`Longshot.exe mod check` reads a table, and `mod sites port`
+  before the game has unpacked it, and a table checker without a build (`ReLink.exe mod check` reads a table, and `mod sites port`
   finds its sites in a lift's image of another build, with the lift's own search).
-- The game's memory for the mod API (`longshot-game::hosts::Memory`) is `hos_mem_region` and the guest window: the
+- The game's memory for the mod API (`relink-game::hosts::Memory`) is `hos_mem_region` and the guest window: the
   image is its code and, after it, data (the host's map does not tell read-only data apart); the heap's and regions'
   extents are not listed. Its reads go through `hos_mem_copy_out` (`host/game_guest.c`), which refuses a page with
   nothing behind it on Windows instead of faulting it in.
@@ -204,18 +204,18 @@ What stands in for something not in this tree yet, or binds what will move:
   switch of an effect (the Mods tab, a mod's page) lasts for the session: it is the renderer's, not saved. The marker
   layer (the registry `markers`, `api::services::shared`) is published as world-layer shapes with the mods' own (a
   ring, a line up and a label, faded behind the scene), so the world layer draws it too.
-- Longshot's own registries as the engine resolves them (`api::services::shared`, the Mods tab's Keybinds, Commands and
+- ReLink's own registries as the engine resolves them (`api::services::shared`, the Mods tab's Keybinds, Commands and
   HUD layout pages): the Keybinds page lists script mods' keybind settings and `keybinds` entries, not a native system
-  mod's keybind settings (the game's own settings rows have them), and not Longshot's own bindings (the Controls tab's);
+  mod's keybind settings (the game's own settings rows have them), and not ReLink's own bindings (the Controls tab's);
   a palette's `text` argument is always its default (the Mods tab types none). The pages are the mods-tab system mod's
   (`game/mods/mods-tab/src/view.ts`). None of it has run in the game.
-- `<Icon item>` reads an item's icon as `UI/Tex/Icon/<item>.bntx.zs` (`longshot-game`'s `textures.rs`, the path the
+- `<Icon item>` reads an item's icon as `UI/Tex/Icon/<item>.bntx.zs` (`relink-game`'s `textures.rs`, the path the
   content stage writes a new item's icon to), its first plain 2D texture's level 0 through the renderer's decoder; not
   seen in a game run, so an item whose icon the game keeps elsewhere shows an empty place.
 - The mods are found in `game_init` (the loader's scan, which needs no main thread), but the mod runtime is made at the
   first acquire phase (it belongs to the main thread), which starts them; `game_shutdown`
   writes the mods' stores but does not tell the mods (no main thread there). Workers get services of their own over
-  the same folders (their `longshot/files` sees no mod roots); the script host has no `HostHooks` yet (claims a filter
+  the same folders (their `relink/files` sees no mod roots); the script host has no `HostHooks` yet (claims a filter
   takes are refused, watched events are not checked by the service). The workers' messages are delivered at the
   services' together step.
 - `game_control_mods`'s list is made every 15 frames.
@@ -231,12 +231,12 @@ What stands in for something not in this tree yet, or binds what will move:
   needs the start's order and switches; one changed in the Mods tab waits for the next start (the C still rebuilt
   when only a live script mod was switched). The map's reload is Preview: Link's move back is an actor write of his
   position and facing, not tried in a game run.
-- `NATIVE_MODS` (`longshot-game/src/registry.rs`, made by its `build.rs`) lists every native system mod, from each
+- `NATIVE_MODS` (`relink-game/src/registry.rs`, made by its `build.rs`) lists every native system mod, from each
   `game/mods/<name>/` with a `Cargo.toml`: its `mod.toml`, checked at the build and parsed once, and its `new`.
-  The Insert menu's fallback (`longshot-game/src/menu_fallback.rs`) is engine code, no mod (its tree's id
+  The Insert menu's fallback (`relink-game/src/menu_fallback.rs`) is engine code, no mod (its tree's id
   `engine:menu-fallback`), shown only while the menu's system mods do not run. The menu and the Mods tab on the mods' UI are TypeScript system mods (`game/mods/menu`,
-  `game/mods/mods-tab`) over the system-only modules `longshot/settings-host` and `longshot/mods-host`
-  (`api::services::settings_host`, `mods_host`; the tab's host part is `longshot-game/src/mods_host.rs`), the
+  `game/mods/mods-tab`) over the system-only modules `relink/settings-host` and `relink/mods-host`
+  (`api::services::settings_host`, `mods_host`; the tab's host part is `relink-game/src/mods_host.rs`), the
   menu's only drawing (`docs/dev/reference/settings-declarations.md`).
-- The mod tools are the builder's `mod` command (the crate `modtool`, `Longshot.exe mod ...`); the game binary's
-  `longshot mod` only says so (`longshot-game::modtool`, which keeps `--version [--json]` and `--help`).
+- The mod tools are the builder's `mod` command (the crate `modtool`, `ReLink.exe mod ...`); the game binary's
+  `relink mod` only says so (`relink-game::modtool`, which keeps `--version [--json]` and `--help`).

@@ -3,7 +3,7 @@
 The builder's driver: a player's own dump to a game folder. `build::build` runs the stages in order, each with its
 cache: read (`game-files`, `image`), lift (`lift::whole`), compile (`build-compile`), finish (the game folder's
 files and the assets, `build-assets`) and the shader preparation. It owns the work folder, the stores and the game
-folder; `longshot-builder` is a thin command over it.
+folder; `relink-builder` is a thin command over it.
 
 ## Main parts
 
@@ -16,31 +16,31 @@ folder; `longshot-builder` is a thin command over it.
   ExeFS patch that would stop a hook site refused, naming it.
 - [`src/modsites.rs`](src/modsites.rs): the mods' own hook sites the build takes (accepted, with `hooks.unsafe`), handed
   to the lift, and the game folder's `mod_sites.txt`.
-- [`src/folder.rs`](src/folder.rs): the game folder's checks, the files swapped in, `longshot_build.json` for `update`;
-  [`src/verify.rs`](src/verify.rs): `longshot-builder verify`, the folder checked against the installed note, and
+- [`src/folder.rs`](src/folder.rs): the game folder's checks, the files swapped in, `relink_build.json` for `update`;
+  [`src/verify.rs`](src/verify.rs): `relink-builder verify`, the folder checked against the installed note, and
   repaired.
 - [`src/assets.rs`](src/assets.rs): the finish's assets over `build_assets::Finish`; [`src/shaders.rs`](src/shaders.rs):
-  `longshot --prepare-shaders` under the builder's progress bar.
+  `relink --prepare-shaders` under the builder's progress bar.
 - [`src/layout.rs`](src/layout.rs): the per-user cache, a work folder per game folder, the shared stores.
 - [`src/sources.rs`](src/sources.rs): the tree and tools a release carries: the pack's one writer (`write`,
-  `tree_entries`, `tool_entries`, by `longshot-packager release sources`) and its reader, unpacked at first use;
-  [`src/tools/`](src/tools/mod.rs): the build tools and the stamps (`longshot-builder dev stamps`); `tools.lock` read and
-  checked (`lock.rs`, its one reader), the tools' archives made and unpacked the same every time (`archive.rs`), Longshot's
-  store and the release API read with curl (`store.rs`), for `longshot-builder dev tools` and `longshot-packager` (their command line:
+  `tree_entries`, `tool_entries`, by `relink-packager release sources`) and its reader, unpacked at first use;
+  [`src/tools/`](src/tools/mod.rs): the build tools and the stamps (`relink-builder dev stamps`); `tools.lock` read and
+  checked (`lock.rs`, its one reader), the tools' archives made and unpacked the same every time (`archive.rs`), ReLink's
+  store and the release API read with curl (`store.rs`), for `relink-builder dev tools` and `relink-packager` (their command line:
   `cli.rs`);
   [`src/runtimes.rs`](src/runtimes.rs): the upscalers' vendor runtimes, pinned by SHA-256.
-- [`src/log.rs`](src/log.rs): the run log, without the player's home folder and name (`crash::redact`); [`src/times.rs`](src/times.rs): `build_times.json`; [`src/perf.rs`](src/perf.rs): `longshot-builder perf-report`.
+- [`src/log.rs`](src/log.rs): the run log, without the player's home folder and name (`crash::redact`); [`src/times.rs`](src/times.rs): `build_times.json`; [`src/perf.rs`](src/perf.rs): `relink-builder perf-report`.
 
 ## Used by / uses
 
-Used by `longshot-builder` and `longshot-packager` (and `synthetic-game`'s test). Uses `build-assets`, `build-compile`, `build-core`,
+Used by `relink-builder` and `relink-packager` (and `synthetic-game`'s test). Uses `build-assets`, `build-compile`, `build-core`,
 `game-files`, `image`, `lift`, `sites`, `modtool`, `mod-store`, `mods-stamp`, `profile-mods`,
 `launcher-profile`, `schema`, serde, serde_json, sha2, ruzstd and sha1_smol.
 
 ## Rules it keeps
 
 - **The old game stays playable**: new files go in as `<name>.new` and are swapped in only once all are complete; a
-  file as the last finish put it is not copied again (the record's `files`, in `longshot_build.json`).
+  file as the last finish put it is not copied again (the record's `files`, in `relink_build.json`).
 - **A failure leaves the next build what it needs not to fail the same way**: the renderer's objects dropped after its
   link failed, the lift's key after a lifted unit did not compile, the game's objects and the lift's key after the
   game's link failed. A tree source that did not compile keeps everything.

@@ -19,7 +19,7 @@ In the order the lifter runs them:
 
 ## Used by / uses
 
-Used by `lift` and `longshot-builder`. Uses `mir`; its tests use `a64` and `sem`.
+Used by `lift` and `relink-builder`. Uses `mir`; its tests use `a64` and `sem`.
 
 ## Rules it keeps
 
@@ -27,7 +27,7 @@ Used by `lift` and `longshot-builder`. Uses `mir`; its tests use `a64` and `sem`
   host reads and writes everything; a write read in another block lives.
 - A split is exact because a value lives in its own block (the mid IR's rule): only guest state crosses a cut, and a
   cut goes where the fewest edges cross, never through a loop.
-- The lifter's IR switches turn passes off for comparison (`longshot-builder dev lift --no-simplify`, `--mark-each`).
+- The lifter's IR switches turn passes off for comparison (`relink-builder dev lift --no-simplify`, `--mark-each`).
 - It is in the lifter's key (`lift/key_crates.rs`): a change here is a new lift.
 
 ## Tests

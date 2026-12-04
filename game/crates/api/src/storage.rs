@@ -1,4 +1,4 @@
-//! The module `longshot/storage` (spec 9.5, 9.6): each mod's own key-value data in three scopes, kept as files under
+//! The module `relink/storage` (spec 9.5, 9.6): each mod's own key-value data in three scopes, kept as files under
 //! the user folder, never inside the game's own save files.
 //!
 //! ```text
@@ -318,7 +318,7 @@ pub struct StorageConfig {
     /// is `slot_NN/.profiles/<it>/` of the one per-save store, never a store of the profile's tree. `None`: the
     /// player's own saves.
     pub save_profile: Option<String>,
-    /// The profile's `profile.json`'s path (`LONGSHOT_PROFILE`'s), when the run has a profile.
+    /// The profile's `profile.json`'s path (`RELINK_PROFILE`'s), when the run has a profile.
     pub mods_list: Option<String>,
     /// The save folder's last part (the user id), `None` before the game mounted its saves ("default").
     pub save_user: Box<dyn Fn() -> Option<String> + Send + Sync>,
@@ -773,7 +773,7 @@ impl Inner {
         let root = strict_json::parse(&text, rules);
         let newer = |f: i64| {
             format!(
-                "its data was written by a newer Longshot (storage format {f}): it is kept as it is and not read (update Longshot)"
+                "its data was written by a newer ReLink (storage format {f}): it is kept as it is and not read (update ReLink)"
             )
         };
         if let Ok(r) = &root
@@ -801,7 +801,7 @@ impl Inner {
                 } else {
                     (
                         Data::default(),
-                        Some((format!("its file is not one Longshot can read ({why})"), "unknown".into())),
+                        Some((format!("its file is not one ReLink can read ({why})"), "unknown".into())),
                     )
                 };
             }
@@ -1471,7 +1471,7 @@ mod tests {
 
     #[test]
     fn a_profiles_save_folder_holds_the_per_save_stores() {
-        // (LONGSHOT_PROFILE: a launcher profile's saves, and with them its mods' per-save data; the global and profile stores
+        // (RELINK_PROFILE: a launcher profile's saves, and with them its mods' per-save data; the global and profile stores
         // stay in the user folder's modstore)
         let cfg = |save_root: Option<&str>| StorageConfig {
             disk: Arc::new(MemDisk::new()) as Arc<dyn Disk>,

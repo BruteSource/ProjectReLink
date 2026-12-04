@@ -1,5 +1,5 @@
 //! The SDK's old place in the game folder, `sdk/tools/`: a build before the mod tools moved into the builder
-//! (`Longshot.exe mod`, the crate `modtool`) copied mod-tools' JavaScript there for the game's `longshot mod`. No
+//! (`ReLink.exe mod`, the crate `modtool`) copied mod-tools' JavaScript there for the game's `relink mod`. No
 //! build puts anything there now; the finish takes out what an older build put there ([`is_tools`]).
 
 /// Where an older build put the tools in the game folder.

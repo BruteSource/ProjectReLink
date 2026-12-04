@@ -1,5 +1,5 @@
 """The game's language is the player's, kept with their settings: game_language=<code> in the settings (settings.toml,
-under system/interface, game/crates/longshot-game options_store.rs Codec::Language; an older settings.ini's line read into
+under system/interface, game/crates/relink-game options_store.rs Codec::Language; an older settings.ini's line read into
 it), which an update or a rebuild never writes. No build writes language.txt now (the maintainer's call), nor the game; the
 builder moves a leftover one into the settings (builder/crates/build-driver folder.rs settle_language). A player's report:
 "after an update the game is in English again", because the update wrote language.txt with the launcher's language over
@@ -37,7 +37,7 @@ RUN_ALL_ARGS = ["--cc", "{cc}", "--cxx", "{cxx}"]
 ROOT = Path(__file__).resolve().parents[1]
 SETTINGS_ABI = '#include "%s"' % (ROOT / "game" / "settings_abi.h").as_posix()   # (LsSettings, the game's snapshot)
 WINDOWS = sys.platform == "win32"
-EXE = "longshot.exe" if WINDOWS else "longshot"
+EXE = "relink.exe" if WINDOWS else "relink"
 
 TEMPLATE = ("# The game's language. Change the line below to one of the codes listed here, save, and start the game again.\n\n"
             "%s\n\n# en-US    English (US)\n# zh-Hans  Chinese (Simplified)\n")
@@ -86,7 +86,7 @@ static int hos_atomic_write(const char *path, const void *data, size_t size) {
     const int ok = fwrite(data, 1, size, f) == size;
     return fclose(f) == 0 && ok;
 }
-/* (the game side's game languages, game/crates/longshot-game game_language.rs: a mod on adds en-US-x-retold, played in
+/* (the game side's game languages, game/crates/relink-game game_language.rs: a mod on adds en-US-x-retold, played in
    en-US, and sv, played in en-GB; any other code whose first part is the game's falls back to that) */
 static int hos_mod_language(const char *code, char *out, size_t cap) {
     if (!strcasecmp(code, "en-US-x-retold")) return snprintf(out, cap, "en-US"), 1;
@@ -205,7 +205,7 @@ def menu_program():
 
 
 def run(exe, *args, **env):
-    e = {k: v for k, v in os.environ.items() if k not in ("HOS_LANGUAGE", "T_OPTIONS", "T_EXE", "T_PLAYED", "LONGSHOT_PROFILE")}
+    e = {k: v for k, v in os.environ.items() if k not in ("HOS_LANGUAGE", "T_OPTIONS", "T_EXE", "T_PLAYED", "RELINK_PROFILE")}
     e.update(env)
     r = subprocess.run([str(exe), *args], env=e, capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stdout + r.stderr
@@ -234,7 +234,7 @@ def main():
         if got != want:
             bad.append("%s: %r, not %r" % (what, got, want))
 
-    with tempfile.TemporaryDirectory(prefix="longshot-game-language-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="relink-game-language-") as tmp:
         tmp = Path(tmp)
         game = tmp / "game"
         game.mkdir()
@@ -318,7 +318,7 @@ def main():
         # ---- the carry of a game folder's settings into a profile (#2794's game_language= line kept) is the builder's
         opts = (ROOT / "host" / "options_path.c").read_text(encoding="utf-8")
         folder = (ROOT / "builder/crates/build-core/src/settings_folder.rs").read_text(encoding="utf-8")
-        expect("copy_adding" not in opts and "longshot_options.ini" not in opts.split("*/", 1)[1], True,
+        expect("copy_adding" not in opts and "relink_options.ini" not in opts.split("*/", 1)[1], True,
                "the carry: host/options_path.c copies no settings (the builder's build_core::settings_folder::carry does)")
         expect("fn language_line(" in folder and "game_language=ja" in folder, True,
                "the carry: the builder keeps the game_language= line and tests it")

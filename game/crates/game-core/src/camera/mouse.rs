@@ -20,7 +20,7 @@
 //! A map's load starts the mouse again from the game's angles: while it loads (or when its name is seen changed), while
 //! its arrival's events play and for a few updates after, the camera's angles at each update are the mouse's start (the mouse still turns them), so the
 //! new map's camera stands where the game put it, behind Link, and not where the mouse held it in the map left
-//! (Longshot #1728).
+//! (ReLink #1728).
 //!
 //! An input recording (issue 1113) takes each update's decisions down (whether the mouse camera was on, whether the
 //! game left the camera free, whether a stick turned it, and the degrees the mouse turned it by), and a replay gives
@@ -315,7 +315,7 @@ impl MouseLook {
         let _ = layout::PLAYER_CAMERA_PITCH.write(cam, self.target_pitch);
     }
 
-    /// Whether the game's angles are the mouse's start at this update because a map loaded (Longshot #1728): while it
+    /// Whether the game's angles are the mouse's start at this update because a map loaded (ReLink #1728): while it
     /// loads (or at the update its name is seen changed), while its arrival's events play, and for [`SETTLE_UPDATES`]
     /// after them. The camera is the same object
     /// across the load, and its yaw is kept in the map's own frame: the new map puts it behind Link, and the angles

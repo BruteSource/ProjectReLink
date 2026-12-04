@@ -6,7 +6,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#ifndef LONGSHOT_GAME_GAME_H   /* (game.h declares it where a fixture includes it) */
+#ifndef RELINK_GAME_GAME_H   /* (game.h declares it where a fixture includes it) */
 typedef struct GameBinds {
     int8_t pad[32][2];
     uint8_t key[32][2];

@@ -38,6 +38,6 @@ void hos_options_log(void) {
     static int done;
     if (done) return;
     done = 1;
-    /* (where it is, for a report: longshot-builder share reads it from this line) */
+    /* (where it is, for a report: relink-builder share reads it from this line) */
     hos_log("options: the settings file is %s", file[0] ? file : "none (every setting at its default, nothing saved)");
 }

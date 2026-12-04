@@ -5,11 +5,11 @@
 // come after; one page at a time is asked of the store and made searchable, in the frames where nothing was typed, the
 // results listed from the pages made so far. What is typed is a store of its own here, not the menu's state.
 
-import { memo, styles, useFrame, useMemo, useRef, useState, useSyncExternalStore } from "longshot/ui";
-import { Link, Note, SearchField, SubPage, searchItems } from "longshot/ui/kit";
-import { keptRow, useDecls } from "longshot/settings-host/store";
-import type { SettingsHostDecl } from "longshot/settings-host";
-import { t } from "longshot/i18n";
+import { memo, styles, useFrame, useMemo, useRef, useState, useSyncExternalStore } from "relink/ui";
+import { Link, Note, SearchField, SubPage, searchItems } from "relink/ui/kit";
+import { keptRow, useDecls } from "relink/settings-host/store";
+import type { SettingsHostDecl } from "relink/settings-host";
+import { t } from "relink/i18n";
 import { SEARCHED, pageKeys, searchIndex, searchPart } from "./view.ts";
 import type { Found, Place, SearchPart } from "./view.ts";
 import { lay } from "./shared.ts";

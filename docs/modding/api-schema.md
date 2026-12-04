@@ -1,11 +1,11 @@
 # The API schema
 
-How Longshot's modding API is defined and what is made from it. For contributors; mod authors want
+How ReLink's modding API is defined and what is made from it. For contributors; mod authors want
 [the author's guide](scripting.md). The design is the wiki's
-[Modding API Spec](https://git.magicbean.dev/MagicBeanDev/Longshot/wiki/Modding-API-Spec) (sections 7.1, 9, 12.4 and
+[Modding API Spec](https://github.com/pixl27/ProjectReLink/wiki/Modding-API-Spec) (sections 7.1, 9, 12.4 and
 13 above all); this page is milestone M4's pieces 1 and 2 of the
-[Plan](https://git.magicbean.dev/MagicBeanDev/Longshot/wiki/Modding-API-Plan): the schema with its generator, and the
-fake game with `Longshot.exe mod test`.
+[Plan](https://github.com/pixl27/ProjectReLink/wiki/Modding-API-Plan): the schema with its generator, and the
+fake game with `ReLink.exe mod test`.
 
 > **Status:** the schema, the generator and the fake game (pieces 1 and 2), and in the game the QuickJS-ng runtime and
 > the loader of script mods (pieces 3 to 5), in Rust under `game/crates/` ([below](#layout); game/DESIGN.md has the
@@ -15,30 +15,30 @@ fake game with `Longshot.exe mod test`.
 > a field no service reads has its feature absent (`api::services::features`; `timeOfDay`, `velocity` and `maxRupees`
 > are read since 2026-11-20, from the game's code:
 > [game-events.md](../dev/reference/game-events.md#the-time-of-day-the-wallet-and-links-velocity)).
-> `longshot/storage` is `api::storage` (the files and their writer thread) with its service in
+> `relink/storage` is `api::storage` (the files and their writer thread) with its service in
 > `api::services`' `store.rs`: three namespaces binding one interface, `Store`. Writes (M7 piece 1: `game.flags.set`
 > and `player.set`, behind `state.write`) are `api::services::writes`', checked at the call and made after `update`,
-> with their rules in the schema ([below](#the-write-rules); [writes.md](writes.md)). `longshot/input` and
-> `longshot/camera` (M7 piece 6, with the claims of piece 8) are `api::services::input` and `api::services::camera`,
+> with their rules in the schema ([below](#the-write-rules); [writes.md](writes.md)). `relink/input` and
+> `relink/camera` (M7 piece 6, with the claims of piece 8) are `api::services::input` and `api::services::camera`,
 > with `api::claims`, over `game_core::pad` and `game_core::camera`; they brought the schema's [handles](#handles) and
-> [filters](#filters). `longshot/rules` and `longshot/actors` (M7 pieces 2 and 4) are `api::services::rules` and
+> [filters](#filters). `relink/rules` and `relink/actors` (M7 pieces 2 and 4) are `api::services::rules` and
 > `api::services::actors` over `game_core::rules`, `game_core::rewards` and `game_core::actors` (its spawning over `game_core::spawn`, the
 > create co-op's #68 makes its bodies with; its attaching and answers over `game_core::attach` and `game_core::queries`);
-> `longshot/settings`, `longshot/permissions`, `longshot/time` and `longshot/dev` (M4) are `api::settings`,
-> `api::perms`, `api::services::time` and `api::services::dev`. `longshot/audio` is `api::services::audio` over
+> `relink/settings`, `relink/permissions`, `relink/time` and `relink/dev` (M4) are `api::settings`,
+> `api::perms`, `api::services::time` and `api::services::dev`. `relink/audio` is `api::services::audio` over
 > `api::services::audio_mix` (decoding on a thread of its own, the mods' bus mixed by `host/nn_audio.c`'s mixer through
 > `game_audio_mix`: [docs/dev/reference/mods-audio.md](../dev/reference/mods-audio.md)).
 >
-> Mods working together (M7: `longshot/mods`, `longshot/net`, `longshot/ipc`, `longshot/worker`) are modules Longshot
+> Mods working together (M7: `relink/mods`, `relink/net`, `relink/ipc`, `relink/worker`) are modules ReLink
 > ships as JavaScript, `game/modapi/together/runtime.js`, over `api::services::together` and `api::services::net` and
 > the script engine's `script::worker`, `script::export` and `script::natives`
 > ([mods together](mods-together.md#for-contributors), [the network](net.md), [workers](workers.md)). The UI's game
-> side (`longshot/ui`'s `commit`, `onEvents`, `requestFlush`) is `api::services::ui`, and the mod inspector's members
+> side (`relink/ui`'s `commit`, `onEvents`, `requestFlush`) is `api::services::ui`, and the mod inspector's members
 > are `api::services::inspect`.
 >
 > Around the API: the game compiles a mod's TypeScript as it loads it (`script::ts`, oxc 0.157.0), reads its system
 > mods from the files embedded in it (`api::system`, `api::system_disk`), reloads mods as their files change (`api::watch`, `Loader::reload`) and
-> runs a mod's tests in its test mode (`script::testing`, `longshot-game::mod_tests`). The first three are in
+> runs a mod's tests in its test mode (`script::testing`, `relink-game::mod_tests`). The first three are in
 > [docs/dev/reference/mods.md](../dev/reference/mods.md) and [system mods](system-mods.md), the test mode in
 > [testing](testing.md).
 
@@ -47,11 +47,11 @@ fake game with `Longshot.exe mod test`.
 ```
 game/modapi/                             the modding API's definition, apart from the code that implements it
   schema/*.toml                          the one source of truth
-  ui/runtime.js                          longshot/ui and its jsx-runtime: the reconciler, in JavaScript (ui.md)
-  ui/longshot-ui.d.ts                    their types, by hand, included in longshot.d.ts
-  ui/kit.tsx, ui/longshot-ui.d.ts        longshot/ui/kit (TypeScript the game compiles), and longshot/ui's types (ui.md)
-  behaviour/runtime.js, *.d.ts           longshot/behaviour (scripted components), in JavaScript (behaviour.md)
-  together/runtime.js, *.d.ts            longshot/mods, longshot/net, longshot/ipc and longshot/worker in JavaScript, and
+  ui/runtime.js                          relink/ui and its jsx-runtime: the reconciler, in JavaScript (ui.md)
+  ui/relink-ui.d.ts                    their types, by hand, included in relink.d.ts
+  ui/kit.tsx, ui/relink-ui.d.ts        relink/ui/kit (TypeScript the game compiles), and relink/ui's types (ui.md)
+  behaviour/runtime.js, *.d.ts           relink/behaviour (scripted components), in JavaScript (behaviour.md)
+  together/runtime.js, *.d.ts            relink/mods, relink/net, relink/ipc and relink/worker in JavaScript, and
                                          their types
   testing/runner.js                      the test runner of the game's test mode (testing.md): no module of the API
 game/crates/schema/                      the schema read and checked (src/load.rs, model.rs, ty.rs), and every output
@@ -63,8 +63,8 @@ game/crates/api/                         the mod API (game/DESIGN.md, "The crate
   src/value.rs, error.rs, call.rs        the value model, the error classes, a call's context (CallCx), promises
   src/services/                          one file a namespace's service (game.rs, actors.rs, rules.rs, input.rs...),
                                          features.rs (what has() answers), frame.rs (the acquire phase's order),
-                                         host.rs (what longshot-game gives the services), slots.rs (handles' slots)
-  src/storage.rs                         longshot/storage's files under the user folder, a writer thread, the save
+                                         host.rs (what relink-game gives the services), slots.rs (handles' slots)
+  src/storage.rs                         relink/storage's files under the user folder, a writer thread, the save
                                          following the game's save slots (storage.md); its service in services/store.rs
   src/settings/, perms.rs, claims.rs     settings (the game's own too), permissions and the prompt, claims (spec 9.8)
   src/journal.rs                         the undo journal: what turning a mod off undoes (scripting.md)
@@ -78,15 +78,15 @@ game/crates/script/                      script mods
                                          QuickJsHost, the engine as the loader drives it
   src/bind/                              the adapter between a script and the generated tables: the API's objects, values
                                          both ways, calls, events, filters, promises; bind/prelude.js, the language cuts
-  src/modules.rs, natives.rs             what a script imports; the native members of Longshot's own JavaScript
-  src/export.rs, worker.rs               one mod's call of another's export; longshot/worker's pool
+  src/modules.rs, natives.rs             what a script imports; the native members of ReLink's own JavaScript
+  src/export.rs, worker.rs               one mod's call of another's export; relink/worker's pool
   src/ts.rs, sourcemap.rs                TypeScript compiled as a module loads (oxc), its cache in modcache/js; a fault's
                                          and a logged warning's frames named by the original file (dev.md#source-maps)
   src/testing.rs                         the game's test mode's runner (--mod-tests, the control bridge's mod_test)
-game/crates/modtool/                     the builder's Longshot.exe mod <command> (tools.md), on the game's crates
+game/crates/modtool/                     the builder's ReLink.exe mod <command> (tools.md), on the game's crates
   src/cmd/                               one file a command: init, types, check, format, test, run, pack, publish...
   src/lint.rs, scan.rs                   check's rules; what a module imports and uses of the API, read by oxc
-  src/apitypes.rs                        the types a mod's types/ gets: longshot.d.ts, longshot-testing.d.ts, its env
+  src/apitypes.rs                        the types a mod's types/ gets: relink.d.ts, relink-testing.d.ts, its env
   src/testing_game/                      mod test's fake game: the game's engine and services over a game faked in
                                          Rust (world, input, camera, ui, net, disk...); fake.js, a test's game members
 third_party/quickjs-ng/                  the interpreter, unmodified, with its PROVENANCE.md (built by script's build.rs)
@@ -94,7 +94,7 @@ third_party/oxc-runtime/                 oxc's runtime helpers a compiled module
 game/crates/game-core/                         the game's services the API reads through (flags, state, actors, items, ...)
 game/crates/game-sites/                  the hook-site runtime; modsite.rs, the mods' own site slots (unsafe.md)
 game/crates/content/                     the content stage's outputs, the RomFS layers, content.read's formats
-game/crates/longshot-game/               the crates wired together behind game/game.h: the services' host parts
+game/crates/relink-game/               the crates wired together behind game/game.h: the services' host parts
                                          (hosts.rs), the renderer's lists (post.rs, world.rs), content.read's reader
                                          (reader.rs), the Mods tab's host part (mods_host.rs), the network link (net.rs)
 game/mods/<name>/                        the system mods: a Rust crate each, or a TypeScript folder (discord,
@@ -103,7 +103,7 @@ game/mods/<name>/                        the system mods: a Rust crate each, or 
 docs/modding/                            the guide, and the reference and permission table (generated)
   examples/                              example mods with their tests (examples.md); heart-log is the guide's.
                                          all TypeScript (src/, .tsx for a UI; test/*.test.ts; no dist/)
-    template/                            what `Longshot.exe mod init` writes (its mod.toml, src/main.ts, tsconfig.json, .gitignore; --test: test/main.test.ts)
+    template/                            what `ReLink.exe mod init` writes (its mod.toml, src/main.ts, tsconfig.json, .gitignore; --test: test/main.test.ts)
 ```
 
 Each crate's own tests are beside its code (`cargo test -p api`, `-p script`, `-p schema`: the schema's in
@@ -135,8 +135,8 @@ bindings are not committed: `api`'s `build.rs` makes them again at each build.
 | File | What it is |
 |---|---|
 | `$OUT_DIR/bindings.rs` of `api` (`api::bindings`) | The API's Rust side, made at each build by `api`'s `build.rs` through `schema::emit::rust`, with no interpreter in it. See [The Rust bindings](#the-rust-bindings) |
-| `$OUT_DIR/system_mods.rs` of `api` (included by `api::system`) | The system mods the build ships (`game/mods/<name>/`): each script one's name, the hash of its files, the files themselves (`SYSTEM_FILES`) and its manifest's `system` defaults, the local endpoints they declare (`SYSTEM_IPC`) and their switches. Made from `game/mods/` by `schema::emit::system_mods_rust`, not from the schema; a library system mod's `mod.d.ts` goes into `longshot.d.ts` |
-| `$OUT_DIR/longshot.d.ts` of `api` (`api::bindings::DTS`) | The API's TypeScript declarations, made at each build by `api`'s `build.rs` through `schema::emit::dts`, never checked in: `Longshot.exe mod types` writes them into a mod's `types/longshot.d.ts`. One `declare module` per module (`"longshot"`, `"longshot/game"`...), each with its named exports and its default (the namespace object); every member with its permission, context, feature, errors and `@since` in its doc comment. The shared types, the interfaces (`Store`), the closed `Feature` union, `Opt<F, T>` and the error classes are the module `"longshot"`'s |
+| `$OUT_DIR/system_mods.rs` of `api` (included by `api::system`) | The system mods the build ships (`game/mods/<name>/`): each script one's name, the hash of its files, the files themselves (`SYSTEM_FILES`) and its manifest's `system` defaults, the local endpoints they declare (`SYSTEM_IPC`) and their switches. Made from `game/mods/` by `schema::emit::system_mods_rust`, not from the schema; a library system mod's `mod.d.ts` goes into `relink.d.ts` |
+| `$OUT_DIR/relink.d.ts` of `api` (`api::bindings::DTS`) | The API's TypeScript declarations, made at each build by `api`'s `build.rs` through `schema::emit::dts`, never checked in: `ReLink.exe mod types` writes them into a mod's `types/relink.d.ts`. One `declare module` per module (`"relink"`, `"relink/game"`...), each with its named exports and its default (the namespace object); every member with its permission, context, feature, errors and `@since` in its doc comment. The shared types, the interfaces (`Store`), the closed `Feature` union, `Opt<F, T>` and the error classes are the module `"relink"`'s |
 | `docs/modding/reference.md` | The reference |
 | `docs/modding/permissions.md` | The permission table, with what needs each permission |
 | `docs/modding/scripting.md` | Only the blocks between `<!-- generated:NAME -->` and `<!-- /generated:NAME -->`: the namespace, permission, phase, event and feature tables. The prose around them is hand-written |
@@ -154,16 +154,16 @@ vocabulary.
 ```toml
 [api]
 version = "0.1"
-namespaces = ["longshot", "log", "game", "game.flags", "player"]
+namespaces = ["relink", "log", "game", "game.flags", "player"]
 
-[[module]]              # what a script imports: "longshot", "longshot/game", "longshot/player", "longshot/log";
-                        # js + types + guide for one Longshot ships as JavaScript ("longshot/ui", "longshot/mods"...),
+[[module]]              # what a script imports: "relink", "relink/game", "relink/player", "relink/log";
+                        # js + types + guide for one ReLink ships as JavaScript ("relink/ui", "relink/mods"...),
                         # with the features has() answers for it and the permissions its members check;
                         # reserved = true for a name kept for later: importing it is refused, saying so
 [[context]]             # where script runs: "mod" (the mod's interpreter), "worker" and "content"
 [[thread]]              # the game's threads events fire on: "main"
 [[phase]]               # serial points of the frame: "acquire", on the main thread (plan S1)
-[[error]]               # classes: the base (LongshotError, base = true), then ArgumentError, ContextError,
+[[error]]               # classes: the base (ReLinkError, base = true), then ArgumentError, ContextError,
                         # PermissionError, NotAvailableError, UnknownNameError, LimitError, HostError, with fields
 [[permission]]          # name, risk (low/medium/high/unsafe), told (what the player reads), since. A permission with
                         # an argument is written as its pattern: "net:<origin>" (api::manifest::permission's NET_ORIGIN), "net:*"
@@ -172,11 +172,11 @@ namespaces = ["longshot", "log", "game", "game.flags", "player"]
 ### Modules
 
 The API is reached only by import: there is no global. A namespace lives in a module: its own `module` key in
-`[namespace]`, or by default the module of its top-level name (`longshot` is the module `"longshot"`; `game` and
-`game.flags` are `"longshot/game"`). Each module that is not reserved holds exactly one namespace at its top, and that
+`[namespace]`, or by default the module of its top-level name (`relink` is the module `"relink"`; `game` and
+`game.flags` are `"relink/game"`). Each module that is not reserved holds exactly one namespace at its top, and that
 namespace's object is the module's **default export**; its members, and its nested namespaces (`flags`), are its
-**named exports**. So `import game from "longshot/game"; game.flags.get(...)` and `import { flags } from
-"longshot/game"` reach the same function. The module `"longshot"` also exports the error classes. A namespace nested
+**named exports**. So `import game from "relink/game"; game.flags.get(...)` and `import { flags } from
+"relink/game"` reach the same function. The module `"relink"` also exports the error classes. A namespace nested
 twice (`storage.save.flags`) is a member of its parent's object, not an export of its own: in the types, a member of
 the parent's type (`save.flags.get(...)`), and it holds functions only.
 
@@ -185,31 +185,31 @@ feature the build lacks throws `NotAvailableError` when called. An import theref
 build, and the export lists are what the types say. A mod written for another API version never gets as far as
 linking: the resolver keeps it off from its manifest's `api` (reason `api`).
 
-**Lua** (after 1.0, spec 7.1) gets the same modules as tables: `require("longshot.game")` returns the table whose
-members are the module's exports, the same objects `import game from "longshot/game"` gives JavaScript.
+**Lua** (after 1.0, spec 7.1) gets the same modules as tables: `require("relink.game")` returns the table whose
+members are the module's exports, the same objects `import game from "relink/game"` gives JavaScript.
 
-**Workers** (spec 7.4, [workers.md](workers.md)) import only `"longshot"`, `"longshot/log"`, `"longshot/worker"`,
-`"longshot/files"` and their mod's own files (`script::modules`' `normalize`); their context is `worker`, so
+**Workers** (spec 7.4, [workers.md](workers.md)) import only `"relink"`, `"relink/log"`, `"relink/worker"`,
+`"relink/files"` and their mod's own files (`script::modules`' `normalize`); their context is `worker`, so
 the thunks refuse every function whose `contexts` does not name it.
 
-**The content module** (spec 6.2, [content.md](content.md)) imports only `"longshot"`, `"longshot/log"`,
-`"longshot/content"`, `"longshot/settings"` (its `get`), `"longshot/files"` and its mod's own files; its context is
-`content`, the only one `longshot/content`'s functions name (and `longshot/content` is refused in the other two). Besides
-`longshot` and `log`, only `files` (the mod's own files, read-only) and `settings.get` may name the `worker` or `content`
+**The content module** (spec 6.2, [content.md](content.md)) imports only `"relink"`, `"relink/log"`,
+`"relink/content"`, `"relink/settings"` (its `get`), `"relink/files"` and its mod's own files; its context is
+`content`, the only one `relink/content`'s functions name (and `relink/content` is refused in the other two). Besides
+`relink` and `log`, only `files` (the mod's own files, read-only) and `settings.get` may name the `worker` or `content`
 context: the generator refuses any other function that does. Its namespace's `ts_types` (a string of TypeScript in its
-`[namespace]`) declares the shapes its `value` arguments take, beside the module's members in `longshot.d.ts`.
+`[namespace]`) declares the shapes its `value` arguments take, beside the module's members in `relink.d.ts`.
 
 **Another mod's exports** are imported as `"mod:<owner>/<name>"` (spec 9.8): not a module of the schema but the callee's
 manifest's `exports`, each an async function ([mods together](mods-together.md)).
 
 ### Modules implemented in JavaScript
 
-Some of the API is better written in the language the mod runs than as schema functions: `longshot/ui`'s components,
+Some of the API is better written in the language the mod runs than as schema functions: `relink/ui`'s components,
 hooks and reconciler (spec 11.1: "JavaScript that ships with the API and runs inside the mod's own sandbox"). Such a
 module is a `[[module]]` with `js`, the source (one of the schema crate's `JS_SOURCES`,
 `game/crates/schema/src/paths.rs`), and `types`, its hand-written declarations; it holds no namespace of the schema. The bindings embed the source
 (`MODULES`' `js`), the fake game runs that same embedded source, and the declarations are included in
-`longshot.d.ts`.
+`relink.d.ts`.
 
 The source is one function expression, `(native, api) => ({ [specifier]: moduleObject })`. The game evaluates it in the
 mod's context the first time the mod imports one of its modules (`script::modules`' `js_module`, from the module
@@ -218,9 +218,9 @@ loader, under the entry's budget), so a mod that never imports it never pays for
 - `native`: the game's part, an object of `script::natives`' members: the UI's host side ([the
   channel](../../game/DESIGN.md)), `commit(ops)`, `onEvents(fn)` and `requestFlush(fn)` (call `fn` once at the end of this
   frame's update round; a host without it would have the reconciler commit from a promise job) and `measure(text, style, def)` (`api::services::ui`, UI); `project` and `hideGameHud`; and `settings` (`get(id)`, `set(id, value)`, `onChange(fn)`:
-  `longshot/settings`' `get`, `set` and `changed.on`, the mod's own functions, so `useSetting` is the same service;
+  `relink/settings`' `get`, `set` and `changed.on`, the mod's own functions, so `useSetting` is the same service;
   a host without it would have `useSetting` throw `NotAvailableError`);
-- `api`: `{ game, longshot, permissions }`, the mod's own frozen objects of those modules (events to subscribe to, error
+- `api`: `{ game, relink, permissions }`, the mod's own frozen objects of those modules (events to subscribe to, error
   classes, and `permissions.has`, which `mount` asks for the surface's permission before it sends anything).
 
 It returns each module's object, frozen; the engine makes a module of it as of a schema namespace (its own members
@@ -228,14 +228,14 @@ named exports, the object the default). The fake game is the same engine, so it 
 and no namespace; the prelude does not freeze it (it freezes itself). The guide for authors is [Mods' UI](ui.md).
 
 A second source, `game/modapi/together/runtime.js` (embedded the same way),
-makes `longshot/mods`, `longshot/net`, `longshot/ipc` and `longshot/worker`, in a mod's runtime or a worker's. It is
+makes `relink/mods`, `relink/net`, `relink/ipc` and `relink/worker`, in a mod's runtime or a worker's. It is
 called with `native`, the together members of `script::natives` (over `api::services::together` and
 `api::services::net`, with `script::worker`'s members; the list is in
-[mods together](mods-together.md#for-contributors)), and `api`, `{ longshot }`. A third,
-`game/modapi/behaviour/runtime.js`, makes `longshot/behaviour` ([behaviour.md](behaviour.md)), called with `native`,
-`{ attached }`, and `api`, `{ longshot, actors, game, log }`. `script::modules` picks the source by its path's folder
+[mods together](mods-together.md#for-contributors)), and `api`, `{ relink }`. A third,
+`game/modapi/behaviour/runtime.js`, makes `relink/behaviour` ([behaviour.md](behaviour.md)), called with `native`,
+`{ attached }`, and `api`, `{ relink, actors, game, log }`. `script::modules` picks the source by its path's folder
 (`ui`, `behaviour`, else the together source's; [game/DESIGN.md](../../game/DESIGN.md), "The mods' UI in Rust"). A `[[module]]` whose `js` is TypeScript (`modapi/ui/kit.tsx`, the UI's
-kit, `longshot/ui/kit`) is no function expression but an ES module over the API's modules, compiled by the game's
+kit, `relink/ui/kit`) is no function expression but an ES module over the API's modules, compiled by the game's
 own compiler at its first import in a run and kept in memory. Such a module's `[[module]]` also names its `guide` (the page of
 `docs/modding/`), its `features` (what `has()` answers: `mods`, `net`, `net.connect`, `net.fetch`, `ipc`,
 `ipc.connect`, `worker`, answered by `api::services::features`) and the `permissions` its members check (so the
@@ -253,7 +253,7 @@ doc = "The game's flags, by name. ..."
 name = "get"
 since = "0.1"
 permission = "state.read"          # or "none"
-contexts = ["mod"]                 # only longshot and log may add "worker" and "content"; content's are ["content"]
+contexts = ["mod"]                 # only relink and log may add "worker" and "content"; content's are ["content"]
 doc = "A flag's value. A flag that is a switch reads 0 or 1."
 params = [{ name = "name", type = "string", doc = "The flag's name from the name list." }]
 returns = { type = "int", doc = "Its value now." }
@@ -317,10 +317,10 @@ scope = "mod"                      # fired to one mod by the game (an Outgoing e
 - **`scope = "mod"`** on an event: the game fires it to one mod (`ScriptHost::fire` with the mod as `to`), for what is the mod's own (its settings, its permissions, its reload).
 - A **permission's `host`** key names where it is checked when no function of the schema needs it: the UI's
   surfaces (`ui.hud`, `ui.window`, `ui.settings`, checked by the reconciler's mount and by the UI's service, `api::services::ui`). A
-  JavaScript module's `permissions` (`longshot/net`'s `net:<origin>`, `net:*`, `net.lan`) are its users too: every
+  JavaScript module's `permissions` (`relink/net`'s `net:<origin>`, `net:*`, `net.lan`) are its users too: every
   permission has a user (a member, a JavaScript module, or its `host`), and one with a member or a module has no
   `host`. These features of the schema came with settings (callback, subscription, async, ts, scope, host) and with
-  mods together (JavaScript modules beside `longshot/ui`'s, patterned permissions, the modules' features and guides).
+  mods together (JavaScript modules beside `relink/ui`'s, patterned permissions, the modules' features and guides).
 
 **Lua**: a `callback` is a Lua function and a `subscription` the same object with `off`. An async function **yields**:
 called in a coroutine (every callback the host makes runs in one), it suspends it until the host settles the Promise at
@@ -351,7 +351,7 @@ doc = "..."
 [[deny]]                           # a flag no mod writes, by the game's name (the host compares hashes)
 flag = "Sequence_IsChildhood"
 since = "0.1"
-doc = "Why: what Longshot drives with it, or what the game cannot recover from."
+doc = "Why: what ReLink drives with it, or what the game cannot recover from."
 
 [[range]]                          # a flag bounded more than its kind
 flag = "PlayerStatus.Life"
@@ -382,7 +382,7 @@ value model's (the spec's 7.1):
 | `int` | a whole number within ±2^53 (every language holds it exactly) | `i64` | `number` |
 | `number` | a finite double: NaN and the infinities are refused, `-0` may read back as `0` | `f64` | `number` |
 | `string` | UTF-8 text | `&str`; `String` | `string` |
-| `bytes` | a byte buffer, at most 4 MiB (`api::value::BYTES_MAX`): a parameter takes a `Uint8Array` or an `ArrayBuffer`, copied by the adapter; a result is a fresh frozen `ArrayBuffer` (`longshot/memory`, `longshot/romfs`, `longshot/files`), the service's own storage valid until its next call (an async one's copied when it settles). Neither variadic, optional nor cached | `&[u8]`; `Vec<u8>` | `Uint8Array \| ArrayBuffer` in, `ArrayBuffer` out |
+| `bytes` | a byte buffer, at most 4 MiB (`api::value::BYTES_MAX`): a parameter takes a `Uint8Array` or an `ArrayBuffer`, copied by the adapter; a result is a fresh frozen `ArrayBuffer` (`relink/memory`, `relink/romfs`, `relink/files`), the service's own storage valid until its next call (an async one's copied when it settles). Neither variadic, optional nor cached | `&[u8]`; `Vec<u8>` | `Uint8Array \| ArrayBuffer` in, `ArrayBuffer` out |
 | `value` | as log's variadic parts: anything, shown as text. Anywhere else, a structured value: JSON's data within `api.toml`'s `[value]` limits (depth, bytes), crossing as checked JSON text (`Value::Json`) | `&[Value]` (parts); `&Json`, `Json` | `unknown` (parts); `Value` |
 | `feature` | a feature's name (has()'s parameter): any text at run time, `None` for a name this version does not have (has() says false); the types name the closed list | `Option<Feature>` | `Feature` |
 | a `[[unit]]` | an `int` or `number` with a meaning (`QuarterHearts`, `Seconds`, `Hours`), named in the types | its number type | `type QuarterHearts = number` |
@@ -393,8 +393,8 @@ value model's (the spec's 7.1):
 
 A record field may name a **feature**, the path of the function returning its record (or of an event carrying it)
 then the field's name (`feature = "player.state.life"`, `"actors.lifted.lifter"`): on a build without it, the field reads `null`, never a made-up 0, and its
-TypeScript type is `Opt<"player.state.life", QuarterHearts>`, which a mod's `types/longshot-env.d.ts`
-(`Longshot.exe mod types`, from its manifest's `requires`) narrows to the plain type. Records may contain records declared before them. An
+TypeScript type is `Opt<"player.state.life", QuarterHearts>`, which a mod's `types/relink-env.d.ts`
+(`ReLink.exe mod types`, from its manifest's `requires`) narrows to the plain type. Records may contain records declared before them. An
 `options = true` record is an argument's options: all its fields may be left out, and it may have none yet.
 
 ### Handles, records inside records, and filtered events
@@ -445,7 +445,7 @@ What each output makes of it:
 - **Rust**: one trait for the interface, `StoreApi`, one method a function, told which binding was called
   (`fn get(&self, cx, binding: StoreBinding, ...)`; `StoreBinding::namespace()` names each one's namespace); each
   binding still has its own thunk and row of `FUNCTIONS`.
-- **TypeScript**: `export interface Store` in the module `"longshot"`, and each binding a `const` of it
+- **TypeScript**: `export interface Store` in the module `"relink"`, and each binding a `const` of it
   (`export const global: Store;`), or of `Store & { ... }` when it has members of its own.
 - **The reference**: the interface once, under Types (`Store (interface)`), and each binding says it is one.
 - **The fake game**: the same service (`api::storage`), over the fake game's disk, kept in memory.
@@ -584,12 +584,12 @@ A filter is a feature (`input.pad.intercept`), as a function is.
   value, finite numbers, at most `VALUE_DEPTH` deep and `VALUE_BYTES` long); a result is handed back as a fresh copy. `FunctionSpec`'s
   `json_args` says which arguments are structured. The fake game's `values.js` makes the same refusals.
 - Every function also throws `ArgumentError` and `ContextError`; one with a permission `PermissionError`; one outside
-  the module `longshot` `NotAvailableError`. These are added for you. One that throws `UnknownNameError` says which
+  the module `relink` `NotAvailableError`. These are added for you. One that throws `UnknownNameError` says which
   list and which argument (`unknown_name`).
-- **Features**: every namespace but `longshot`'s own, every function and event in them (`game.flags.get`,
+- **Features**: every namespace but `relink`'s own, every function and event in them (`game.flags.get`,
   `game.frame`), every field feature (named by its record's path), and a function's `features`, parts of what it takes
   that a game run has yet to confirm (`features = ["content.flag.saved"]`: its path, then a word; the function is there
-  while the part's `has()` is false until `api::services::features` turns it on). The module `longshot`'s own members always
+  while the part's `has()` is false until `api::services::features` turns it on). The module `relink`'s own members always
   exist. The types' `Feature` union is this version's closed list; at run time `has()` takes any text and answers
   `false` for a name the version does not have (a newer API's), so a mod for a newer API asks an older game.
 - A function cached per frame takes nothing and returns a record that has a `frame` field.
@@ -613,7 +613,7 @@ emitter's own comment (`game/crates/schema/src/emit/rust.rs`).
 - **Tables**: `FUNCTIONS` (path, namespace, permission, contexts, feature, since, cached per frame, asynchronous, its
   callback argument, its handles, its structured and record arguments, and its thunk), `EVENTS` (path, permission,
   phase order, scope, payload, filter), `FILTERS`, `CONSTANTS` (a text, or a record's getter), `MODULES` (specifier,
-  namespace, reserved, the JavaScript Longshot ships for it), `HOST_JS`, `ERROR_BASE` and `error_fields`, and the
+  namespace, reserved, the JavaScript ReLink ships for it), `HOST_JS`, `ERROR_BASE` and `error_fields`, and the
   write rules (`FLAG_KINDS`, `FLAG_DENY`, `FLAG_RANGES`).
 - **Thunks**: `(FUNCTIONS[i].call)(services, cx, args)` checks the context, the permission, the feature, for a
   handle's method the handle the engine puts first, the argument count and each argument (UTF-8, whole numbers
@@ -628,7 +628,7 @@ emitter's own comment (`game/crates/schema/src/emit/rust.rs`).
 How the engine (`script::bind`) makes the modules: at a runtime's start it builds one object per namespace (functions,
 event objects with their `on`, constants, a nested namespace on its parent) from the tables (`script::bind::tables`
 reads them once), and keeps them; the prelude (`game/crates/script/src/bind/prelude.js`) adds the error classes to the
-module `"longshot"`'s object and freezes them all. When a script imports `"longshot/game"`, the module loader
+module `"relink"`'s object and freezes them all. When a script imports `"relink/game"`, the module loader
 (`script::modules`) resolves exactly the specifiers of `MODULES` (a reserved one is refused naming why, any other bare
 specifier as before) and makes a module whose exports are the frozen object's own members and `default` (the object
 itself). Nothing is put on the global.
@@ -636,8 +636,8 @@ itself). Nothing is put on the global.
 ## The frame's order
 
 Everything a script sees happens at the `acquire` phase, on the game's main thread, in one call of the game side's
-runtime (`longshot-game::runtime`'s `frame`), always in this order: the loader's frame (`api::loader`'s
-`Loader::frame`), then the game's test mode's (`longshot-game::mod_tests`), then the services' frame
+runtime (`relink-game::runtime`'s `frame`), always in this order: the loader's frame (`api::loader`'s
+`Loader::frame`), then the game's test mode's (`relink-game::mod_tests`), then the services' frame
 (`api::services`' `Services::frame`, `game/crates/api/src/services/frame.rs`). Each service keeps its place by its
 events' `order` in the schema; the fake game runs the same `Services::frame` (`game/crates/modtool/src/testing_game/session.rs`).
 
@@ -680,7 +680,7 @@ In the game's test mode, a mod's test runner starts or ends next ([testing.md](t
 
 ## The fake game
 
-`Longshot.exe mod test` (the spec's 13) runs a mod's tests over a fake game, in the builder
+`ReLink.exe mod test` (the spec's 13) runs a mod's tests over a fake game, in the builder
 (`game/crates/modtool/src/testing_game/`). Nothing of the API is written twice for it:
 
 1. The mod runs in the game's own script engine (`script`: QuickJS-ng, with its budgets and language cuts), compiled
@@ -696,8 +696,8 @@ In the game's test mode, a mod's test runner starts or ends next ([testing.md](t
    the services' acquire phase with every event, the mods that stopped reaped; then the test's code goes on.
 4. The test runs in the game's own test runner (`game/modapi/testing/runner.js`, in its fake mode); `fake.js` adds the
    fake game's members to a test's `game` (`setActor`, `enterMap`, `grant`...), each a call into `hooks.rs`. Its
-   types are `game/modapi/testing/longshot-testing.d.ts`, which `mod types` writes into a mod's
-   `types/longshot-testing.d.ts`.
+   types are `game/modapi/testing/relink-testing.d.ts`, which `mod types` writes into a mod's
+   `types/relink-testing.d.ts`.
 
 This runs the mod's code outside the game's sandbox: **it is fidelity, not security**, and the guide tells authors to
 run only the tests of mods they trust.
@@ -721,7 +721,7 @@ library's `mod.d.ts` with `--lib`, from its exports' isolated declarations (oxc'
    `game/crates/modtool/src/testing_game/` (and a setter in `fake.js` when a test sets it up).
 4. Build `api`: its `build.rs` makes the bindings again, and the new namespace's trait (`<Namespace>Api`, with the
    accessor of `ApiServices`) or the new methods of an existing one fail the build until `Services` implements them.
-   Write them in a file of `game/crates/api/src/services/` (`game.rs` for `longshot/game`'s; a new namespace gets a
+   Write them in a file of `game/crates/api/src/services/` (`game.rs` for `relink/game`'s; a new namespace gets a
    file of its own, a `mod` line in `services/mod.rs` and its accessor in `services/frame.rs`); a service that reads
    or writes the game does it through `game-core`, never by an address of its own. Turn its feature on in
    `api::services::features` once the game gives what it needs: until then the function throws `NotAvailableError`
@@ -734,28 +734,28 @@ library's `mod.d.ts` with `--lib`, from its exports' isolated declarations (oxc'
 
 | Spec section | Namespace (module) | Permission | Milestone | Notes for the schema |
 |---|---|---|---|---|
-| 7.6 | `dev` (`keep`), event `reloading` | none | M4 piece 5 | **In** ([dev.md](dev.md)): its own module (`longshot/dev`), with `settings`, `permissions` and `time` beside it ([settings.md](settings.md)) |
-| 11 | `ui`, settings (`longshot/ui` and `longshot/ui/jsx-runtime`: JavaScript, [Modules implemented in JavaScript](#modules-implemented-in-javascript)) | `ui.*` | M4 pieces 6 and 7 | The modules are here; the permissions `ui.hud`, `ui.window`, `ui.settings` arrive with a schema user (checked at mount), and the settings registry (`native.settings`) with the settings service |
+| 7.6 | `dev` (`keep`), event `reloading` | none | M4 piece 5 | **In** ([dev.md](dev.md)): its own module (`relink/dev`), with `settings`, `permissions` and `time` beside it ([settings.md](settings.md)) |
+| 11 | `ui`, settings (`relink/ui` and `relink/ui/jsx-runtime`: JavaScript, [Modules implemented in JavaScript](#modules-implemented-in-javascript)) | `ui.*` | M4 pieces 6 and 7 | The modules are here; the permissions `ui.hud`, `ui.window`, `ui.settings` arrive with a schema user (checked at mount), and the settings registry (`native.settings`) with the settings service |
 | 9.3 | `game.flags.set`, `player.set` | `state.write` | M7 piece 1 | **Done** (writes.md). Checked at the call, made after `update` (reads within a frame see its snapshot); `player.set` takes a record (`PlayerChanges`) |
 | 8.2 | `once()`/`next()` and intercepting filters on events | as the event's | later | Additive on `Event<T>`; `on()`'s options record grows fields (priority). Events filtered by value (`filter`) are in |
 | 8.2, 9.3 | `rules` (data rules) | `state.write` | M7 piece 2 | **In** for damage ([rules.md](rules.md), [docs/dev/reference/actors.md](../dev/reference/actors.md)): a rule is an options record argument (records inside it), `api::services::rules` makes one table per kind and the game applies it at the site (an inline table rule, [hooks.md](../dev/reference/hooks.md#inline-data-rules)); `rewards` **in** (a namespace with its own `add`, its `Rule` handles beside the damage rules', under the claim `items.rewards`: [rules.md](rules.md#rewards)); `actorLife` **in** (an actor's maximum life as the game sets it up, applied at two inline sites: [rules.md](rules.md#an-actors-health-at-spawn-actorlife)); `prices` **in**, Preview (a shop offer's price, under the claim `items.prices`: [rules.md](rules.md#prices)); `heals`, `falls`, `rupees` **in**, Preview (amounts scaled: [rules.md](rules.md#scales)); `bottles` **in**, Preview (what an empty bottle is filled with: [rules.md](rules.md#bottles)) |
 | 9.1 | `items` | `items.read`, `items.grant` | **In** (checks, items, grants: [docs/dev/reference/items.md](../dev/reference/items.md)); the rest M7 piece 3 | `grant(item, options?)` takes the options record `GrantOptions` (`optional = true`: it may be left out) and answers with a Promise of a `GrantResult` (`given` when the item arrived, `known`, `dropped`); `items.rewards` is a data rule (below) |
-| 6.2 | `content` (`longshot/content`), context `content` | `content.add`, `content.patch` | M5 piece 6 | **In** ([content.md](content.md), [docs/dev/reference/content.md](../dev/reference/content.md)): the first context besides `mod` and `worker`, whose functions are callable only there (the schema crate refuses another), each taking one structured `value` (its shape in the namespace's `ts_types`, TypeScript the module declares) and returning a game name; `content.read` **in** (`row`, `text`, `actorName`... under its own `content.read`: [docs/dev/reference/content.md](../dev/reference/content.md#reading-the-merged-data)); `content.patch` **in** (`patch`: a `patches/` file's JSON as a call, the stage writing it as that file, its first user) |
+| 6.2 | `content` (`relink/content`), context `content` | `content.add`, `content.patch` | M5 piece 6 | **In** ([content.md](content.md), [docs/dev/reference/content.md](../dev/reference/content.md)): the first context besides `mod` and `worker`, whose functions are callable only there (the schema crate refuses another), each taking one structured `value` (its shape in the namespace's `ts_types`, TypeScript the module declares) and returning a game name; `content.read` **in** (`row`, `text`, `actorName`... under its own `content.read`: [docs/dev/reference/content.md](../dev/reference/content.md#reading-the-merged-data)); `content.patch` **in** (`patch`: a `patches/` file's JSON as a call, the stage writing it as that file, its first user) |
 | 9.3 | `actors` | `actors.read`, `actors.write`, `actors.spawn` | M7 piece 4 | **In** for reading ([actors.md](actors.md)): the first handles (`Actor`, and `Rule`), a list of records, filtered events. A handle that is gone answers null and false rather than throwing `StaleHandleError` (a game object's: [Handles](#handles)); `actors.write` **in** for life and position (`setLife`, `setPosition`: methods of `Actor` with `method = true`, answering a `bool` at the call, made at the actor's own update: [actors.md](actors.md#writes)); spawning **in** under its own `actors.spawn` (`spawn`, async, its Promise settled with the list's key, and `remove` of the mod's own: [actors.md](actors.md#spawning), over the create co-op's #68 makes its bodies with: [docs/dev/reference/actors.md](../dev/reference/actors.md#spawning)); attaching **in** under `actors.write` (`attach`, `detach`, `attached`, methods too: the game's model bind made at the child's own update, [actors.md](actors.md#attaching)); answers **in** for three behaviour-tree queries (`answer`, a callback and a subscription: [actors.md](actors.md#answers)) |
 | 9.9 | `input` | `input.read`, `input.write` | M7 piece 6 | **In** ([input.md](input.md)): handles that the mod releases, and the first [filter](#filters); the filter needs no site (plan S1) |
 | 9.10 | `camera` | `state.read`, `camera.write` | M7 piece 6 | **In** ([camera.md](camera.md)). Spec 12.4's `camera.control`, named for what it changes as `state.write` is |
-| 9.4 | `net` (`longshot/net`: JavaScript) | `net:<origin>`, `net:*`, `net.lan` | M7 | **In** ([net.md](net.md)). The permission grammar has its pattern form (`net:<origin>`); the network is the engine of `host/net_engine.h`, or its Rust port in the builder when the game is confined ([net-engine.md](../dev/reference/net-engine.md)) |
-| 9.4.1 | `ipc` (`longshot/ipc`: JavaScript) | `ipc` | | **In** for system mods ([ipc.md](ipc.md)): a local endpoint the manifest's `ipc` declares, opened by the same engine; only an endpoint a system mod of this build declares (`SYSTEM_IPC`, the generated table of `api::system`) |
-| 9.8 | `mods` (`longshot/mods`: JavaScript) | none | M7 | **In** ([mods-together.md](mods-together.md)): exports (`"mod:<id>"`), events, registries, claims; values cross as the value model |
-| 7.4 | `worker` (`longshot/worker`: JavaScript) | none | M7 | **In** ([workers.md](workers.md)): a worker's runtime imports `longshot`, `longshot/log`, `longshot/worker` and `longshot/files` |
-| 7.6 | `stopping` (of `longshot`) | none | | **In** ([its guide](scripting.md#when-the-player-turns-your-mod-off)): the Mods tab's switch while the game runs |
+| 9.4 | `net` (`relink/net`: JavaScript) | `net:<origin>`, `net:*`, `net.lan` | M7 | **In** ([net.md](net.md)). The permission grammar has its pattern form (`net:<origin>`); the network is the engine of `host/net_engine.h`, or its Rust port in the builder when the game is confined ([net-engine.md](../dev/reference/net-engine.md)) |
+| 9.4.1 | `ipc` (`relink/ipc`: JavaScript) | `ipc` | | **In** for system mods ([ipc.md](ipc.md)): a local endpoint the manifest's `ipc` declares, opened by the same engine; only an endpoint a system mod of this build declares (`SYSTEM_IPC`, the generated table of `api::system`) |
+| 9.8 | `mods` (`relink/mods`: JavaScript) | none | M7 | **In** ([mods-together.md](mods-together.md)): exports (`"mod:<id>"`), events, registries, claims; values cross as the value model |
+| 7.4 | `worker` (`relink/worker`: JavaScript) | none | M7 | **In** ([workers.md](workers.md)): a worker's runtime imports `relink`, `relink/log`, `relink/worker` and `relink/files` |
+| 7.6 | `stopping` (of `relink`) | none | | **In** ([its guide](scripting.md#when-the-player-turns-your-mod-off)): the Mods tab's switch while the game runs |
 | 9 | `audio` | `audio` | M7 | **In** ([audio.md](audio.md)): `Sound`, a mod's resource; `Voice`, a handle that ends rather than being released (its methods answer `false`, as a game object's); `playAt`/`playOn` as module methods, since a handle's own method makes no handle yet and an options record holds no handle or `Vec3`; setters (`setVolume`) rather than properties |
-| | `files` (`longshot/files`), JSON modules | none | | **In** ([data-files.md](data-files.md)): the mod's own files, read-only: `text`, `bytes` and `json` async in the mod's script (`bytes` an async `bytes` result), `textSync` and `bytesSync` in a worker and the content module, `list`, `exists` and `size` in all three; `NotFoundError`. A JSON file imported with `with { type: "json" }` (the runtime's loader takes import attributes) |
+| | `files` (`relink/files`), JSON modules | none | | **In** ([data-files.md](data-files.md)): the mod's own files, read-only: `text`, `bytes` and `json` async in the mod's script (`bytes` an async `bytes` result), `textSync` and `bytesSync` in a worker and the content module, `list`, `exists` and `size` in all three; `NotFoundError`. A JSON file imported with `with { type: "json" }` (the runtime's loader takes import attributes) |
 | 9.7 | `session` | `session` | M9 | |
-| 10 | `gfx` (`longshot/gfx`), later `world` | `gfx.shader`, later `gfx.world` | M10 | **In** for screen effects ([gfx.md](gfx.md)): `gfx.effect(options)` takes one structured `value` (its TypeScript type `EffectOptions` written by hand with `ts`, as a record cannot hold a `value` field), checked by `api::services::gfx`; the `Effect` handle's `set` takes the params as a `value` too. The world layer **in** (`gfx.world`, under its own `gfx.world`: [world.md](world.md)); models later |
+| 10 | `gfx` (`relink/gfx`), later `world` | `gfx.shader`, later `gfx.world` | M10 | **In** for screen effects ([gfx.md](gfx.md)): `gfx.effect(options)` takes one structured `value` (its TypeScript type `EffectOptions` written by hand with `ts`, as a record cannot hold a `value` field), checked by `api::services::gfx`; the `Effect` handle's `set` takes the params as a `value` too. The world layer **in** (`gfx.world`, under its own `gfx.world`: [world.md](world.md)); models later |
 | 9 | `world` (`ray`, `rayAll`) | `state.read` | | A Promise of the first hit (or every hit, nearest first) by kind: the ground, objects, characters and water unless turned off, Link only when turned on, an actor passed through (`ignore`), the hit actor's key for a mod with `actors.read`; cast by the game's physics step after the frame that asked it (at most 64 a frame a mod; null after 4 frames uncast) |
-| 8.6 | `native` (`call`) and native source mods | none (the mod is marked unsafe) | M11 | **Removed**: native C mods are gone; Longshot's own native code is Rust system mods (game/DESIGN.md) |
-| | `behaviour` (`longshot/behaviour`: JavaScript) | `actors.read` | the actor kit | **In** ([behaviour.md](behaviour.md)): scripted components on actor types |
+| 8.6 | `native` (`call`) and native source mods | none (the mod is marked unsafe) | M11 | **Removed**: native C mods are gone; ReLink's own native code is Rust system mods (game/DESIGN.md) |
+| | `behaviour` (`relink/behaviour`: JavaScript) | `actors.read` | the actor kit | **In** ([behaviour.md](behaviour.md)): scripted components on actor types |
 | 8.3, 12.4 | `memory`, `romfs`, `hooks` | `memory.read`, `memory.write`, `romfs.read`, `hooks.unsafe` | M11 | **In** ([unsafe.md](unsafe.md)): `bytes` results and parameters; `hooks.listen` by the site's name in the mod's own `sites.toml` (not a namespace a site: a mod's sites are its own, and are known at the build, not to the schema) |
 
 Each later phase (for example one after the job threads join, if plan S1's trace finds it) is a new `[[phase]]` in

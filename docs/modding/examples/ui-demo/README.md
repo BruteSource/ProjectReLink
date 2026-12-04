@@ -1,6 +1,6 @@
 # UI demo
 
-The example of [Mods' UI](../../ui.md): the primitives, styles and kit of `longshot/ui`.
+The example of [Mods' UI](../../ui.md): the primitives, styles and kit of `relink/ui`.
 
 What it shows:
 

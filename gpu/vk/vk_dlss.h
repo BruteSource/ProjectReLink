@@ -34,7 +34,7 @@ bool dlss_nr_closing();
 /// f.output; false, nothing done (off, not available, or failed: the upscaler's picture is shown)
 bool dlss_nr_chain(VkCommandBuffer cmd, TemporalFrame& f, bool native_hdr, TemporalImage& result);
 /// The menu's DLSS 5 rows show (gpu/vk/menu/dlss5.cpp): NVIDIA's model, nvngx_dlssnr.dll, is in one of the folders NGX
-/// searches for DLSS's runtime (runtime_dirs: RX_VK_DLSS_DIR, the game's ngx folder, LOCALAPPDATA's Longshot/ngx), or
+/// searches for DLSS's runtime (runtime_dirs: RX_VK_DLSS_DIR, the game's ngx folder, LOCALAPPDATA's ReLink/ngx), or
 /// (Windows) the known community FP16 one in such a folder's fp16 folder (dlss_nr_model.h), on an NVIDIA GPU, in a build
 /// with DLSS. Linux: only with RX_VK_DLSS_NR_LINUX=1 (native NGX finds its own runtime). Looked for once a run: a DLL put in
 /// while the game runs shows the rows at the next start
@@ -240,7 +240,7 @@ void dlss_fg_device_extensions(std::vector<const char*>& want, const std::vector
 /// next present. projection and view_projection: the scene's, jittered by clip_jitter; motion: the chain had the frame before's
 void dlss_fg_inputs(VkCommandBuffer cmd, const TemporalFrame& f, const float projection[16], const float view_projection[16],
                     const float clip_jitter[2], bool motion);
-/// (longshot) The HUD for DLSS-G's frames, this present's (vk_framegen.cpp hud_source, #1075). The game draws its HUD
+/// (relink) The HUD for DLSS-G's frames, this present's (vk_framegen.cpp hud_source, #1075). The game draws its HUD
 /// into the same picture as the scene: given that picture alone, DLSS-G can move the hearts, the minimap and the
 /// prompts with the scene in the frames it makes. hudless: the picture from before the game drew its HUD, cropped and
 /// encoded as the frame, and the frame itself to the bit wherever no HUD is (NGX's HUD-less colour), the back buffer's

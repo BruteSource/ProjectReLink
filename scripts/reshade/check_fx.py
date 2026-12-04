@@ -90,8 +90,8 @@ def main():
         result = subprocess.run([exe, "--pack", pack], text=True, capture_output=True, encoding="utf-8")
         compiled = [line for line in result.stdout.splitlines() if line.startswith("preset ")]
         if result.returncode or len(compiled) != 25:
-            raise SystemExit(f"Longshot's presets failed ({result.returncode}, {len(compiled)} of 25): {result.stderr}")
-        print("Longshot's 25 presets compile from memory with the expected uniforms; nothing read outside the folder")
+            raise SystemExit(f"ReLink's presets failed ({result.returncode}, {len(compiled)} of 25): {result.stderr}")
+        print("ReLink's 25 presets compile from memory with the expected uniforms; nothing read outside the folder")
 
         # `#if exists` of a pack's files in memory answers as `#include` finds them: beside the shader and its includes,
         # never outside the pack's shader folder.

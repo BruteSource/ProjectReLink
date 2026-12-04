@@ -271,7 +271,7 @@ mod tests {
         let whys: Vec<_> = out.failures.iter().map(|f| (f.patch, f.op, f.why.as_str())).collect();
         assert_eq!(whys[0], (0, 0, "the file has no such label"));
         assert_eq!(whys[1].1, 1);
-        assert!(whys[1].2.starts_with("the tag {bold} is not one Longshot knows"));
+        assert!(whys[1].2.starts_with("the tag {bold} is not one ReLink knows"));
         assert_eq!(whys[2], (0, 2, "not a text"));
         assert_eq!(whys[3], (1, 0, "the archive has no such message file"));
     }

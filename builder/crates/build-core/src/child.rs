@@ -18,7 +18,7 @@
 //!   also open no console window (`CREATE_NO_WINDOW`), a safety net beside [`crate::hidden_console`].
 //! - Elsewhere nothing ties them.
 //!
-//! What the builder starts for the player to keep (the game itself, `longshot-builder play`) is started with
+//! What the builder starts for the player to keep (the game itself, `relink-builder play`) is started with
 //! [`std::process::Command`], not with these, and on Windows breaks away from the job ([`crate::detached`]; the job
 //! allows it, `JOB_OBJECT_LIMIT_BREAKAWAY_OK`).
 

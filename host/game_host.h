@@ -14,8 +14,8 @@
    (control.h); - the walks hot reload makes of the mods' folders (mod_watch.h: mod_watch_hash, mod_watch_file_sig).
    The hook sites' flags and slots and the frame's phases (game/phases.h) are the game's own (game/crates/game-sites); the replace
    sites' callee is the host's thread-local, which the lifted code writes (host/game_call.c). */
-#ifndef LONGSHOT_GAME_HOST_H
-#define LONGSHOT_GAME_HOST_H
+#ifndef RELINK_GAME_HOST_H
+#define RELINK_GAME_HOST_H
 
 #include "hos_paths.h"
 #include "hos.h"
@@ -289,7 +289,7 @@ const char *hos_saves_root(void);
 void hos_saves_profile(const char *folder);
 /* An environment switch's value, null when it is not set (`getenv`, as `env_on` reads it). */
 const char *hos_switch(const char *name);
-/* The player's settings file, `longshot_options.ini` (host/options_path.c), UTF-8: `""` when none was chosen.
+/* The player's settings file, `relink_options.ini` (host/options_path.c), UTF-8: `""` when none was chosen.
    Chosen at the very start of main, before the game side starts. */
 const char *hos_options_file(void);
 
@@ -303,7 +303,7 @@ void rx_option_set(int id, int value);
 int rx_settings_apply(const LsSettings *now, const LsSettings *at_start);
 /* What this PC can run, as the renderer knows it: 1 filled, 0 not yet. */
 int rx_capabilities(LsCapabilities *out);
-/* The game's latest settings snapshot (longshot-game settings_now.rs), null before its first. */
+/* The game's latest settings snapshot (relink-game settings_now.rs), null before its first. */
 const LsSettings *game_settings(void);
 /* What the renderer does now: 1 filled. */
 int rx_renderer_status(LsRendererStatus *out);

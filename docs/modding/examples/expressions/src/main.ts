@@ -5,10 +5,10 @@
 // update, so a rule cancels its plays of the face slot while the faces play (a mod's own expression is never ruled). docs/modding/actors.md#animations.
 // TypeScript: the game compiles src/ as it loads it.
 
-import type { Actor } from "longshot";
-import { animSlots, animated, clearAnimRate, clearAnimationRules, expression, faceNames, list, setAnimRate, setAnimationRules } from "longshot/actors";
-import { after, mapLoaded } from "longshot/game";
-import log from "longshot/log";
+import type { Actor } from "relink";
+import { animSlots, animated, clearAnimRate, clearAnimationRules, expression, faceNames, list, setAnimRate, setAnimationRules } from "relink/actors";
+import { after, mapLoaded } from "relink/game";
+import log from "relink/log";
 
 /** Seconds of play after the map is entered, and how long each face is held. */
 const DELAY = 3;

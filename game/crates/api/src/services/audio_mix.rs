@@ -489,7 +489,7 @@ impl Drop for Mixer {
 }
 
 fn warn(owner: &str, what: &str, why: &str) {
-    host_sys::log::warn(&format!("mods: {owner}: longshot/audio: {what}: {why}"));
+    host_sys::log::warn(&format!("mods: {owner}: relink/audio: {what}: {why}"));
 }
 
 // ---- the decoding thread ----
@@ -924,7 +924,7 @@ impl Mixer {
     ) -> Result<u64, String> {
         let mut s = self.lock();
         if !s.owners.contains_key(owner) && s.owners.len() >= OWNERS {
-            return Err(format!("{OWNERS} mods use longshot/audio already: no room for another"));
+            return Err(format!("{OWNERS} mods use relink/audio already: no room for another"));
         }
         if s.sounds.values().filter(|x| x.owner == owner).count() >= SOUNDS_PER_MOD {
             return Err(format!("a mod holds at most {SOUNDS_PER_MOD} sounds at once: release one first"));
@@ -1071,7 +1071,7 @@ impl Mixer {
     }
 
     /// A mod's sounds not released, in the order made: each its id, its path, and its state (a fake game's
-    /// `game.audio.sounds`: `Longshot.exe mod test`).
+    /// `game.audio.sounds`: `ReLink.exe mod test`).
     #[must_use]
     pub fn sounds_of(&self, owner: &str) -> Vec<(u64, String, SoundState)> {
         let ids: Vec<(u64, String)> = {

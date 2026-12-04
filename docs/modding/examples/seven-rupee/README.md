@@ -8,14 +8,14 @@ game rather than changing it.
   three languages; and a new actor, `LuckyPot`, a copy of the game's pot, placed in Kokiri Forest (as a child) to drop
   the new rupee.
 - [src/main.ts](src/main.ts) gives Link one seven rupee, once, with `items.grant(":Rupee7", { key: "welcome" })`, and logs the rupee's
-  name as the game shows it (`read.actorName(":Rupee7")` of `longshot/content`, permission `content.read`): the text its
+  name as the game shows it (`read.actorName(":Rupee7")` of `relink/content`, permission `content.read`): the text its
   content module made, read back from the game's merged texts.
 
 Its game names are made of its id: `Obj_M37444242_Rupee7` and `Obj_M37444242_LuckyPot` (`M37444242` is the FNV-1a 32 of
 `local/seven-rupee`), the same on every PC and at every start. The pot's position is a made-up point near the forest's
 other pots: stand where you want one and read `player.state().position` to choose your own.
 
-`Longshot.exe mod test` runs `test/seven.test.ts` in the fake game, which runs the content module, checks the names and the
+`ReLink.exe mod test` runs `test/seven.test.ts` in the fake game, which runs the content module, checks the names and the
 files the game would make, then the grant.
 
 What a game run has to confirm is in [docs/dev/reference/content.md](../../../../docs/dev/reference/content.md#what-a-game-run-has-to-confirm).

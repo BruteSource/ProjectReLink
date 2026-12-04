@@ -1,6 +1,6 @@
 [package]
 name = "ts-transform"
-description = "The game's TypeScript compile (oxc): types stripped, JSX for longshot/ui, ES2023, a source map; shared by script mods at run time and the api build, which compiles the system mods ahead"
+description = "The game's TypeScript compile (oxc): types stripped, JSX for relink/ui, ES2023, a source map; shared by script mods at run time and the api build, which compiles the system mods ahead"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

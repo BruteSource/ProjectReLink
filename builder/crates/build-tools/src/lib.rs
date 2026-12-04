@@ -1,19 +1,19 @@
-//! What builds Longshot and its builder, one copy of it for everyone who needs it (docs/dev/reference/releases.md,
+//! What builds ReLink and its builder, one copy of it for everyone who needs it (docs/dev/reference/releases.md,
 //! "tools.lock" and "Pull requests' and main's builds"):
 //!
 //! - [`lock`]: tools.lock, the one list of the tools, read and checked;
 //! - [`install`]: its tools downloaded, checked by size and SHA-256, and unpacked, by any of [`archive`]'s kinds;
 //! - [`source`]: a commit's archive checked and unpacked;
-//! - [`cargo`]: a commit's longshot-builder compiled with the tools its source pins, as the release compiles one;
+//! - [`cargo`]: a commit's relink-builder compiled with the tools its source pins, as the release compiles one;
 //! - [`cache`]: the folder all of that is kept in, and its cap;
 //! - `pack`: an archive of ours made (the feature `pack`);
 //! - [`paths`]: the rule for a name an archive or a list gives.
 //!
-//! `longshot-builder from-source`, the Longshot Launcher and developers (`mise run tools`, the `build-tools` program)
+//! `relink-builder from-source`, the ReLink Launcher and developers (`mise run tools`, the `build-tools` program)
 //! use it. It downloads nothing and runs nothing by itself: the caller gives it a [`Host`], and runs the commands it
 //! makes. Nothing but the standard library, and crates that read archives.
 //!
-//! **The Longshot Launcher holds a copy of this folder** (its `vendor/build-tools`, made and checked by its
+//! **The ReLink Launcher holds a copy of this folder** (its `vendor/build-tools`, made and checked by its
 //! `scripts/build_tools.py`): a change here reaches it when that copy is made again.
 
 #[cfg(feature = "install")]

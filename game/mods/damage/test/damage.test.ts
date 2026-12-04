@@ -1,9 +1,9 @@
-// Damage taken's tests, on the fake game (Longshot.exe mod test game/mods/damage; cargo test -p modtool runs them
+// Damage taken's tests, on the fake game (ReLink.exe mod test game/mods/damage; cargo test -p modtool runs them
 // too): its row and its options line, each choice's scale as the native mod had it, and the hits Link takes through
 // its rule, after another mod's, while the Cheats mod's Enable cheats is on. The rule's arithmetic at both of the game's
 // writes is game_core::rules' test.
 
-import type { Tests } from "longshot/testing";
+import type { Tests } from "relink/testing";
 import { damageScale } from "../src/damage.ts";
 
 export default {
@@ -15,7 +15,7 @@ export default {
     assert.ok(row!.presetExempt, "the quality presets leave it alone");
     game.setSetting("damage_taken", 2);
     await game.frames(1);
-    assert.equal(game.optionsLine("damage_taken"), "2", "kept as damage_taken= in longshot_options.ini");
+    assert.equal(game.optionsLine("damage_taken"), "2", "kept as damage_taken= in relink_options.ini");
   },
 
   "each choice's scale is the native mod's": async (_game, assert) => {

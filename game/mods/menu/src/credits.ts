@@ -1,7 +1,7 @@
-// The About page's credits: the third-party parts Longshot ships, one a folder of third_party/ (each folder's
+// The About page's credits: the third-party parts ReLink ships, one a folder of third_party/ (each folder's
 // PROVENANCE.md says where it comes from and its licence; tests/test_menu_credits.py keeps the two the same). Tracy is
 // left out: only developer builds have it.
-import type { SettingsHostUpscaler } from "longshot/settings-host";
+import type { SettingsHostUpscaler } from "relink/settings-host";
 
 export interface Credit {
   /** Its folder in third_party/. */

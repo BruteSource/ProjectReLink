@@ -117,7 +117,7 @@ typedef struct LsCapabilities {
     char menu_langs[LS_CAPS_LANGS][LS_CAPS_NAME_BYTES];   /* each by its own name */
     char game_langs[LS_CAPS_LANGS][LS_CAPS_NAME_BYTES];
     char nfc_tags[LS_CAPS_LIST][LS_CAPS_NAME_BYTES];  /* names as the files have them */
-    /* facts the game's rules go by (longshot-game engine_rules): this PC for Auto (this PC), the start's size */
+    /* facts the game's rules go by (relink-game engine_rules): this PC for Auto (this PC), the start's size */
     uint64_t auto_fingerprint; /* the hardware Auto (this PC) chooses for (auto_settings.h fingerprint): the game chooses
                                   again when its auto_for setting is another, 0 not known */
     uint32_t boot_output_w;   /* the Output resolution the run started at with none chosen (hos_output_default: the game's */
@@ -154,7 +154,7 @@ typedef struct LsRendererStatus {
     uint8_t input_held;       /* the Insert menu or the mods' UI holds the game's input: the host's presses go nowhere */
     uint8_t dynres;           /* dynamic resolution runs now (an Auto resolution, not a full-scale upscaler) */
     uint8_t native_zstd;      /* host/hos_zstd.c's GPU zstd answer: 0 until the device is made, then 1 or 2 */
-    uint8_t render_state;     /* HOS_RENDER_* bits (gpu/vk/vk_api.h): longshot/gfx's renderer() */
+    uint8_t render_state;     /* HOS_RENDER_* bits (gpu/vk/vk_api.h): relink/gfx's renderer() */
     int32_t dynres_scale;     /* the render scale now, in 1/10000 (10000 at full scale) */
     int32_t jitter[3];        /* the upscaler's jitter: the scene's width and height in pixels, its sequence's length */
     int32_t preview_seconds;  /* the Output resolution preview's seconds left to keep it (the menu mod's countdown), 0 none */
@@ -257,7 +257,7 @@ typedef struct LsEffectStatus {
 } LsEffectStatus;
 
 /* (#2434) The start-up screen as the renderer has it now (MkwVkRenderer.startup_view, version 78): the game side draws it
-   (longshot-game screens/startup.rs, on UI). Its texts are in the menu's language already, UTF-8, NUL-ended */
+   (relink-game screens/startup.rs, on UI). Its texts are in the menu's language already, UTF-8, NUL-ended */
 typedef struct LsStartupView {
     uint32_t size;            /* sizeof(LsStartupView) */
     uint32_t layout;          /* LS_CAPS_LAYOUT */
@@ -266,7 +266,7 @@ typedef struct LsStartupView {
     float fade;               /* its end's fade to black, 0 to 1 */
     uint32_t serial;          /* moves on whenever any field below changes */
     char version[64];         /* "v2.0.5", "Nightly 46 · 434712bb" */
-    char run_name[96];        /* a development run's name for what it tests (LONGSHOT_BUILD_NAME), "" none */
+    char run_name[96];        /* a development run's name for what it tests (RELINK_BUILD_NAME), "" none */
     char step[48];            /* "Step 1 of 2", "" none */
     char title[128];          /* "Preparing shaders"; "" the wordmark alone */
     char pct[16];             /* "32%" */
@@ -276,7 +276,7 @@ typedef struct LsStartupView {
     char menu_lang[16];       /* the menu's language now (its BCP-47 code, as LsRendererStatus.menu_lang): always filled */
 } LsStartupView;
 
-/* (#2434) The frame statistics a mod reads (MkwVkRenderer.frame_stats, version 79; longshot/stats, permission stats.read):
+/* (#2434) The frame statistics a mod reads (MkwVkRenderer.frame_stats, version 79; relink/stats, permission stats.read):
    what the FPS counter showed, measured only while a mod asks (detail, LS_STATS_*: what is measured is the most asked
    within the last second). The renderer writes them four times a second, the graph's columns sixty times */
 #define LS_STATS_FPS 1         /* the frame rate */
@@ -320,7 +320,7 @@ typedef struct LsFrameStats {
     LsStatsColumn columns[LS_STATS_COLUMNS];   /* oldest first */
     char framegen_by[32];     /* who makes the frames ("DLSS FG"), "" none */
     char dev[LS_STATS_DEV_LINES][32];   /* the Dev lines' values, as the counter wrote them ("5.2 of 7.8 GB", "2481", "-") */
-    char version[64];         /* "Longshot v2.0.5" */
+    char version[64];         /* "ReLink v2.0.5" */
     char cpu[96];
     char gpu[96];
     char driver[96];
@@ -330,7 +330,7 @@ typedef struct LsFrameStats {
     int64_t slot_ns;          /* the newest column's slot's start on the host's clock (hos_now_ns), ns; 0 none: column i's
                                  slot starts (LS_STATS_COLUMNS - 1 - i) slots of 62.5 ms before it */
 } LsFrameStats;
-/* (MkwVkRenderer.frame_samples, version 87: longshot/stats history's raw frames) Each frame is an LsStatsColumn: at_ns its
+/* (MkwVkRenderer.frame_samples, version 87: relink/stats history's raw frames) Each frame is an LsStatsColumn: at_ns its
    present on the host's clock (hos_now_ns), ms present to present, its parts and the render thread's when measured
    (Breakdown), marked: it built shaders or left draws out */
 

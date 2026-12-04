@@ -20,11 +20,11 @@ def pkg(name, d, deps=()):
             "dependencies": [{"name": x, "path": "%s/x" % R} for x in deps] + [{"name": "serde"}]}
 
 
-META = {"workspace_members": [n + " 0.1.0" for n in ("schema", "api", "longshot-game", "modtool", "lift", "builder")],
+META = {"workspace_members": [n + " 0.1.0" for n in ("schema", "api", "relink-game", "modtool", "lift", "builder")],
         "packages": [pkg("schema", "game/crates/schema"), pkg("api", "game/crates/api", ["schema"]),
-                     pkg("longshot-game", "game/crates/longshot-game", ["api"]),
+                     pkg("relink-game", "game/crates/relink-game", ["api"]),
                      pkg("modtool", "game/crates/modtool", ["api"]), pkg("lift", "builder/crates/lift"),
-                     pkg("builder", "builder/crates/longshot-builder", ["lift"])]}
+                     pkg("builder", "builder/crates/relink-builder", ["lift"])]}
 WS = testchanged.workspace(META, R)
 
 
@@ -35,9 +35,9 @@ class Rust(unittest.TestCase):
 
     def test_owner_and_dependents(self):
         self.assertEqual(testchanged.rust_plan(["game/crates/schema/src/lib.rs"], WS),
-                         (["api", "longshot-game", "modtool", "schema"], False))
-        self.assertEqual(testchanged.rust_plan(["game/crates/longshot-game/src/x.rs", "docs/a.md"], WS),
-                         (["longshot-game"], False))
+                         (["api", "relink-game", "modtool", "schema"], False))
+        self.assertEqual(testchanged.rust_plan(["game/crates/relink-game/src/x.rs", "docs/a.md"], WS),
+                         (["relink-game"], False))
         self.assertEqual(testchanged.rust_plan(["builder/crates/lift/src/a.rs"], WS), (["builder", "lift"], False))
         self.assertEqual(testchanged.rust_plan(["docs/dev/developing.md", "host/control.c"], WS), ([], False))
 

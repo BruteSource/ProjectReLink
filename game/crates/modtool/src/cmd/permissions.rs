@@ -1,4 +1,4 @@
-//! `mod permissions`: the Mod API's permissions, as this Longshot's game asks the player for them. The table is the
+//! `mod permissions`: the Mod API's permissions, as this ReLink's game asks the player for them. The table is the
 //! schema's (`[[permission]]`, made into [`api::bindings::Permission`] at the API crate's build), so a launcher or a
 //! tool reads it here and keeps no copy of its own, nor the schema's path.
 //!

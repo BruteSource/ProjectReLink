@@ -3,7 +3,7 @@
 // started again, its disk kept). The flag names are
 // made up; in the fake game a flag exists once a test sets it.
 
-import type { FakeGame, Tests } from "longshot/testing";
+import type { FakeGame, Tests } from "relink/testing";
 
 const FIRST = "example.first-goal";
 const SECOND = "example.second-goal";

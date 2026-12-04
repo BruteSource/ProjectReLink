@@ -1,8 +1,8 @@
 // The FPS counter's drawing (main.tsx mounts it): up to three Canvases in a column, no plate, drawn as the renderer's
-// own counter drew them (gpu/vk/vk_menu.cpp draw_fps, before #2434 moved it here), from a frozen longshot/stats
+// own counter drew them (gpu/vk/vk_menu.cpp draw_fps, before #2434 moved it here), from a frozen relink/stats
 // FrameStats and the mod's settings. The head (the number, the frame generation line, the frame time) and the body
 // (the legend, Dev's numbers, the footer) are drawn four times a second; the graph (graph.ts) is
-// one strip Canvas drawn when a column comes (longshot/stats history), sliding left by one drift the game moves every
+// one strip Canvas drawn when a column comes (relink/stats history), sliding left by one drift the game moves every
 // present (main.tsx), so the graph scrolls smoothly at any frame rate with no script between columns. Every text has the game's outline (d.text's
 // shadow), legible over any ground.
 //
@@ -15,9 +15,9 @@
 // At the foot, at Dev or with "Version and hardware at every level": the version, the CPU, GPU and driver, the render
 // lines.
 
-import type { DevStats, FrameParts, FrameStats, RenderThreadParts, SystemInfo } from "longshot";
-import { t } from "longshot/i18n";
-import type { Draw, DrawColor } from "longshot/ui";
+import type { DevStats, FrameParts, FrameStats, RenderThreadParts, SystemInfo } from "relink";
+import { t } from "relink/i18n";
+import type { Draw, DrawColor } from "relink/ui";
 
 /** The FPS counter row's levels (its options' indexes). */
 export const OFF = 0, FPS = 1, FRAME_TIME = 2, GRAPH = 3, BREAKDOWN = 4, DEV = 5;

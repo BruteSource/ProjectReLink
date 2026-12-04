@@ -1,6 +1,6 @@
 [package]
 name = "modtool"
-description = "Longshot.exe mod: the mod author's and the launcher's commands (make, check, test, pack, vendor, publish a mod; mod sources and the store), on the game's own crates"
+description = "ReLink.exe mod: the mod author's and the launcher's commands (make, check, test, pack, vendor, publish a mod; mod sources and the store), on the game's own crates"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

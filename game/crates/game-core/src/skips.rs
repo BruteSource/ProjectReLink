@@ -1,4 +1,4 @@
-//! The mods' skipped events (rules.skips of `longshot/rules`), applied where Skip opening is (the opening sites'
+//! The mods' skipped events (rules.skips of `relink/rules`), applied where Skip opening is (the opening sites'
 //! engine callbacks, writer F1's), by the same means, for any one-shot event a mod names.
 //!
 //! What the game does (docs/dev/reference/hooks.md's opening sites): a sequence asks for a one-shot event by name

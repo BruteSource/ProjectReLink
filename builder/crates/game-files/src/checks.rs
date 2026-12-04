@@ -27,7 +27,7 @@ pub fn check_modules(exefs: &Path) -> Result<()> {
                 "not_a_module",
                 format!(
                     "The file {name} in this dump is not a game module (it starts {}). Try another dump of the game, or send \
-                     this message to the Longshot developers.",
+                     this message to the ReLink developers.",
                     build_core::key::to_hex(&head[..n])
                 ),
             ));
@@ -38,7 +38,7 @@ pub fn check_modules(exefs: &Path) -> Result<()> {
 
 /// The words for another build than the supported one.
 fn other_build(id: &str) -> String {
-    format!("This is build {}. Longshot supports build {SUPPORTED_BUILD}.", &id[..id.len().min(8)])
+    format!("This is build {}. ReLink supports build {SUPPORTED_BUILD}.", &id[..id.len().min(8)])
 }
 
 /// main's build id, or the player told the dump has no game executable.
@@ -48,7 +48,7 @@ pub fn main_build_id(exefs: &Path) -> Result<String> {
         .ok_or_else(|| Error::player("not_a_module", format!("{} is not a game executable.", main.display())))
 }
 
-/// main is the build Longshot supports.
+/// main is the build ReLink supports.
 pub fn check_supported_build(exefs: &Path) -> Result<()> {
     check_build_in(exefs, &[SUPPORTED_BUILD])
 }
@@ -101,7 +101,7 @@ pub fn check(nup: Option<&Path>, exefs: Option<&Path>) -> Result<(bool, String, 
     };
     let short = id[..8.min(id.len())].to_string();
     Ok(if id.starts_with(SUPPORTED_BUILD) {
-        (true, short.clone(), format!("This is the version Longshot supports (build {short})."))
+        (true, short.clone(), format!("This is the version ReLink supports (build {short})."))
     } else {
         (false, short, other_build(&id))
     })
@@ -232,7 +232,7 @@ pub(crate) fn is_link(meta: &std::fs::Metadata) -> bool {
 
 /// The game folder takes new files (a folder under Program Files does only for administrators).
 pub fn check_writable(game: &Path) -> Result<()> {
-    let probe = game.join(".longshot_write_check");
+    let probe = game.join(".relink_write_check");
     // (a file of its own: create_new follows no link left at that name, and refuses whatever is there)
     let _ = std::fs::remove_file(&probe);
     let tried = std::fs::create_dir_all(game)
@@ -249,7 +249,7 @@ pub fn check_writable(game: &Path) -> Result<()> {
     } else {
         ""
     };
-    let example = if cfg!(windows) { r"C:\Games\Longshot" } else { "~/Games/Longshot" };
+    let example = if cfg!(windows) { r"C:\Games\ReLink" } else { "~/Games/ReLink" };
     Err(Error::player(
         "game_folder_not_writable",
         format!(
@@ -263,7 +263,7 @@ pub fn check_writable(game: &Path) -> Result<()> {
 // ---- a damaged dump (the .nup's damaged files and their stand-ins: crate::romfs)
 
 /// The damaged-files note in the game folder: what the index reads in place of each damaged file.
-pub const DAMAGED_NOTE: &str = "longshot_damaged_files.txt";
+pub const DAMAGED_NOTE: &str = "relink_damaged_files.txt";
 
 /// The damaged-files note's text: what an incomplete dump is, then each file and what is read in its place.
 pub fn damaged_note(done: &[romfs::StandIn]) -> String {
@@ -319,7 +319,7 @@ mod tests {
         // (the synthetic main's id is e0 and zeros: not the supported build)
         let e = check_supported_build(&d).unwrap_err();
         assert_eq!(e.code(), "unsupported_build");
-        assert_eq!(e.to_string(), "This is build e0000000. Longshot supports build e0f3ccfa.");
+        assert_eq!(e.to_string(), "This is build e0000000. ReLink supports build e0f3ccfa.");
         assert_eq!(exefs_problem(&d).as_deref(), Some("another build of the game"));
         check_build_in(&d, &["e000"]).unwrap();
         assert_eq!(check_build_in(&d, &["e0f3", "e1"]).unwrap_err().code(), "unsupported_build");

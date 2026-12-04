@@ -2,12 +2,12 @@
 // changes? and its countdown, from its status), and the menu's asking (a row's `confirm`, a binding another control
 // uses: Rebind or Cancel).
 
-import { Text } from "longshot/ui";
-import type { UiNode } from "longshot/ui";
-import { Button, Note, Page, PageBody, Row, Section } from "longshot/ui/kit";
-import * as host from "longshot/settings-host";
-import type { SettingsHostStatus } from "longshot/settings-host";
-import { t } from "longshot/i18n";
+import { Text } from "relink/ui";
+import type { UiNode } from "relink/ui";
+import { Button, Note, Page, PageBody, Row, Section } from "relink/ui/kit";
+import * as host from "relink/settings-host";
+import type { SettingsHostStatus } from "relink/settings-host";
+import { t } from "relink/i18n";
 import { listOf, questionOf } from "./view.ts";
 import type { Asking } from "./view.ts";
 import { settle, st } from "./shared.ts";

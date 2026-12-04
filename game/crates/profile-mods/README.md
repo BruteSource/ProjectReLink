@@ -8,7 +8,7 @@ The mod API's part of a launcher profile, over `launcher-profile`: it reads and 
 
 ## Used by / uses
 
-Used by `api`, `build-driver`, `game-files`, `longshot-game` and `modtool`. Uses `launcher-profile` and `mods-stamp`.
+Used by `api`, `build-driver`, `game-files`, `relink-game` and `modtool`. Uses `launcher-profile` and `mods-stamp`.
 
 ## Tests
 

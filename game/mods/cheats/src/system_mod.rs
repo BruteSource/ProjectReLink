@@ -106,7 +106,7 @@ impl Knobs {
     pub const OFF: Knobs = Knobs { hearts: false, flight: false, camera: false, speed: 100, actions: false };
 
     /// The knobs of `rows`: each the row's, while the tools are on (a test run sets the rows it needs with
-    /// `LONGSHOT_SET`, as `system/cheats:debug_tools=1,system/cheats:heart_protection=1`).
+    /// `RELINK_SET`, as `system/cheats:debug_tools=1,system/cheats:heart_protection=1`).
     #[must_use]
     pub fn of(rows: Rows) -> Self {
         Knobs {

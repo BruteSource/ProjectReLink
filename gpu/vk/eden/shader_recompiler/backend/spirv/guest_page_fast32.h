@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-// (longshot) The guest page table's lookup in 32-bit words (spirv_emit_context.cpp table_window, page_load, guest_lookup).
+// (relink) The guest page table's lookup in 32-bit words (spirv_emit_context.cpp table_window, page_load, guest_lookup).
 // The table has three windows of guest addresses (page_table_census.h kPageWindows); an address's entry is its 4 KB page,
 // numbered after the windows before it. The 64-bit form subtracts each window's base, compares each offset with its size and
 // shifts it: on GCN and Intel each of those is two or more instructions, and v_lshrrev_b64 is slow on GCN. Every window starts

@@ -1,5 +1,5 @@
 //! The game's sandbox on Windows (docs/dev/reference/sandbox.md#windows): the builder starts the game in the
-//! `Longshot.Game` AppContainer itself and serves it what the container keeps it from. There is no broker process.
+//! `ReLink.Game` AppContainer itself and serves it what the container keeps it from. There is no broker process.
 //! host/sandbox_windows.c is the game's side.
 //!
 //! - **The plan first**: worked out by the builder from the game's command, its environment and its file of
@@ -8,14 +8,14 @@
 //! - **The roots**: the player's folders and files the plan names (`@@plan root`) opened by the builder
 //!   ([`crate::files_windows::Service`]), no ACL changed on them.
 //! - **The grants**: the ACLs the plan keeps (the program's `bin\`, the drivers' caches, DLSS's) granted to the container's SID ([`grant`]); each one added is written to the record,
-//!   `%LOCALAPPDATA%\Longshot\sandbox\sandbox_grants.txt` ([`Record`]), and an older start's grant the plan no longer
-//!   keeps as an ACL (the builder serves it now) taken back. `longshot-builder sandbox-revoke` takes every recorded one
+//!   `%LOCALAPPDATA%\ReLink\sandbox\sandbox_grants.txt` ([`Record`]), and an older start's grant the plan no longer
+//!   keeps as an ACL (the builder serves it now) taken back. `relink-builder sandbox-revoke` takes every recorded one
 //!   back ([`revoke_all`]).
 //! - **The game**: `CreateProcessW` with `STARTUPINFOEX`: `PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES` (the
 //!   container's SID, no capability: no network) and a handle list of exactly its standard handles (`NUL` and two
 //!   pipes the builder relays to its own stdout and stderr, never a console's: a caller's console handles are what
 //!   made Windows end a confined game with 0xc0000142), the builder's channel, the game ends of two message-mode
-//!   pipe pairs (builder_link's slots.rs `PADS_SLOT`, `FILES_SLOT`: the pads', the files'; `LONGSHOT_BUILDER_PIPES`)
+//!   pipe pairs (builder_link's slots.rs `PADS_SLOT`, `FILES_SLOT`: the pads', the files'; `RELINK_BUILDER_PIPES`)
 //!   and the `.nup` the builder opened. Suspended, put in the builder's kill-on-close job, the pipes served (`serve`:
 //!   the files by [`crate::files_windows`], the pads by [`crate::pads`], SDL3 in the builder), then let go. A pads or
 //!   files connection that dropped is made again by the channel's `reconnect` ([`reconnect`]). One that Windows could
@@ -32,21 +32,21 @@ pub mod plan;
 use crate::files_rules::Access;
 
 /// The AppContainer's name (its profile is made once, its SID derived from the name after).
-pub const CONTAINER: &str = "Longshot.Game";
+pub const CONTAINER: &str = "ReLink.Game";
 
 /// The ProgramData folder as the builder's Windows gives it, for the confined game (host/sandbox_win_plan.h
 /// `SBXW_PROGRAMDATA_ENV`): the file layer answers `SHGetKnownFolderPath(FOLDERID_ProgramData)` with it where Windows
 /// refuses that to the container. NVIDIA's NGX asks it before anything else, and gives up when refused (#3085).
-pub const PROGRAM_DATA_ENV: &str = "LONGSHOT_SANDBOX_PROGRAMDATA";
+pub const PROGRAM_DATA_ENV: &str = "RELINK_SANDBOX_PROGRAMDATA";
 
-/// Where the confined game is told the player's own `%LOCALAPPDATA%\\Longshot\\ngx` (their DLSS files, which the plan
+/// Where the confined game is told the player's own `%LOCALAPPDATA%\\ReLink\\ngx` (their DLSS files, which the plan
 /// grants): Windows gives a process in an AppContainer the container's own `LOCALAPPDATA` (gpu/vk/vk_dlss.cpp
 /// `runtime_dirs`).
-pub const NGX_ENV: &str = "LONGSHOT_SANDBOX_NGX";
+pub const NGX_ENV: &str = "RELINK_SANDBOX_NGX";
 
 /// The value of [`NGX_ENV`] for the player's `LOCALAPPDATA`, in the plan's form; none for a folder the plan would not take.
 pub fn ngx_value(local_appdata: Option<&str>) -> Option<String> {
-    path_norm(&format!("{}\\Longshot\\ngx", local_appdata.filter(|l| !l.is_empty())?))
+    path_norm(&format!("{}\\ReLink\\ngx", local_appdata.filter(|l| !l.is_empty())?))
 }
 
 /// The value of [`PROGRAM_DATA_ENV`] for a folder Windows named: a drive's whole path in the plan's form ([`path_norm`]),
@@ -87,7 +87,7 @@ fn note_lines(said: &[String]) -> Vec<String> {
 }
 
 /// The record's first line (host/sandbox_win_plan.h `SBXW_RECORD_HEAD`).
-const RECORD_HEAD: &str = "# longshot sandbox grants 2\n";
+const RECORD_HEAD: &str = "# relink sandbox grants 2\n";
 /// The most grants a record holds (`SBXW_RECORD_MAX`).
 const RECORD_MAX: usize = 48 * 4;
 /// A path's longest (`SBXW_PATH_MAX`, with its NUL).
@@ -238,9 +238,9 @@ pub struct Plan {
     pub optional: Vec<String>,
 }
 
-/// The record's file and its folder, `%LOCALAPPDATA%\Longshot\sandbox`, for `local_appdata`.
+/// The record's file and its folder, `%LOCALAPPDATA%\ReLink\sandbox`, for `local_appdata`.
 pub fn record_path_in(local_appdata: Option<&str>) -> Option<(String, String)> {
-    record_under(local_appdata?, "Longshot\\sandbox")
+    record_under(local_appdata?, "ReLink\\sandbox")
 }
 
 /// The record's file and its folder for this start: a portable launcher's `sandbox\` in its data folder `portable`
@@ -467,7 +467,7 @@ mod os {
         let name = wide(CONTAINER);
         let mut sid: PSID = std::ptr::null_mut();
         if make {
-            let (display, about) = (wide("Longshot"), wide("Longshot's game, confined"));
+            let (display, about) = (wide("ReLink"), wide("ReLink's game, confined"));
             // SAFETY: NUL-ended names living across the call; no capability; the SID is owned below.
             let hr = unsafe {
                 CreateAppContainerProfile(
@@ -745,7 +745,7 @@ mod os {
             && crate::fsx::write_atomic(std::path::Path::new(path), r.write().as_bytes()).is_ok()
     }
 
-    /// `longshot-builder sandbox-revoke`: the record's grants taken back from the container (its SID derived from
+    /// `relink-builder sandbox-revoke`: the record's grants taken back from the container (its SID derived from
     /// its name, never the record's) but those at or above the never list; the record and the profile deleted. A
     /// portable launcher's record and the per-user one (an installed launcher's, or an earlier start's) both. Its
     /// lines on stdout; 0 done, 1 some could not be, 2 no record.
@@ -922,7 +922,7 @@ mod os {
 
     /// The builder's pipe for a game it does not confine (`HOS_SANDBOX=0`): its pads served as a confined game's, the
     /// Steam Deck's own sensors with them. The pads' alone: an unconfined game opens its own files, its file layer never
-    /// installed. Made before the start, the game's end named in `LONGSHOT_BUILDER_PIPES` and inheritable (std's spawn
+    /// installed. Made before the start, the game's end named in `RELINK_BUILDER_PIPES` and inheritable (std's spawn
     /// takes no handle list, so a process another thread of the builder's starts in that moment could inherit it; it is
     /// made not inheritable again right after the start); served once the game runs ([`UnconfinedPipes::started`]).
     /// `None` for the shader preparation, or when none could be made (said).
@@ -938,7 +938,7 @@ mod os {
             }
         };
         // (the pads' slot first, serve::PADS: the list's one entry)
-        cmd.env("LONGSHOT_BUILDER_PIPES", handle_text(inheritable(pads.1.as_raw_handle())));
+        cmd.env("RELINK_BUILDER_PIPES", handle_text(inheritable(pads.1.as_raw_handle())));
         Some(UnconfinedPipes { pairs: vec![pads] })
     }
 
@@ -994,7 +994,7 @@ mod os {
         // SAFETY: plain query.
         let pid = unsafe { GetCurrentProcessId() };
         let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        let name = wide(format!(r"\\.\pipe\longshot-builder-{pid}-{seq}-{:016x}", h.finish()));
+        let name = wide(format!(r"\\.\pipe\relink-builder-{pid}-{seq}-{:016x}", h.finish()));
         let sddl = wide("D:P(A;;GA;;;OW)");
         let mut sd: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
         // SAFETY: a NUL-ended descriptor; the one made is freed below.
@@ -1440,7 +1440,7 @@ mod os {
         }))
     }
 
-    /// `logs\longshot_sandbox.txt` in the game folder (the program's, or the one above its `bin\`): what Windows
+    /// `logs\relink_sandbox.txt` in the game folder (the program's, or the one above its `bin\`): what Windows
     /// ended the first start with and what the start without extension points did, for a player to send in.
     fn report(
         cmd: &std::process::Command,
@@ -1466,14 +1466,14 @@ mod os {
             Err(e) => format!("Started again with Windows' legacy extension points off: {e}."),
         };
         let text = format!(
-            "longshot sandbox report (longshot-builder {})\r\n\r\nWindows ended the confined game with 0x{code:08x} \
+            "relink sandbox report (relink-builder {})\r\n\r\nWindows ended the confined game with 0x{code:08x} \
              ({what}) before it ran: a DLL it starts with did not load.\r\n{then}\r\nProgram: {}\r\n",
             env!("CARGO_PKG_VERSION"),
             program.display()
         );
         let logs = dir.join("logs");
         let _ = std::fs::create_dir_all(&logs);
-        let file = logs.join("longshot_sandbox.txt");
+        let file = logs.join("relink_sandbox.txt");
         match std::fs::write(&file, text) {
             Ok(()) => eprintln!("sandbox: the report is in {}", file.display()),
             Err(e) => eprintln!("sandbox: the report could not be written to {} ({e})", file.display()),
@@ -1692,8 +1692,8 @@ mod os {
         }
         let handles = pairs.iter().map(|(_, c)| handle_text(c.as_raw_handle())).collect::<Vec<_>>().join(",");
         let set = [
-            ("LONGSHOT_BUILDER_PIPES", Some(handles)),
-            ("LONGSHOT_NUP_HANDLE", nup.as_ref().map(|n| handle_text(n.as_raw_handle()))),
+            ("RELINK_BUILDER_PIPES", Some(handles)),
+            ("RELINK_NUP_HANDLE", nup.as_ref().map(|n| handle_text(n.as_raw_handle()))),
             ("TMP", plan.temp.clone().filter(|t| std::path::Path::new(t).is_dir())),
             ("TEMP", plan.temp.clone().filter(|t| std::path::Path::new(t).is_dir())),
             (crate::crash_block::ENV, block.map(crate::crash_block::Block::env_value)),
@@ -2248,7 +2248,7 @@ mod os {
         }
         if write_record(path, dir, &r) {
             said.push(format!(
-                "sandbox: {} grants added this start, recorded in {path} (longshot-builder sandbox-revoke takes them back)",
+                "sandbox: {} grants added this start, recorded in {path} (relink-builder sandbox-revoke takes them back)",
                 added.len()
             ));
         } else {
@@ -2315,7 +2315,7 @@ mod tests {
     #[test]
     fn the_dlss_folder_is_under_the_players_own() {
         let got = ngx_value(Some(r"C:\Users\p\AppData\Local"));
-        assert_eq!(got.as_deref(), Some(r"C:\Users\p\AppData\Local\Longshot\ngx"));
+        assert_eq!(got.as_deref(), Some(r"C:\Users\p\AppData\Local\ReLink\ngx"));
         for bad in [Some(r"\\server\share"), Some(""), None] {
             assert_eq!(ngx_value(bad), None, "{bad:?}");
         }
@@ -2326,10 +2326,10 @@ mod tests {
     fn a_portable_record_is_in_the_portable_folder() {
         let local = Some(r"C:\Users\p\AppData\Local");
         let dir = |p: Option<&str>| record_path_for(p, local).map(|(_, d)| d).unwrap();
-        assert_eq!(dir(Some(r"E:\Longshot\data")), r"E:\Longshot\data\sandbox");
-        assert_eq!(dir(Some(r"\\nas\Longshot\data")), r"C:\Users\p\AppData\Local\Longshot\sandbox");
-        assert_eq!(dir(None), r"C:\Users\p\AppData\Local\Longshot\sandbox");
-        assert_eq!(dump_dir_in(Some(r"E:\Longshot\data"), local).unwrap(), r"E:\Longshot\data\sandbox\dumps");
+        assert_eq!(dir(Some(r"E:\ReLink\data")), r"E:\ReLink\data\sandbox");
+        assert_eq!(dir(Some(r"\\nas\ReLink\data")), r"C:\Users\p\AppData\Local\ReLink\sandbox");
+        assert_eq!(dir(None), r"C:\Users\p\AppData\Local\ReLink\sandbox");
+        assert_eq!(dump_dir_in(Some(r"E:\ReLink\data"), local).unwrap(), r"E:\ReLink\data\sandbox\dumps");
     }
 
     /// A dump's writes stop at the cap, checked as they are made (never a file past it written first).
@@ -2378,9 +2378,9 @@ mod tests {
         assert!(dump_is_crash(0xC000_0005) && dump_is_crash(0xC000_0409) && dump_is_crash(0xE06D_7363));
         assert!(!dump_is_crash(0x8000_0003) && !dump_is_crash(0x4001_0006) && !dump_is_crash(0) && !dump_is_crash(1));
         let dir = dump_dir_in(None, Some(r"C:\Users\p\AppData\Local")).unwrap();
-        assert_eq!(dir, r"C:\Users\p\AppData\Local\Longshot\sandbox\dumps");
+        assert_eq!(dir, r"C:\Users\p\AppData\Local\ReLink\sandbox\dumps");
         let mut i = plan::Input {
-            game_dir: Some(r"C:\Games\Longshot".into()),
+            game_dir: Some(r"C:\Games\ReLink".into()),
             record_dir: record_path_in(Some(r"C:\Users\p\AppData\Local")).map(|(_, d)| d),
             ..plan::Input::default()
         };
@@ -2392,10 +2392,10 @@ mod tests {
 
     #[test]
     fn paths_take_the_plans_form() {
-        assert_eq!(path_norm("c:/Games//Longshot/").as_deref(), Some(r"C:\Games\Longshot"));
+        assert_eq!(path_norm("c:/Games//ReLink/").as_deref(), Some(r"C:\Games\ReLink"));
         assert_eq!(path_norm(r"\\?\D:\x").as_deref(), Some(r"D:\x"));
         assert_eq!(path_norm(r"C:\").as_deref(), Some(r"C:\"));
-        assert_eq!(path_norm(r"C:\Games\Longshot").as_deref(), Some(r"C:\Games\Longshot"));
+        assert_eq!(path_norm(r"C:\Games\ReLink").as_deref(), Some(r"C:\Games\ReLink"));
         assert_eq!(path_norm("C:\\Users\\J\u{f6}rg\\x").as_deref(), Some("C:\\Users\\J\u{f6}rg\\x"), "UTF-8 kept");
         for bad in [
             r"\\nas\share",
@@ -2414,7 +2414,7 @@ mod tests {
         ] {
             assert_eq!(path_norm(bad), None, "{bad}");
         }
-        assert!(under(r"C:\Games\Longshot\bin", r"c:\games"));
+        assert!(under(r"C:\Games\ReLink\bin", r"c:\games"));
         assert!(under(r"C:\x", r"C:\"));
         assert!(!under(r"C:\Gamesx", r"C:\Games"));
         assert!(same(r"C:\A", r"c:\a"));
@@ -2424,14 +2424,14 @@ mod tests {
     fn the_record_reads_back_what_it_writes_and_refuses_anything_else() {
         let r = Record { grants: vec![(Access::Read, r"C:\G\bin".into()), (Access::FileWrite, r"C:\U\x.txt".into())] };
         assert_eq!(Record::read(&r.write()), Some(r.clone()));
-        assert_eq!(Record::read("# longshot sandbox grants 2\n").map(|r| r.grants.len()), Some(0));
+        assert_eq!(Record::read("# relink sandbox grants 2\n").map(|r| r.grants.len()), Some(0));
         for bad in [
-            "# longshot sandbox grants 1\n",
-            "# longshot sandbox grants 2\ngrant\tread\tC:\\G",
-            "# longshot sandbox grants 2\ngrant\tall\tC:\\G\n",
-            "# longshot sandbox grants 2\ngrant\tread\tc:\\G\n",
-            "# longshot sandbox grants 2\ngrant\tread\tC:\\\n",
-            "# longshot sandbox grants 2\nsid\tS-1-15-2-1\n",
+            "# relink sandbox grants 1\n",
+            "# relink sandbox grants 2\ngrant\tread\tC:\\G",
+            "# relink sandbox grants 2\ngrant\tall\tC:\\G\n",
+            "# relink sandbox grants 2\ngrant\tread\tc:\\G\n",
+            "# relink sandbox grants 2\ngrant\tread\tC:\\\n",
+            "# relink sandbox grants 2\nsid\tS-1-15-2-1\n",
         ] {
             assert_eq!(Record::read(bad), None, "{bad:?}");
         }
@@ -2460,21 +2460,21 @@ mod tests {
             assert_eq!(Record::read(&format!("{head}{body}")), None, "{body:?}");
         }
         assert!(Record::read(&format!("{head}grant\tread\tC:\\G\n")).is_some(), "a small good one");
-        assert_eq!(Record::read("# longshot sandbox grants 3\ngrant\tread\tC:\\G\n"), None, "another head");
+        assert_eq!(Record::read("# relink sandbox grants 3\ngrant\tread\tC:\\G\n"), None, "another head");
         let many: String = (0..=RECORD_MAX).map(|i| format!("grant\tread\tC:\\G{i}\n")).collect();
         assert_eq!(Record::read(&format!("{head}{many}")), None, "too many grants");
         // (the never list holds for what a record names: nothing at or above the player's own folders is taken back)
         let text = format!(
             "{head}grant\tread\tC:\\Users\ngrant\twrite\tC:\\Users\\p\n\
-             grant\tread\tC:\\Users\\p\\AppData\\Local\\Packages\\other.app\ngrant\tread\tC:\\Games\\Longshot\n\
-             grant\twrite\tC:\\Users\\p\\AppData\\Local\\Longshot\n"
+             grant\tread\tC:\\Users\\p\\AppData\\Local\\Packages\\other.app\ngrant\tread\tC:\\Games\\ReLink\n\
+             grant\twrite\tC:\\Users\\p\\AppData\\Local\\ReLink\n"
         );
-        let never = [r"C:\Users\p", r"C:\Users\p\AppData\Local", r"C:\Users\p\AppData\Local\Longshot\sandbox"]
+        let never = [r"C:\Users\p", r"C:\Users\p\AppData\Local", r"C:\Users\p\AppData\Local\ReLink\sandbox"]
             .map(String::from);
         let mut back = Record::read(&text).expect("read");
         assert_eq!((back.grants.len(), back.keep(&never)), (5, 3));
         let kept: Vec<&str> = back.grants.iter().map(|(_, p)| p.as_str()).collect();
-        assert_eq!(kept, [r"C:\Users\p\AppData\Local\Packages\other.app", r"C:\Games\Longshot"]);
+        assert_eq!(kept, [r"C:\Users\p\AppData\Local\Packages\other.app", r"C:\Games\ReLink"]);
         let mut all = Record::read(&text).expect("read");
         assert_eq!(all.keep(&[]), 0, "no never list: all kept");
     }
@@ -2482,8 +2482,8 @@ mod tests {
     #[test]
     fn the_record_s_folder_and_a_failed_grant() {
         let r = |l: Option<&str>| record_path_in(l).map(|(_, d)| d);
-        assert_eq!(r(Some(r"C:\Users\p\AppData\Local")).as_deref(), Some(r"C:\Users\p\AppData\Local\Longshot\sandbox"));
-        assert_eq!(r(Some("c:/Users/p/AppData/Local/")).as_deref(), Some(r"C:\Users\p\AppData\Local\Longshot\sandbox"));
+        assert_eq!(r(Some(r"C:\Users\p\AppData\Local")).as_deref(), Some(r"C:\Users\p\AppData\Local\ReLink\sandbox"));
+        assert_eq!(r(Some("c:/Users/p/AppData/Local/")).as_deref(), Some(r"C:\Users\p\AppData\Local\ReLink\sandbox"));
         assert!(r(None).is_none() && r(Some("")).is_none() && r(Some(r"\\nas\p")).is_none());
         assert_eq!(
             grant_failed(Access::FileRead, true, 5),
@@ -2501,10 +2501,10 @@ mod tests {
     #[test]
     fn arguments_are_quoted_as_the_c_runtime_reads_them() {
         let mut s = String::new();
-        for a in [r"C:\Program Files\Longshot\bin\longshot-game.exe", "--user", "", r#"a"b"#, r"tail\"] {
+        for a in [r"C:\Program Files\ReLink\bin\relink-game.exe", "--user", "", r#"a"b"#, r"tail\"] {
             quote_arg(a, &mut s);
         }
-        assert_eq!(s, r#""C:\Program Files\Longshot\bin\longshot-game.exe" --user "" "a\"b" tail\"#);
+        assert_eq!(s, r#""C:\Program Files\ReLink\bin\relink-game.exe" --user "" "a\"b" tail\"#);
         let mut s = String::new();
         quote_arg(r"with space\", &mut s);
         assert_eq!(s, r#""with space\\""#);

@@ -2,9 +2,9 @@
 // each frame it is pushed away from him, as fast as FLEE m/s, for RUN seconds, then fights again. Its state is its own,
 // kept by the mod's runtime by the actor's key and dropped when the actor is removed.
 
-import { component } from "longshot/behaviour";
-import log from "longshot/log";
-import player from "longshot/player";
+import { component } from "relink/behaviour";
+import log from "relink/log";
+import player from "relink/player";
 
 const FLEE = 6;   // metres a second
 const RUN = 3;    // seconds

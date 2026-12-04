@@ -1,10 +1,10 @@
-// Discord Splits' tests, run with `Longshot.exe mod test` on the game's engine over a fake game. The mod names system/discord in its
+// Discord Splits' tests, run with `ReLink.exe mod test` on the game's engine over a fake game. The mod names system/discord in its
 // dependencies, so the fake game runs this checkout's system/discord beside it (game/mods/discord), as the game runs
 // the one its build ships; game.systemMod("discord") reaches it, { off: true } is the player having switched it off.
 // A fake Discord app (game.discord(): the fake game's own) answers at Discord's endpoint, as the Discord app on the PC
 // does. Map names are made up: tests hold no game data.
 
-import type { FakeGame, Tests } from "longshot/testing";
+import type { FakeGame, Tests } from "relink/testing";
 
 const fakeDiscord = (game: FakeGame) => game.discord();
 
@@ -16,7 +16,7 @@ const texts = (game: FakeGame): string[] => game.logs.map((l) => l.text);
 const allowed = (game: FakeGame) => game.systemMod("discord").setSetting("modsMaySet", true);
 
 export default {
-  "the split and the area in the Discord status, over Longshot's own, its clock from the split's start": async (game, assert) => {
+  "the split and the area in the Discord status, over ReLink's own, its clock from the split's start": async (game, assert) => {
     allowed(game);
     const d = fakeDiscord(game);
     await seconds(game, 16);   // (system/discord connects, and sends its own status)
@@ -27,7 +27,7 @@ export default {
     assert.equal(d.last().state, "test-field");
     const start = d.last().timestamps.start;   // (the game's start, 1700000000 in the fake game, and the 16 s before)
     assert.ok(start >= 1700000015 && start <= 1700000017, String(start));
-    assert.equal(d.last().assets.large_image, "longshot", "the large picture stays the player's");
+    assert.equal(d.last().assets.large_image, "relink", "the large picture stays the player's");
     game.enterMap("test-village");
     await seconds(game, 16);
     assert.equal(d.last().details, "Speedrun: split 2");
@@ -36,7 +36,7 @@ export default {
     assert.ok(texts(game.systemMod("discord")).includes("Discord: the status is local/discord-status's now (priority 60)"));
   },
 
-  "back on the title, it clears its status: Longshot's own again": async (game, assert) => {
+  "back on the title, it clears its status: ReLink's own again": async (game, assert) => {
     allowed(game);
     const d = fakeDiscord(game);
     await seconds(game, 1);

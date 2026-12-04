@@ -1,4 +1,4 @@
-//! A local connection's thread (`longshot/ipc`): the endpoint resolved, connected within the open's timeout, then bytes
+//! A local connection's thread (`relink/ipc`): the endpoint resolved, connected within the open's timeout, then bytes
 //! moved both ways until either end closes: what the game queued (SEND, in order) is written, what comes is sent back as
 //! DATA of at most [`IPC_MESSAGE_MAX`], within the mod's [`crate::IPC_RATE`]. CLOSED: `ok` when the other end ended it or
 //! the game closed it, `failed` when it broke or nothing listens there, the stop's own result otherwise.

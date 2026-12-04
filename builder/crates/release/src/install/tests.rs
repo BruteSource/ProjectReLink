@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 const P: &str = "linux-x64";
-const API: &str = "https://git.magicbean.dev/api/v1/repos/MagicBeanDev/Longshot";
+const API: &str = "https://api.github.com/repos/pixl27/ProjectReLink";
 
 /// A forge in memory: its releases' JSON (newest first), its files by link; links that fail; every link asked.
 #[derive(Default)]
@@ -21,7 +21,7 @@ struct FakeForge {
 }
 
 fn link(tag: &str, name: &str) -> String {
-    format!("https://git.magicbean.dev/MagicBeanDev/Longshot/releases/download/{tag}/{name}")
+    format!("https://github.com/pixl27/ProjectReLink/releases/download/{tag}/{name}")
 }
 
 impl Net for FakeForge {
@@ -89,14 +89,14 @@ fn real_patch(base: Vec<u8>, delta: &Path, out: &Path, c: &Cancel) -> Result<(),
 }
 
 impl FakeForge {
-    /// A release of longshot-builder's kind: its full file `full`, a delta from each `(tag, its full file, delta)`,
+    /// A release of relink-builder's kind: its full file `full`, a delta from each `(tag, its full file, delta)`,
     /// its manifest and its signed SHA256SUMS; pushed as the newest.
     fn release(&mut self, tag: &str, full: &[u8], deltas: &[(&str, &[u8], Vec<u8>)]) {
-        let full_name = format!("longshot-builder-{tag}-{P}");
+        let full_name = format!("relink-builder-{tag}-{P}");
         let mut files: Vec<(String, Vec<u8>)> = vec![(full_name.clone(), full.to_vec())];
         let mut ds = Vec::new();
         for (from, from_full, delta) in deltas {
-            let name = format!("longshot-builder-{from}-to-{tag}-{P}.zst-patch");
+            let name = format!("relink-builder-{from}-to-{tag}-{P}.zst-patch");
             ds.push(json!({"from": from, "from_sha256": crate::sha256_hex(from_full), "name": name,
                            "size": delta.len(), "sha256": crate::sha256_hex(delta), "long": 30}));
             files.push((name, delta.clone()));
@@ -130,9 +130,9 @@ impl FakeForge {
 /// A version folder with release `tag`'s program `bytes` and its record.
 fn installed(dir: &Path, tag: &str, bytes: &[u8]) -> PathBuf {
     std::fs::create_dir_all(dir).unwrap();
-    std::fs::write(dir.join("Longshot"), bytes).unwrap();
+    std::fs::write(dir.join("ReLink"), bytes).unwrap();
     let rec = json!({"v": 1, "version": tag, "channel": "nightly", "platform": P,
-        "full": {"name": "x", "size": bytes.len(), "sha256": crate::sha256_hex(bytes)}, "program": "Longshot"});
+        "full": {"name": "x", "size": bytes.len(), "sha256": crate::sha256_hex(bytes)}, "program": "ReLink"});
     std::fs::write(dir.join(RECORD), rec.to_string()).unwrap();
     dir.to_path_buf()
 }
@@ -213,16 +213,16 @@ fn a_real_single_delta_and_a_real_two_hop_chain() {
     let r = run(&f, &nightly(2), &d.join("v2"), std::slice::from_ref(&have), &real_patch);
     let got = ok(&r);
     assert_eq!((got.how, got.from.as_deref()), (How::Delta, Some(nightly(1).as_str())));
-    assert!(std::fs::read(d.join("v2/Longshot")).unwrap() == b);
+    assert!(std::fs::read(d.join("v2/ReLink")).unwrap() == b);
     assert_eq!(Record::read(&d.join("v2")).unwrap().version, nightly(2));
     assert!(!d.join("v2").join(STAGING).exists(), "the intermediates cleaned up");
     // (two hops: nightly 3 from 1, through 2)
     let r = run(&f, "nightly", &d.join("v3"), &[have], &real_patch);
     let got = ok(&r);
     assert_eq!((got.how, got.through.clone()), (How::Chain, vec![nightly(2)]));
-    assert!(std::fs::read(d.join("v3/Longshot")).unwrap() == c);
+    assert!(std::fs::read(d.join("v3/ReLink")).unwrap() == c);
     assert!(
-        f.asked.borrow().iter().all(|u| !u.ends_with(&format!("longshot-builder-{}-{P}", nightly(3)))),
+        f.asked.borrow().iter().all(|u| !u.ends_with(&format!("relink-builder-{}-{P}", nightly(3)))),
         "no full file"
     );
     // (again: present, nothing downloaded)
@@ -241,7 +241,7 @@ fn five_hops_and_never_six() {
     assert!(r.steps.iter().any(|s| s.step == "delta" && s.hop == 5 && s.hops == 5));
     let r = run(&f, &nightly(27), &d.join("v27"), &[have], &fake_patch);
     assert_eq!(ok(&r).how, How::Full, "6 hops refused: the full file");
-    assert!(std::fs::read(d.join("v27/Longshot")).unwrap() == full(27));
+    assert!(std::fs::read(d.join("v27/ReLink")).unwrap() == full(27));
     std::fs::remove_dir_all(&d).unwrap();
 }
 
@@ -263,13 +263,13 @@ fn a_broken_middle_hop_falls_back_to_the_full_file() {
     let d = scratch("broken");
     let mut f = line(11, 0);
     // (the middle delta's download fails)
-    let mid = link(&nightly(6), &format!("longshot-builder-{}-to-{}-{P}.zst-patch", nightly(1), nightly(6)));
+    let mid = link(&nightly(6), &format!("relink-builder-{}-to-{}-{P}.zst-patch", nightly(1), nightly(6)));
     f.failing.insert(mid);
     let have = installed(&d.join("v1"), &nightly(1), &full(1));
     let r = run(&f, &nightly(11), &d.join("v11"), &[have], &fake_patch);
     assert_eq!(ok(&r).how, How::Full);
     assert!(r.said.iter().any(|s| s.contains("did not apply")), "{:?}", r.said);
-    assert!(std::fs::read(d.join("v11/Longshot")).unwrap() == full(11));
+    assert!(std::fs::read(d.join("v11/ReLink")).unwrap() == full(11));
     assert!(!d.join("v11").join(STAGING).exists());
     std::fs::remove_dir_all(&d).unwrap();
 }
@@ -303,7 +303,7 @@ fn a_result_of_another_sha256_falls_back() {
     assert!(r.said.iter().any(|s| s.contains("not the file the release names")), "{:?}", r.said);
     // (a kept program changed since its record: no base, the full file)
     let have = installed(&d.join("v2b"), &nightly(2), &full(2));
-    std::fs::write(have.join("Longshot"), b"changed").unwrap();
+    std::fs::write(have.join("ReLink"), b"changed").unwrap();
     let r = run(&f, &nightly(3), &d.join("v3b"), &[have], &fake_patch);
     assert_eq!(ok(&r).how, How::Full);
     std::fs::remove_dir_all(&d).unwrap();
@@ -352,7 +352,7 @@ fn a_stable_into_a_nightly() {
 fn a_make_game_release_is_refused_clearly() {
     let d = scratch("makegame");
     let mut f = FakeForge::default();
-    f.publish(&nightly(9), vec![("Longshot-nightly-9-x86_64.AppImage".into(), b"appimage".to_vec())]);
+    f.publish(&nightly(9), vec![("ReLink-nightly-9-x86_64.AppImage".into(), b"appimage".to_vec())]);
     let r = run(&f, "nightly", &d.join("v"), &[], &fake_patch);
     let e = r.result.unwrap_err();
     assert_eq!(e.code, "no_builder_in_release");
@@ -376,12 +376,12 @@ fn a_kept_program_with_no_record_is_hashed_and_a_windowed_one_read_as_released()
     let mut f = FakeForge::default();
     f.release(&nightly(1), &console, &[]);
     f.release(&nightly(2), &next, &[(&nightly(1), &console, fake_delta(&console, &next))]);
-    // (a standalone copy: its Longshot windowed, no record)
+    // (a standalone copy: its ReLink windowed, no record)
     let dir = d.join("old");
     std::fs::create_dir_all(&dir).unwrap();
     let mut windowed = console.clone();
     crate::swap::set_subsystem(&mut windowed, 2).unwrap();
-    std::fs::write(dir.join("Longshot"), &windowed).unwrap();
+    std::fs::write(dir.join("ReLink"), &windowed).unwrap();
     let b = bases(std::slice::from_ref(&dir), P);
     assert_eq!(b[0].sha256, crate::sha256_hex(&console), "the full file it was made from");
     let r = run(&f, &nightly(2), &d.join("new"), &[dir], &fake_patch);
@@ -397,8 +397,8 @@ fn a_version_the_launcher_installed_is_a_base_by_its_toolchain_json() {
     f.release(&nightly(2), &full(2), &[(&nightly(1), &full(1), fake_delta(&full(1), &full(2)))]);
     let old = d.join(nightly(1));
     std::fs::create_dir_all(&old).unwrap();
-    std::fs::write(old.join("longshot-builder"), full(1)).unwrap();
-    let rec = json!({"format": 1, "tag": nightly(1), "kind": "longshotBuild", "run": "longshot-builder",
+    std::fs::write(old.join("relink-builder"), full(1)).unwrap();
+    let rec = json!({"format": 1, "tag": nightly(1), "kind": "relinkBuild", "run": "relink-builder",
                      "sha256": crate::sha256_hex(&full(1)), "size": 1000});
     std::fs::write(old.join("toolchain.json"), rec.to_string()).unwrap();
     let r = run(&f, &nightly(2), &d.join("new"), &[old], &fake_patch);
@@ -418,6 +418,6 @@ fn a_tag_asked_for_is_the_release_installed() {
     let out = d.join("v3.2.0");
     let r = run(&f, "v3.2.0", &out, &[], &fake_patch);
     assert_eq!(r.result.as_ref().map(|got| got.manifest.version.clone()).unwrap_err().code, "no_such_release");
-    assert!(!out.join("Longshot.x86_64").exists() && !out.join(RECORD).exists());
+    assert!(!out.join("ReLink.x86_64").exists() && !out.join(RECORD).exists());
     std::fs::remove_dir_all(&d).unwrap();
 }

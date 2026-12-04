@@ -11,7 +11,7 @@ The game itself, typed: its addresses and fields, its structs, calls into its fu
 
 ## Used by / uses
 
-Used by `api`, `longshot-game`, `longshot-rs`, `modtool` and the native system mods. Uses `game-sites`, `guest` and `host-sys`.
+Used by `api`, `relink-game`, `relink-rs`, `modtool` and the native system mods. Uses `game-sites`, `guest` and `host-sys`.
 
 ## Tests
 

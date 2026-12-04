@@ -149,11 +149,11 @@ fn packages_reached_are_copied_and_the_imports_rewritten() {
             "vendor/a@1.0.0/esm/index.js",
             "vendor/a@1.0.0/esm/more.d.ts",
             "vendor/a@1.0.0/esm/one.js",
-            "vendor/longshot-vendor.json",
+            "vendor/relink-vendor.json",
         ]
     );
     imports_load(&t);
-    let record: serde_json::Value = serde_json::from_str(&t["vendor/longshot-vendor.json"]).unwrap();
+    let record: serde_json::Value = serde_json::from_str(&t["vendor/relink-vendor.json"]).unwrap();
     assert_eq!(record["imports"]["a"], "vendor/a@1.0.0/esm/index.js");
     assert_eq!(record["packages"][0]["name"], "@s/c");
     assert_eq!(record["packages"][0]["license"], "ISC");
@@ -166,7 +166,7 @@ fn packages_reached_are_copied_and_the_imports_rewritten() {
         record["packages"][1]["sha256"],
         crate::hash::of_files(files.iter().map(|(n, b)| (n.as_str(), b.as_slice())))
     );
-    assert!(crate::files::ships("vendor/longshot-vendor.json"));
+    assert!(crate::files::ships("vendor/relink-vendor.json"));
 }
 
 #[test]
@@ -215,7 +215,7 @@ fn json_output_lists_packages_and_rewrites() {
         serde_json::json!({"file": "src/main.ts", "from": "a", "to": "../vendor/a@1.0.0/esm/index.js"})
     );
     assert_eq!(result["removed"], serde_json::json!([]));
-    assert_eq!(result["record"], "vendor/longshot-vendor.json");
+    assert_eq!(result["record"], "vendor/relink-vendor.json");
 }
 
 #[test]

@@ -199,7 +199,7 @@ pub enum Surface {
     /// The mod's debug page, the whole screen.
     Debug,
     /// The whole screen, over everything else: the engine's own screens alone (the start-up screen,
-    /// `longshot-game` `screens`). No batch mounts it ("screen" is no surface a mod names): the engine sends its mount.
+    /// `relink-game` `screens`). No batch mounts it ("screen" is no surface a mod names): the engine sends its mount.
     Screen,
     /// The whole screen as `Screen`, but drawn by the host over the page it hosts (the Insert menu's prompts, which its
     /// page scrolls under): the engine's alone, as `Screen`.

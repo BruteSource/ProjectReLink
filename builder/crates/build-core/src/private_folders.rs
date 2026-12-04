@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 
 /// The tmpfs's source in `/proc/self/mountinfo`: how the game knows the private folders hold (host/sandbox_plan.h
 /// `SBX_PRIVATE_SOURCE`, `sbx_mountinfo_private`).
-pub const SOURCE: &str = "longshot-private";
+pub const SOURCE: &str = "relink-private";
 const OPS_MAX: usize = 160;
 const BINDS_MAX: usize = 192;
 
@@ -287,7 +287,7 @@ impl Plan {
                 for (k, shift) in [(5, 9), (6, 6), (7, 3), (8, 0)] {
                     opts[k] = b'0' + u8::try_from((mode >> shift) & 7).unwrap_or(0);
                 }
-                let source = c"longshot-private";
+                let source = c"relink-private";
                 if libc::mount(
                     source.as_ptr(),
                     dir.as_ptr(),

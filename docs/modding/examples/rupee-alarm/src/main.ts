@@ -1,16 +1,16 @@
 // Rupee Alarm: tells the player when Link's wallet passes an amount they choose. The example of docs/modding/settings.md
-// and docs/modding/dev.md: declared settings read and heard (longshot/settings), an optional permission asked for while
-// it runs (longshot/permissions), timers in real and game time (longshot/time, game.after), and state that survives a
-// hot reload (longshot/dev). TypeScript, compiled by the game as it loads it.
+// and docs/modding/dev.md: declared settings read and heard (relink/settings), an optional permission asked for while
+// it runs (relink/permissions), timers in real and game time (relink/time, game.after), and state that survives a
+// hot reload (relink/dev). TypeScript, compiled by the game as it loads it.
 
-import { update, after as afterGameTime } from "longshot/game";
-import player from "longshot/player";
-import log from "longshot/log";
-import settings, { changed } from "longshot/settings";
-import permissions from "longshot/permissions";
-import dev from "longshot/dev";
-import { every } from "longshot/time";
-import type { Subscription } from "longshot";
+import { update, after as afterGameTime } from "relink/game";
+import player from "relink/player";
+import log from "relink/log";
+import settings, { changed } from "relink/settings";
+import permissions from "relink/permissions";
+import dev from "relink/dev";
+import { every } from "relink/time";
+import type { Subscription } from "relink";
 
 // (kept across a hot reload in dev mode: a reload does not tell the player again what they were told. toldFor is the
 //  amount they were told the wallet passed, null while they were not: a new amount tells again, read where update reads

@@ -1,4 +1,4 @@
-//! Dev mode (dev.c): `longshot/dev`'s `enabled` (the game started with `--mod-dev`, or a test run) and `keep`, the
+//! Dev mode (dev.c): `relink/dev`'s `enabled` (the game started with `--mod-dev`, or a test run) and `keep`, the
 //! values a mod keeps across its reloads: the first instance's `init()`, as JSON, handed to the next instance's
 //! `keep` of the same key.
 //!

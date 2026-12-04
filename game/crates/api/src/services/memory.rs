@@ -1,8 +1,8 @@
-//! The unsafe tier's raw access (memory.c): `longshot/memory`, the running game's memory by guest address, and
-//! `longshot/romfs`, the game's files as it is served them.
+//! The unsafe tier's raw access (memory.c): `relink/memory`, the running game's memory by guest address, and
+//! `relink/romfs`, the game's files as it is served them.
 //!
 //! Every range is checked at the call against the host's map ([`GameMemory`]): wholly inside one part, never across
-//! two. Longshot's own objects and anything unmapped are refused (`MemoryError` "system", "unmapped"), never faulted.
+//! two. ReLink's own objects and anything unmapped are refused (`MemoryError` "system", "unmapped"), never faulted.
 //! Reads copy at the call. Writes to the game's code or read-only data are refused ("code", "readOnly"); one that
 //! passes is copied, queued, and made after `update` in the order of the calls, checked again then, and journaled with
 //! the bytes it replaced so turning the mod off puts them back.
@@ -95,7 +95,7 @@ fn load_run(j: Load) {
     match got {
         Some(b) => resolve::romfs_load(j.promise, b),
         None if j.zstd => j.promise.reject(ApiError::argument(format!(
-            "longshot/romfs load(): {:?} is no zstd frame this decodes ({}), or decodes to more than {ROMFS_LOAD_MAX} \
+            "relink/romfs load(): {:?} is no zstd frame this decodes ({}), or decodes to more than {ROMFS_LOAD_MAX} \
              bytes",
             j.path,
             named.map_or_else(
@@ -104,7 +104,7 @@ fn load_run(j: Load) {
             )
         ))),
         None => j.promise.reject(ApiError::limit(format!(
-            "longshot/romfs load(): {:?} could not be read whole, or is more than {ROMFS_LOAD_MAX} bytes",
+            "relink/romfs load(): {:?} could not be read whole, or is more than {ROMFS_LOAD_MAX} bytes",
             j.path
         ))),
     }
@@ -160,7 +160,7 @@ impl Services {
                 "unmapped",
                 "is not memory the game was given in one piece (memory.regions() lists it)",
             )),
-            MemPart::System => Err(refuse(a, n, "system", "is Longshot's own memory, not the game's")),
+            MemPart::System => Err(refuse(a, n, "system", "is ReLink's own memory, not the game's")),
             MemPart::Code if write => Err(refuse(
                 a,
                 n,
@@ -423,7 +423,7 @@ impl MemoryApi for Services {
                     MemPart::Data => MemoryKind::Data,
                     MemPart::Heap => MemoryKind::Heap,
                     MemPart::Region => MemoryKind::Region,
-                    // (Longshot's own: never listed)
+                    // (ReLink's own: never listed)
                     MemPart::System | MemPart::Unmapped => return None,
                 };
                 (size != 0 && start <= max && size <= max).then_some(MemoryRegion {

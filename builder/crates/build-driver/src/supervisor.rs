@@ -1,13 +1,13 @@
 //! The shader preparation, supervised: one shader that crashes or hangs the GPU driver costs that shader, not the
 //! whole preparation, and is not handed to that driver again by the game (docs/dev/reference/shader-preparation.md).
 //!
-//! [`crate::shaders::prepare`] starts `longshot --prepare-shaders`. A driver that dies or never returns inside one
+//! [`crate::shaders::prepare`] starts `relink --prepare-shaders`. A driver that dies or never returns inside one
 //! compile ended that run, the work fell to the game's first start, and the game died in the same place. Here the run
 //! is started with a journal (gpu/vk/prepare_journal.h: a line before and after each driver compile call). When it
 //! dies, is stopped for silence, or ends itself because one entry passed its time limit (exit status 6), the journal
 //! says which entries were inside the driver:
 //!
-//! - one program open: that is the culprit. If the run crashed, it is appended to `cache/longshot_driver_faults.txt`;
+//! - one program open: that is the culprit. If the run crashed, it is appended to `cache/relink_driver_faults.txt`;
 //!   a timeout is left out only for this preparation. The run is started again past it and without it;
 //! - several open (the preparation compiles on many threads): the run is started again with all calls serialized, so
 //!   that the next death has only one open;
@@ -22,18 +22,18 @@
 use std::path::Path;
 
 /// The journal the game writes (`--prepare-journal`), in the game folder's `cache/`.
-pub const JOURNAL: &str = "longshot_prepare_journal.txt";
+pub const JOURNAL: &str = "relink_prepare_journal.txt";
 /// The programs a run started again leaves out or builds one at a time (`--prepare-skip`).
-pub const ASKED: &str = "longshot_prepare_skip.txt";
+pub const ASKED: &str = "relink_prepare_skip.txt";
 /// What the last preparation did with each call into the driver's compiler, kept beside the caches.
-pub const RESULTS: &str = "longshot_prepare_results.txt";
+pub const RESULTS: &str = "relink_prepare_results.txt";
 /// The game's own list of programs a driver's compiler faulted on (gpu/vk/driver_faults.h).
-pub const FAULTS: &str = "longshot_driver_faults.txt";
+pub const FAULTS: &str = "relink_driver_faults.txt";
 
 // (the run's exit statuses: host/hos_main.c, gpu/vk/vk_main.cpp prepare_watchdog and prepare_entry_watch)
 /// No usable Vulkan on this PC: nothing to retry.
 pub const EXIT_NO_VULKAN: i32 = 3;
-/// Nothing moved in the whole run for 300 s: the run left `longshot_prepare_skipped` and gave up.
+/// Nothing moved in the whole run for 300 s: the run left `relink_prepare_skipped` and gave up.
 pub const EXIT_STALLED: i32 = 4;
 /// One journalled entry passed its limit: its `t` line names it.
 pub const EXIT_ENTRY_LIMIT: i32 = 6;
@@ -41,7 +41,7 @@ pub const EXIT_ENTRY_LIMIT: i32 = 6;
 pub const EXIT_JOURNAL_ERROR: i32 = 7;
 
 /// Seconds one driver call gets. Below the run's own 300 s with nothing moving, so that a stuck shader is named before
-/// the whole run is given up; `LONGSHOT_PREPARE_ENTRY_S` in the builder's environment sets another, 0 none.
+/// the whole run is given up; `RELINK_PREPARE_ENTRY_S` in the builder's environment sets another, 0 none.
 pub const ENTRY_LIMIT_S: u64 = 240;
 /// Programs left out in one preparation; one more death then gives up.
 pub const MAX_CULPRITS: usize = 8;
@@ -55,7 +55,7 @@ const VK_PIPELINE_COMPILE_REQUIRED: i64 = 1_000_297_000;
 /// A fault the in-process guard caught (vk_draw.cpp kDriverFault).
 const DRIVER_FAULT: i64 = -77;
 
-const FAULTS_HEAD: &str = "# Longshot: programs the graphics driver's compiler faulted on, not asked of it again on that \
+const FAULTS_HEAD: &str = "# ReLink: programs the graphics driver's compiler faulted on, not asked of it again on that \
                            driver\n# (gpu/vk/driver_faults.h). <vendor> <driver version> <program key>. Delete this file \
                            to try them again.\n";
 
@@ -412,7 +412,7 @@ pub fn results_text(journal: &mut Journal, culprits: &[(Entry, &'static str)], e
         }
     }
     let mut out = vec![
-        "# Longshot: what the last shader preparation at a build did with each call into the GPU driver's compiler"
+        "# ReLink: what the last shader preparation at a build did with each call into the GPU driver's compiler"
             .to_string(),
         "# (builder/crates/build-driver/src/supervisor.rs, docs/dev/reference/shader-preparation.md). Made on this PC \
          for this driver; safe to delete."
@@ -479,9 +479,9 @@ pub fn faults_append(cache: &Path, identity: &str) -> bool {
     faults_with(&read(&path), identity).is_none_or(|text| write(&path, &text))
 }
 
-/// Seconds one entry gets: `LONGSHOT_PREPARE_ENTRY_S`, else [`ENTRY_LIMIT_S`]; 0 none.
+/// Seconds one entry gets: `RELINK_PREPARE_ENTRY_S`, else [`ENTRY_LIMIT_S`]; 0 none.
 pub fn entry_limit(get: impl Fn(&str) -> Option<String>) -> u64 {
-    match get("LONGSHOT_PREPARE_ENTRY_S").map(|v| v.trim().parse::<i64>()) {
+    match get("RELINK_PREPARE_ENTRY_S").map(|v| v.trim().parse::<i64>()) {
         None | Some(Err(_)) => ENTRY_LIMIT_S,
         Some(Ok(n)) => u64::try_from(n).unwrap_or(0),
     }
@@ -630,7 +630,7 @@ mod tests {
         Hang,
     }
 
-    /// A stand-in for `longshot --prepare-shaders`. work: its programs' keys, in order. bad: what each bad one does.
+    /// A stand-in for `relink --prepare-shaders`. work: its programs' keys, in order. bad: what each bad one does.
     /// threads: how many are inside the driver at once. blind: how many starts die with nothing open. obey: whether it
     /// leaves out what --prepare-skip names; serial: whether it builds that file's suspects one at a time. own: a
     /// shader of the renderer's own (key 0) is open when it dies. mute: starts after this many never open the journal.

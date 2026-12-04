@@ -3,9 +3,9 @@
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Threading;
-using LongshotLauncher;
-using LongshotLauncher.Core;
-using LongshotLauncher.ViewModels;
+using ReLinkLauncher;
+using ReLinkLauncher.Core;
+using ReLinkLauncher.ViewModels;
 using System.Security.Cryptography;
 
 static class LauncherCapture
@@ -41,7 +41,7 @@ static class LauncherCapture
         Capture(main, output, "launcher-home.png");
         string build = Path.Combine(state, "builds", "example-build");
         Directory.CreateDirectory(Path.Combine(build, "bin"));
-        File.WriteAllText(Path.Combine(build, "bin", "longshot"), "SYNTHETIC UI MARKER: not executable, not a game.");
+        File.WriteAllText(Path.Combine(build, "bin", "relink"), "SYNTHETIC UI MARKER: not executable, not a game.");
         File.WriteAllText(Path.Combine(build, "relink_version.txt"), "version=v3.0.0-rc.3\n");
         service.Registry.Add(build, "v3.0.0-rc.3", Versions.Candidate, makeDefault: true);
         main = new MainViewModel(service, StartRequest.Parse(Array.Empty<string>()));

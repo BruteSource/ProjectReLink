@@ -275,7 +275,7 @@ mod tests {
     fn a_mod_imports_another_and_its_calls_are_answered_in_the_step() {
         host_sys::fake::reset();
         let main = MainThread::for_tests();
-        let dir = std::env::temp_dir().join(format!("longshot-export-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("relink-export-{}", std::process::id()));
         write(
             &dir,
             "lib/main.js",
@@ -289,7 +289,7 @@ mod tests {
             &dir,
             "app/main.js",
             "import { add, slow, finish, boom } from 'mod:app/lib';\n\
-             import { info } from 'longshot/log';\n\
+             import { info } from 'relink/log';\n\
              add(1, 2).then((v) => info('add ' + v));\n\
              slow().then((v) => info('slow ' + v));\n\
              finish(7);\n\

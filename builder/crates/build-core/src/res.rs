@@ -1,5 +1,5 @@
 //! Windows resource files (`.res`, what an exe's link takes) and icon files (`.ico`), as the builder writes them:
-//! Longshot's icon and the manifest (build-compile), the game's name in the version strings (build-assets).
+//! ReLink's icon and the manifest (build-compile), the game's name in the version strings (build-assets).
 //!
 //! A `.res` is a run of entries, each a header (data size, header size, type and name by number, flags, language)
 //! and its data padded to 4, after an empty entry that says it is one. An `.ico` here holds PNG images, as Windows
@@ -158,7 +158,7 @@ pub fn ico_of(images: &[(u32, Vec<u8>)]) -> Vec<u8> {
     out
 }
 
-/// An `.ico`'s images when they are PNGs (as [`ico_of`] writes them, and `assets/longshot.ico` has them):
+/// An `.ico`'s images when they are PNGs (as [`ico_of`] writes them, and `assets/relink.ico` has them):
 /// (size in pixels, PNG bytes).
 pub fn ico_images(data: &[u8]) -> Result<Vec<(u32, Vec<u8>)>> {
     let bad = |d: &str| Error::format("icon", d);

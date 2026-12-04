@@ -26,7 +26,7 @@ const SAFE: [&str; 15] = [
     "--speed-time",
     "60",
     "-A",
-    "longshot-builder",
+    "relink-builder",
 ];
 
 /// The system's curl, None without one.

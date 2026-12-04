@@ -693,7 +693,7 @@ def find_cxx(requested):
         if Path(cand).is_file():
             return str(Path(cand).resolve())
     if sys.platform == "win32":
-        mingw = os.environ.get("LONGSHOT_MINGW", "")
+        mingw = os.environ.get("RELINK_MINGW", "")
         if mingw:
             for name in ("clang++.exe", "g++.exe"):
                 p = Path(mingw) / "bin" / name

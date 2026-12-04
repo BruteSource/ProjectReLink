@@ -1,4 +1,4 @@
-//! The songs the ocarina recognises, and how each was played: `longshot/game`'s `songPlayed`, and the content flags a
+//! The songs the ocarina recognises, and how each was played: `relink/game`'s `songPlayed`, and the content flags a
 //! mod binds to `"ocarina.sung"`.
 //!
 //! **Which song.** The event flows ask the query `QueryMelodyTypeForNormal` which song the ocarina recognised, right
@@ -8,7 +8,7 @@
 //!
 //! **How it was played.** A try is one run of the note-wait action (the site `ocarina.waitStart`, [`try_started`]).
 //! It was played on the buttons when a note button went down in the word the game reads while the wait was for the
-//! note buttons (the controller's, the keyboard's, Longshot's note controls and a mod's presses all reach the game as
+//! note buttons (the controller's, the keyboard's, ReLink's note controls and a mod's presses all reach the game as
 //! those five: `host/nn_hid.c` hands each read's word to [`notes`]), and heard when none did and the game listened on
 //! the microphone at some read of the wait (its ocarina microphone option on, the Insert menu's Microphone not Off:
 //! `host/nn_audio_in.c`'s `hos_mic_listening`). The game stops its streams as it recognises the song, so whether it

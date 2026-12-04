@@ -39,16 +39,16 @@ const MAIN_TEST: &str = include_str!("../../../../../docs/modding/template/test/
 
 const README: &str = "# {{title}}
 
-A Longshot script mod (`{{id}}`), made with `Longshot.exe mod init`. It writes Link's hearts to the log when they
+A ReLink script mod (`{{id}}`), made with `ReLink.exe mod init`. It writes Link's hearts to the log when they
 change: change it into your own.
 
 - `src/main.ts`: the mod. The game compiles it as it loads it, and reloads it when a file changes.
 - `mod.toml`: its id, version, permissions and settings (the game's manifest: docs/modding/manifest.md). Its first
   line, `#:schema`, names the manifest's JSON Schema for your editor (Even Better TOML, taplo; `types/mod.schema.json`
   is a copy of it).
-- `types/`: the API's types for your editor and TypeScript 7's `tsgo`, written by `Longshot.exe mod types`.
+- `types/`: the API's types for your editor and TypeScript 7's `tsgo`, written by `ReLink.exe mod types`.
 
-`Longshot.exe mod check` checks it as the game would take it (`--types`: with tsgo too), and `mod run` plays it.
+`ReLink.exe mod check` checks it as the game would take it (`--types`: with tsgo too), and `mod run` plays it.
 
 To share it, first put your own name as its id's owner if it is still `local` (`id = \"yourname/...\"`). Then push
 this folder to a git repository and tag each release with its version (`git tag v0.1.0`, then push the tag): players
@@ -70,8 +70,8 @@ fn id_of(given: &str) -> Result<String> {
              digits)"
         )));
     }
-    if id.starts_with("longshot/") || id.starts_with("system/") {
-        return Err(Error::Usage(format!("mod init: --id {given}: the owners longshot and system are Longshot's own")));
+    if id.starts_with("relink/") || id.starts_with("system/") {
+        return Err(Error::Usage(format!("mod init: --id {given}: the owners relink and system are ReLink's own")));
     }
     Ok(id)
 }
@@ -164,7 +164,7 @@ pub(crate) fn run(args: &[OsString], _cx: &BuilderCx<'_>, out: &mut Out) -> Resu
     for rel in &kept {
         out.line(format!("  {rel} (there already: kept)"));
     }
-    out.line("next: change src/main.ts, then Longshot.exe mod check, and mod run to play it");
+    out.line("next: change src/main.ts, then ReLink.exe mod check, and mod run to play it");
     out.result(json!({"id": id, "dir": dir.display().to_string(), "written": written, "kept": kept}));
     Ok(())
 }
@@ -184,7 +184,7 @@ mod tests {
         let b = FakeBuilder::new("init");
         let (r, text) = b.run(&["init", &d]);
         assert!(r.is_ok(), "{text}");
-        for f in ["mod.toml", "src/main.ts", "tsconfig.json", ".gitignore", "README.md", "types/longshot.d.ts"] {
+        for f in ["mod.toml", "src/main.ts", "tsconfig.json", ".gitignore", "README.md", "types/relink.d.ts"] {
             assert!(dir.join(f).is_file(), "{f}");
         }
         // (its mod.toml names the schema on its first line, and the schema's local copy is beside the types)

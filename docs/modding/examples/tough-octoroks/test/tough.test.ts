@@ -1,6 +1,6 @@
 // Tough Octoroks' tests against the fake game: the patch the content stage writes as a file of the mod's.
 
-import type { FakeContent, FakeGame, Tests } from "longshot/testing";
+import type { FakeContent, FakeGame, Tests } from "relink/testing";
 
 function content(game: FakeGame): FakeContent {
   if (!game.content)

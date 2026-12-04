@@ -1,11 +1,11 @@
-/* (longshot, Linux) The process sandbox (docs/dev/reference/sandbox.md): the builder confines the game, the game adds its
+/* (relink, Linux) The process sandbox (docs/dev/reference/sandbox.md): the builder confines the game, the game adds its
    seccomp filter.
 
    The builder (builder/crates/build-core/src/sandbox_linux.rs, the rules of host/sandbox_plan.h ported) applies Landlock
    and no_new_privs between its fork and the game's exec, and below Landlock ABI 9 first makes the private folders there (a
    user and mount namespace of the game's own whose /run, /tmp and $XDG_RUNTIME_DIR hold only what the rules name:
-   builder/crates/build-core/src/private_folders.rs). It asks the builder for what they keep from it (LONGSHOT_PADS_FD,
-   LONGSHOT_BUS_DIR) and tells the game the ABI and what became of the private folders in its channel's hello
+   builder/crates/build-core/src/private_folders.rs). It asks the builder for what they keep from it (RELINK_PADS_FD,
+   RELINK_BUS_DIR) and tells the game the ABI and what became of the private folders in its channel's hello
    (game_builder_said: "landlock", "private"). The game takes neither word alone: it checks with the kernel that it is
    under Landlock (the root folder refused) and that the private folders hold (/proc/self/mountinfo), then routes mods' network to the builder, puts the session bus through its filter, and
    applies the seccomp filter that leaves it no network socket (Landlock has TCP from ABI 4 and nothing for UDP). The game
@@ -212,7 +212,7 @@ static int private_already(const char *const *hidden, int nh) {
 static int apply_seccomp(int threads, int deny_truncate, int deny_netlink) {
 #if defined(TRACY_ENABLE)
     (void)threads, (void)deny_truncate, (void)deny_netlink;
-    say("sandbox: the network stays open: a LONGSHOT_TRACY build talks to the profiler over TCP");
+    say("sandbox: the network stays open: a RELINK_TRACY build talks to the profiler over TCP");
     return 0;
 #else
     SbxBpf prog[64];
@@ -275,7 +275,7 @@ static void private_status(int abi) {
     priv.userns_clone = read_sysctl("kernel/unprivileged_userns_clone", &v) ? (int)v : -1;
     priv.max_userns = read_sysctl("user/max_user_namespaces", &v) ? v : -1;
     priv.flatpak = access("/.flatpak-info", F_OK) == 0;
-    priv.exe = keep("%s", "the game (longshot-game)");
+    priv.exe = keep("%s", "the game (relink-game)");
     priv.step = "";
     if (abi < 1 || abi >= SBX_ABI_SCRIPTS) {
         priv.status = SBX_PRIVATE_NOT_NEEDED;

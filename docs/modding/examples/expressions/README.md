@@ -20,10 +20,10 @@ What it shows:
 
 Its tests ([test/expressions.test.ts](test/expressions.test.ts)) read the fake game's animation controllers from
 `game.animation(key)`; `game.setFaces` gives an actor its face animations and `game.playAnimation` makes the game ask for
-one. Run them from the root of a Longshot checkout:
+one. Run them from the root of a ReLink checkout:
 
 ```sh
-Longshot.exe mod test docs/modding/examples/expressions
+ReLink.exe mod test docs/modding/examples/expressions
 ```
 
 Nothing is built: the game compiles `src/` as it loads the mod (`entry = "src/main.ts"`), as the fake game does.

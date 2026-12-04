@@ -1,18 +1,18 @@
 # World
 
-How the mods' world layer works inside the game: `longshot/world`'s rays, travel and story state, `player.setAge`, the
+How the mods' world layer works inside the game: `relink/world`'s rays, travel and story state, `player.setAge`, the
 shapes and models `gfx.world` draws in the scene, and the actors' places those use. What a mod sees is in the modding
 docs: [World drawing](../../modding/world.md) and [Writes](../../modding/writes.md).
 
 | What | Where |
 |---|---|
-| `longshot/world` and `player.setAge`: rays, destinations and travel, the world's state | `game/crates/api/src/services/world.rs` |
+| `relink/world` and `player.setAge`: rays, destinations and travel, the world's state | `game/crates/api/src/services/world.rs` |
 | The rays' cast on the physics step, and the query's layout | `game/crates/game-core/src/rays.rs`, `game/crates/game-core/src/layout/rays.rs` |
 | The map changes: teleports, the age switch, the destinations, their queue | `game/crates/game-core/src/travel.rs` |
 | The shapes and models a mod draws, checked and capped | `game/crates/api/src/services/gfx.rs`, `game/crates/api/src/services/models.rs` |
-| Their frame's list handed to the renderer (`game_world_draws`, `game_world_models`) | `game/crates/longshot-game/src/world.rs`, `game/game.h` |
+| Their frame's list handed to the renderer (`game_world_draws`, `game_world_models`) | `game/crates/relink-game/src/world.rs`, `game/game.h` |
 | The actors' list, their places and attachments | `game/crates/api/src/services/actors.rs`, `game/crates/game-core/src/actors.rs`, `game/crates/game-core/src/attach.rs` |
-| The checks | `cargo test -p api` (world, gfx, models), `cargo test -p game-core` (the layouts, the slots), `cargo test -p longshot-game`, `tests/test_gfx_world.py` |
+| The checks | `cargo test -p api` (world, gfx, models), `cargo test -p game-core` (the layouts, the slots), `cargo test -p relink-game`, `tests/test_gfx_world.py` |
 
 ## Rays
 
@@ -217,7 +217,7 @@ travel, or not taken within 1,800 frames (30 s at 60: Link was not in play). Lin
 ## The world's state
 
 `world.states()`, `world.state(name)` and `world.setState(name, value)` read and write parts of the game's story state
-by Longshot's own names (`openForest`, `openDoorOfTime`, `kakarikoGate`, `gerudoCard`, `ganonCastleGate`, the six trials,
+by ReLink's own names (`openForest`, `openDoorOfTime`, `kakarikoGate`, `gerudoCard`, `ganonCastleGate`, the six trials,
 `trialsCleared`, `ganonBossKey`). Each name is a few of the game's saved switches, known by their names' hashes, and the
 value each has when the part is on (`STATES` in `world.rs`; the fake game's copy is `WORLD_STATES` in the mod tools'
 `lib/services.js`).
@@ -239,7 +239,7 @@ says why).
 
 `gfx.world` keeps each mod's shapes (lines, boxes, circles, billboards) and glTF models, checked and capped (2,000
 shapes and 16,384 primitives a mod), and publishes the whole list at the frame's end when any changed or any follows an
-actor. `longshot-game::world` lays it out as `game.h`'s `GameWorldList` and `GameWorldModelList` (a generation, a count
+actor. `relink-game::world` lays it out as `game.h`'s `GameWorldList` and `GameWorldModelList` (a generation, a count
 and the items, valid until the generation has changed twice); the renderer copies it at once into its own primitives and
 draws them after the upscaler, before the game's HUD, tested against the scene's depth. The renderer's side, its checks
 and what a run must confirm are in [World drawing](../../modding/world.md#for-contributors) and

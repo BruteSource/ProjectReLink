@@ -14,7 +14,7 @@
 
 #include "vk_internal.h"
 #include "vk_state.h"
-#include "program_hooks.h"   // (longshot: program_hooks::Curve)
+#include "program_hooks.h"   // (relink: program_hooks::Curve)
 
 namespace mkwvk {
 

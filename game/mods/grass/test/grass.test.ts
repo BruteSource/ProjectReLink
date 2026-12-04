@@ -1,10 +1,10 @@
 // Grass's tests in the real game (python -I scripts/dev.py game-tests game/mods/grass): Grass distance's factor
 // follows the setting on the six scaled words, none at Game's, kept in the options file. It
-// needs grass's own Rust code running, which the fake game of `Longshot.exe mod test` has not (it holds the built-in Rust
+// needs grass's own Rust code running, which the fake game of `ReLink.exe mod test` has not (it holds the built-in Rust
 // mods' manifests, not their code): there it is reported skipped. What runs without the game is the crate's own
 // tests (src/tests.rs: the reach, the hooks, the row).
 
-import type { Tests } from "longshot/testing";
+import type { Tests } from "relink/testing";
 
 const WORDS = [
   ["383a566958350efe", 75, false],
@@ -33,7 +33,7 @@ export default {
       );
       assert.ok(mine.every((c) => c.buffer === 3 && c.factor === factor), `${factor}x: each word's factor`);
     }
-    assert.equal(game.optionsLine("grass_distance"), "2", "kept in longshot_options.ini");
+    assert.equal(game.optionsLine("grass_distance"), "2", "kept in relink_options.ini");
     game.setSetting("grass_distance", 0);
     await game.frames(2);
     assert.deepEqual(game.gfx.constants, [], "Game's again: the hooks released");

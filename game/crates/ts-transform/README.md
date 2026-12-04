@@ -1,7 +1,7 @@
 # ts-transform
 
 The game's TypeScript compile: oxc 0.157.0 called from Rust, types stripped, JSX for the automatic runtime of
-`longshot/ui/jsx-runtime`, what is newer than ES2023 lowered, and a source map. Its own crate so that the two places
+`relink/ui/jsx-runtime`, what is newer than ES2023 lowered, and a source map. Its own crate so that the two places
 that compile a mod's TypeScript compile it alike: `script::ts` (a player's mod's module as it loads, re-exported there,
 with the cache) and the `api` crate's build script, which compiles the script system mods' TypeScript ahead into the
 program (`api::system::precompiled`), so the game loads their JavaScript with no compile at a start.

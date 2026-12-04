@@ -6,7 +6,7 @@
 // The snapshot gives the map's size (`size`, texels a side: 0 keeps the game's fit); the native mod reads it from the
 // sun's shadow object at each hit. Fields are guest memory through `fields` (hooks.unsafe): the cascade at x19
 // (fitBasis) or x20 (fitBox).
-import { fields as maybeFields, handle } from "longshot/sites";
+import { fields as maybeFields, handle } from "relink/sites";
 
 // (the mod holds hooks.unsafe: its handlers have the guest's fields)
 const fields = maybeFields!;

@@ -1,5 +1,5 @@
 //! The file service's rules (the game's file requests, type 13 on the files' connection; the game's client is
-//! game/crates/longshot-game/src/builder_link/files.rs), plain and tested on every system: a request's framing, the roots
+//! game/crates/relink-game/src/builder_link/files.rs), plain and tested on every system: a request's framing, the roots
 //! the confined game may reach and what each op may do in each, the rate and the results (docs/dev/reference/sandbox.md,
 //! "Windows"). The rules decide on an [`Ask`] that names no system: an op, what an open wants (read, write, create,
 //! new, truncate, delete) and the paths in a front's form. Two fronts make one from a request:
@@ -263,11 +263,11 @@ pub const SWITCH_FILES: [&str; 7] = [
 /// The builder's shader and pipeline caches' folder for the game it plays (build_driver::shaders::SHADER_CACHE_VAR:
 /// `<the builder's cache>/shaders/<translator stamp>/<driver>`, gpu/vk/vk_paths.h shader_cache_dir), a root written on
 /// both systems.
-pub const SHADER_CACHE: &str = "LONGSHOT_SHADER_CACHE";
+pub const SHADER_CACHE: &str = "RELINK_SHADER_CACHE";
 /// The single files the game writes whole in the user folder, roots on both systems (with their stand-ins,
 /// [`STAND_IN`]): the mods' items journal and the mouse's sensitivity (host/nn_hid.c, with `HOS_MOUSE_SENS`). None in
 /// the game folder: the game reads a `language.txt` a build from before left there and writes none (host/nn_applet.c).
-pub const USER_FILES: [&str; 2] = ["longshot_mod_items.txt", "mouse_sens.txt"];
+pub const USER_FILES: [&str; 2] = ["relink_mod_items.txt", "mouse_sens.txt"];
 
 /// The roots, at most this many.
 pub const ROOTS_MAX: usize = 48;

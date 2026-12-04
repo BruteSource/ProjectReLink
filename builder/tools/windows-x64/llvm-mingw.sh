@@ -4,7 +4,7 @@
 # build-compile's toolchain.rs):
 #   bin/: clang.exe, clang++.exe and x86_64-w64-mingw32-clang.exe, x86_64-w64-mingw32-clang++.exe (llvm-mingw's small
 #     drivers, which run clang-<n>.exe, the last two for the x86-64 target: the linker and compilers
-#     scripts/longshot_builder.py's Windows build names), clang-<n>.exe, ld.lld.exe, llvm-ar.exe (the archiver of a
+#     scripts/relink_builder.py's Windows build names), clang-<n>.exe, ld.lld.exe, llvm-ar.exe (the archiver of a
 #     game build on Windows, a developer's or from source: the game's Rust's C, C++ and CMake, whose objects' paths
 #     pass 260 characters, which MinGW's ar cannot open: build-compile's rust.rs), the DLLs they load
 #     (libLLVM-<n>.dll, libclang-cpp.dll, libc++.dll, libunwind.dll: their import tables), and the x86-64 targets' .cfg

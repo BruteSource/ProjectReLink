@@ -10,7 +10,7 @@
      cpu.csv       every second: the process's CPU time and resident memory, and the system's available memory
      events.txt    timed events the log has no time for: each wait of HOS_VCORE_LOG_MS or more for a virtual core, its cause
      process.json  the run's switches (RX_, HOS_, RELINK_), and settings.toml, the settings as the run started
-     symbols       the renderer module's (relink_vk.so / relink_vk.dll, our own code, never the game's `longshot`) function
+     symbols       the renderer module's (relink_vk.so / relink_vk.dll, our own code, never the game's `relink`) function
                    symbols as "<hex offset> <name>" lines (names as the binary has them, mangled), so the folder can be
                    named anywhere (scripts/profiling/symbols.py reads it); one "# no symbols: <why>" line when there are none
 
@@ -275,9 +275,9 @@ static DWORD WINAPI cpu_thread(void *p) {
 
 
 /* ---- symbols: the renderer module's function symbols, "<hex offset from the load address> <name>", sorted, so a profile folder
-   can be named on any PC (scripts/profiling/symbols.py). ONLY longshot_vk (our own code): the `longshot` module is made from the
+   can be named on any PC (scripts/profiling/symbols.py). ONLY relink_vk (our own code): the `relink` module is made from the
    game, and nothing made from the game leaves the PC. Read from the binary beside the executable (Linux: the ELF's .symtab,
-   else .dynsym, no binutils needed; Windows: the linker map's code section, longshot_vk.map, when it is there). Done once on
+   else .dynsym, no binutils needed; Windows: the linker map's code section, relink_vk.map, when it is there). Done once on
    its own thread at the start, so the file is there even when the run is killed. Names stay mangled (the script demangles). */
 static void symbols_note(const char *why) {
     char path[MAX_PATH + 96];
@@ -322,9 +322,9 @@ static char *symbols_exe_dir(char *out, size_t cap) {
 static void symbols_collect(void) {
     char path[MAX_PATH + 32];
     if (!symbols_exe_dir(path, MAX_PATH)) return symbols_note("the executable's folder is unknown");
-    strcat(path, "longshot_vk.map");
+    strcat(path, "relink_vk.map");
     FILE *m = fopen(path, "r");
-    if (!m) return symbols_note("no longshot_vk.map beside the game");
+    if (!m) return symbols_note("no relink_vk.map beside the game");
     uint64_t base = 0;
     size_t cap = 1 << 15, n = 0;
     SymRow *rows = (SymRow *)malloc(cap * sizeof *rows);
@@ -361,9 +361,9 @@ static void symbols_collect(void) {
         n++, blob_len += len;
     }
     fclose(m);
-    if (!n || !blob) { free(rows); free(blob); return symbols_note("longshot_vk.map has no code symbols"); }
+    if (!n || !blob) { free(rows); free(blob); return symbols_note("relink_vk.map has no code symbols"); }
     for (size_t i = 0; i < n; i++) rows[i].name = blob + (uintptr_t)rows[i].name;
-    symbols_write(rows, n, "longshot_vk.dll");
+    symbols_write(rows, n, "relink_vk.dll");
     free(rows);
     free(blob);
 }
@@ -371,9 +371,9 @@ static void symbols_collect(void) {
 static void symbols_collect(void) {
     char path[MAX_PATH + 32];
     if (!symbols_exe_dir(path, MAX_PATH)) return symbols_note("the executable's folder is unknown");
-    strcat(path, "longshot_vk.so");
+    strcat(path, "relink_vk.so");
     FILE *f = fopen(path, "rb");
-    if (!f) return symbols_note("no longshot_vk.so beside the game");
+    if (!f) return symbols_note("no relink_vk.so beside the game");
     Elf64_Ehdr eh;
     Elf64_Shdr *sh = NULL;
     SymRow *rows = NULL;
@@ -381,7 +381,7 @@ static void symbols_collect(void) {
     char *strs = NULL;
     size_t n = 0, nsym = 0, slen = 0;
     int pick = -1;
-    const char *why = "longshot_vk.so is not a readable ELF64";
+    const char *why = "relink_vk.so is not a readable ELF64";
     if (fread(&eh, sizeof eh, 1, f) != 1 || memcmp(eh.e_ident, ELFMAG, SELFMAG) || eh.e_ident[EI_CLASS] != ELFCLASS64
         || eh.e_shentsize != sizeof *sh || !eh.e_shnum) goto done;
     sh = (Elf64_Shdr *)malloc(eh.e_shnum * sizeof *sh);
@@ -390,14 +390,14 @@ static void symbols_collect(void) {
     for (int pass = 0; pass < 2 && pick < 0; pass++)
         for (int i = 0; i < eh.e_shnum; i++)
             if (sh[i].sh_type == (pass ? SHT_DYNSYM : SHT_SYMTAB) && sh[i].sh_link < eh.e_shnum) { pick = i; break; }
-    why = "longshot_vk.so has no symbol table (stripped)";
+    why = "relink_vk.so has no symbol table (stripped)";
     if (pick < 0) goto done;
     nsym = sh[pick].sh_size / sizeof *syms;
     slen = sh[sh[pick].sh_link].sh_size;
     syms = (Elf64_Sym *)malloc(sh[pick].sh_size + 1);
     strs = (char *)malloc(slen + 1);
     rows = (SymRow *)malloc((nsym ? nsym : 1) * sizeof *rows);
-    why = "longshot_vk.so's symbol table could not be read";
+    why = "relink_vk.so's symbol table could not be read";
     if (!syms || !strs || !rows || fseek(f, (long)sh[pick].sh_offset, SEEK_SET) || fread(syms, sizeof *syms, nsym, f) != nsym
         || fseek(f, (long)sh[sh[pick].sh_link].sh_offset, SEEK_SET) || fread(strs, 1, slen, f) != slen) goto done;
     strs[slen] = 0;
@@ -408,9 +408,9 @@ static void symbols_collect(void) {
             rows[n].name = strs + syms[i].st_name;
             n++;
         }
-    why = "longshot_vk.so has no function symbols";
+    why = "relink_vk.so has no function symbols";
     if (!n) goto done;
-    symbols_write(rows, n, "longshot_vk.so");
+    symbols_write(rows, n, "relink_vk.so");
     why = NULL;
 done:
     fclose(f);

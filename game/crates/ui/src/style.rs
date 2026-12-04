@@ -79,7 +79,7 @@ pub enum ColorToken {
     Backdrop,
     /// The soft light on it, at its centre.
     BackdropGlow,
-    /// The Longshot wordmark's.
+    /// The ReLink wordmark's.
     Wordmark,
     /// A card over the live game (the Insert menu's, its help card): the theme's card colour at 90%.
     Card,

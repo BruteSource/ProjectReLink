@@ -1466,7 +1466,7 @@ signature_offset = 0x15c
 signature = "52800061 94000000/fc000000 90000008/9f00001f 91208908"   # (mov w1, #3; bl *; adrp x8, *; add x8, x8, #0x822)
 builds.e0f3ccfa = { fn = "f_828a9280", offset = 0x164 }
 
-# The songs the ocarina recognises: longshot/game's songPlayed and the content flags mods bind to "ocarina.sung"
+# The songs the ocarina recognises: relink/game's songPlayed and the content flags mods bind to "ocarina.sung"
 # (game/crates/game-core/src/ocarina.rs on_ocarina_melody, registered in game/crates/game-core/src/engine.rs).
 [[site]]
 name = "ocarina.melody"
@@ -2296,7 +2296,7 @@ signature = "f9000fe8 52800024 94000000/fc000000"   # (str x8, [sp, #0x18]; mov 
 builds.e0f3ccfa = { fn = "f_80b72340", offset = 0x68 }
 
 # The gameplay HUD's placement (#1855, the widescreen mod): a menu screen's update runs inside hos_gameplay_hud_screen
-# (game/crates/longshot-game's sysmods.rs), which calls the update itself, between code before and after it that keeps
+# (game/crates/relink-game's sysmods.rs), which calls the update itself, between code before and after it that keeps
 # its state on the host's stack, every way out of the update included. menu.update is at the same function's entry,
 # inside the wrapper.
 [[site]]

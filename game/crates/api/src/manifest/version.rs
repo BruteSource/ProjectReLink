@@ -141,7 +141,7 @@ pub enum DepOp {
 pub struct Dep {
     /// What it is.
     pub kind: DepKind,
-    /// The mod's id, or `"longshot"` (the Longshot release).
+    /// The mod's id, or `"relink"` (the ReLink release).
     pub id: String,
     /// How its version is compared.
     pub op: DepOp,
@@ -163,10 +163,10 @@ impl Dep {
         }
     }
 
-    /// Whether it is on the Longshot release, not a mod.
+    /// Whether it is on the ReLink release, not a mod.
     #[must_use]
-    pub fn is_longshot(&self) -> bool {
-        self.id == "longshot"
+    pub fn is_relink(&self) -> bool {
+        self.id == "relink"
     }
 
     /// One entry's text read, or why not.
@@ -193,12 +193,12 @@ impl Dep {
         if id.is_empty() {
             return Err(format!("\"{s}\": no mod named"));
         }
-        let longshot = id == "longshot";
-        if !longshot && !id_valid(id) {
+        let relink = id == "relink";
+        if !relink && !id_valid(id) {
             return Err(format!("\"{s}\": \"{id}\" is not a mod's id (owner/name)"));
         }
-        if longshot && kind != DepKind::Required {
-            return Err(format!("\"{s}\": longshot takes no prefix"));
+        if relink && kind != DepKind::Required {
+            return Err(format!("\"{s}\": relink takes no prefix"));
         }
         let mut dep = Dep { kind, id: id.to_owned(), op: DepOp::Any, version: Version::default() };
         p = p[idn..].trim_start_matches(' ');
@@ -266,7 +266,7 @@ mod tests {
         assert_eq!((d.kind, d.op, d.version), (DepKind::Optional, DepOp::Ge, Version::new(1, 1, 0)));
         assert_eq!(Dep::parse("a/g<2").unwrap().op, DepOp::Lt);
         assert_eq!(Dep::parse("(?) a/d").unwrap().kind, DepKind::Hidden);
-        for bad in ["! a/f >= 1.0.0", "? longshot", "a/b == 1.0.0", "a/b >= 1.0.0.0", "a/b >=", "", "nope"] {
+        for bad in ["! a/f >= 1.0.0", "? relink", "a/b == 1.0.0", "a/b >= 1.0.0.0", "a/b >=", "", "nope"] {
             assert!(Dep::parse(bad).is_err(), "{bad}");
         }
         assert!(Dep::parse("a/b >= 1.0.0").unwrap().takes(Version::new(1, 0, 0)));

@@ -10,12 +10,12 @@ pushed out of a capsule, their previous positions corrected for friction against
 batches of 16 particles and, for the particles left over, one at a time), from the specification in this folder. TIME
 BOX: 60 minutes; at 60 minutes stop and report where you are.
 
-You may read ONLY these files in `C:\Repos\Longshot-work\longshot-dev\cloth-spec\capsule\`: `SPEC.md`, `INTERFACE.md`,
+You may read ONLY these files in `C:\Repos\ReLink-work\relink-dev\cloth-spec\capsule\`: `SPEC.md`, `INTERFACE.md`,
 `HARNESS.md`, `cloth_capsule.h`, `cloth_wlane.hpp`, `cloth_common.hpp`. Do NOT open or search anything else: not
 `check.py`'s source (run it, do not read it), not `LIVE.md` or the `result` folder, not the harness folder
-`longshot-dev\cloth-rewrite-tools`, not any Longshot repository or worktree (`C:\Repos\Longshot*`, `G:\Longshot*`) or its
+`relink-dev\cloth-rewrite-tools`, not any ReLink repository or worktree (`C:\Repos\ReLink*`, `G:\ReLink*`) or its
 git history, not the translated game code (`build-hookshot\...\gen`), not the game image, not other folders under
-`longshot-dev` or `build-native`, not notes. Your only feedback is `check.py`'s output (pass or fail, and for a mismatch
+`relink-dev` or `build-native`, not notes. Your only feedback is `check.py`'s output (pass or fail, and for a mismatch
 the case's inputs, the expected bytes and yours).
 
 Write one file, `G:\agent-runs\cloth-spec\capsule\cloth_capsule.cpp`, in your own structure and names, implementing
@@ -31,10 +31,10 @@ the share of particles natively that `HARNESS.md` gives (section 2): leaving mor
 exact but fails that requirement. Use SSE vectors for the batch's 16 contact tests (four groups of four lanes) and the
 lane-by-lane path only where it is needed; the plain x86-64 build (no SSE4.1) must be exact too.
 
-Check with (from `C:\Repos\Longshot-work`; the script puts the compiler on PATH itself):
+Check with (from `C:\Repos\ReLink-work`; the script puts the compiler on PATH itself):
 
 ```
-venv\Scripts\python.exe -I longshot-dev\cloth-spec\capsule\check.py G:\agent-runs\cloth-spec\capsule\cloth_capsule.cpp
+venv\Scripts\python.exe -I relink-dev\cloth-spec\capsule\check.py G:\agent-runs\cloth-spec\capsule\cloth_capsule.cpp
 ```
 
 then the same with `--bench --no-exact` for the speed (`--cases 2000 --seeds 11` is a quick exactness run while you

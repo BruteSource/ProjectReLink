@@ -3,11 +3,11 @@
 // model turned on top of his animation) until they move again. docs/modding/actors.md#posing.
 // TypeScript: the game compiles src/ as it loads it.
 
-import type { Actor } from "longshot";
-import { clearPose, freeze, list, setPose } from "longshot/actors";
-import { after, mapLoaded } from "longshot/game";
-import log from "longshot/log";
-import { state } from "longshot/player";
+import type { Actor } from "relink";
+import { clearPose, freeze, list, setPose } from "relink/actors";
+import { after, mapLoaded } from "relink/game";
+import log from "relink/log";
+import { state } from "relink/player";
 
 /** Seconds of play after the map is entered, and how long the enemies stand still. */
 const DELAY = 2;

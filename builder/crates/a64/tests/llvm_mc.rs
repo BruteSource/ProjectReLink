@@ -195,11 +195,11 @@ fn matches_llvm_mc() {
         // (a PC or CI job without llvm-mc fails here rather than pass unchecked: the rule lift's, llvm's and
         // site_hooks' tests follow for clang)
         assert_eq!(
-            std::env::var("LONGSHOT_NO_CLANG").as_deref(),
+            std::env::var("RELINK_NO_CLANG").as_deref(),
             Ok("1"),
-            "no llvm-mc to compare the decoder with (set LLVM_MC; LONGSHOT_NO_CLANG=1 passes over this check)"
+            "no llvm-mc to compare the decoder with (set LLVM_MC; RELINK_NO_CLANG=1 passes over this check)"
         );
-        eprintln!("llvm_mc: skipped, llvm-mc not found and LONGSHOT_NO_CLANG=1");
+        eprintln!("llvm_mc: skipped, llvm-mc not found and RELINK_NO_CLANG=1");
         return;
     };
     let per_group = std::env::var("LIFTER_WORDS").ok().and_then(|s| s.parse().ok()).unwrap_or(40_000);

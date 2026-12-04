@@ -1,12 +1,12 @@
-/* (longshot) UI's renderer contract: the draw list the game side's UI thread makes each present
+/* (relink) UI's renderer contract: the draw list the game side's UI thread makes each present
    (game/crates/ui/src/draw.rs, whose types these twin field for field), the input the renderer hands it and what it asks back
    (game/crates/ui/src/input.rs). The contract, for this renderer and any other: docs/dev/reference/ui-draw-list.md.
    game/game.h's game_ui_present gives a frame; the renderer's is gpu/vk/vk_ui.cpp. Plain C: game.h includes it.
 
    Coordinates are the target's pixels, from its top-left. Colours are linear light (Rec. 709 primaries), premultiplied by
    alpha, 1.0 the paper white: the renderer encodes them for its target. MKW_UI_VERSION changes with any struct here. */
-#ifndef LONGSHOT_UI_DRAW_H
-#define LONGSHOT_UI_DRAW_H
+#ifndef RELINK_UI_DRAW_H
+#define RELINK_UI_DRAW_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -207,7 +207,7 @@ typedef struct MkwUiInput {
                                  then a frame's changes are handed over again (carried into newer frames), never dropped */
     float menu_unit;          /* host_surface 1: the Insert menu's unit (pixels per point of a 720-line window, its Menu size's) */
     float menu_safe;          /* and the edge it keeps clear, pixels: the game side draws the menu's frame by them */
-    int64_t now_ns;           /* (version 9) this present on the host's clock (hos_now_ns: longshot/time's now()), 0 none */
+    int64_t now_ns;           /* (version 9) this present on the host's clock (hos_now_ns: relink/time's now()), 0 none */
     float menu_share;         /* (version 11) host_surface 1: the Menu size's share of Medium (vk_ui_theme.h unit: 1 at
                                  Medium); the hosted page's rows are drawn at it, as the frame at menu_unit */
     uint32_t reserved;        /* 0 */

@@ -1,4 +1,4 @@
-//! `longshot/content` (content.c, content_read.c): the content stage's declarations, the names they gave, and
+//! `relink/content` (content.c, content_read.c): the content stage's declarations, the names they gave, and
 //! `content.read`, the game's data as the mods left it.
 //!
 //! **The stage.** A mod's content module runs once while the game starts, before the game opens its first file: the
@@ -9,7 +9,7 @@
 //! running the module ([`Services::content_added`]). Every mod's declarations are given to the runtime's services at
 //! the first acquire phase (`Loader::start`, [`Services::content_added`]) and kept for the session, so
 //! `items.grant("owner/name:id")`, `actors.list` and the others resolve a mod's own names
-//! ([`Services::content_resolve`]), `longshot/behaviour` finds the components a new actor's scripts name
+//! ([`Services::content_resolve`]), `relink/behaviour` finds the components a new actor's scripts name
 //! ([`Services::content_scripts`]), and the stage's declarations are features (`has()`) from then on. A saved flag is
 //! declared only by a mod that holds `save.flags` (`allow_saved`).
 //!
@@ -198,7 +198,7 @@ impl Services {
     }
 
     /// The `[type, component]` pairs of a mod's content declarations (content.actor's `scripts`): each new actor's
-    /// game name and a scripted component it names, in the declarations' order (`longshot/behaviour`'s `attached()`).
+    /// game name and a scripted component it names, in the declarations' order (`relink/behaviour`'s `attached()`).
     #[must_use]
     pub fn content_scripts(&self, id: &ModId) -> Vec<(String, String)> {
         let s = self.content.borrow();

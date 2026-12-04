@@ -1,4 +1,4 @@
-// The Mods tab's tests, on the fake game (Longshot.exe mod test game/mods/mods-tab; cargo test -p modtool runs them too):
+// The Mods tab's tests, on the fake game (ReLink.exe mod test game/mods/mods-tab; cargo test -p modtool runs them too):
 // a tab the test gives (game.modsTab.put), the tree the mod mounts in the menu's slot, and the edits it asks of the loader.
 
 type Game = any;
@@ -121,14 +121,14 @@ export default {
     await start(game, { mods: MODS.map((m) => m.id === "local/lib" ? { ...m, enabled: false } : m),
       keybinds: [{ modId: "local/heart-log", action: "log", label: "Log", key: "L", pad: null, clashes: [], setting: false }] });
     assert.deepEqual(keys(game), ["@keybinds", "local/heart-log", "local/lib", "local/cheats"],
-      "the player's mods; Longshot's own in the Built-in section, shut");
+      "the player's mods; ReLink's own in the Built-in section, shut");
     assert.equal(all(game, "Mods").length, 0, "no title over them");
     assert.equal(all(game, "!").length, 0, "no ! marker");
     assert.equal(game.ui.text(key(game, "local/lib")), "Lib Off", "an off mod says so");
     assert.equal(game.ui.text(key(game, "local/heart-log")), "Heart Log On", "its state where Keybinds has its count");
     assert.equal(game.ui.text(key(game, "@section:@builtin")), "Built-in", "nothing of its needs the player: no count");
     await press(game, "@section:@builtin");
-    assert.ok(keys(game).includes("system/settings"), "opened: Longshot's own mods");
+    assert.ok(keys(game).includes("system/settings"), "opened: ReLink's own mods");
     assert.match(key(game, "local/heart-log").props.help, /^A script\. By mooki\.\n\n/);
     assert.equal(all(game, { focusKey: "@safe" }).length, 0, "no safe start: no line");
   },
@@ -202,7 +202,7 @@ export default {
 
   "About: the mod's ID, its label not said twice, no note that says its state again": async (game: Game, assert: Assert) => {
     await start(game, { mods: [...MODS.slice(0, 1),
-      { id: "local/a", name: "Aye", detail: "Has: built into Longshot.", note: "Running.", page: { state: "Running.", version: "1.0.0" } },
+      { id: "local/a", name: "Aye", detail: "Has: built into ReLink.", note: "Running.", page: { state: "Running.", version: "1.0.0" } },
       { id: "local/b", name: "Bee", detail: "Has: a script, sites (a package). Permissions: memory.read.",
         note: "Running. It waits for a file.", page: { state: "Running." } }] });
     const facts = () => {
@@ -210,7 +210,7 @@ export default {
       return texts.slice(texts.indexOf("About") + 1);
     };
     await press(game, "local/a");
-    assert.deepEqual(facts(), ["ID", "local/a", "Version", "1.0.0", "State", "Running.", "Has", "Built into Longshot.", "Move in the list"]);
+    assert.deepEqual(facts(), ["ID", "local/a", "Version", "1.0.0", "State", "Running.", "Has", "Built into ReLink.", "Move in the list"]);
     await press(game, "@back");
     await press(game, "local/b");
     assert.deepEqual(facts().slice(0, -1), ["ID", "local/b", "Version", "1.0.0", "State", "Running.", "Has", "A script, sites (a package).",
@@ -245,7 +245,7 @@ export default {
       assert.equal(game.ui.text(key(game, `local/${id}`)), `${id} ${said}`, id);
   },
 
-  "Longshot's own mods: shut in Built-in, its title just its name; none of the player's said": async (
+  "ReLink's own mods: shut in Built-in, its title just its name; none of the player's said": async (
     game: Game, assert: Assert) => {
     await start(game, { mods: [
       { id: "system/a", name: "A", system: true }, { id: "system/b", name: "B", system: true, page: { status: "failed" } },

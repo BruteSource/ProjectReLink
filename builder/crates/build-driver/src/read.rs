@@ -67,7 +67,7 @@ pub fn unavailable_text(u: &modtool::service::Unavailable) -> String {
     format!(
         "The mod {} {} is on in this profile, but its files are not on this PC and could not be fetched again ({from}: \
          {}). Connect to the internet and build again, or turn the mod off (the Mods tab, or \
-         `Longshot.exe mod remove {}`).",
+         `ReLink.exe mod remove {}`).",
         u.id, u.version, u.why.text, u.id
     )
 }
@@ -297,7 +297,7 @@ pub fn read_exefs_of(
     r.log(format!(
         "the game: build {}, named {}, {}",
         &read.build_id[..read.build_id.len().min(8)],
-        name.as_deref().unwrap_or("Longshot"),
+        name.as_deref().unwrap_or("ReLink"),
         if icon.is_some() { "with its icon" } else { "no icon" }
     ));
     Ok(read)

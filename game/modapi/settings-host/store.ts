@@ -1,6 +1,6 @@
-// longshot/settings-host/store: the settings the game declares and their rows, kept for the mod that shows them, and
-// hooks that draw from them (docs/modding/ui.md, "Settings store"). TypeScript Longshot ships, compiled by the game at
-// its first import as longshot/ui/kit is; one store per mod (each mod compiles its own copy).
+// relink/settings-host/store: the settings the game declares and their rows, kept for the mod that shows them, and
+// hooks that draw from them (docs/modding/ui.md, "Settings store"). TypeScript ReLink ships, compiled by the game at
+// its first import as relink/ui/kit is; one store per mod (each mod compiles its own copy).
 //
 // The game pushes what changed, so nothing here polls: `rowsChanged` gives each row a mod read (`rows`) again when it
 // changes, worded as `rows` would give it, and `changed` gives the declarations' generation, whether the menu is open
@@ -8,10 +8,10 @@
 // is shown is read again: a page's rows in one `rows` call as its declarations are read, a row shown off any page
 // by itself.
 
-import * as host from "longshot/settings-host";
-import type { SettingsHostDecl, SettingsHostRow, SettingsHostStatus } from "longshot/settings-host";
-import { frame } from "longshot/game";
-import { share, useMemo, useRef, useSyncExternalStore } from "longshot/ui";
+import * as host from "relink/settings-host";
+import type { SettingsHostDecl, SettingsHostRow, SettingsHostStatus } from "relink/settings-host";
+import { frame } from "relink/game";
+import { share, useMemo, useRef, useSyncExternalStore } from "relink/ui";
 
 type Row = SettingsHostRow | null;
 type Listener = () => void;

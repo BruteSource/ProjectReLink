@@ -1,4 +1,4 @@
-// (longshot) Script mods' screen effects (vk_effects.h; docs/dev/reference/architecture.md#screen-effects). At a point of the
+// (relink) Script mods' screen effects (vk_effects.h; docs/dev/reference/architecture.md#screen-effects). At a point of the
 // gameplay upscale (vk_draw.cpp: its input before any upscaler takes it, its output once whichever upscaler drew it), the
 // picture is copied into an image of the effects' own as linear RGBA16F (shaders/fx_load.comp), each effect of that point
 // draws one full-screen triangle (shaders/fx.vert and the mod's fragment shader) from one such image into the other, and the
@@ -496,7 +496,7 @@ void tell_on(const State& s) {
     any_depth.store(depth && !kill_switch(), std::memory_order_relaxed);
 }
 
-/// Whether a mod's effects are kept whatever their GPU time: Longshot's own system mods' ("system/<name>", an id no
+/// Whether a mod's effects are kept whatever their GPU time: ReLink's own system mods' ("system/<name>", an id no
 /// installed mod can have)
 bool fx_budget_exempt(const char* mod) { return mod && std::strncmp(mod, "system/", 7) == 0; }
 
@@ -530,7 +530,7 @@ void read_times(State& s) {
             ef.avg_us = ef.samples ? ef.avg_us * 0.9 + us * 0.1 : us;
             ef.samples++;
             ef.spikes = us > 8.0 * s.budget_us ? ef.spikes + 1 : 0;
-            // (Longshot's own effects, the CRT and colour-vision filters, are never stopped: a setting the menu shows
+            // (ReLink's own effects, the CRT and colour-vision filters, are never stopped: a setting the menu shows
             // on stays on. Another mod's is stopped over its average, or after 3 samples in a row far over: one slow
             // frame, a shader compile or a hitch, does not stop it for the session)
             if (!ef.failed && !fx_budget_exempt(ef.e.mod) &&

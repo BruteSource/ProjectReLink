@@ -17,7 +17,7 @@ fn instance(dir: &Path) {
     record.stamp =
         Some(folder::Stamp { builder: "builder".into(), profile: "profile".into(), game: "game".into(), mods: None });
     record.write(dir).unwrap();
-    fs::write(dir.join("longshot_version.txt"), "translator_stamp=abcd1234\n").unwrap();
+    fs::write(dir.join("relink_version.txt"), "translator_stamp=abcd1234\n").unwrap();
     for name in shaders::key_files(cfg!(windows)) {
         fs::write(dir.join(name), name.as_bytes()).unwrap();
     }
@@ -28,16 +28,16 @@ fn a_second_instance_reuses_only_matching_successful_shader_preparation() {
     if !cfg!(any(windows, target_os = "linux")) {
         return;
     }
-    let flag = "LONGSHOT_TEST_SHARED_PREPARATION";
+    let flag = "RELINK_TEST_SHARED_PREPARATION";
     let Some(root) = std::env::var_os(flag).map(std::path::PathBuf::from) else {
-        let root = std::env::temp_dir().join(format!("longshot-instance-preparation-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("relink-instance-preparation-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
         let status = Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "a_second_instance_reuses_only_matching_successful_shader_preparation", "--nocapture"])
             .env(flag, &root)
-            .env("LONGSHOT_CACHE", root.join("cache"))
-            .env("LONGSHOT_SHADER_STORE", root.join("store"))
-            .env_remove("LONGSHOT_NO_PREPARE")
+            .env("RELINK_CACHE", root.join("cache"))
+            .env("RELINK_SHADER_STORE", root.join("store"))
+            .env_remove("RELINK_NO_PREPARE")
             .env_remove("HOS_SCENE_RGBA16F")
             .env_remove("HOS_ENV_FILE")
             .status()
@@ -78,9 +78,9 @@ fn a_second_instance_reuses_only_matching_successful_shader_preparation() {
     let mut programs = [0u8; 17];
     programs[..4].copy_from_slice(b"HSP1");
     programs[4..8].copy_from_slice(&7u32.to_le_bytes());
-    fs::write(cache.join("longshot_programs.bin"), programs).unwrap();
-    fs::write(cache.join("longshot_prepared.bin"), [1; 48]).unwrap();
-    fs::write(cache.join("longshot_vk_pipelines.bin"), b"pipelines").unwrap();
+    fs::write(cache.join("relink_programs.bin"), programs).unwrap();
+    fs::write(cache.join("relink_prepared.bin"), [1; 48]).unwrap();
+    fs::write(cache.join("relink_vk_pipelines.bin"), b"pipelines").unwrap();
     let stale = |dir: &Path| shaders::would_prepare(dir, None, cfg!(windows), CompileShaders::Most, get);
     assert!(stale(&second));
     let driver = shaders::driver_id(get).unwrap();
@@ -116,7 +116,7 @@ fn a_second_instance_reuses_only_matching_successful_shader_preparation() {
         fs::write(off.join("settings/settings.ini"), "hdr=2\nhdr_tone_mapper=0\n").unwrap();
         fs::write(on.join("settings/settings.ini"), "hdr=2\nhdr_tone_mapper=1\n").unwrap();
         let exe = root.join("prepare");
-        fs::write(&exe, "#!/bin/sh\ncat \"$LONGSHOT_PROFILE/settings/settings.ini\" >> \"$LONGSHOT_SHADER_CACHE/seen\"\necho '@@done shaders'\n").unwrap();
+        fs::write(&exe, "#!/bin/sh\ncat \"$RELINK_PROFILE/settings/settings.ini\" >> \"$RELINK_SHADER_CACHE/seen\"\necho '@@done shaders'\n").unwrap();
         fs::set_permissions(&exe, fs::Permissions::from_mode(0o755)).unwrap();
         assert!(shaders::prepare_unless_kept(&exe, &first, Some(&off), false, CompileShaders::All, 1, get, &reporter));
         assert!(shaders::would_prepare(&second, Some(&on), false, CompileShaders::All, get));
@@ -163,15 +163,15 @@ fn a_second_instance_reuses_only_matching_successful_shader_preparation() {
         bytes.extend_from_slice(more);
         fs::write(cache.join(name), bytes).unwrap();
     };
-    grow("longshot_vk_pipelines.bin", b" and the first start's own");
+    grow("relink_vk_pipelines.bin", b" and the first start's own");
     assert!(!stale(&first), "the game's own save of a larger pipeline cache keeps the preparation");
     assert!(!stale(&second), "and keeps it for another installation sharing the cache");
-    grow("longshot_programs.bin", b"a program translated in play");
+    grow("relink_programs.bin", b"a program translated in play");
     assert!(!stale(&first), "a program the game appended to the program cache keeps the preparation");
     assert!(!stale(&second));
-    fs::write(cache.join("longshot_vk_pipelines.bin"), b"partial").unwrap();
+    fs::write(cache.join("relink_vk_pipelines.bin"), b"partial").unwrap();
     assert!(stale(&first), "a stale local record cannot bless a replaced pipeline cache");
     assert!(stale(&second));
-    fs::remove_file(cache.join("longshot_vk_pipelines.bin")).unwrap();
+    fs::remove_file(cache.join("relink_vk_pipelines.bin")).unwrap();
     assert!(stale(&second));
 }

@@ -1,4 +1,4 @@
-// Damage taken, a system mod: how much health Link loses from a hit. TypeScript on longshot/rules
+// Damage taken, a system mod: how much health Link loses from a hit. TypeScript on relink/rules
 // (docs/modding/rules.md): one last rule of rules.damageTaken scales the hit the other mods' rules made, applied by the
 // game where it writes Link's life (both of its writes), natively, with no script running then. Half rounds up, so a
 // quarter-heart hit still hurts; healing is never changed; heart protection (the Cheats mod's) comes after it. Its
@@ -8,8 +8,8 @@
 // otherwise, or while the Cheats mod is off. Its setting keeps the Insert menu's key, damage_taken ("store": "options")
 // and its row's place. Turning the mod off takes its rule away.
 
-import { damageTaken } from "longshot/rules";
-import settings, { changed, readChanged } from "longshot/settings";
+import { damageTaken } from "relink/rules";
+import settings, { changed, readChanged } from "relink/settings";
 import { damageScale } from "./damage.ts";
 
 /** The Cheats mod's Enable cheats row, read only (null while that mod does not run). */

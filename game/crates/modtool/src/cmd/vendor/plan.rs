@@ -515,8 +515,8 @@ impl Planner<'_> {
 
 /// Whether a specifier is the game's own: the API's modules, another mod's exports, the compiler's helpers.
 fn is_api(spec: &str) -> bool {
-    spec == "longshot"
-        || spec.starts_with("longshot/")
+    spec == "relink"
+        || spec.starts_with("relink/")
         || spec.starts_with("mod:")
         || spec.starts_with("@oxc-project/runtime/")
 }

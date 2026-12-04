@@ -58,7 +58,7 @@ As its own files state it (read at `406b3ae`):
 
 So the README says GPL-3.0 and the notices say GPL-3.0-or-later for the project it descends from, and **the files do not settle the
 version ocarina-recomp distributes under**. It was settled outside them: the project owner reports (2026-11-21) that
-ocarina-recomp's author said "GPL 3 or later" and that Longshot may use its code (the README's own wording is "GPL-3.0"). So whatever
+ocarina-recomp's author said "GPL 3 or later" and that ReLink may use its code (the README's own wording is "GPL-3.0"). So whatever
 ocarina-recomp itself added on top of the MIT originals (at most the copy-loop split and the Switch 2 bit order in the deswizzle, if
 they are its own) is GPL-3.0-or-later, the same as this repository's licence. Our right to use the two files' MIT-licensed parts
 still rests on their MIT licence (LAS Recomp, MacNativeGames). Whether any such addition is in the files is what the previous

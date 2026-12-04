@@ -68,8 +68,8 @@ GAME_RS_LIBS = ["-lntdll", "-luserenv", "-lws2_32", "-lbcrypt", "-lbcryptprimiti
 
 
 def game_rs():
-    """The game's Rust as one static library (liblongshot_rs.a: the game's logic, its mods and their menu), or None"""
-    for p in (os.environ.get("RELINK_GAME_RS"), os.path.join(kit.ROOT, "prebuilt", "liblongshot_rs.a")):
+    """The game's Rust as one static library (librelink_rs.a: the game's logic, its mods and their menu), or None"""
+    for p in (os.environ.get("RELINK_GAME_RS"), os.path.join(kit.ROOT, "prebuilt", "librelink_rs.a")):
         if p and os.path.isfile(p):
             return os.path.abspath(p)
     return None
@@ -2389,7 +2389,7 @@ def main():
             print("the Vulkan back end: compiled here (the release's build of it is of other sources, flags or profile)", flush=True)
     vk_only = kit.env_on("RX_VK_ONLY")   # (the renderer alone, the game's objects as they are)
     if a.standalone and not vk_only and not (a.dry_run or a.third_party_objects) and not game_rs():
-        print("the game's Rust (liblongshot_rs.a) is not there: set RELINK_GAME_RS to it, or put it in prebuilt/", flush=True)
+        print("the game's Rust (librelink_rs.a) is not there: set RELINK_GAME_RS to it, or put it in prebuilt/", flush=True)
         return 1
     if vk_only:
         jobs = list(vk_jobs)

@@ -8,7 +8,7 @@ pub enum Kind {
     Fetch = 0,
     /// A WebSocket.
     WebSocket = 1,
-    /// A local endpoint (`longshot/ipc`).
+    /// A local endpoint (`relink/ipc`).
     Ipc = 2,
 }
 

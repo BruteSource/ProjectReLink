@@ -1,4 +1,4 @@
-//! `longshot/mods`' members for system mods (`host/modapi/inspect.c`; docs/modding/system-mods.md): `inspect()`
+//! `relink/mods`' members for system mods (`host/modapi/inspect.c`; docs/modding/system-mods.md): `inspect()`
 //! and `logs(id)` (`mods.inspect`), `restart(id)`, `setEnabled(id, on)` and `reload(id)` (`mods.control`). Both
 //! permissions are a system mod's alone (and a test runner's, which reads its mod's log).
 //!
@@ -6,11 +6,11 @@
 //!   ([`TEST_LINES`] in the test mode), [`LINE_BYTES`] a line cut at a character's start; fed by the `log` service
 //!   (at most 100 lines a second a mod) and the engine's `InspectLog` (faults and stops). The control bridge's
 //!   `mod_logs` reads the same rings.
-//! - **The view** ([`InspectView`]): each row of the loader's with its script's numbers, set by `longshot-game::runtime`
+//! - **The view** ([`InspectView`]): each row of the loader's with its script's numbers, set by `relink-game::runtime`
 //!   after the loader's frame while a mod holding `mods.inspect` or `mods.control` runs, or for a second after a
-//!   `longshot/stats` read of the mods' time (`modTime`, `mods`). `inspect()` gives the same frozen value for the rest
+//!   `relink/stats` read of the mods' time (`modTime`, `mods`). `inspect()` gives the same frozen value for the rest
 //!   of a frame.
-//! - **The asks** ([`ControlAsk`]), queued here and taken by `longshot-game::runtime` after the services' frame.
+//! - **The asks** ([`ControlAsk`]), queued here and taken by `relink-game::runtime` after the services' frame.
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -233,7 +233,7 @@ pub struct InspectView {
     pub rows: Vec<InspectRow>,
 }
 
-/// What a system mod asked of the loader, taken by `longshot-game::runtime` after the services' frame.
+/// What a system mod asked of the loader, taken by `relink-game::runtime` after the services' frame.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ControlAsk {
     /// A mod stopped or failed started again.
@@ -251,7 +251,7 @@ pub(crate) struct InspectState {
     /// The frame the view was made in.
     view_frame: i64,
     asks: VecDeque<ControlAsk>,
-    /// The frame of the last `longshot/stats` read of the mods' time (`None`: none yet).
+    /// The frame of the last `relink/stats` read of the mods' time (`None`: none yet).
     time_asked: Option<i64>,
 }
 
@@ -304,7 +304,7 @@ fn level_name(l: LogLevel) -> &'static str {
 }
 
 impl Services {
-    /// The rings the log service and the engine feed, shared with the workers' services (`longshot-game::runtime`).
+    /// The rings the log service and the engine feed, shared with the workers' services (`relink-game::runtime`).
     pub fn set_log_rings(&mut self, rings: LogRings) {
         self.log_rings = rings;
     }
@@ -324,7 +324,7 @@ impl Services {
     }
 
     /// The running mods' rows of the view (only `id`'s, when given), each made into `f`'s answer, for
-    /// `longshot/stats`' reads of the mods' time; the view is made for a second from this read on. None while the view
+    /// `relink/stats`' reads of the mods' time; the view is made for a second from this read on. None while the view
     /// is older than the last frame (not made since nobody asked): the first read after a pause has none.
     pub(crate) fn inspect_time_rows<T>(&self, id: Option<&str>, f: impl Fn(&InspectRow) -> T) -> Vec<T> {
         let now = self.frame_no();
@@ -352,7 +352,7 @@ impl Services {
     /// `permission` checked for the calling mod: a system mod's (or a test runner's) that holds it.
     fn inspect_allowed(&self, cx: &CallCx<'_>, permission: &str, what: &str) -> ApiResult<()> {
         if cx.main().is_err() {
-            return Err(ApiError::context(format!("longshot/mods {what}: a worker has no mods API")));
+            return Err(ApiError::context(format!("relink/mods {what}: a worker has no mods API")));
         }
         let id = cx.mod_id;
         let system = self.is_system(id) || id.as_str().starts_with("tests:");
@@ -360,7 +360,7 @@ impl Services {
             let tail = if self.is_system(id) { " (its manifest does not list it)" } else { "" };
             let mut e = ApiError::permission(permission);
             e.message =
-                format!("longshot/mods {what} needs {permission}, which only Longshot's built-in mods may hold{tail}");
+                format!("relink/mods {what} needs {permission}, which only ReLink's built-in mods may hold{tail}");
             return Err(e);
         }
         Ok(())
@@ -369,13 +369,13 @@ impl Services {
     /// The row of an id argument, or `ArgumentError`.
     fn inspect_row(&self, args: &[Value], what: &str) -> ApiResult<InspectRow> {
         let Some(Value::String(id)) = args.first() else {
-            return Err(ApiError::argument(format!("longshot/mods {what}: argument 1 must be a mod's id")));
+            return Err(ApiError::argument(format!("relink/mods {what}: argument 1 must be a mod's id")));
         };
         let g = self.inspect.borrow();
         g.view
             .as_ref()
             .and_then(|v| v.rows.iter().find(|r| &r.id == id).cloned())
-            .ok_or_else(|| ApiError::argument(format!("longshot/mods {what}: \"{id}\" is no mod of this game's")))
+            .ok_or_else(|| ApiError::argument(format!("relink/mods {what}: \"{id}\" is no mod of this game's")))
     }
 
     /// `inspect()`: every row with its numbers, frozen for the rest of the frame.
@@ -500,7 +500,7 @@ impl Services {
     pub fn inspect_set_enabled(&self, cx: &mut CallCx<'_>, args: &[Value]) -> ApiResult<Value> {
         self.inspect_allowed(cx, "mods.control", "setEnabled()")?;
         let Some(Value::Bool(on)) = args.get(1) else {
-            return Err(ApiError::argument("longshot/mods setEnabled(): argument 2 must be true or false"));
+            return Err(ApiError::argument("relink/mods setEnabled(): argument 2 must be true or false"));
         };
         let row = self.inspect_row(args, "setEnabled()")?;
         if !on && row.required {

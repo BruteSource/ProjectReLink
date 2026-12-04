@@ -1,7 +1,7 @@
 // Spin and Lift's tests, against the fake game: actors placed with setActor (their rotation, and a liftable's state:
 // a change is heard at the next frame's poll), Link with setPlayer, and the writes made read from game.actorWrites.
 
-import type { Tests } from "longshot/testing";
+import type { Tests } from "relink/testing";
 
 export default {
   "an Octorok near Link turns to face him, one far away and one facing him already do not": async (game, assert) => {

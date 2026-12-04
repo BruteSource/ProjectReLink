@@ -333,7 +333,7 @@ int hos_vi_native_interval(Ctx *c, int requested) {
    that behaviour */
 static int64_t shown_at[16];
 static volatile LONG64 shown_count;
-/* (longshot) The frame phase GAME_PHASE_ACQUIRE (game/phases.h) runs first, on the game's main thread, once a game frame
+/* (relink) The frame phase GAME_PHASE_ACQUIRE (game/phases.h) runs first, on the game's main thread, once a game frame
    in every state, with the frame's number (the acquisitions before it). Here because:
    - the main thread acquires a window texture once a frame in play, menus, pause, loading and movies alike, and
      this host code is the first the acquire runs;
@@ -347,13 +347,13 @@ static volatile LONG64 shown_count;
    - nvnWindowAcquireTexture has given the thread's virtual core up around this function, so a callback leaves the core to
      the game's workers meanwhile; one that calls into the game goes through game_call, which takes a core back first.
    With nothing added it costs one relaxed load.
-   (longshot) Pause in background holds the game here first, for the same reasons, before the frame's phase and its
+   (relink) Pause in background holds the game here first, for the same reasons, before the frame's phase and its
    pacing (host/background_pause.c): the frame after a hold is paced from its end. */
 volatile int64_t hos_acquire_cpu_ns;   /* (the frame trace's acquire_cpu_ms: host/rx_backend.c main_thread_times) */
 void hos_vi_native_acquire(int active) {
     hos_background_pause_point();
     static uint64_t acquired;   /* (the main thread's alone) */
-    /* (longshot) the phase's CPU time on this thread while the FPS counter's Breakdown or the frame trace times the
+    /* (relink) the phase's CPU time on this thread while the FPS counter's Breakdown or the frame trace times the
        frame: the game side's whole frame of the mods, what the mod runtime adds to the main thread */
     extern volatile int hos_fps_timing;
     int64_t hos_thread_cpu_ns(void);   /* (host/hos_thread.c) */

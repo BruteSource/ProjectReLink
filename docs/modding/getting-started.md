@@ -1,10 +1,10 @@
 # Your first mod
 
 This guide makes a small mod that shows Link's hearts on the screen and turns them red when they run low, at a number
-the player picks. It takes about half an hour, and you need nothing but Longshot: no Node, no Longshot source code.
+the player picks. It takes about half an hour, and you need nothing but ReLink: no Node, no ReLink source code.
 
 On the way you meet every part of a mod: its manifest, its script, live reloading, tests, a HUD, a setting, and the
-file you share with players. The finished mod is in Longshot's repository as
+file you share with players. The finished mod is in ReLink's repository as
 [`docs/modding/examples/first-mod`](examples/first-mod), tests included, if you'd rather start from the end.
 
 > **The mod API is a preview (0.x).** Script mods work in the game, but the API may still change between versions.
@@ -26,25 +26,25 @@ it ready to share. See [Make it with a coding agent](#make-it-with-a-coding-agen
 
 ## 1. What you need
 
-- **Longshot, with your game built by it.** The program you start Longshot with is also every mod tool:
-  `Longshot.exe` on Windows, `Longshot` on Linux. `Longshot.exe mod <command>` makes, checks, tests, plays and
-  publishes a mod. If the Longshot Launcher installed Longshot for you, [finding `Longshot.exe`](#finding-longshotexe) says
+- **ReLink, with your game built by it.** The program you start ReLink with is also every mod tool:
+  `ReLink.exe` on Windows, `ReLink` on Linux. `ReLink.exe mod <command>` makes, checks, tests, plays and
+  publishes a mod. If the ReLink Launcher installed ReLink for you, [finding `ReLink.exe`](#finding-relinkexe) says
   where it is.
 - **A text editor.** Any will do. One that knows TypeScript (VS Code, Zed, a JetBrains IDE) shows the whole API as you
   type.
-- **Optional: TypeScript 7** (`tsgo`), for full type checks with `Longshot.exe mod check --types`. Install it with
+- **Optional: TypeScript 7** (`tsgo`), for full type checks with `ReLink.exe mod check --types`. Install it with
   `npm install -g @typescript/native-preview` (this one step needs Node). Nothing else needs it: the game compiles your
   TypeScript itself and doesn't check types.
 
-Below, `Longshot.exe mod` means that program with `mod`, wherever it is on your PC. On Windows, either add its folder
-to your PATH or type its full path; on Linux, run it as `./Longshot` from its folder or by its full path.
+Below, `ReLink.exe mod` means that program with `mod`, wherever it is on your PC. On Windows, either add its folder
+to your PATH or type its full path; on Linux, run it as `./ReLink` from its folder or by its full path.
 
 ## 2. Make the mod
 
 Open a terminal in the folder where you keep your mods (any folder works) and run:
 
 ```sh
-Longshot.exe mod init first-mod
+ReLink.exe mod init first-mod
 ```
 
 This makes a `first-mod` folder with everything a mod needs:
@@ -62,19 +62,19 @@ first-mod/
 
 - There is **nothing to build**: no `dist/` folder, no npm. The game compiles `src/main.ts` itself when it loads the
   mod ([how TypeScript runs](scripting.md#how-typescript-runs)).
-- `types/` is written by the tools. Run `Longshot.exe mod types` again after you update Longshot, or after you change
+- `types/` is written by the tools. Run `ReLink.exe mod types` again after you update ReLink, or after you change
   `requires` or `settings` in `mod.toml`.
 - The mod's id is `local/first-mod`, from the folder's name (`--id owner/name` picks another).
 
 Keep the folder under version control (`git init` in it); the `.gitignore` already leaves out what the tools write.
-`Longshot.exe mod help` lists every command ([the tools](tools.md)).
+`ReLink.exe mod help` lists every command ([the tools](tools.md)).
 
 ## 3. The manifest: `mod.toml`
 
 Every mod has a `mod.toml`. Here is the one `init` wrote, with a `license` added (a published mod needs one):
 
 ```toml
-#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+#:schema https://raw.githubusercontent.com/pixl27/ProjectReLink/main/website/public/schemas/mod.schema.json
 id = "local/first-mod"
 name = "First Mod"
 version = "0.1.0"
@@ -108,9 +108,9 @@ This is `src/main.ts` as `init` wrote it (its comments left out). It writes Link
 change:
 
 ```ts
-import { update } from "longshot/game";
-import player from "longshot/player";
-import log from "longshot/log";
+import { update } from "relink/game";
+import player from "relink/player";
+import log from "relink/log";
 
 let last: number | null = null;
 
@@ -129,7 +129,7 @@ update.on(() => {
 
 What to notice:
 
-- **The API is a set of modules** you import: `longshot/game`, `longshot/player`, `longshot/log` and
+- **The API is a set of modules** you import: `relink/game`, `relink/player`, `relink/log` and
   [others](api-guide.md#the-modules). Your own files are imported by their file name:
   `import { format } from "./format.ts"`.
 - **The top level runs once**, when the mod starts: that is where you subscribe to events. After that your code runs
@@ -143,7 +143,7 @@ What to notice:
 Now check the mod. In its folder, run:
 
 ```sh
-Longshot.exe mod check
+ReLink.exe mod check
 ```
 
 You should see:
@@ -165,10 +165,10 @@ installed).
 In the mod's folder, run:
 
 ```sh
-Longshot.exe mod run
+ReLink.exe mod run
 ```
 
-This checks the mod, builds the game if it needs it, and starts your Longshot profile with the mod **linked in from its
+This checks the mod, builds the game if it needs it, and starts your ReLink profile with the mod **linked in from its
 folder**: nothing is copied, and the mod is on without being in your mods list. The game starts in
 [dev mode](dev.md), which keeps your `log.debug` lines. The command ends when you close the game.
 (`--profile <folder>` before `mod` plays another profile.)
@@ -177,30 +177,30 @@ folder**: nothing is copied, and the mod is on without being in your mods list. 
    this are always yours to answer, in the game: no command can answer them for you.
 2. Load a save.
 3. Open the menu (<kbd>F1</kbd>) and go to the **Mods** tab: **First Mod** is there, with its log lines, showing
-   `hearts: 3 / 3`. The same lines are in the game's log, `longshot_log.txt` (`Longshot.exe mod where`
+   `hearts: 3 / 3`. The same lines are in the game's log, `relink_log.txt` (`ReLink.exe mod where`
    prints its path).
 
 **Change it while it runs.** Edit the script (say, `hearts left: ...`) and save. Within two seconds the game reloads
 it, and the log says `script runtime: local/first-mod: reloading (its files changed)`. If the new code doesn't load,
-the Mods tab says why; `Longshot.exe mod check` in another terminal gives the details. A change to `mod.toml` needs a
-restart: close the game and run `Longshot.exe mod run` again.
+the Mods tab says why; `ReLink.exe mod check` in another terminal gives the details. A change to `mod.toml` needs a
+restart: close the game and run `ReLink.exe mod run` again.
 
 **Watch it from a terminal.** While the game runs, the same program can read it. In another terminal:
 
-- `Longshot.exe mod status`: the game and each mod's state and faults;
-- `Longshot.exe mod log --follow`: your mod's log lines as they come;
-- `Longshot.exe mod shot`: a screenshot.
+- `ReLink.exe mod status`: the game and each mod's state and faults;
+- `ReLink.exe mod log --follow`: your mod's log lines as they come;
+- `ReLink.exe mod shot`: a screenshot.
 
 The rest are in [the running game](tools.md#the-running-game). In the game, **F8** opens the
 [mod inspector](system-mods.md#the-mod-inspector): each mod's time per frame, its faults and its last log lines.
 
 ## 6. Test it
 
-Tests let you check the mod without playing. Make `test/main.test.ts` (or start the mod with `Longshot.exe mod init
+Tests let you check the mod without playing. Make `test/main.test.ts` (or start the mod with `ReLink.exe mod init
 --test`, which writes this file for you):
 
 ```ts
-import type { FakeGame, Tests } from "longshot/testing";
+import type { FakeGame, Tests } from "relink/testing";
 
 const hearts = (game: FakeGame): string[] => game.logs.filter((l) => l.text.startsWith("hearts:")).map((l) => l.text);
 
@@ -227,7 +227,7 @@ export default {
 Run the tests in the mod's folder:
 
 ```sh
-Longshot.exe mod test
+ReLink.exe mod test
 ```
 
 You should see:
@@ -242,7 +242,7 @@ ok - test/main.test.ts: logs the hearts again when they change
 no game window and takes seconds. A test sets up what it needs (a map, Link's life), steps frames, and checks what the
 mod did. `--filter TEXT` runs only the tests whose name contains the text; `--echo` prints the mod's log lines.
 
-- `longshot/testing` only holds types, so import it with `import type`.
+- `relink/testing` only holds types, so import it with `import type`.
 - If the mod throws during a frame, the test fails right there, with the mod's own stack
   ([the strict rule](testing.md#the-fake-game-is-strict-a-fault-fails-frames)).
 - Tests run with the permissions in `mod.toml`.
@@ -257,7 +257,7 @@ The same tests can run in the real game: it starts with your mod, loads your new
 plays, writes the results and quits.
 
 ```sh
-Longshot.exe mod test --game
+ReLink.exe mod test --game
 ```
 
 - It plays your **newest save** for real, so use one you don't mind losing. It runs without a window unless you add
@@ -269,7 +269,7 @@ Where the results go, and every option, is in [testing in the game](testing.md#i
 
 ## 7. Add a HUD
 
-A mod draws its own UI with `longshot/ui`: components written in TSX, shaped like React (function components, hooks),
+A mod draws its own UI with `relink/ui`: components written in TSX, shaped like React (function components, hooks),
 drawn by the game.
 
 1. TSX needs a `.tsx` file: rename `src/main.ts` to `src/main.tsx`, and in `mod.toml` set `entry = "src/main.tsx"`.
@@ -282,7 +282,7 @@ drawn by the game.
 3. Add the HUD to `src/main.tsx`, after the `update` listener:
 
 ```tsx
-import { Text, mount, styles, useGame } from "longshot/ui";
+import { Text, mount, styles, useGame } from "relink/ui";
 
 const s = styles({
   hearts: { color: "$ink" },
@@ -348,7 +348,7 @@ help = "The hearts on the HUD turn red at this many hearts or fewer."
 Then read it in the HUD with `useSetting`, which re-renders when the player changes it:
 
 ```tsx
-import { Text, mount, styles, useGame, useSetting } from "longshot/ui";
+import { Text, mount, styles, useGame, useSetting } from "relink/ui";
 
 function Hearts() {
   const hearts = useGame(() => {
@@ -363,8 +363,8 @@ function Hearts() {
 }
 ```
 
-Run `Longshot.exe mod types` so your editor knows the new setting: `warnAt` is typed as a `number`, and a misspelt id
-won't compile. Outside the UI, `get("warn_at")` from `longshot/settings` reads it. Settings need no permission.
+Run `ReLink.exe mod types` so your editor knows the new setting: `warnAt` is typed as a `number`, and a misspelt id
+won't compile. Outside the UI, `get("warn_at")` from `relink/settings` reads it. Settings need no permission.
 
 Restart the game (`mod.toml` changed) and open **First Mod** in the Mods tab: **Warn at** is there. In the fake game,
 `game.setSetting` changes it as the player would:
@@ -387,7 +387,7 @@ Every kind of setting (toggles, choices, text, colours, keys) is in [Settings](s
 Check the mod once more:
 
 ```sh
-Longshot.exe mod check
+ReLink.exe mod check
 ```
 
 A permission your code uses but `mod.toml` doesn't declare is an error (the call would fail in the game). One declared
@@ -396,21 +396,21 @@ but never used is a warning, since the player is still asked for it. Errors fail
 **Share it from git.** First change the `local` owner in the id to your own name (`id = "yourname/first-mod"`).
 Then push the mod's folder to a git repository (any forge, or your own server) and tag each release with its version
 (`git tag v0.1.0`, then push the tag). That repository is the mod's **source**: a player adds its URL in the launcher,
-or with `Longshot.exe mod source add <url>`, and installs the mod from it (`Longshot.exe mod install
-yourname/first-mod`); each new version tag is an update they are offered. Nothing needs packing: Longshot fetches the
+or with `ReLink.exe mod source add <url>`, and installs the mod from it (`ReLink.exe mod install
+yourname/first-mod`); each new version tag is an update they are offered. Nothing needs packing: ReLink fetches the
 tagged commit and checks its files. A mod in a sub-folder of a repository is added with `--path DIR`
 ([sources](publishing.md#the-kinds-of-source)).
 
-To offer several mods together, signed, publish them into a **repo**: `Longshot.exe mod publish` makes a release and its
+To offer several mods together, signed, publish them into a **repo**: `ReLink.exe mod publish` makes a release and its
 entry in the repo's index, pinning a pushed commit with `--git` ([the tools](tools.md#publish),
 [publishing](publishing.md)).
 
 **Or hand out one file.** `pack` makes an `.lsmod`, the mod in one file: for a player to copy into their profile's
-`mods` folder (or add with `Longshot.exe mod add <file>`), or to host at an HTTPS URL, as a source of its own or as the
+`mods` folder (or add with `ReLink.exe mod add <file>`), or to host at an HTTPS URL, as a source of its own or as the
 release file `mod publish` names by default:
 
 ```sh
-Longshot.exe mod pack
+ReLink.exe mod pack
 ```
 
 ```text
@@ -422,21 +422,21 @@ content hash: ...
 ```
 
 The `.lsmod` holds `mod.toml`, `src/` and your other files (pictures, sounds, a README, a LICENSE); tests, `types/`,
-`tsconfig.json`, `node_modules/` and dot files stay out: the same files Longshot takes from a git source.
+`tsconfig.json`, `node_modules/` and dot files stay out: the same files ReLink takes from a git source.
 
 ## Make it with a coding agent
 
-A coding agent can do every step above for you. You need Longshot with your game built ([step 1](#1-what-you-need));
+A coding agent can do every step above for you. You need ReLink with your game built ([step 1](#1-what-you-need));
 the agent needs nothing else.
 
 1. Open the agent in the folder where you keep your mods.
-2. Tell it what you want, where Longshot's program is, and where its guide is. For example:
+2. Tell it what you want, where ReLink's program is, and where its guide is. For example:
 
-   > Make a Longshot mod that shows Link's hearts on the HUD and turns them red when they are low. Longshot's program
-   > is `C:\Users\me\AppData\Local\Longshot\data\versions\<version>\Longshot.exe`. Read
-   > https://git.magicbean.dev/MagicBeanDev/Longshot/src/branch/main/docs/modding/agents.md first and follow it.
+   > Make a ReLink mod that shows Link's hearts on the HUD and turns them red when they are low. ReLink's program
+   > is `C:\Users\me\AppData\Local\ReLink\data\versions\<version>\ReLink.exe`. Read
+   > https://github.com/pixl27/ProjectReLink/blob/main/docs/modding/agents.md first and follow it.
 
-   [Finding `Longshot.exe`](#finding-longshotexe) helps you find that path.
+   [Finding `ReLink.exe`](#finding-relinkexe) helps you find that path.
 3. Let it work. It runs `mod init`, `check`, `test` and `run` itself, and watches the running game with `mod status`,
    `mod log` and `mod shot` ([the agent's guide](agents.md)).
 
@@ -459,42 +459,42 @@ Some things stay yours, whatever the agent does:
 **Plain JavaScript works too.** A mod can be a `mod.toml` and a `main.js` beside it (`entry = "main.js"`), with tests
 in `test/*.test.js` ([plain JavaScript](scripting.md#plain-javascript)).
 
-**Nothing needs Node.** Every command here is Longshot's own. Node is only for optional extras: installing `tsgo`, or npm
-packages for your mod, which `Longshot.exe mod vendor` copies into the mod ([packages](packages.md#npm-packages-in-a-mod)).
+**Nothing needs Node.** Every command here is ReLink's own. Node is only for optional extras: installing `tsgo`, or npm
+packages for your mod, which `ReLink.exe mod vendor` copies into the mod ([packages](packages.md#npm-packages-in-a-mod)).
 
-### Finding `Longshot.exe`
+### Finding `ReLink.exe`
 
-The Longshot Launcher keeps each version of Longshot in a folder of its own. On a fresh install:
+The ReLink Launcher keeps each version of ReLink in a folder of its own. On a fresh install:
 
 | System | The version's folder |
 |---|---|
-| Windows | `%LOCALAPPDATA%\Longshot\data\versions\<version>\` |
-| Linux | `~/.local/share/longshot/versions/<version>/` (`$XDG_DATA_HOME/longshot/...` when that is set) |
+| Windows | `%LOCALAPPDATA%\ReLink\data\versions\<version>\` |
+| Linux | `~/.local/share/relink/versions/<version>/` (`$XDG_DATA_HOME/relink/...` when that is set) |
 
 - **Which version:** each version has its own folder, named for it. Use the one you play (Home's **Version** picker
   names it). After an update, use the new version's folder: a version's game and its mod tools go together.
 - **From the launcher:** a version's card in the Versions tab has **Open folder**, which opens `builds/default/`;
-  `Longshot.exe` is two folders up from there.
+  `ReLink.exe` is two folders up from there.
 - **Profiles** don't change the path: every profile plays from the same version folders.
 
 Some setups move the folder:
 
-- **A data folder you chose** (the launcher's Settings, **Game**, **Files and folders**, **Longshot data**) holds
+- **A data folder you chose** (the launcher's Settings, **Game**, **Files and folders**, **ReLink data**) holds
   `versions/` instead.
 - **An upgraded launcher** that already had versions in its own folder keeps them there:
-  `%LOCALAPPDATA%\LongshotLauncher\versions\<version>\` on Windows, `~/.local/share/longshot/launcher/versions/<version>/`
+  `%LOCALAPPDATA%\ReLinkLauncher\versions\<version>\` on Windows, `~/.local/share/relink/launcher/versions/<version>/`
   on Linux.
-- **A portable launcher** keeps everything in a `Longshot` folder beside itself, marked by a `.portable` file: the
-  versions are in `Longshot/data/versions/<version>/`. An older portable copy uses `LongshotLauncher-data\` beside the
+- **A portable launcher** keeps everything in a `ReLink` folder beside itself, marked by a `.portable` file: the
+  versions are in `ReLink/data/versions/<version>/`. An older portable copy uses `ReLinkLauncher-data\` beside the
   launcher on Windows, or `<the AppImage>.home/` beside the AppImage on Linux.
-- **`LONGSHOT_LAUNCHER_HOME`**, when set, holds the versions in `$LONGSHOT_LAUNCHER_HOME/versions/<version>/`.
+- **`RELINK_LAUNCHER_HOME`**, when set, holds the versions in `$RELINK_LAUNCHER_HOME/versions/<version>/`.
 
-In a version's folder, `Longshot.exe` is the program for every `mod` command. The game itself is in `builds/default/`
-(`longshot-game.exe`), which only `Longshot.exe` starts; you never need it for mods. There is no macOS build.
+In a version's folder, `ReLink.exe` is the program for every `mod` command. The game itself is in `builds/default/`
+(`relink-game.exe`), which only `ReLink.exe` starts; you never need it for mods. There is no macOS build.
 
 ## Where to go next
 
-- [Using the Longshot API](api-guide.md): the modules, and the ideas they share (events, handles, permissions, the
+- [Using the ReLink API](api-guide.md): the modules, and the ideas they share (events, handles, permissions, the
   frame's order, budgets).
 - [The example mods](examples.md): forty-eight small mods, nearly all with their tests, from a speedrun
   timer to a photo mode, a chest randomizer and a WebSocket client.

@@ -1,5 +1,5 @@
 #version 450
-// (longshot) The world layer's quads (gpu/vk/vk_world_layer.cpp): six vertices a quad, read from the frame's array. Its math is
+// (relink) The world layer's quads (gpu/vk/vk_world_layer.cpp): six vertices a quad, read from the frame's array. Its math is
 // gpu/vk/world_layer.h's (project, clip_near, line_vertex, quad_vertex, distance_fade, srgb_linear), which
 // tests/world_layer_test.cpp checks: keep the two the same.
 struct Quad {

@@ -1,7 +1,7 @@
-//! Play: the version folder players start Longshot from, and a profile (docs/dev/reference/build.md, "Play").
+//! Play: the version folder players start ReLink from, and a profile (docs/dev/reference/build.md, "Play").
 //!
 //! ```text
-//! <version>/Longshot.exe | Longshot   the builder (a release's longshot-builder): the program players start
+//! <version>/ReLink.exe | ReLink   the builder (a release's relink-builder): the program players start
 //! <version>/builds/<build>/                  a game folder it builds (its record, crate::folder::RECORD_FILE, inside):
 //!                                            `default`, or the Mod API's stamp of a profile's code mods ([`mods_stamp`])
 //! <version>/profile/                         the default profile (`--profile <dir>` names another, anywhere)
@@ -14,14 +14,14 @@
 //! <profile>/mods/                            its mods, manifest mods alone ([`mods`])
 //! ```
 //!
-//! The game takes the last three from `LONGSHOT_PROFILE` (host/longshot_profile.h), and from nowhere else (a
+//! The game takes the last three from `RELINK_PROFILE` (host/relink_profile.h), and from nowhere else (a
 //! developer's run plays a profile of its own). Its logs and caches stay in the game folder (`builds/<build>/logs/`, `cache/`), made again by
 //! any build; the rest of its user folder (recordings, the mouse's sensitivity) stays in the per-user place, as a game
 //! started by itself has it.
 //!
 //! Playing ([`play`]): the profile's profile.json read, then the fast check ([`check`], a stamp the last build for a
 //! profile left in the game folder's record against now), an update only when that says so, then the game, given the
-//! profile (`LONGSHOT_PROFILE`: the game takes its saves, settings and start slot from it, and the Mod API's its mods), started
+//! profile (`RELINK_PROFILE`: the game takes its saves, settings and start slot from it, and the Mod API's its mods), started
 //! again after an update whenever it asked for one over its channel and exited normally (a few times in a row at most).
 //! The vendors' licences the player accepted are the profile's (`"licenses"`, each for the pin it was accepted for:
 //! [`Profile::licenses`]): an update downloads a vendor's files only when the profile accepted them at this builder's pin.
@@ -31,9 +31,9 @@ use crate::{BuildOptions, GameSource, Upscaler};
 use build_core::{Error, Result};
 use std::path::{Path, PathBuf};
 
-/// The names longshot-builder plays by with any arguments (RecompLauncher's zip, longshot-packager's `release
+/// The names relink-builder plays by with any arguments (RecompLauncher's zip, relink-packager's `release
 /// recomplauncher`; recomplauncher.json's `start.program`), and has in a version folder.
-pub const NAMES: [&str; 2] = ["Longshot.exe", "Longshot"];
+pub const NAMES: [&str; 2] = ["ReLink.exe", "ReLink"];
 
 /// The profile's file in a profile folder.
 pub const PROFILE_FILE: &str = launcher_profile::FILE;
@@ -55,7 +55,7 @@ pub fn mods_stamp(profile: &Path) -> Option<String> {
 }
 /// The default profile's folder in a version folder.
 pub const PROFILE: &str = "profile";
-/// The profile's saves folder, save/ and save-work/ alone (host/longshot_profile.h's `longshot_profile_saves`).
+/// The profile's saves folder, save/ and save-work/ alone (host/relink_profile.h's `relink_profile_saves`).
 pub const SAVES: &str = launcher_profile::SAVES;
 /// The profile's settings file (build_core::settings_folder's choice for a profile).
 pub const SETTINGS: &str = launcher_profile::SETTINGS;
@@ -66,15 +66,15 @@ pub const PROFILE_VAR: &str = launcher_profile::SWITCH;
 /// The game's switch naming the mod store (`<cache>/mods`, docs/dev/reference/mod-store.md): the loader reads a
 /// profile's mods from sources through their records there, the sandbox reads its `blobs/` and `versions/`.
 pub const MOD_STORE_VAR: &str = code_mods::STORE_SWITCH;
-/// The variable a dev run gives the game its extra mod folders in (`longshot-builder mod run`, [`crate::modhook`]): the
+/// The variable a dev run gives the game its extra mod folders in (`relink-builder mod run`, [`crate::modhook`]): the
 /// folders joined by the OS's path separator (`:`, `;` on Windows), each a mod's folder to link in beside the profile's
-/// mods. The Mod API's game side reads it (host/longshot_profile.h's `LONGSHOT_DEV_MODS`).
-pub const DEV_MODS_VAR: &str = "LONGSHOT_DEV_MODS";
+/// mods. The Mod API's game side reads it (host/relink_profile.h's `RELINK_DEV_MODS`).
+pub const DEV_MODS_VAR: &str = "RELINK_DEV_MODS";
 /// The variable `play --safe-start` gives the game (`1`), for that play's starts: the Mod API's game side starts no mod
 /// then and says why (a player's way back in when a mod stops the game starting).
-pub const SAFE_START_VAR: &str = "LONGSHOT_SAFE_START";
+pub const SAFE_START_VAR: &str = "RELINK_SAFE_START";
 /// The variable `play --set` sets: the mods' settings for that play alone (the game's `run_set.rs`).
-pub const SET_VAR: &str = "LONGSHOT_SET";
+pub const SET_VAR: &str = "RELINK_SET";
 /// The switches of a play's first start alone ([`Host::start`]'s `again`): `--safe-start` and `--set`.
 pub const ONE_OFF_VARS: [&str; 2] = [SAFE_START_VAR, SET_VAR];
 /// How many times in a row the game is built and started again after it asked for a build over its channel
@@ -171,8 +171,8 @@ impl Profile {
             Error::player(
                 "profile_unreadable",
                 format!(
-                    "{} is not a profile Longshot can read ({why}). Set the game up again from your launcher, or \
-                     delete that file and start Longshot again to choose your game files.",
+                    "{} is not a profile ReLink can read ({why}). Set the game up again from your launcher, or \
+                     delete that file and start ReLink again to choose your game files.",
                     path.display()
                 ),
             )
@@ -183,7 +183,7 @@ impl Profile {
             Err(launcher_profile::Error::Io(e)) => return Err(Error::io(&path, std::io::Error::other(e))),
             // (a newer one may have keys of another meaning: never written over)
             Err(launcher_profile::Error::Newer(n)) => {
-                return Err(bad(format!("format {n}, from a newer Longshot: update Longshot")));
+                return Err(bad(format!("format {n}, from a newer ReLink: update ReLink")));
             }
             Err(e) => return Err(bad(e.to_string())),
         };
@@ -193,7 +193,7 @@ impl Profile {
         };
         let upscalers = file
             .upscalers()
-            .map_err(|name| bad(format!("its upscalers name {name:?}, which this Longshot does not know")))?
+            .map_err(|name| bad(format!("its upscalers name {name:?}, which this ReLink does not know")))?
             .into_iter()
             .map(upscaler_of)
             .collect();
@@ -346,7 +346,7 @@ pub fn game_folder(version: &Path, mods: Option<&str>) -> PathBuf {
 }
 
 /// Environment setting for the builds directory of a standalone copy.
-pub const BUILDS_DIR_VAR: &str = "LONGSHOT_BUILDS_DIR";
+pub const BUILDS_DIR_VAR: &str = "RELINK_BUILDS_DIR";
 
 /// The builds directory of this installation. Only standalone copies take an override.
 pub fn builds_dir(version: &Path) -> PathBuf {
@@ -391,7 +391,7 @@ fn default_profile_for(version: &Path, windows: bool, get: impl Fn(&str) -> Opti
                 return candidate;
             }
         }
-    } else if let Some(path) = get("LONGSHOT_PROFILE_DIR").filter(|value| !value.is_empty()) {
+    } else if let Some(path) = get("RELINK_PROFILE_DIR").filter(|value| !value.is_empty()) {
         return version.join(path);
     }
     version.join(PROFILE)
@@ -413,7 +413,7 @@ impl LauncherLibrary {
         let cache = prefs["work"]
             .as_str()
             .filter(|path| !path.is_empty())
-            .map_or(default_cache, |work| Path::new(work).join("longshot-builder"));
+            .map_or(default_cache, |work| Path::new(work).join("relink-builder"));
         Self { profiles, prefs, cache }
     }
 }
@@ -458,19 +458,19 @@ fn launcher_library(
         return Some(LauncherLibrary::new(data.join("profiles"), settings(data), cache));
     }
     let absolute = |key| get(key).map(PathBuf::from).filter(|path| path.is_absolute());
-    let (control, default_data, default_cache) = if let Some(control) = absolute("LONGSHOT_LAUNCHER_HOME") {
-        let cache = control.join("work/longshot-builder");
+    let (control, default_data, default_cache) = if let Some(control) = absolute("RELINK_LAUNCHER_HOME") {
+        let cache = control.join("work/relink-builder");
         (control.clone(), control, cache)
     } else if windows {
         let base = absolute("LOCALAPPDATA").or_else(|| absolute("USERPROFILE").map(|p| p.join("AppData/Local")))?;
-        (base.join("LongshotLauncher"), base.join("Longshot/data"), base.join("Longshot/cache/longshot-builder"))
+        (base.join("ReLinkLauncher"), base.join("ReLink/data"), base.join("ReLink/cache/relink-builder"))
     } else if cfg!(target_os = "linux") {
         let base = absolute("XDG_DATA_HOME").or_else(|| absolute("HOME").map(|p| p.join(".local/share")))?;
-        let data = base.join("longshot");
+        let data = base.join("relink");
         let control = data.join("launcher");
         let cache = absolute("XDG_CACHE_HOME")
             .or_else(|| absolute("HOME").map(|p| p.join(".cache")))
-            .map_or_else(|| control.join("work/longshot-builder"), |p| p.join("longshot/longshot-builder"));
+            .map_or_else(|| control.join("work/relink-builder"), |p| p.join("relink/relink-builder"));
         (control, data, cache)
     } else {
         return None;
@@ -510,7 +510,7 @@ pub fn settings(profile: &Path) -> PathBuf {
     profile.join(launcher_profile::SETTINGS_DIR).join(SETTINGS)
 }
 
-/// An older Longshot's settings file in profile `profile`: its `settings/settings.ini`, which the game reads once into
+/// An older ReLink's settings file in profile `profile`: its `settings/settings.ini`, which the game reads once into
 /// [`settings`] when that is not there.
 pub fn settings_old(profile: &Path) -> PathBuf {
     profile.join(launcher_profile::SETTINGS_DIR).join(launcher_profile::SETTINGS_OLD)
@@ -525,8 +525,8 @@ pub fn mods(profile: &Path) -> PathBuf {
 fn nonempty_dir(dir: &Path) -> std::io::Result<bool> {
     match std::fs::read_dir(dir) {
         Ok(mut entries) => Ok(entries.next().transpose()?.is_some()),
-        // (nor a path under a file: a version folder's `Longshot` is the program on Linux now, so the old
-        // `Longshot/user` folder of [`earlier_saves`] is under it, and every play said "Could not import earlier saves")
+        // (nor a path under a file: a version folder's `ReLink` is the program on Linux now, so the old
+        // `ReLink/user` folder of [`earlier_saves`] is under it, and every play said "Could not import earlier saves")
         Err(error) if matches!(error.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory) => {
             Ok(false)
         }
@@ -536,11 +536,11 @@ fn nonempty_dir(dir: &Path) -> std::io::Result<bool> {
 
 /// A user folder's settings file ([`carry_saves`]: the profile's [`settings_old`], which the game reads, when it has
 /// none).
-const OPTIONS_FILE: &str = "longshot_options.ini";
+const OPTIONS_FILE: &str = "relink_options.ini";
 
 /// Copies a player's earlier saves into profile `profile`'s empty `saves/`, once, keeping them where they were: from
 /// the first of `from` that has a save (a game folder's `user/` an earlier play made, the per-user place a game moved
-/// them to). Its `save/` into `saves/save/`, and its settings (`longshot_options.ini`) as the profile's
+/// them to). Its `save/` into `saves/save/`, and its settings (`relink_options.ini`) as the profile's
 /// `settings/settings.ini` when the profile has no settings (the game reads it into `settings.toml`); never `save-work/` (a write cut halfway, which the game in the old place finishes), nor
 /// anything else. Where they came from, when they did.
 pub fn carry_saves(profile: &Path, from: &[PathBuf]) -> std::io::Result<Option<PathBuf>> {
@@ -609,18 +609,18 @@ pub fn carry_saves(profile: &Path, from: &[PathBuf]) -> std::io::Result<Option<P
 }
 
 /// Where a player's saves were before profiles, for [`carry_saves`]: the user folders of the game folders an earlier
-/// builder made in the version folder at `version` (`Longshot/`, `game/`, `builds/default/`), then the per-user place
-/// the game moved them to (`%APPDATA%\Longshot` on Windows, `$XDG_DATA_HOME/longshot` or `~/.local/share/longshot` on
+/// builder made in the version folder at `version` (`ReLink/`, `game/`, `builds/default/`), then the per-user place
+/// the game moved them to (`%APPDATA%\ReLink` on Windows, `$XDG_DATA_HOME/relink` or `~/.local/share/relink` on
 /// Linux), `get` the environment.
 pub fn earlier_saves(version: &Path, get: impl Fn(&str) -> Option<String>) -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> =
-        ["Longshot", "game", "builds/default"].iter().map(|f| version.join(f).join("user")).collect();
+        ["ReLink", "game", "builds/default"].iter().map(|f| version.join(f).join("user")).collect();
     if cfg!(windows) {
-        v.extend(get("APPDATA").map(|a| Path::new(&a).join("Longshot")));
+        v.extend(get("APPDATA").map(|a| Path::new(&a).join("ReLink")));
     } else {
         let data = get("XDG_DATA_HOME").filter(|x| x.starts_with('/')).map(PathBuf::from);
         let home = || get("HOME").filter(|h| h.starts_with('/')).map(|h| Path::new(&h).join(".local/share"));
-        v.extend(data.or_else(home).map(|d| d.join("longshot")));
+        v.extend(data.or_else(home).map(|d| d.join("relink")));
     }
     v
 }
@@ -708,7 +708,7 @@ impl RebuildReason {
 
 /// The variable a game started with `--wait-for-debugger` is given: it waits at its first line until a debugger is
 /// attached (host/hos_main.c's `wait_for_debugger`).
-pub const WAIT_FOR_DEBUGGER_VAR: &str = "LONGSHOT_WAIT_FOR_DEBUGGER";
+pub const WAIT_FOR_DEBUGGER_VAR: &str = "RELINK_WAIT_FOR_DEBUGGER";
 
 /// The game's program in game folder `folder` (build_core::game_layout::program_name).
 pub fn game_program(folder: &Path) -> PathBuf {
@@ -773,7 +773,7 @@ fn rebuild_reason(
     // (left out of the last build: tried again at a play until it is had (`streamline`: when it is time), the update
     // quick, the game started after it either way; a developer's own Streamline SDK takes none, read as the build reads
     // it)
-    let own_sl_sdk = get("LONGSHOT_SL_SDK").is_some_and(|s| !s.trim().is_empty());
+    let own_sl_sdk = get("RELINK_SL_SDK").is_some_and(|s| !s.trim().is_empty());
     if streamline && !own_sl_sdk && rec.streamline.as_deref() == Some(crate::runtimes::SL_SKIPPED) {
         return Some(RebuildReason::Streamline);
     }
@@ -797,7 +797,7 @@ pub fn options(version: &Path, profile: &Path, p: &Profile, builder: &str) -> Re
     options_for(profile, p, stamp, folder)
 }
 
-/// [`ensure_built`]'s routine, shared by `longshot-builder build` and `play`: profile `p` (at `profile`, absolute) in
+/// [`ensure_built`]'s routine, shared by `relink-builder build` and `play`: profile `p` (at `profile`, absolute) in
 /// the version folder at `version` for builder `builder`, checked (the fast check, `checked` told its answer and how
 /// long it took; `force`: a reason given instead of checking, the game's `restart` with `build`), then built by `build`
 /// with the options and the reason when it is not current: a build or a rebuild, or for [`RebuildReason::Shaders`]
@@ -821,7 +821,7 @@ pub fn ensure_built(
     if !set(SAFE_START_VAR) && !set("HOS_MOD_TESTS") {
         let cache = crate::layout::cache_root(get);
         if let Err(e) = modtool::record_mods(profile, &cache) {
-            eprintln!("longshot: the copied mods are not written into the profile's list: {e}");
+            eprintln!("relink: the copied mods are not written into the profile's list: {e}");
         }
     }
     let t = std::time::Instant::now();
@@ -863,12 +863,12 @@ fn options_for(profile: &Path, p: &Profile, stamp: Stamp, folder: PathBuf) -> Re
 
 // ---- play
 
-/// What [`play`] asks of the program around it: the update and the game's start (longshot-builder's play.rs, a
+/// What [`play`] asks of the program around it: the update and the game's start (relink-builder's play.rs, a
 /// test's).
 pub trait Host {
     /// A notice from the profile check, on the same stream as the host's other logs.
     fn log(&mut self, text: &str) {
-        eprintln!("longshot: {text}");
+        eprintln!("relink: {text}");
     }
 
     /// The update with options `o`, for reason `why`: the error's text when it stopped.
@@ -898,13 +898,13 @@ pub fn prepare_profile(profile: &Path) -> std::result::Result<(), String> {
     ];
     for d in folders {
         let tried = std::fs::create_dir_all(&d).and_then(|()| {
-            let probe = d.join(".longshot-write-test");
+            let probe = d.join(".relink-write-test");
             std::fs::write(&probe, b"")?;
             std::fs::remove_file(&probe)
         });
         if let Err(e) = tried {
             return Err(format!(
-                "Longshot can't write in {} ({e}): the profile keeps its saves, settings and mods there. Fix the folder's \
+                "ReLink can't write in {} ({e}): the profile keeps its saves, settings and mods there. Fix the folder's \
                  permissions or choose another profile folder.",
                 d.display()
             ));
@@ -956,7 +956,7 @@ pub fn play(
 ) -> Played {
     let (mut asked, mut builds, mut restarts_asked) = (false, 0, 0u32);
     let profile = std::path::absolute(profile).unwrap_or_else(|_| profile.to_path_buf());
-    // (the profile's saves (host/longshot_profile.h, longshot_profile_saves): made, as the game makes only its last
+    // (the profile's saves (host/relink_profile.h, relink_profile_saves): made, as the game makes only its last
     // folder; a player's earlier saves copied in, once)
     match carry_saves(&profile, &earlier_saves(version, get)) {
         Ok(Some(from)) => {
@@ -1022,10 +1022,10 @@ mod tests {
     #[test]
     fn windows_launcher_uses_startup_then_current_then_default_and_standalone_stays_local() {
         let local = scratch("windows-default-profile");
-        let control = local.join("LongshotLauncher");
-        let data = local.join("Longshot/data");
+        let control = local.join("ReLinkLauncher");
+        let data = local.join("ReLink/data");
         let managed = data.join("versions/nightly");
-        let standalone = local.join("Downloads/Longshot");
+        let standalone = local.join("Downloads/ReLink");
         std::fs::create_dir_all(&control).unwrap();
         for folder in [&managed, &standalone] {
             std::fs::create_dir_all(folder).unwrap();
@@ -1039,7 +1039,7 @@ mod tests {
         let get = |key: &str| (key == "LOCALAPPDATA").then(|| local.as_os_str().to_owned());
         assert_eq!(default_profile_for(&standalone, true, get), standalone.join("profile"));
         let overrides = |key: &str| match key {
-            "LONGSHOT_PROFILE_DIR" => Some("player data".into()),
+            "RELINK_PROFILE_DIR" => Some("player data".into()),
             BUILDS_DIR_VAR => Some(local.join("custom builds").into_os_string()),
             _ => get(key),
         };
@@ -1063,7 +1063,7 @@ mod tests {
     #[test]
     fn a_portable_launchers_version_reuses_its_sibling_profile() {
         let dir = scratch("marked-portable-profile");
-        let container = dir.join("Longshot");
+        let container = dir.join("ReLink");
         let version = container.join("data/versions/nightly");
         let profile = container.join("data/profiles/p-12345678");
         for folder in [&version, &profile] {
@@ -1081,7 +1081,7 @@ mod tests {
     #[test]
     fn a_configured_linux_library_uses_its_own_profiles() {
         let dir = scratch("xdg-profile-location");
-        let control = dir.join("longshot/launcher");
+        let control = dir.join("relink/launcher");
         let data = dir.join("library on another drive");
         let version = data.join("versions/nightly");
         let profile = data.join("profiles/default");
@@ -1227,7 +1227,7 @@ mod tests {
 
     /// The environment of the tests' checks: no shader preparation (the stand-in game has none to keep).
     fn no_prepare(k: &str) -> Option<String> {
-        (k == "LONGSHOT_NO_PREPARE").then(|| "1".into())
+        (k == "RELINK_NO_PREPARE").then(|| "1".into())
     }
 
     /// A second check straight after a build says current, whatever path the same profile and copy are reached by and
@@ -1435,7 +1435,7 @@ mod tests {
         let now = stamp(&prof, &wanted, "b1");
         let mut rec = Record::read(&folder).unwrap();
         rec.stamp = Some(now.clone());
-        let own = |k: &str| if k == "LONGSHOT_SL_SDK" { Some("C:/sl-sdk".into()) } else { no_prepare(k) };
+        let own = |k: &str| if k == "RELINK_SL_SDK" { Some("C:/sl-sdk".into()) } else { no_prepare(k) };
         for (state, retried) in [
             (Some(crate::runtimes::SL_SKIPPED), true),
             (Some(crate::runtimes::SL_PLACED), false),
@@ -1455,7 +1455,7 @@ mod tests {
         }
         // (a play tries again when the cache's mark of the last try says it is time: crate::runtimes::sl_retry_due)
         let cache = d.join("cache");
-        let env = |k: &str| (k == "LONGSHOT_CACHE").then(|| cache.to_string_lossy().into_owned());
+        let env = |k: &str| (k == "RELINK_CACHE").then(|| cache.to_string_lossy().into_owned());
         assert_eq!(retries_streamline(&wanted, &env), cfg!(windows), "no mark");
         assert!(!retries_streamline(&with(false, Some(pin), &dlss), &env), "not wanted");
         std::fs::create_dir_all(cache.join("runtimes")).unwrap();
@@ -1485,11 +1485,11 @@ mod tests {
         }
         let cache = dir.join("cache");
         std::fs::create_dir_all(&cache).unwrap();
-        std::fs::write(cache.join("longshot_prepared.bin"), [1; 48]).unwrap();
+        std::fs::write(cache.join("relink_prepared.bin"), [1; 48]).unwrap();
         let mut programs = [0; 17];
         programs[..4].copy_from_slice(b"HSP1");
-        std::fs::write(cache.join("longshot_programs.bin"), programs).unwrap();
-        std::fs::write(cache.join("longshot_vk_pipelines.bin"), b"pipelines").unwrap();
+        std::fs::write(cache.join("relink_programs.bin"), programs).unwrap();
+        std::fs::write(cache.join("relink_vk_pipelines.bin"), b"pipelines").unwrap();
         let none = |_: &str| None;
         let level = crate::CompileShaders::Most;
         crate::shaders::remember(&dir, Some(&prof), windows, level, none);
@@ -1526,7 +1526,7 @@ mod tests {
             rec.stamp = Some(stamp(&prof, &p, "b1"));
             rec.write(&folder).unwrap();
             let runtimes = d.join("builder-cache");
-            let env = |k: &str| (k == "LONGSHOT_CACHE").then(|| runtimes.to_string_lossy().into_owned());
+            let env = |k: &str| (k == "RELINK_CACHE").then(|| runtimes.to_string_lossy().into_owned());
             let mut built_for = Vec::new();
             let mut build = |o: &BuildOptions, why: RebuildReason| {
                 built_for.push((why, o.shaders_only, o.streamline, o.profile.clone()));
@@ -1646,10 +1646,10 @@ mod tests {
 
     #[test]
     fn an_earlier_place_under_a_file_has_no_saves() {
-        // (a version folder's Longshot, the program itself on Linux: its old Longshot/user is no folder)
+        // (a version folder's ReLink, the program itself on Linux: its old ReLink/user is no folder)
         let d = scratch("play-saves-file");
         std::fs::create_dir_all(&d).unwrap();
-        std::fs::write(d.join("Longshot"), b"the program").unwrap();
+        std::fs::write(d.join("ReLink"), b"the program").unwrap();
         let profile = d.join("profile");
         assert_eq!(carry_saves(&profile, &earlier_saves(&d, |_| None)).unwrap(), None);
     }
@@ -1657,7 +1657,7 @@ mod tests {
     #[test]
     fn earlier_saves_are_copied_into_an_empty_profile_once_and_kept() {
         let d = scratch("play-saves");
-        let (old, appdata, profile) = (d.join("game/user"), d.join("appdata/Longshot"), d.join("profile"));
+        let (old, appdata, profile) = (d.join("game/user"), d.join("appdata/ReLink"), d.join("profile"));
         // (none anywhere: nothing)
         assert_eq!(carry_saves(&profile, &[old.clone(), appdata.clone()]).unwrap(), None);
         std::fs::create_dir_all(old.join("save/0000")).unwrap();
@@ -1666,7 +1666,7 @@ mod tests {
         std::fs::create_dir_all(appdata.join("save/1111")).unwrap();
         std::fs::write(old.join("save/0000/file"), b"slot").unwrap();
         std::fs::write(old.join("mouse_sens.txt"), b"1.5").unwrap();
-        std::fs::write(old.join("longshot_options.ini"), b"dlss=1\n").unwrap();
+        std::fs::write(old.join("relink_options.ini"), b"dlss=1\n").unwrap();
         // (the first place that has a save: copied, the original kept, the journal of a cut write left)
         assert_eq!(carry_saves(&profile, &[old.clone(), appdata.clone()]).unwrap(), Some(old.clone()));
         let to = saves(&profile);
@@ -1684,7 +1684,7 @@ mod tests {
         std::fs::write(old.join("save/0000/file"), b"newer").unwrap();
         assert_eq!(carry_saves(&profile, std::slice::from_ref(&old)).unwrap(), None);
         assert_eq!(std::fs::read(to.join("save/0000/file")).unwrap(), b"slot");
-        // (the profile is the per-user place itself (RecompLauncher's {config}/Longshot on Windows): its own save/
+        // (the profile is the per-user place itself (RecompLauncher's {config}/ReLink on Windows): its own save/
         // copied into its saves/)
         let own = d.join("own");
         std::fs::create_dir_all(own.join("save/2222")).unwrap();
@@ -1706,10 +1706,10 @@ mod tests {
         let places = earlier_saves(Path::new("/v"), env);
         assert_eq!(
             places[..3],
-            [PathBuf::from("/v/Longshot/user"), "/v/game/user".into(), "/v/builds/default/user".into()]
+            [PathBuf::from("/v/ReLink/user"), "/v/game/user".into(), "/v/builds/default/user".into()]
         );
         let last =
-            if cfg!(windows) { Path::new("C:\\A").join("Longshot") } else { "/home/p/.local/share/longshot".into() };
+            if cfg!(windows) { Path::new("C:\\A").join("ReLink") } else { "/home/p/.local/share/relink".into() };
         assert_eq!(places[3], last);
         std::fs::remove_dir_all(&d).unwrap();
     }
@@ -1765,7 +1765,7 @@ mod tests {
         for f in ["saves/save", "saves/save-work", "mods"] {
             assert!(prof.join(f).is_dir(), "{f}");
         }
-        assert!(!prof.join("mods/.longshot-write-test").exists(), "the probe is gone");
+        assert!(!prof.join("mods/.relink-write-test").exists(), "the probe is gone");
         // (a file where a folder goes: said, with the folder)
         let bad = d.join("r");
         std::fs::create_dir_all(&bad).unwrap();

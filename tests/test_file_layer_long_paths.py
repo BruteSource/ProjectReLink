@@ -44,7 +44,7 @@ int main(void) {
     one(L"\\\\?\\UNC\\nas\\games\\profile\\profile.json");
     one(L"C:\\Long\\profile\\profile.json");
     one(L"\\\\nas\\games\\profile\\profile.json");
-    one(L"\\\\.\\pipe\\longshot");
+    one(L"\\\\.\\pipe\\relink");
     one(L"\\\\?\\Volume{1234}\\x");
     one(L"CONOUT$");
     return 0;

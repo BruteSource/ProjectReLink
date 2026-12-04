@@ -4,7 +4,7 @@
 // each SET_ACTIVITY answered, a Pong kept. What the mod sent is kept with the game's time (s) it came at.
 import { Frames, frame } from "../src/discord.ts";
 
-/** Longshot's Discord application (the appId setting's default) */
+/** ReLink's Discord application (the appId setting's default) */
 export const APP = "1570559772111933578";
 /** Discord's first endpoint on Linux */
 export const FIRST = "unix:$XDG_RUNTIME_DIR/discord-ipc-0";

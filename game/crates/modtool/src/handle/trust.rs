@@ -191,7 +191,7 @@ fn confirmation(asked: &Asked, code_hash: Option<&str>, unsafe_had: &[String], t
     if !to_grant.is_empty() {
         body.push_str(" It needs permissions of the unsafe tier, which reach past what a mod is normally allowed.");
     }
-    body.push_str(" The game asked for this; the answer is yours, in Longshot's own window.");
+    body.push_str(" The game asked for this; the answer is yours, in ReLink's own window.");
     Confirmation {
         title: format!("Trust {}?", m.name),
         body,

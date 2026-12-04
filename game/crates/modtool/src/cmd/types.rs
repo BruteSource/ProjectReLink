@@ -1,6 +1,6 @@
-//! `mod types [folder] [--game] [--lib]`: the API's types in the mod's folder written again (`types/longshot.d.ts`,
-//! the test API's `types/longshot-testing.d.ts`, the mod's own of them, `types/longshot-env.d.ts`, and `mod.toml`'s
-//! schema, `types/mod.schema.json`: [`crate::apitypes`]), after a Longshot update or a change of `mod.toml`'s
+//! `mod types [folder] [--game] [--lib]`: the API's types in the mod's folder written again (`types/relink.d.ts`,
+//! the test API's `types/relink-testing.d.ts`, the mod's own of them, `types/relink-env.d.ts`, and `mod.toml`'s
+//! schema, `types/mod.schema.json`: [`crate::apitypes`]), after a ReLink update or a change of `mod.toml`'s
 //! `requires` or `settings`. A `mod.toml` that names no schema is given one, the served schema's URL, on its
 //! first line (`#:schema`). A file that already says the same is left as it is.
 //!
@@ -192,18 +192,18 @@ mod tests {
         let (r, text) = b.run(&["types", &dir, "--game"]);
         assert!(r.is_ok(), "{text}");
         assert!(text.contains("1 component types of 1 actors"), "{text}");
-        let d = std::fs::read_to_string(v.path().join("mod/longshot-components.d.ts")).expect("written");
+        let d = std::fs::read_to_string(v.path().join("mod/relink-components.d.ts")).expect("written");
         assert!(d.contains("  readonly \"MaxLife\"?: number | ContentRelative;\n"), "{d}");
         assert!(d.contains("  readonly [path: `Parts/${number}/Name`]: string;\n"), "{d}");
         assert!(d.contains("  readonly \"Work/Speed\"?: number | ContentRelative;\n"), "{d}");
         assert!(d.contains("    readonly LifeRef?: LifeParamPaths;\n    readonly Life?: LifeParamPaths;\n"), "{d}");
         let j: serde_json::Value =
-            serde_json::from_slice(&std::fs::read(v.path().join("mod/longshot-components.json")).expect("written"))
+            serde_json::from_slice(&std::fs::read(v.path().join("mod/relink-components.json")).expect("written"))
                 .expect("JSON");
         assert_eq!(j["refs"]["LifeRef"], serde_json::json!(["LifeParam"]));
-        let schema = std::fs::read_to_string(v.path().join("mod/longshot-ainb-schema.txt")).expect("written");
-        assert!(schema.starts_with("longshot ainb schema 1\nkey -\n"), "{schema}");
-        for f in ["longshot-components.d.ts", "longshot-components.json", "longshot-ainb-schema.txt"] {
+        let schema = std::fs::read_to_string(v.path().join("mod/relink-ainb-schema.txt")).expect("written");
+        assert!(schema.starts_with("relink ainb schema 1\nkey -\n"), "{schema}");
+        for f in ["relink-components.d.ts", "relink-components.json", "relink-ainb-schema.txt"] {
             assert!(!crate::files::ships(f), "{f} never ships");
         }
         let (r, _) = FakeBuilder::new("types-game-none").run(&["types", &dir, "--game"]);
@@ -229,8 +229,8 @@ settings = [{ id = "on", type = "toggle", label = "On" }]
         let b = FakeBuilder::new("types");
         let (r, text) = b.run(&["types", &dir]);
         assert!(r.is_ok(), "{text}");
-        assert!(text.contains("wrote types/longshot.d.ts") && text.contains("wrote types/longshot-env.d.ts"), "{text}");
-        let env = std::fs::read_to_string(s.path().join("types/longshot-env.d.ts")).expect("written");
+        assert!(text.contains("wrote types/relink.d.ts") && text.contains("wrote types/relink-env.d.ts"), "{text}");
+        let env = std::fs::read_to_string(s.path().join("types/relink-env.d.ts")).expect("written");
         assert!(env.contains("\"on\": boolean;"), "{env}");
         // (the manifest names the schema, first; the schema's local copy beside the types)
         let man = std::fs::read_to_string(s.path().join("mod.toml")).expect("kept");
@@ -239,7 +239,7 @@ settings = [{ id = "on", type = "toggle", label = "On" }]
         assert_eq!(local, api::manifest::schema::text());
         let (r, text) = b.run(&["types", &dir]);
         assert!(r.is_ok());
-        assert!(text.contains("types/longshot.d.ts: up to date"), "{text}");
+        assert!(text.contains("types/relink.d.ts: up to date"), "{text}");
         assert!(text.contains("mod.toml: up to date") && text.contains("types/mod.schema.json: up to date"), "{text}");
     }
 
@@ -250,7 +250,7 @@ settings = [{ id = "on", type = "toggle", label = "On" }]
         let dir = s.path().to_string_lossy().into_owned();
         let (r, _) = FakeBuilder::new("types-bad").run(&["types", &dir]);
         assert!(matches!(r, Err(crate::Error::Failed(_))));
-        assert!(s.path().join("types/longshot.d.ts").is_file());
-        assert!(!s.path().join("types/longshot-env.d.ts").exists());
+        assert!(s.path().join("types/relink.d.ts").is_file());
+        assert!(!s.path().join("types/relink-env.d.ts").exists());
     }
 }

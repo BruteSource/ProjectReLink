@@ -3,9 +3,9 @@
 // pane's letters step, recorded on the game's threads and told at the next frame. Each second it logs how many steps
 // there were, and how many text panes stepped. TypeScript, compiled by the game as it loads it.
 
-import { listen, sites } from "longshot/hooks";
-import { every } from "longshot/time";
-import log from "longshot/log";
+import { listen, sites } from "relink/hooks";
+import { every } from "relink/time";
+import log from "relink/log";
 
 const [site] = sites();
 if (!site || !site.built) {

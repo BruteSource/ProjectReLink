@@ -15,7 +15,7 @@
 //! What is here: [`ProfileMods`], `"mods"` on a [`Profile`], and [`parse`]/[`read`], a profile whose `"mods"` must
 //! be of the format; [`trust`], [`mods`], [`read_trust`]; and [`stamp`], the profile's mods and trust as `mods-stamp`
 //! stamps them, which the builder's play names the profile's build by (build_driver::play::mods_stamp). The game
-//! reads the profile `LONGSHOT_PROFILE` names directly (api::loader): no switch stands for its parts.
+//! reads the profile `RELINK_PROFILE` names directly (api::loader): no switch stands for its parts.
 
 pub use launcher_profile::{Error, FILE, Layout, Profile, SAVES, SETTINGS, SWITCH};
 

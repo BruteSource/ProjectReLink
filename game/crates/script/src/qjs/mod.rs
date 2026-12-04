@@ -91,7 +91,7 @@ pub(crate) enum ModuleKind {
     /// The private value's own enumerable members, each an export, and the value itself as `default` (the API's
     /// modules, the JavaScript ones the host ships).
     Members,
-    /// The private value as `default` alone (a JSON module, `longshot/testing`'s run).
+    /// The private value as `default` alone (a JSON module, `relink/testing`'s run).
     Default,
     /// The private value's own enumerable members, each an export, and nothing more (the mod tool's synthetic modules,
     /// whose maker names `default` itself when it wants one).
@@ -468,7 +468,7 @@ unsafe fn context_with_intrinsics(rt: *mut sys::JSRuntime) -> *mut sys::JSContex
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct PollTarget(*mut sys::JSContext);
 
-// SAFETY: the pointer is only ever given to longshot_qjs_poll_soon, which any thread may call on a live context (a
+// SAFETY: the pointer is only ever given to relink_qjs_poll_soon, which any thread may call on a live context (a
 // relaxed store into its step count); the watchdog drops the target (under its registry's lock) before the context
 // is freed (crate::watchdog).
 unsafe impl Send for PollTarget {}
@@ -479,14 +479,14 @@ impl PollTarget {
     /// Has the interpreter ask its interrupt handler at its next step instead of after the rest of its 10,000.
     pub fn poll_soon(self) {
         // SAFETY: see the Send impl: the context is alive while the watchdog holds its target.
-        unsafe { sys::longshot_qjs_poll_soon(self.0) }
+        unsafe { sys::relink_qjs_poll_soon(self.0) }
     }
 
     /// Has the interpreter ask its interrupt handler after `steps` more steps (each ask resets the count to 10,000,
     /// so a fine budget sets it again in each ask). The interpreter's own thread only, on a live context.
     pub fn poll_every(self, steps: i32) {
         // SAFETY: the context is alive (the caller's, on its thread).
-        unsafe { sys::longshot_qjs_poll_every(self.0, steps) }
+        unsafe { sys::relink_qjs_poll_every(self.0, steps) }
     }
 }
 

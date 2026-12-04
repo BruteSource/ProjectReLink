@@ -1,15 +1,15 @@
 //! How many workers a step of the build may run.
 //!
-//! A count given (`--jobs`, `LONGSHOT_JOBS`) is a ceiling for every step that works side by side: the lift, the
+//! A count given (`--jobs`, `RELINK_JOBS`) is a ceiling for every step that works side by side: the lift, the
 //! discovery's walks, the prompts' textures, the compile, the shader preparation. A launcher's "Build workers" choice
-//! reaches all of them, not the compile alone (LongshotLauncher issues 148 and 163: the PC unusable while it built).
+//! reaches all of them, not the compile alone (ReLinkLauncher issues 148 and 163: the PC unusable while it built).
 //! Unset, the compile takes one worker per CPU thread but one; the memory gate ([`crate::memory`]) holds back the big
 //! ones either way.
 
 use crate::{Error, Result};
 
 /// The words a bad count is refused with.
-pub const BAD_COUNT: &str = "LONGSHOT_JOBS must be a whole number: use 1 or more, or 0 for automatic.";
+pub const BAD_COUNT: &str = "RELINK_JOBS must be a whole number: use 1 or more, or 0 for automatic.";
 
 /// A count as given: `Some(n)` for 1 or more, `None` for automatic (empty or 0); an error for anything else.
 pub fn requested(value: Option<&str>) -> Result<Option<usize>> {
@@ -32,7 +32,7 @@ pub fn default_jobs() -> usize {
     cpus().saturating_sub(1).max(1)
 }
 
-/// The workers of this build: `given` (`--jobs`) when it is 1 or more, else `LONGSHOT_JOBS`, else [`default_jobs`].
+/// The workers of this build: `given` (`--jobs`) when it is 1 or more, else `RELINK_JOBS`, else [`default_jobs`].
 pub fn chosen(given: Option<usize>, env: Option<&str>) -> Result<usize> {
     match given.filter(|&n| n > 0) {
         Some(n) => Ok(n),
@@ -40,7 +40,7 @@ pub fn chosen(given: Option<usize>, env: Option<&str>) -> Result<usize> {
     }
 }
 
-/// A step's own count: its variable (`LONGSHOT_LIFT_JOBS`, `LONGSHOT_PROMPT_JOBS`) when set, under the build's
+/// A step's own count: its variable (`RELINK_LIFT_JOBS`, `RELINK_PROMPT_JOBS`) when set, under the build's
 /// ceiling, else the step's own `natural` count under it.
 pub fn for_step(ceiling: Option<usize>, own: Option<&str>, natural: usize) -> Result<usize> {
     let n = requested(own)?.unwrap_or(natural).max(1);

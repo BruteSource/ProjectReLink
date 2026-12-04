@@ -56,7 +56,7 @@ int main() {
     // (the FP16 file's direct path, Windows: what to do in each case; its check at the start holds DLSS 5 a moment)
     assert(blocking(Issue::fp16_forwarder) && blocking(Issue::fp16_failed) && blocking(Issue::checking_files));
     assert(std::strstr(message(Issue::checking_files), "FP16 file"));
-    assert(std::strstr(message(Issue::fp16_forwarder), "longshot_nvngx.dll_nr.dll") &&
+    assert(std::strstr(message(Issue::fp16_forwarder), "relink_nvngx.dll_nr.dll") &&
            std::strstr(message(Issue::fp16_forwarder), "Build the game again"));
     assert(std::strstr(message(Issue::fp16_failed), "fp16 folder") && std::strstr(message(Issue::fp16_failed), "Restart"));
 #ifdef _WIN32
@@ -65,7 +65,7 @@ int main() {
     assert(std::strstr(message(Issue::unsupported_gpu), "RTX 50 only") && std::strstr(message(Issue::unsupported_gpu), "fp16"));
 #endif
     // (where the player puts NVIDIA's file: both folders said)
-    assert(std::strstr(message(Issue::missing_runtime), "ngx folder") && std::strstr(message(Issue::missing_runtime), "Longshot/ngx"));
+    assert(std::strstr(message(Issue::missing_runtime), "ngx folder") && std::strstr(message(Issue::missing_runtime), "ReLink/ngx"));
     assert(std::strlen(message(Issue::none)) == 0);
     std::puts("NR activation prerequisites, unsupported hardware, driver and recovery: PASS");
 }

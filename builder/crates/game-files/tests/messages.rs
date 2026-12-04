@@ -30,20 +30,20 @@ fn a_nup_that_is_not_there() {
 
 #[test]
 fn a_game_folder_that_takes_files() {
-    let game = dir("writable").join("new/Longshot");
+    let game = dir("writable").join("new/ReLink");
     check_writable(&game).unwrap();
     assert!(game.is_dir(), "made");
     assert_eq!(std::fs::read_dir(&game).unwrap().count(), 0, "the probe is gone");
-    std::fs::write(game.join(".longshot_write_check"), "left by a stopped build").unwrap();
+    std::fs::write(game.join(".relink_write_check"), "left by a stopped build").unwrap();
     check_writable(&game).unwrap();
-    assert!(!game.join(".longshot_write_check").exists(), "a probe left behind is replaced, then removed");
+    assert!(!game.join(".relink_write_check").exists(), "a probe left behind is replaced, then removed");
 }
 
 fn not_writable(game: &Path) -> String {
     let e = check_writable(game).expect_err("written");
     assert_eq!(e.code(), "game_folder_not_writable");
     let text = e.to_string();
-    let example = if cfg!(windows) { r"C:\Games\Longshot" } else { "~/Games/Longshot" };
+    let example = if cfg!(windows) { r"C:\Games\ReLink" } else { "~/Games/ReLink" };
     assert!(text.starts_with(&format!("The game folder {} can't be written to (", game.display())), "{text}");
     assert!(
         text.ends_with(&format!("Choose a game folder of your own, for example {example}, and build again.")),
@@ -56,7 +56,7 @@ fn not_writable(game: &Path) -> String {
 fn a_game_folder_under_a_file() {
     let d = dir("under_file");
     std::fs::write(d.join("file"), "").unwrap();
-    let text = not_writable(&d.join("file/Longshot"));
+    let text = not_writable(&d.join("file/ReLink"));
     assert!(!text.contains("Program Files"), "not a protected folder: {text}");
 }
 
@@ -64,7 +64,7 @@ fn a_game_folder_under_a_file() {
 #[test]
 fn a_read_only_game_folder() {
     use std::os::unix::fs::PermissionsExt;
-    let game = dir("read_only").join("Longshot");
+    let game = dir("read_only").join("ReLink");
     std::fs::create_dir_all(&game).unwrap();
     std::fs::set_permissions(&game, std::fs::Permissions::from_mode(0o555)).unwrap();
     // (root writes anyway: nothing to check then)

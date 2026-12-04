@@ -18,8 +18,8 @@ version is still in the store.
 
 ## The layout
 
-The store is `<cache>/mods/`, `<cache>` the builder's cache folder (`LONGSHOT_CACHE`; else
-`%LOCALAPPDATA%\Longshot\Builder` on Windows, `$XDG_CACHE_HOME/longshot-builder` or `~/.cache/longshot-builder`
+The store is `<cache>/mods/`, `<cache>` the builder's cache folder (`RELINK_CACHE`; else
+`%LOCALAPPDATA%\ReLink\Builder` on Windows, `$XDG_CACHE_HOME/relink-builder` or `~/.cache/relink-builder`
 elsewhere; `BuilderCx::cache_dir`), beside the lift's and the compile's stores:
 
 ```text
@@ -55,7 +55,7 @@ elsewhere; `BuilderCx::cache_dir`), beside the lift's and the compile's stores:
   "version": "1.2.0",
   "hash": "9c1e…(64 hex)",
   "source": {
-    "url": "https://example.org/mods/longshot-repo.json",
+    "url": "https://example.org/mods/relink-repo.json",
     "kind": "repo",
     "git": {"url": "https://example.org/owner/name.git", "commit": "4b8f…(40 hex)", "path": "mod"}
   },
@@ -151,20 +151,20 @@ put's temporary files go after a day. With `dry_run` nothing changes and the rep
 
 ## The game's reads
 
-The builder starts the game with `LONGSHOT_MOD_STORE=<cache>/mods`. The game lays the store over its files
+The builder starts the game with `RELINK_MOD_STORE=<cache>/mods`. The game lays the store over its files
 ([`api::store_disk`](../../../game/crates/api/src/store_disk.rs)): a profile entry `{"id", "version", "hash"}` is read
 at `<store>/@pin/<hex id>/<hex version>/<hash>/`, a folder in no disk, through `Store::check_pin` and the record's
 `RecordFiles` (`read` for the loader and the scripts, `disk_path` for the RomFS layers, which serve the blob itself).
 A pin the store does not hold whole with that content hash is no folder: the loader says so and leaves it out (the
 builder fetches it again at Play). The trust hash the loader computes over those files is the record's content hash.
-Manual mods are found in the profile's `mods/` (and a development run's `LONGSHOT_DEV_MODS`) by the folders' scan, as
+Manual mods are found in the profile's `mods/` (and a development run's `RELINK_DEV_MODS`) by the folders' scan, as
 before.
 
 ## The game's sandbox
 
 The game reads sources' mods from the store, so the sandbox's rules add, read only: `<cache>/mods/blobs/` and
 `<cache>/mods/versions/` (Linux: Landlock read, `host/sandbox_linux.c` `mod_store_dirs`; Windows: the AppContainer's
-read ACL on both folders, `host/sandbox_win_plan.h`'s `mod_store`), when `LONGSHOT_MOD_STORE` names them. Nothing in the
+read ACL on both folders, `host/sandbox_win_plan.h`'s `mod_store`), when `RELINK_MOD_STORE` names them. Nothing in the
 store is written by the game: installs, touches and the collection are the builder's. A manual mod is read in the
 profile's `mods/`, which the rules must also give read only (if the profile's folder is not already readable); a
 manual `.lsmod` read through `disk_path` unpacks into the game folder's `modcache/`, which the rules already write.

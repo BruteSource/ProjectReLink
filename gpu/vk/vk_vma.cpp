@@ -391,7 +391,7 @@ VmaPool images_pool() {
 // them) or kept from being freed while a pass is open. The render targets' images stay in their blocks above; DLSS's, the
 // frame interpolation's and the scratch ones in the images' pool
 VmaPool texture_pool = VK_NULL_HANDLE;
-VmaPool texture_small_pool = VK_NULL_HANDLE;   // (longshot) STWeaver-style size-class pool for <= 512 KB sampled textures
+VmaPool texture_small_pool = VK_NULL_HANDLE;   // (relink) STWeaver-style size-class pool for <= 512 KB sampled textures
 bool texture_pool_tried = false;
 uint64_t texture_pool_kept = 0;   // (its blocks made at the start, which VMA keeps: bytes)
 VmaPool textures_pool() {

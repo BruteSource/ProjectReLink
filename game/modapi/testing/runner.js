@@ -1,12 +1,12 @@
-// The mod test runner of the real game: the game's test mode (`longshot --mod-tests <folder>`, HOS_MOD_TESTS) runs a
+// The mod test runner of the real game: the game's test mode (`relink --mod-tests <folder>`, HOS_MOD_TESTS) runs a
 // mod's own tests (test/*.test.ts, or .js, compiled by the game as it loads them: no build) with this, inside the
 // game, in a QuickJS runtime of its own beside the mod's (docs/modding/testing.md; host/modapi/testing.c). It is the
 // source of truth for both places it is used:
 //
 //   - the game: modapi/generate.py turns this file into host/modapi/testing_js.h (a C string), and host/modapi/testing.c
-//     evaluates it in the runner's context when the runner's entry imports "longshot/testing" (a module only the runner
+//     evaluates it in the runner's context when the runner's entry imports "relink/testing" (a module only the runner
 //     has);
-//   - the fake game (`Longshot.exe mod test`): the same file, run on the game's own engine over a fake game
+//   - the fake game (`ReLink.exe mod test`): the same file, run on the game's own engine over a fake game
 //     (game/crates/modtool/src/testing_game/), so both places read a test file and write a result the same way.
 //
 // It is one function expression (no `;` after it), called once with:
@@ -21,7 +21,7 @@
 //           setup(fn) fn's result, called with the runner's grants beside the mod's (its setup API's calls alone: a
 //           test's own code holds the mod's grants)
 //
-// and, on a fake game (`Longshot.exe mod test`: the game under the API faked in Rust, one game a test), also:
+// and, on a fake game (`ReLink.exe mod test`: the game under the API faked in Rust, one game a test), also:
 // fakeGame its members of `game` ({ extend(game, runner), stepped(kind, info) }), fake(op, json) its calls, onStep(fn)
 // fn(kind, info) after each frame ("frame") and the mod's start ("start"), only() the number of the one test to run
 // among those the filter keeps. Then `game.isReal` is false, the run does not wait for the game to be in play, and the
@@ -35,7 +35,7 @@
 // Tests`. In the real game its `game` is the game itself, through the API: what reads or waits works as in the fake
 // game, what acts goes through the API (player.setPosition, input presses, flags, items.grant), and what only a fake can
 // do (setActor, damage, enterMap, ...) throws FakeOnlyError. Nothing here comes from the game's files.
-(function longshotTesting(native) {
+(function relinkTesting(native) {
   "use strict";
 
   // ---- the test entries: a function, or { run, fake, game, timeout, skip } ----
@@ -399,7 +399,7 @@
 
   function run(files, modApi) {
     const api = asSetup(modApi);
-    const L = api.longshot;
+    const L = api.relink;
     const modId = native.mod();
     const started = Date.now();
     const result = { mod: modId, where: "game", save: native.save(), tests: [], ms: 0 };
@@ -547,7 +547,7 @@
         get time() { return (Date.now() - started) / 1000; },
         get started() { return true; },
         get stopped() { return false; },
-        // (the mod under test's log from its start, as the fake game's game.logs is: longshot/mods logs(), which keeps a
+        // (the mod under test's log from its start, as the fake game's game.logs is: relink/mods logs(), which keeps a
         //  tested mod's whole log in the test mode; its faults apart, as game.faults)
         get logs() {
           return modLog().filter((l) => !/^fault in |^stopped after /.test(l.text))

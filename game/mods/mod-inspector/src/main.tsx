@@ -1,4 +1,4 @@
-// The mod inspector: Longshot's built-in mod debugger and profiler (a system mod, docs/modding/system-mods.md). Its key (F8
+// The mod inspector: ReLink's built-in mod debugger and profiler (a system mod, docs/modding/system-mods.md). Its key (F8
 // until the player binds another in its page of the Mods tab) opens it over the whole screen (a fullscreen Window), with
 // the focus: the game gets no input while it is open, the arrows or the D-pad move between its controls, the shoulder
 // buttons (Home, End) between its tabs, Esc, B or its close box closes it. It is a tool the player opened on purpose
@@ -23,20 +23,20 @@
 // shows a line in the screen's corner instead, always: "mods: 1.2 ms, 0 faults".
 //
 // Cheap when closed: nothing runs but its key's action. The numbers are the counters the game keeps anyway, read through
-// longshot/mods inspect() (one frozen snapshot a frame) four times a second while the window is open, twice a second for
+// relink/mods inspect() (one frozen snapshot a frame) four times a second while the window is open, twice a second for
 // the corner line; logs() only for what shows them. Nothing runs a frame but at those reads (and the mouse over a graph).
 // TSX, compiled by the game as it loads it (the game build installs src/ as it is, with no Node).
 
-import { Box, Canvas, Icon, List, Scroll, Text, Window, mount, share, styles, useEffect, useMemo, useRef, useState } from "longshot/ui";
-import type { Draw, DrawColor, Mounted, PointerEvent, Size, StyleRef, UiNode } from "longshot/ui";
-import { Badge, Button, Choice, Column, Divider, Grid, Progress, Row, Slider, Tabs } from "longshot/ui/kit";
-import { inspect, logs, reload, restart, self, setEnabled } from "longshot/mods";
-import type { InspectedMod, ModLogLine, ModsSnapshot, SlowFrame } from "longshot/mods";
-import { action } from "longshot/input";
-import { every } from "longshot/time";
-import { global as store } from "longshot/storage";
-import settings from "longshot/settings";
-import type { Value } from "longshot";
+import { Box, Canvas, Icon, List, Scroll, Text, Window, mount, share, styles, useEffect, useMemo, useRef, useState } from "relink/ui";
+import type { Draw, DrawColor, Mounted, PointerEvent, Size, StyleRef, UiNode } from "relink/ui";
+import { Badge, Button, Choice, Column, Divider, Grid, Progress, Row, Slider, Tabs } from "relink/ui/kit";
+import { inspect, logs, reload, restart, self, setEnabled } from "relink/mods";
+import type { InspectedMod, ModLogLine, ModsSnapshot, SlowFrame } from "relink/mods";
+import { action } from "relink/input";
+import { every } from "relink/time";
+import { global as store } from "relink/storage";
+import settings from "relink/settings";
+import type { Value } from "relink";
 
 type Budget = ModsSnapshot["budget"];
 type Level = ModLogLine["level"];

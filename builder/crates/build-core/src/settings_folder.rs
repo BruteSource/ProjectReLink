@@ -3,7 +3,7 @@
 //! ([`for_command`]): the game is told the file in its channel's `hello` (crate::channel::Start) and chooses, moves
 //! and copies nothing itself (host/options_path.c); the sandbox's plan takes the same file from the Start.
 //!
-//! - A profile's (`LONGSHOT_PROFILE`): `<profile>/settings/settings.toml`, the folder made; an older Longshot's
+//! - A profile's (`RELINK_PROFILE`): `<profile>/settings/settings.toml`, the folder made; an older ReLink's
 //!   `settings.ini` at the profile's top copied into `settings/` once, when neither `settings.toml` nor
 //!   `settings/settings.ini` is there; the old one is kept where it was, for an older build started again.
 //!   RecompLauncher writes its rows into `settings/launcher.ini` (launcher_profile::SETTINGS_LAUNCHER), which the game
@@ -34,7 +34,7 @@ fn move_in(from: &Path, to: &Path) {
 }
 
 /// The settings file, its folder made and its one-time moves done.
-/// `profile` is `LONGSHOT_PROFILE`'s value (made whole against `cwd`, as the game's relative path would be).
+/// `profile` is `RELINK_PROFILE`'s value (made whole against `cwd`, as the game's relative path would be).
 pub fn choose(profile: Option<&Path>, game: &Path, organized: bool, cwd: &Path) -> PathBuf {
     if let Some(profile) = profile.filter(|p| !p.as_os_str().is_empty()) {
         let profile = cwd.join(profile);
@@ -78,22 +78,22 @@ pub fn game_of(program: &Path, cwd: &Path) -> Option<PathBuf> {
 
 /// The settings file of the game `cmd` starts, chosen ([`choose`]: its folder made, its one-time moves done) and the
 /// game folder's settings from before carried into it ([`carry`]), once a start: what the builder tells the game in
-/// `hello` and its sandbox's plan takes (crate::channel::Start). The game folder is [`game_of`]'s, `LONGSHOT_PROFILE`
+/// `hello` and its sandbox's plan takes (crate::channel::Start). The game folder is [`game_of`]'s, `RELINK_PROFILE`
 /// the game's environment's.
 pub fn for_command(cmd: &std::process::Command) -> Option<PathBuf> {
     let builder_cwd = std::env::current_dir().ok()?;
     let cwd = cmd.get_current_dir().map_or_else(|| builder_cwd.clone(), |d| builder_cwd.join(d));
     let game = game_of(Path::new(cmd.get_program()), &cwd)?;
     let organized = crate::game_layout::organized(&game);
-    let set = cmd.get_envs().find(|(k, _)| *k == "LONGSHOT_PROFILE").map(|(_, v)| v.map(std::ffi::OsStr::to_owned));
-    let profile = set.unwrap_or_else(|| std::env::var_os("LONGSHOT_PROFILE")).filter(|p| !p.is_empty());
+    let set = cmd.get_envs().find(|(k, _)| *k == "RELINK_PROFILE").map(|(_, v)| v.map(std::ffi::OsStr::to_owned));
+    let profile = set.unwrap_or_else(|| std::env::var_os("RELINK_PROFILE")).filter(|p| !p.is_empty());
     let file = choose(profile.as_deref().map(Path::new), &game, organized, &cwd);
     carry(&file, profile.is_some(), &game, organized);
     Some(file)
 }
 
 /// Whether `text` holds a setting of the player's: a `key=value` line other than `compile_shaders=` (which
-/// longshot-builder writes into a new folder before the game has started) and `game_language=` (which a build or the
+/// relink-builder writes into a new folder before the game has started) and `game_language=` (which a build or the
 /// launcher puts in the settings before the game has started with them, #2794).
 fn has_settings(text: &str) -> bool {
     text.lines().any(|l| {
@@ -107,12 +107,12 @@ fn language_line(text: &str) -> Option<&str> {
 }
 
 /// The game folder's settings from before copied once into the settings folder's old file, where the game reads them
-/// into `file` (game/crates/longshot-game settings_file's old files): `settings/settings.ini` of a profile, `longshot_options.ini` of the game folder's own
+/// into `file` (game/crates/relink-game settings_file's old files): `settings/settings.ini` of a profile, `relink_options.ini` of the game folder's own
 /// folder; only when `file` holds no settings and the old file is not there, from the game folder's
-/// `longshot_options.ini` (`config/settings.ini` organized) when that has a setting. Whole or not at all.
+/// `relink_options.ini` (`config/settings.ini` organized) when that has a setting. Whole or not at all.
 pub fn carry(file: &Path, profile: bool, game: &Path, organized: bool) {
     let Some(dir) = file.parent() else { return };
-    let old = dir.join(if profile { "settings.ini" } else { "longshot_options.ini" });
+    let old = dir.join(if profile { "settings.ini" } else { "relink_options.ini" });
     let empty = std::fs::read(file).map_or(true, |t| t.iter().all(|c| matches!(c, b' ' | b'\t' | b'\r' | b'\n')));
     // (an old file holding only the game's language, which a build puts there before the game ever started, is none: the
     // copy comes, and the line is kept in it)
@@ -128,7 +128,7 @@ pub fn carry(file: &Path, profile: bool, game: &Path, organized: bool) {
     if !empty {
         return;
     }
-    let from = game.join(if organized { "config/settings.ini" } else { "longshot_options.ini" });
+    let from = game.join(if organized { "config/settings.ini" } else { "relink_options.ini" });
     let Ok(mut text) = std::fs::read(&from) else { return };
     if has_settings(&String::from_utf8_lossy(&text)) {
         if let Some(line) = chosen {
@@ -177,7 +177,7 @@ mod tests {
         let (game, profile) = (d.join("game"), d.join("p"));
         std::fs::create_dir_all(&game).unwrap();
         std::fs::create_dir_all(&profile).unwrap();
-        std::fs::write(game.join("longshot_options.ini"), "compile_shaders=most\nvsync=1\n").unwrap();
+        std::fs::write(game.join("relink_options.ini"), "compile_shaders=most\nvsync=1\n").unwrap();
         let file = choose(Some(&profile), &game, false, &d);
         carry(&file, true, &game, false);
         let ini = profile.join("settings/settings.ini");
@@ -190,11 +190,11 @@ mod tests {
         carry(&file, true, &game, false);
         assert!(!ini.exists(), "not into settings the profile has");
         std::fs::remove_file(&file).unwrap();
-        std::fs::write(game.join("longshot_options.ini"), "compile_shaders=most\n").unwrap();
+        std::fs::write(game.join("relink_options.ini"), "compile_shaders=most\n").unwrap();
         carry(&file, true, &game, false);
         assert!(!ini.exists(), "compile_shaders= alone is no setting of the player's");
         // (#2794: an old file with only the game's language a build put there is none: the copy comes, the line kept)
-        std::fs::write(game.join("longshot_options.ini"), "vsync=1\n").unwrap();
+        std::fs::write(game.join("relink_options.ini"), "vsync=1\n").unwrap();
         std::fs::write(&ini, "game_language=ja\n").unwrap();
         carry(&file, true, &game, false);
         assert_eq!(std::fs::read_to_string(&ini).unwrap(), "vsync=1\ngame_language=ja\n");
@@ -207,16 +207,16 @@ mod tests {
         let (game, profile) = (d.join("game"), d.join("p"));
         std::fs::create_dir_all(game.join("bin")).unwrap();
         std::fs::write(game.join("image.bin"), "").unwrap();
-        std::fs::write(game.join("longshot_options.ini"), "vsync=1\n").unwrap();
-        let mut cmd = std::process::Command::new(game.join("longshot-game"));
-        cmd.env_remove("LONGSHOT_PROFILE");
+        std::fs::write(game.join("relink_options.ini"), "vsync=1\n").unwrap();
+        let mut cmd = std::process::Command::new(game.join("relink-game"));
+        cmd.env_remove("RELINK_PROFILE");
         assert_eq!(for_command(&cmd), Some(game.join("settings/settings.toml")));
         assert!(game.join("settings").is_dir(), "its folder made");
         // (an older folder's bin/: the game folder above it)
-        let mut old = std::process::Command::new(game.join("bin/longshot"));
-        old.env_remove("LONGSHOT_PROFILE");
+        let mut old = std::process::Command::new(game.join("bin/relink"));
+        old.env_remove("RELINK_PROFILE");
         assert_eq!(for_command(&old), Some(game.join("settings/settings.toml")));
-        cmd.env("LONGSHOT_PROFILE", &profile);
+        cmd.env("RELINK_PROFILE", &profile);
         assert_eq!(for_command(&cmd), Some(profile.join("settings/settings.toml")));
         assert_eq!(std::fs::read_to_string(profile.join("settings/settings.ini")).unwrap(), "vsync=1\n", "carried");
         let _ = std::fs::remove_dir_all(&d);

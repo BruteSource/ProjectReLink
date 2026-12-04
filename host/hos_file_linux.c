@@ -1,11 +1,11 @@
-/* (longshot, Linux) The confined game's file layer: what Landlock refuses the game's own code (EACCES: a folder of the
+/* (relink, Linux) The confined game's file layer: what Landlock refuses the game's own code (EACCES: a folder of the
    player's that the builder serves, docs/dev/reference/sandbox.md "The files slot") is asked of the builder (game/game.h
-   game_builder_file_fd, the client game/crates/longshot-game/src/builder_link/files.rs; the builder's side
+   game_builder_file_fd, the client game/crates/relink-game/src/builder_link/files.rs; the builder's side
    build_core::files_linux, its rules build_core::files_rules), which opens it as the player under the sandbox's roots
    and sends the descriptor back. Reads and writes on it are the game's own; only the open is the builder's.
 
    How it is reached: the game's links wrap these names (lld's --wrap, builder/crates/build-compile/src/lib.rs
-   LINUX_FILE_WRAPS): the executable's and the renderer's module's (longshot_vk.so, its own copy of this file) every
+   LINUX_FILE_WRAPS): the executable's and the renderer's module's (relink_vk.so, its own copy of this file) every
    call of open, fopen, opendir, mkdir, rename, unlink... comes here, the host's C, the renderer's C++ (libstdc++ is linked
    in), the game's Rust std::fs (its static library is in the same link) alike. The other libraries (Mesa, the Vulkan
    loader, SDL, a Vulkan layer, an add-on) reach it by the plain names the executable defines and exports
@@ -14,7 +14,7 @@
 
    Each function calls the real one first, and asks the builder only when it failed with EACCES (a rename, a link's
    EXDEV too: Landlock's answer to a move between folders it cannot refer): so it keeps no list of roots, an unconfined
-   run never asks, and a run the builder serves nothing (no LONGSHOT_FILES_FD) answers at once. A path is made whole
+   run never asks, and a run the builder serves nothing (no RELINK_FILES_FD) answers at once. A path is made whole
    first (hos_file_whole): relative ones against the working folder or the descriptor's folder, doubled and trailing
    '/' and '.' parts dropped, a '..' part resolved by the system (realpath of what is before it). stat and access are
    never refused by Landlock, so they are not here. */

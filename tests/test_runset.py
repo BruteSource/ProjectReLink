@@ -1,6 +1,6 @@
 """A run's game settings as dev.py passes them (scripts/devtools/runset.py, #2434): `dev.py queue run --set/--settings`
-and `dev.py check`'s --set and "settings" files become LONGSHOT_SET entries, `<mod id>:<key>=<value>`, a value's comma
-kept as `\\,`, later entries over earlier ones (game/crates/longshot-game/src/run_set.rs reads them so). No game.
+and `dev.py check`'s --set and "settings" files become RELINK_SET entries, `<mod id>:<key>=<value>`, a value's comma
+kept as `\\,`, later entries over earlier ones (game/crates/relink-game/src/run_set.rs reads them so). No game.
 
 python -I -B tests/test_runset.py
 """
@@ -44,11 +44,11 @@ class RunSet(unittest.TestCase):
                 (Path(tmp) / (name + ".toml")).write_text('["a/b"]\nk = %s\n' % value, encoding="utf-8")
             spec = {"settings": "{checks}/all.toml", "launches": {"l": {"settings": "{checks}/launch.toml"}},
                     "_set": ["a/b:k=4"]}
-            os.environ.pop("LONGSHOT_SET", None)
+            os.environ.pop("RELINK_SET", None)
             env = checks.launch_env({"set": ["a/b:k=4"]}, spec, "l", {"checks": tmp})
-            self.assertEqual(env["LONGSHOT_SET"], "a/b:k=1,a/b:k=2,a/b:k=4")
+            self.assertEqual(env["RELINK_SET"], "a/b:k=1,a/b:k=2,a/b:k=4")
             genv = checks.group_env(spec, {"settings": "{checks}/group.toml"}, env, {"checks": tmp})
-            self.assertTrue(genv["LONGSHOT_SET"].endswith("a/b:k=3,a/b:k=4"), genv["LONGSHOT_SET"])
+            self.assertTrue(genv["RELINK_SET"].endswith("a/b:k=3,a/b:k=4"), genv["RELINK_SET"])
 
 
 if __name__ == "__main__":

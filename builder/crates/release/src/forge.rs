@@ -1,21 +1,21 @@
-//! The forge's releases (docs/dev/reference/releases.md; the Longshot Launcher's Core/Releases.cs, ReleaseManifest.cs
+//! The forge's releases (docs/dev/reference/releases.md; the ReLink Launcher's Core/Releases.cs, ReleaseManifest.cs
 //! and CdnFetcher.cs, ported): the published releases listed, a channel's newest, and a release's files each with the
 //! SHA-256 its signed `SHA256SUMS` gives.
 //!
 //! The addresses, all anonymous `GET`s over https (no token is ever sent, so no redirect can carry one):
 //!
 //! ```text
-//! https://git.magicbean.dev/api/v1/repos/MagicBeanDev/Longshot/releases?limit=50&page=<n>   the list, 50 a page
-//! https://git.magicbean.dev/api/v1/repos/MagicBeanDev/Longshot/releases/tags/<tag>         one release
-//! <the asset's browser_download_url>   https://git.magicbean.dev/MagicBeanDev/Longshot/releases/download/<tag>/<file>
+//! https://api.github.com/repos/pixl27/ProjectReLink/releases?limit=50&page=<n>   the list, 50 a page
+//! https://api.github.com/repos/pixl27/ProjectReLink/releases/tags/<tag>         one release
+//! <the asset's browser_download_url>   https://github.com/pixl27/ProjectReLink/releases/download/<tag>/<file>
 //! ```
 //!
 //! Each is asked of Cloudflare's edge first, `https://git-cdn.magicbean.dev` with the same path (a list kept a minute
 //! there; a file served from the forge's R2 store), then of git.magicbean.dev itself when the edge fails. A download
 //! asked of git.magicbean.dev carries `cdn=0`, or the forge's own redirect rule would send it back to the edge that
 //! just failed; it then redirects to its storage's signed link, which curl follows (https only). Cloudflare's 100 MB
-//! limit is on uploads alone: downloads of any size go through the edge. `LONGSHOT_NO_CDN=1` (or the launcher's
-//! `LONGSHOT_LAUNCHER_NO_CDN=1`) asks git.magicbean.dev alone.
+//! limit is on uploads alone: downloads of any size go through the edge. `RELINK_NO_CDN=1` (or the launcher's
+//! `RELINK_LAUNCHER_NO_CDN=1`) asks git.magicbean.dev alone.
 
 use crate::trust::{self, Key};
 use crate::{Cancel, FetchError};
@@ -28,11 +28,11 @@ pub const ORIGIN: &str = "https://git.magicbean.dev";
 /// Cloudflare's edge in front of its release files and lists.
 pub const CDN: &str = "https://git-cdn.magicbean.dev";
 /// The repository whose releases these are.
-pub const REPO: &str = "MagicBeanDev/Longshot";
+pub const REPO: &str = "pixl27/ProjectReLink";
 /// The query that keeps git.magicbean.dev from redirecting a download to the edge.
 pub const NO_REDIRECT: &str = "cdn=0";
 /// The variables that turn the edge off.
-pub const NO_CDN_VARIABLES: [&str; 2] = ["LONGSHOT_NO_CDN", "LONGSHOT_LAUNCHER_NO_CDN"];
+pub const NO_CDN_VARIABLES: [&str; 2] = ["RELINK_NO_CDN", "RELINK_LAUNCHER_NO_CDN"];
 /// The release list's pages read at most (50 a page).
 pub const MAX_PAGES: u32 = 20;
 /// The largest answer of the API read.
@@ -348,13 +348,13 @@ impl<'a> Forge<'a> {
             } else {
                 FetchError::new(
                     "no_such_release",
-                    format!("git.magicbean.dev has no Longshot release {tag}, or did not answer ({})", e.text),
+                    format!("git.magicbean.dev has no ReLink release {tag}, or did not answer ({})", e.text),
                 )
             }
         })?;
         let v: Value = serde_json::from_str(&text)
             .map_err(|e| FetchError::new("release_refused", format!("the release {tag} can't be read: {e}")))?;
-        // (the signature says a release is Longshot's, not that it is the one asked for: an answer of another tag is
+        // (the signature says a release is ReLink's, not that it is the one asked for: an answer of another tag is
         // refused, so no older signed release is installed under a newer one's name)
         let listed = Listed::of(&v);
         if listed.tag != tag {
@@ -389,7 +389,7 @@ impl<'a> Forge<'a> {
             return Err(refused("it is not published".into()));
         }
         if crate::Channel::of(tag).is_none() {
-            return Err(refused("it is no version of Longshot".into()));
+            return Err(refused("it is no version of ReLink".into()));
         }
         let (Some(sums), Some(sig)) = (listed.asset(SUMS), listed.asset(SIG)) else {
             return Err(refused("it has no signed SHA256SUMS".into()));
@@ -429,26 +429,26 @@ mod tests {
 
     #[test]
     fn the_edge_s_links_and_the_forge_s_own() {
-        let file = "https://git.magicbean.dev/MagicBeanDev/Longshot/releases/download/v3.0.0/a.json";
+        let file = "https://github.com/pixl27/ProjectReLink/releases/download/v3.0.0/a.json";
         assert_eq!(
             cdn_of(file).as_deref(),
-            Some("https://git-cdn.magicbean.dev/MagicBeanDev/Longshot/releases/download/v3.0.0/a.json")
+            Some("https://github.com/pixl27/ProjectReLink/releases/download/v3.0.0/a.json")
         );
         assert_eq!(direct(file), format!("{file}?cdn=0"));
         assert_eq!(direct(&format!("{file}?x=1")), format!("{file}?x=1&cdn=0"));
         assert_eq!(direct(&format!("{file}?cdn=0")), format!("{file}?cdn=0"));
         assert_eq!(cdn_of("https://example.com/a/b/releases/download/x/y"), None);
         assert_eq!(direct("https://example.com/f"), "https://example.com/f");
-        let list = "https://git.magicbean.dev/api/v1/repos/MagicBeanDev/Longshot/releases?limit=50&page=2";
+        let list = "https://api.github.com/repos/pixl27/ProjectReLink/releases?limit=50&page=2";
         assert_eq!(
             list_cdn_of(list).as_deref(),
-            Some("https://git-cdn.magicbean.dev/api/v1/repos/MagicBeanDev/Longshot/releases?limit=50&page=2")
+            Some("https://api.github.com/repos/pixl27/ProjectReLink/releases?limit=50&page=2")
         );
         assert!(
-            list_cdn_of("https://git.magicbean.dev/api/v1/repos/MagicBeanDev/Longshot/releases/tags/v3.0.0").is_some()
+            list_cdn_of("https://api.github.com/repos/pixl27/ProjectReLink/releases/tags/v3.0.0").is_some()
         );
-        assert_eq!(list_cdn_of("https://git.magicbean.dev/api/v1/repos/MagicBeanDev/Longshot/pulls"), None);
-        assert!(!Edge::enabled_by(&|k| (k == "LONGSHOT_LAUNCHER_NO_CDN").then(|| "1".into())));
+        assert_eq!(list_cdn_of("https://api.github.com/repos/pixl27/ProjectReLink/pulls"), None);
+        assert!(!Edge::enabled_by(&|k| (k == "RELINK_LAUNCHER_NO_CDN").then(|| "1".into())));
         assert!(Edge::enabled_by(&|_| None));
     }
 

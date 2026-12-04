@@ -12,12 +12,12 @@ back.
 - `text_speed` (choice: Normal, 2x, 4x, Instant; Normal; Gameplay tab; legacy id 5).
 - `text_size` (choice: Original, 110%, 125%, 150%, 175%; Original; legacy id 10).
 
-Both are kept in `longshot_options.ini`. No keys.
+Both are kept in `relink_options.ini`. No keys.
 
 ## API and permissions
 
-- `longshot/hooks`, rules at its own site, under **`hooks.unsafe`**: a mod's own site needs the unsafe tier.
-- `longshot/settings`: its two settings, published as the snapshot the rules read.
+- `relink/hooks`, rules at its own site, under **`hooks.unsafe`**: a mod's own site needs the unsafe tier.
+- `relink/settings`: its two settings, published as the snapshot the rules read.
 
 ## Sites and hooks
 
@@ -26,8 +26,8 @@ Its own site (`sites.toml`): `text.letterStep`, with the rules of `rules.toml`.
 ## Testing
 
 ```sh
-Longshot.exe mod test game/mods/text
-Longshot.exe mod check game/mods/text
+ReLink.exe mod test game/mods/text
+ReLink.exe mod check game/mods/text
 ```
 
 ## Why it is built in

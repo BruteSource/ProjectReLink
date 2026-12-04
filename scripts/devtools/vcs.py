@@ -101,13 +101,13 @@ def show(tree, base, path):
     return run(tree, ["git", "show", "%s:%s" % (base, path)])
 
 
-# (what a build reads: longshot-builder's sources and the Rust workspace's (Cargo.toml, Cargo.lock, longshot-rs/, the
+# (what a build reads: relink-builder's sources and the Rust workspace's (Cargo.toml, Cargo.lock, relink-rs/, the
 # Rust the game links), the game's (host/, game/, gpu/, third_party/), the assets it makes the game folder's files from,
 # the files it puts in it, the release's name and the hook sites' addresses. Anything else (docs, checks, CI, the
 # website, scripts/: the developer tools) no build reads)
-BUILT = ("builder/", "Cargo.toml", "Cargo.lock", "longshot-rs/", "host/", "game/", "gpu/", "third_party/", "assets/profiles/",
-         "assets/pipeline_states/", "assets/prompt_faces/", "assets/longshot.png", "assets/longshot.ico",
-         "assets/longshot-window.png", "assets/longshot-window.ico", "assets/longshot-desktop.ico", "assets/addresses.ini",
+BUILT = ("builder/", "Cargo.toml", "Cargo.lock", "relink-rs/", "host/", "game/", "gpu/", "third_party/", "assets/profiles/",
+         "assets/pipeline_states/", "assets/prompt_faces/", "assets/relink.png", "assets/relink.ico",
+         "assets/relink-window.png", "assets/relink-window.ico", "assets/relink-desktop.ico", "assets/addresses.ini",
          "VERSION")
 
 

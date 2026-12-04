@@ -1,5 +1,5 @@
 //! The control bridge's `mod_eval` (docs/dev/reference/control-bridge.md#mod_eval), on the main thread, outside the
-//! mod's callbacks: code compiled as a module of the mod's own folder (`/longshot-eval-<n>.ts`, by the game's
+//! mod's callbacks: code compiled as a module of the mod's own folder (`/relink-eval-<n>.ts`, by the game's
 //! TypeScript compiler), so its imports resolve as the mod's, and evaluated in the mod's own context as one of its
 //! callbacks: its grants, the callback's budget and what is left of the frame's (a loop past it is a fault of the
 //! mod's, as any callback's). Its promise is handled, so a throw is the eval's error, never a fault.
@@ -56,7 +56,7 @@ pub(crate) fn start(m: &ModState, code: &str) -> Result<i32, String> {
         e.serial += 1;
         e.serial
     };
-    let name = format!("/longshot-eval-{serial}.ts");
+    let name = format!("/relink-eval-{serial}.ts");
     m.made.borrow_mut().push(MadeSource { name: name.clone(), src: code.to_string() });
     m.cx.update_stack_top();
     let compiled = crate::modules::compile_module(m, &name);

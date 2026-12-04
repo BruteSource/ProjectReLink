@@ -7,10 +7,10 @@ use std::io::Read;
 use std::path::Path;
 
 /// The notice `mod data`'s output carries near its start.
-pub(crate) const NOTICE: &str = "longshot mod data: made on this PC from the player's own game (its names and texts). \
+pub(crate) const NOTICE: &str = "relink mod data: made on this PC from the player's own game (its names and texts). \
                                  Keep it on this PC: never put it in a mod, a package, a repository, an issue or a chat.";
 /// What is looked for: the notice's start.
-const MARK: &[u8] = b"longshot mod data: made on this PC from the player's own game";
+const MARK: &[u8] = b"relink mod data: made on this PC from the player's own game";
 /// How much of a file is looked at.
 const HEAD: usize = 4096;
 /// The deepest folder walked.

@@ -1,4 +1,4 @@
-// The menu's tests, on the fake game (Longshot.exe mod test game/mods/menu; cargo test -p modtool runs them too), its
+// The menu's tests, on the fake game (ReLink.exe mod test game/mods/menu; cargo test -p modtool runs them too), its
 // settings page hosted as the Insert menu hosts it (game.ui.host) and read from UI's trees (game.ui). The layout tests
 // give the menu the rows the system mods declare (game.menu.systemSettings: their manifests, each row placed by its
 // `place`) and check each tab and page the menu lays out against them: every row, heading and link, in the order
@@ -14,7 +14,7 @@ import { BIND, MENU_OWN, RESOLUTION_PERCENT, UPSCALER, askingOf, isFullScaleUpsc
 import { textsOf } from "../src/shared.ts";
 import { PAGES, TABS } from "../src/layout.ts";
 import type { Entry, Panel } from "../src/layout.ts";
-import log from "longshot/log";
+import log from "relink/log";
 
 type Decl = { page: string; kind: string; key: string; label: string; opens: string; [k: string]: unknown };
 type Game = any;

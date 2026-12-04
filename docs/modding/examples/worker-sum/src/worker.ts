@@ -1,8 +1,8 @@
-// Worker Sum's worker: it runs in an interpreter of its own, with no game API (only "longshot", "longshot/log" and
-// "longshot/worker"), answers each message from its mod, and throws for a request it cannot do.
+// Worker Sum's worker: it runs in an interpreter of its own, with no game API (only "relink", "relink/log" and
+// "relink/worker"), answers each message from its mod, and throws for a request it cannot do.
 
-import log from "longshot/log";
-import { parent } from "longshot/worker";
+import log from "relink/log";
+import { parent } from "relink/worker";
 
 parent.message.on((request) => {
   const { upTo } = request as { upTo: number };

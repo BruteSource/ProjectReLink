@@ -128,12 +128,12 @@ mod tests {
                 "runtime": "js", "entry": "src/main.ts", "game": {"builds": ["*"]}, "permissions": []}"#,
             ),
         );
-        s.write("src/main.ts", "import log from \"longshot/log\";\nlog.info(\"hi\");\n");
+        s.write("src/main.ts", "import log from \"relink/log\";\nlog.info(\"hi\");\n");
         s.write("src/main.test.ts", "export default {};\n");
         s.write("test/a.test.ts", "export default {};\n");
         s.write("data/a.json", "{\"a\": 1}\n");
         s.write("tsconfig.json", "{}\n");
-        s.write("types/longshot.d.ts", "export {};\n");
+        s.write("types/relink.d.ts", "export {};\n");
         s.write("node_modules/x/index.js", "\n");
     }
 

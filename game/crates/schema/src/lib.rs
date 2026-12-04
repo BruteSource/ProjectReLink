@@ -1,4 +1,4 @@
-//! The mod API's schema read and checked, and everything made from it: the Rust bindings, longshot.d.ts, the reference.
+//! The mod API's schema read and checked, and everything made from it: the Rust bindings, relink.d.ts, the reference.
 //!
 //! game/DESIGN.md says what this crate owns and how it fits with the others. It is the port of `modapi/generate.py`:
 //!
@@ -6,7 +6,7 @@
 //!   refusal a [`SchemaError`] naming the file and the item;
 //! - [`emit`] makes the outputs: the Rust bindings ([`emit::rust`], for `api`'s `build.rs`), the system mods' table
 //!   ([`emit::system_mods_rust`]), and the files `schema-gen` writes into the repository ([`emit::outputs`]):
-//!   `longshot.d.ts`, `schema.json`, the reference, the permission table, the guide's generated blocks and the fake
+//!   `relink.d.ts`, `schema.json`, the reference, the permission table, the guide's generated blocks and the fake
 //!   game's copies of the shipped JavaScript, byte for byte what generate.py made from the same schema (but the first
 //!   lines, which name `game/tools/schema-gen` and `game/modapi/schema/`);
 //! - [`system_mods`] reads the script system mods' folders and hashes them as `nx2/system_mods.py` did.

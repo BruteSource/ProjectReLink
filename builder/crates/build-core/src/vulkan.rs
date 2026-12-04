@@ -1,6 +1,6 @@
 //! What this PC's Vulkan says, asked as the game asks it at its start (gpu/vk/vk_main.cpp `create_instance` and
 //! `pick_device`): the loader's version, then an instance and each GPU's properties, its driver's name and version.
-//! `longshot-builder doctor` asks it in a process of its own, so a driver that crashes or hangs in the asking is said,
+//! `relink-builder doctor` asks it in a process of its own, so a driver that crashes or hangs in the asking is said,
 //! not fatal.
 //!
 //! The loader (`libvulkan.so.1`, `vulkan-1.dll`) is loaded at run time and only `vkGetInstanceProcAddr` taken from it:
@@ -201,7 +201,7 @@ pub fn probe() -> Vulkan {
     let app = ApplicationInfo {
         s_type: APPLICATION_INFO,
         next: std::ptr::null(),
-        application_name: c"longshot-builder doctor".as_ptr(),
+        application_name: c"relink-builder doctor".as_ptr(),
         application_version: 0,
         engine_name: std::ptr::null(),
         engine_version: 0,

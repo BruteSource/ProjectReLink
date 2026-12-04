@@ -28,7 +28,7 @@ use crate::locations::Location;
 use crate::mem;
 use crate::travel::{self, Ask, Outcome, Refusal, Ticket, Traveller};
 
-// ---- the knobs longshot-game sets from the Debug tab (the C's HOS_OPT_CHEAT_*) ----
+// ---- the knobs relink-game sets from the Debug tab (the C's HOS_OPT_CHEAT_*) ----
 
 /// Flight (`HOS_OPT_CHEAT_FLIGHT`). Off by default.
 static FLIGHT: AtomicBool = AtomicBool::new(false);
@@ -49,7 +49,7 @@ static QUEUED: Mutex<VecDeque<i32>> = Mutex::new(VecDeque::new());
 /// The most actions waiting in [`QUEUED`].
 const QUEUED_MOST: usize = 512;
 
-/// The Debug tools are on: the Cheats mod's row (a run's LONGSHOT_SET too), the mod itself on. Off by default.
+/// The Debug tools are on: the Cheats mod's row (a run's RELINK_SET too), the mod itself on. Off by default.
 static TOOLS_ON: AtomicBool = AtomicBool::new(false);
 
 /// Sets the flight (default off). While an event plays Link is let go whatever this says.
@@ -121,7 +121,7 @@ pub fn tools_on() -> bool {
 /// `HOS_OPT_*` numbers 32, 33, 35 and 36: heart protection, flight, the free camera and Link's speed in percent; Damage
 /// taken's 55 went with its native mod, and a movie's recording of it is no knob), and its replay gives them to the game over the rows, for the rest of the run, without
 /// touching the player's settings or asking whether the replaying run has the Debug tools on (host/input_movie.c;
-/// `longshot-game`'s `game_movie_setting` decodes the numbers).
+/// `relink-game`'s `game_movie_setting` decodes the numbers).
 pub mod movie {
     use std::sync::atomic::{AtomicI32, AtomicU32, Ordering};
 

@@ -2,7 +2,7 @@
 // game's own host and lays it out as the game does. Each test picks a case of src/main.tsx with the setting "case" before
 // the mod starts. game.ui.lastBatch is the last batch's changes, [op, id] each (["text", id, text] a Text's).
 
-import type { FakeGame, Tests } from "longshot/testing";
+import type { FakeGame, Tests } from "relink/testing";
 
 const start = async (game: FakeGame, name: string) => {
   game.setSetting("case", name);

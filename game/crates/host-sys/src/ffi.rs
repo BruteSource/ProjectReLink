@@ -221,7 +221,7 @@ unsafe extern "C" {
     pub fn hos_saves_profile(folder: *const c_char);
     /// An environment switch's value, null when it is not set (`getenv`, as `env_on` reads it).
     pub fn hos_switch(name: *const c_char) -> *const c_char;
-    /// The player's settings file, `longshot_options.ini` (host/options_path.c), UTF-8: `""` when none was chosen.
+    /// The player's settings file, `relink_options.ini` (host/options_path.c), UTF-8: `""` when none was chosen.
     /// Chosen at the very start of main, before the game side starts.
     pub fn hos_options_file() -> *const c_char;
 
@@ -235,7 +235,7 @@ unsafe extern "C" {
     pub fn rx_settings_apply(now: *const crate::settings_abi::LsSettings, at_start: *const crate::settings_abi::LsSettings) -> c_int;
     /// What this PC can run, as the renderer knows it: 1 filled, 0 not yet.
     pub fn rx_capabilities(out: *mut crate::settings_link::LsCapabilities) -> c_int;
-    /// The game's latest settings snapshot (longshot-game settings_now.rs), null before its first.
+    /// The game's latest settings snapshot (relink-game settings_now.rs), null before its first.
     pub fn game_settings() -> *const crate::settings_abi::LsSettings;
     /// What the renderer does now: 1 filled.
     pub fn rx_renderer_status(out: *mut crate::settings_link::LsRendererStatus) -> c_int;

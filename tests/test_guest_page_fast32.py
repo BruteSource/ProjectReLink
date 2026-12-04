@@ -499,7 +499,7 @@ def emitted(a, src, tmp):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cxx", default=os.environ.get("CXX", "c++"))
-    ap.add_argument("--headers", type=Path, default=Path(os.environ.get("LONGSHOT_SPIRV_HEADERS", "/usr/include")),
+    ap.add_argument("--headers", type=Path, default=Path(os.environ.get("RELINK_SPIRV_HEADERS", "/usr/include")),
                     help="SPIRV-Headers' include folder (spirv/unified1/spirv.hpp11)")
     ap.add_argument("--spirv-val", default="spirv-val")
     ap.add_argument("--source", type=Path, default=ROOT)

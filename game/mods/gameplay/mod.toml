@@ -1,9 +1,9 @@
-#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+#:schema https://raw.githubusercontent.com/pixl27/ProjectReLink/main/website/public/schemas/mod.schema.json
 id = "system/gameplay"
 name = "Gameplay"
 version = "1.0.0"
 description = "The game's speed, NFC tags, the bug report, Restart and Quit."
-author = "Longshot"
+author = "ReLink"
 license = "GPL-3.0-or-later"
 api = "0.1"
 permissions = []
@@ -76,7 +76,7 @@ type = "choice"
 options = ["None"]
 choicesFrom = "nfcTags"
 label = "NFC tag"
-help = "Which of your NFC tags to use: the files of your NFC folder, by their names. The Longshot Launcher's NFC page adds and removes them; dumps of your own figures (.bin, or a Flipper Zero's .nfc)."
+help = "Which of your NFC tags to use: the files of your NFC folder, by their names. The ReLink Launcher's NFC page adds and removes them; dumps of your own figures (.bin, or a Flipper Zero's .nfc)."
 store = "options"
 presetExempt = true
 abi = ["renderer", "host"]

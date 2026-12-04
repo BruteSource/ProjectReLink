@@ -1,4 +1,4 @@
-//! `longshot/nav`: the game's navmesh, queried by its navmesh manager's update (game_core::nav).
+//! `relink/nav`: the game's navmesh, queried by its navmesh manager's update (game_core::nav).
 //!
 //! A query is asked into game-core's slots and settled at a later frame's navmesh update with its point (or null: none
 //! within the radius, no navmesh now, or not made in [`NAV_FRAMES`] frames). With nothing asked, a frame costs a load.

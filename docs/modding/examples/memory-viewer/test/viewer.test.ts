@@ -1,7 +1,7 @@
 // Memory Viewer's tests, against the fake game's memory (game.memory: lib/fake-unsafe.js). Nothing here is the game's: the
 // parts and their bytes are made up.
 
-import type { FakeGame, Tests } from "longshot/testing";
+import type { FakeGame, Tests } from "relink/testing";
 
 const lines = (game: FakeGame) => game.ui.findAll(/^[0-9a-f]{10}$/).map((n) => n.text);
 const button = (game: FakeGame, text: string) => game.ui.find({ kind: "Pressable", text });
@@ -28,7 +28,7 @@ export default {
     assert.ok(game.ui.find("Refused: unmapped at 0x84000100"));
   },
 
-  "Longshot's own memory is refused too": async (game, assert) => {
+  "ReLink's own memory is refused too": async (game, assert) => {
     game.memory.map(0x01000000, 256, { kind: "system" });
     await game.frames(1);
     assert.ok(game.ui.find("0 parts of the game's memory"));

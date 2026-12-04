@@ -1,4 +1,4 @@
-//! Which Longshot a build is: where the release name comes from (`LONGSHOT_VERSION`, then a `VERSION` or
+//! Which ReLink a build is: where the release name comes from (`RELINK_VERSION`, then a `VERSION` or
 //! `version.txt` file, then `git describe` of a version tag, else "unknown"), and a fingerprint of the sources that
 //! line ends, other files and build folders leave as it is.
 
@@ -34,7 +34,7 @@ fn the_release_is_the_variable_then_the_file_then_unknown() {
     assert_eq!(release(&d, None), "from-txt");
     write(&d, "VERSION", "  movie-sync  \nignored second line\n");
     assert_eq!(release(&d, None), "movie-sync", "VERSION before version.txt, its first line trimmed");
-    assert_eq!(release(&d, Some(" from-env\n")), "from-env", "LONGSHOT_VERSION comes first");
+    assert_eq!(release(&d, Some(" from-env\n")), "from-env", "RELINK_VERSION comes first");
     write(&d, "VERSION", "\n");
     assert_eq!(release(&d, None), "from-txt", "an empty VERSION is passed over");
 }

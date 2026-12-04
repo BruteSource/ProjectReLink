@@ -1,19 +1,19 @@
 # Camera: the view, for mods
 
-`longshot/camera` lets a mod read the camera the game draws with each frame, and set a view in its place: a photo mode, a
-replay camera, a first-person view. The design is the spec's 9.10; [the reference](reference.md#longshotcamera) has every
+`relink/camera` lets a mod read the camera the game draws with each frame, and set a view in its place: a photo mode, a
+replay camera, a first-person view. The design is the spec's 9.10; [the reference](reference.md#relinkcamera) has every
 member; [`photo-mode`](examples/photo-mode) is a worked example. How it works inside the game is
 [docs/dev/reference/camera.md](../dev/reference/camera.md).
 
 | Permission | Allows |
 |---|---|
 | `state.read` | `camera.state()` |
-| `camera.write` | `camera.override()` and its handle's setters, `camera.setFovScale()`, `game.pause()`, `longshot/ui`'s `hideGameHud()` |
+| `camera.write` | `camera.override()` and its handle's setters, `camera.setFovScale()`, `game.pause()`, `relink/ui`'s `hideGameHud()` |
 
 ## Reading the camera
 
 ```js
-import camera from "longshot/camera";
+import camera from "relink/camera";
 
 update.on(() => {
   const c = camera.state();          // null on the title screen and while a map loads
@@ -30,7 +30,7 @@ shows more above and below it, for an override's `fov` too. The record is frozen
 ## A wider or closer view: camera.setFovScale
 
 ```js
-import camera from "longshot/camera";
+import camera from "relink/camera";
 
 camera.setFovScale(1.5);             // half as wide again as the game's own view
 camera.setFovScale(1);               // the game's again
@@ -131,8 +131,8 @@ view is drawn until you follow another or release. It needs `actors.read` to hav
 A view on a **bone** (Link's head, for a first-person view) is an actor on that bone, followed:
 
 ```js
-import { attach, list, setVisible, spawn } from "longshot/actors";
-import camera from "longshot/camera";
+import { attach, list, setVisible, spawn } from "relink/actors";
+import camera from "relink/camera";
 
 const link = list({ type: "Player" })[0];
 const key = await spawn({ type: "Obj_Pot", position: link.position });   // any small actor, made over a few frames
@@ -149,7 +149,7 @@ The anchor is placed by the game's own model bind at its update, so the view is 
 anchor with no collision of its own that matters (`actors.attach` says why a breakable one may break).
 
 Not in this version (spec 9.10): a rig's own `bone` (a bone's place read where the game builds the view, with no
-frame of delay) and hiding a part of Link's model. Each needs something of the game Longshot cannot reach yet; the
+frame of delay) and hiding a part of Link's model. Each needs something of the game ReLink cannot reach yet; the
 anchor above stands in for the first, and an eye inside the head with `near` about 0.2 keeps the inside of it from
 being drawn for the second.
 
@@ -172,10 +172,10 @@ anti-aliasing blend each frame with the ones before: after each change of lens, 
 picture (with the game paused nothing else moves, so the frames settle on the new tile).
 
 ```js
-import camera from "longshot/camera";
-import game from "longshot/game";
-import gfx from "longshot/gfx";
-import time from "longshot/time";
+import camera from "relink/camera";
+import game from "relink/game";
+import gfx from "relink/gfx";
+import time from "relink/time";
 
 const grid = 3;
 const pause = game.pause();
@@ -193,14 +193,14 @@ pause.release();
 
 `gfx.screenshot` (permission `gfx.capture`) writes each tile to the player's `screenshots/<mod>/` folder; joining them
 is the player's (or a tool's) to do. A screenshot is of the picture as it is shown, the mods' effects included and
-Longshot's own overlays left out ([gfx](gfx.md#screenshots)).
+ReLink's own overlays left out ([gfx](gfx.md#screenshots)).
 
 ## Pausing the game and hiding the HUD
 
 ```js
-import { has, NotAvailableError } from "longshot";
-import game from "longshot/game";
-import { hideGameHud } from "longshot/ui";
+import { has, NotAvailableError } from "relink";
+import game from "relink/game";
+import { hideGameHud } from "relink/ui";
 
 const pause = has("game.pause") ? game.pause() : null;
 let hud = null;
@@ -225,7 +225,7 @@ Both are handles (released by `release()`, a `using` block's end, or the mod's s
 - 32 pauses and 32 hides at most, all mods together (`LimitError`).
 
 A game build without them says so: `has("game.pause")` is false and `game.pause()` throws `NotAvailableError`, and so
-does `hideGameHud()` (Longshot gives both only on the game build whose pause and layers it knows,
+does `hideGameHud()` (ReLink gives both only on the game build whose pause and layers it knows,
 [docs/dev/reference/camera.md](../dev/reference/camera.md)). Guard them as above, as the example does, and the photo mode
 works there too, flying over a world that goes on.
 

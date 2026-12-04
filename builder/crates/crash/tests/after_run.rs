@@ -23,21 +23,21 @@ fn folder(name: &str) -> PathBuf {
 
 fn log(game: &Path, extra: &[&str]) {
     let mut lines = vec![
-        "[hos host] longshot v3.1.0 (source 1234abcd)".to_string(),
+        "[hos host] relink v3.1.0 (source 1234abcd)".to_string(),
         format!("[hos host] run_id: {RUN}"),
         "[hos host] report: os TestOS".into(),
         "[hos host] report: cpu TestCPU (8 threads), 16 GB".into(),
         "[hos Main] map: Kokiri Forest".into(),
     ];
     lines.extend(extra.iter().map(|s| s.to_string()));
-    std::fs::write(game.join("logs/longshot_log.txt"), lines.join("\n") + "\n").unwrap();
+    std::fs::write(game.join("logs/relink_log.txt"), lines.join("\n") + "\n").unwrap();
 }
 
 fn crash_record(game: &Path, pid: u32, started: i64) -> String {
     let name = format!("crash-{}.txt", names::utc(started + 5));
     let text = format!(
-        "Longshot crash record 1\nversion: v3.1.0\nrun_id: {RUN}\nwhen: {}\nuptime_s: 5\nreason: unhandled exception\n\
-         module_offset: longshot-game+0x10\npid: {pid}\nstarted: {}\nexception: 0xc0000005\nrecord_complete: yes\n",
+        "ReLink crash record 1\nversion: v3.1.0\nrun_id: {RUN}\nwhen: {}\nuptime_s: 5\nreason: unhandled exception\n\
+         module_offset: relink-game+0x10\npid: {pid}\nstarted: {}\nexception: 0xc0000005\nrecord_complete: yes\n",
         names::utc(started + 5),
         names::utc(started)
     );
@@ -45,7 +45,7 @@ fn crash_record(game: &Path, pid: u32, started: i64) -> String {
     name
 }
 
-/// A crash as the builder read it while the game waited: an unhandled exception in longshot-game+0x10.
+/// A crash as the builder read it while the game waited: an unhandled exception in relink-game+0x10.
 fn crashed(started: i64) -> End {
     let mut b = vec![0u8; SIZE];
     b[..8].copy_from_slice(b"LSCRASH1");
@@ -56,7 +56,7 @@ fn crashed(started: i64) -> End {
     b[352..384].copy_from_slice(RUN.as_bytes());
     b[392..398].copy_from_slice(b"v3.1.0");
     let seen = Seen {
-        maps: parse_maps("1000-2000 r-xp 00000000 08:01 1 /opt/longshot/longshot-game\n"),
+        maps: parse_maps("1000-2000 r-xp 00000000 08:01 1 /opt/relink/relink-game\n"),
         block: b.clone(),
         source: Source::Process,
         when: started + 5,
@@ -111,12 +111,12 @@ fn a_crash_is_shown_reported_and_sent_once() {
     log(
         &game,
         &[
-            "[hos Main] CRASH: exception 0xc0000005 (read 0x8) at /home/someone/longshot-game+0x10",
+            "[hos Main] CRASH: exception 0xc0000005 (read 0x8) at /home/someone/relink-game+0x10",
             "[hos Main] CRASH:   x0 0000000000000001",
         ],
     );
     std::fs::write(
-        game.join("longshot_version.txt"),
+        game.join("relink_version.txt"),
         "source=1234abcd\ncrash_reports=https://d.example/telemetry/crash\n",
     )
     .unwrap();
@@ -130,13 +130,13 @@ fn a_crash_is_shown_reported_and_sent_once() {
     assert!(name.starts_with("crash-"));
     assert_eq!(s.verdict, Verdict::Crash);
     let text = s.record.as_deref().unwrap();
-    assert!(text.contains("module_offset: longshot-game+0x10") && text.contains("stack_source: read by the builder"));
+    assert!(text.contains("module_offset: relink-game+0x10") && text.contains("stack_source: read by the builder"));
     assert!(s.send_offered());
     let (json, shown) = s.build_report().unwrap();
     assert!(
-        json.contains("\"client\": \"Longshot\"")
+        json.contains("\"client\": \"ReLink\"")
             && json.contains("\"release\": true")
-            && json.contains("at longshot-game+0x10")
+            && json.contains("at relink-game+0x10")
     );
     assert!(!json.contains("x0 0000") && !json.contains("someone"), "no memory rows, no home: {json}");
     assert!(shown.contains("Map: Kokiri Forest"));
@@ -151,7 +151,7 @@ fn a_crash_is_shown_reported_and_sent_once() {
     assert!(posted.borrow()[0].starts_with("https://d.example/telemetry/crash\n{"));
     assert!(store::sent_already(&paths, &name), "its answer kept");
     assert!(
-        seen.borrow()[3].starts_with("Longshot closed unexpectedly|Report manually"),
+        seen.borrow()[3].starts_with("ReLink closed unexpectedly|Report manually"),
         "not offered again: {:?}",
         seen.borrow()
     );
@@ -163,9 +163,9 @@ fn a_crash_is_shown_reported_and_sent_once() {
 fn send_1_sends_with_no_window() {
     let game = folder("send1");
     let started = store::now() - 60;
-    log(&game, &["[hos Main] CRASH: exception 0xc0000005 (read 0x8) at longshot-game+0x10"]);
-    std::fs::write(game.join("longshot_version.txt"), "crash_reports=https://d.example/c\n").unwrap();
-    std::fs::write(game.join("longshot_crash.ini"), "send=1\n").unwrap();
+    log(&game, &["[hos Main] CRASH: exception 0xc0000005 (read 0x8) at relink-game+0x10"]);
+    std::fs::write(game.join("relink_version.txt"), "crash_reports=https://d.example/c\n").unwrap();
+    std::fs::write(game.join("relink_crash.ini"), "send=1\n").unwrap();
     let paths = Paths::of_game(&game);
     let s =
         crash::after_run(&paths, &Run { pid: 7, started, exit: Exit::default(), oom: false, end: crashed(started) })
@@ -177,15 +177,15 @@ fn send_1_sends_with_no_window() {
     assert!(ui.seen.borrow().is_empty(), "no window");
     assert!(game.join("bug-reports/sent").join(name.replace(".txt", ".json")).is_file(), "a copy of what went");
     assert!(
-        std::fs::read_to_string(game.join("logs/longshot_log.txt"))
+        std::fs::read_to_string(game.join("logs/relink_log.txt"))
             .unwrap()
-            .contains("sent on its own (longshot_crash.ini): Sent.")
+            .contains("sent on its own (relink_crash.ini): Sent.")
     );
     // (a report that can't be sent shows the window after all)
     let game = folder("send1-fails");
-    log(&game, &["[hos Main] CRASH: exception 0xc0000005 (read 0x8) at longshot-game+0x10"]);
-    std::fs::write(game.join("longshot_version.txt"), "crash_reports=https://d.example/c\n").unwrap();
-    std::fs::write(game.join("longshot_crash.ini"), "send=1\n").unwrap();
+    log(&game, &["[hos Main] CRASH: exception 0xc0000005 (read 0x8) at relink-game+0x10"]);
+    std::fs::write(game.join("relink_version.txt"), "crash_reports=https://d.example/c\n").unwrap();
+    std::fs::write(game.join("relink_crash.ini"), "send=1\n").unwrap();
     let s = crash::after_run(
         &Paths::of_game(&game),
         &Run { pid: 7, started, exit: Exit::default(), oom: false, end: crashed(started) },
@@ -207,7 +207,7 @@ fn a_run_with_no_clean_end_is_an_unclean_end_and_a_quit_is_none() {
     assert_eq!((s.verdict, s.cause), (Verdict::Unclean, crash::Cause::Memory));
     let text = s.record.as_deref().unwrap();
     assert!(
-        text.starts_with("Longshot unclean record 1\n")
+        text.starts_with("ReLink unclean record 1\n")
             && text.contains("oom_kill: yes")
             && text.contains(&format!("run_id: {RUN}"))
     );
@@ -249,8 +249,8 @@ fn a_normal_exit_says_nothing() {
     assert!(store::run_record(&paths, 12, started).is_none(), "and no record of it");
     // (a start that failed and ended cleanly: no record, its log says why)
     std::fs::write(
-        game.join("logs/longshot_log.txt"),
-        format!("[hos host] longshot v3.1.0\n[hos host] run_id: {RUN}\ncannot open /g/image.bin\n"),
+        game.join("logs/relink_log.txt"),
+        format!("[hos host] relink v3.1.0\n[hos host] run_id: {RUN}\ncannot open /g/image.bin\n"),
     )
     .unwrap();
     let s = crash::after_run(&paths, &Run { pid: 13, started, exit: Exit { code: Some(1) }, oom: false, end: clean() })
@@ -262,7 +262,7 @@ fn a_normal_exit_says_nothing() {
 fn a_crash_nobody_showed_is_shown_at_the_next_start() {
     let game = folder("at-start");
     let paths = Paths::of_game(&game);
-    log(&game, &["[hos Main] CRASH: exception 0xc0000005 (read 0x8) at longshot-game+0x10"]);
+    log(&game, &["[hos Main] CRASH: exception 0xc0000005 (read 0x8) at relink-game+0x10"]);
     let old = crash_record(&game, 5, store::now() - 7200);
     assert!(crash::at_start(&paths).is_none(), "the first start with a ledger: what was pending is not news");
     assert!(store::ledger_add(&paths, None, false));
@@ -279,7 +279,7 @@ fn a_crash_nobody_showed_is_shown_at_the_next_start() {
 fn report_manually_saves_and_says_so() {
     let game = folder("manual");
     let started = store::now() - 60;
-    log(&game, &["[hos Main] CRASH: exception 0xc0000005 (read 0x8) at longshot-game+0x10"]);
+    log(&game, &["[hos Main] CRASH: exception 0xc0000005 (read 0x8) at relink-game+0x10"]);
     // (the game folder's settings file, as the builder chooses it without a profile: build_core::settings_folder)
     std::fs::create_dir_all(game.join("settings")).unwrap();
     std::fs::write(
@@ -287,7 +287,7 @@ fn report_manually_saves_and_says_so() {
         "# a comment\n[\"system/graphics\"]\nultrawide = 1\n\n[lines]\nkey_a = 30\nmicrophone_device = \"My Mic\"\n",
     )
     .unwrap();
-    std::fs::write(game.join("longshot_defaults.ini"), "ultrawide=0\n").unwrap();
+    std::fs::write(game.join("relink_defaults.ini"), "ultrawide=0\n").unwrap();
     let paths = Paths::of_game(&game);
     let s =
         crash::after_run(&paths, &Run { pid: 8, started, exit: Exit::default(), oom: false, end: crashed(started) })
@@ -304,7 +304,7 @@ fn report_manually_saves_and_says_so() {
             && !text.contains("key_a")
             && !text.contains("My Mic")
     );
-    assert!(seen.borrow()[1].starts_with("Longshot: report ready|Open the report,Done"));
+    assert!(seen.borrow()[1].starts_with("ReLink: report ready|Open the report,Done"));
     let diag = Rc::new(RefCell::new(Vec::new()));
     let mut ui = Script { press: vec![Some("Save diagnostics"), Some("Done"), None], seen: diag };
     flow::show(&s, &mut ui, &mut desk(Rc::new(RefCell::new(Vec::new())), 0));

@@ -1,4 +1,4 @@
-//! The upscalers' vendor files a build uses and the game folder gets, which Longshot never commits or ships: NVIDIA's
+//! The upscalers' vendor files a build uses and the game folder gets, which ReLink never commits or ships: NVIDIA's
 //! DLSS SDK (the headers and library DLSS's build reads, and DLSS's and DLSS Frame Generation's runtimes, which go in
 //! the game folder's `ngx/`), AMD's FSR 4 runtime for Vulkan and Intel's XeSS library (Windows: beside the game). Each
 //! file comes from its vendor's GitHub repository at one pinned commit, checked against its SHA-256, and is kept in the
@@ -7,7 +7,7 @@
 //! terms [`Vendor::notice`] names). A build for a profile keeps what was accepted in its profile.json (`"licenses"`:
 //! each vendor's name and the pin it was accepted for, crate::play::Profile); a build for no profile takes them for
 //! that run only. A pin that moves asks again. The pins are the ones the launchers show the licenses of
-//! (LongshotLauncher's SettingsStepViewModel.cs names the same commits).
+//! (ReLinkLauncher's SettingsStepViewModel.cs names the same commits).
 //!
 //! NVIDIA Streamline's headers are not fetched: they are under Streamline's MIT license and in the tree
 //! (third_party/streamline), and every Windows build with DLSS compiles DLSS Frame Generation through Streamline with
@@ -15,10 +15,10 @@
 //! to a build asked for it: a profile that takes it, with the player's receipt for those licenses
 //! (crate::play::Profile::streamline_wanted), out of the release's zip ([`SL_ZIP`]). Without it beside the game, the
 //! game runs as a build without Streamline. A runtime file that can't be had leaves Streamline out of that build
-//! (`streamline_skipped`), never the build itself. With a developer's `LONGSHOT_SL_SDK`, its runtime is theirs to put
+//! (`streamline_skipped`), never the build itself. With a developer's `RELINK_SL_SDK`, its runtime is theirs to put
 //! there, and none of it is downloaded.
 //!
-//! A developer's `LONGSHOT_NGX_SDK` is used as it is, and nothing of NVIDIA's DLSS SDK is downloaded. FSR 4 on Linux needs no
+//! A developer's `RELINK_NGX_SDK` is used as it is, and nothing of NVIDIA's DLSS SDK is downloaded. FSR 4 on Linux needs no
 //! download: the player's own Vulkan FSR 4 library is loaded (gpu/vk/vk_fsr4.cpp); Intel publishes no XeSS library for
 //! Linux. A vendor file in the game folder that the builder did not put there (the installed note says which it did,
 //! crate::folder) is the player's own, maybe newer: it is left alone with the rest of that vendor's files. One the
@@ -118,7 +118,7 @@ impl Vendor {
             }
         };
         format!(
-            "{what}: {}. The files are the vendor's, not Longshot's; they stay on this PC, in the builder's cache and the \
+            "{what}: {}. The files are the vendor's, not ReLink's; they stay on this PC, in the builder's cache and the \
              game folder. Never share a game folder built with them.",
             self.license_url()
         )
@@ -328,7 +328,7 @@ const SL_ZIP: (&str, &str) = (
     "32041e51db0cab709a271b72a352281b690c2abbd669a827809401a5dd23956b",
 );
 
-/// Streamline's runtime, out of [`SL_ZIP`], beside longshot-game.exe (where gpu/vk/vk_dlssg.cpp loads sl.interposer.dll
+/// Streamline's runtime, out of [`SL_ZIP`], beside relink-game.exe (where gpu/vk/vk_dlssg.cpp loads sl.interposer.dll
 /// from), with NVIDIA's licenses it is under: Streamline's, the NVIDIA RTX SDKs license (DLSS Frame Generation's) and
 /// Reflex's, each under a name of its own in the game folder. scripts/sl_sdk.py's RUNTIME has the same files and
 /// SHA-256.
@@ -465,7 +465,7 @@ const SDK_USED: &str = ".used";
 /// The runtimes fetched for a build.
 #[derive(Clone, Debug, Default)]
 pub struct Fetched {
-    /// The DLSS SDK folder the compile reads (`LONGSHOT_NGX_SDK`'s place), when one was made.
+    /// The DLSS SDK folder the compile reads (`RELINK_NGX_SDK`'s place), when one was made.
     pub ngx_sdk: Option<PathBuf>,
     /// The files the game folder gets: (cached file, where in the game folder).
     pub files: Vec<(PathBuf, PathBuf)>,
@@ -617,7 +617,7 @@ pub fn game_folder_files(upscaler: Upscaler, windows: bool, out: &Path) -> Vec<P
 /// profile's choice and its receipt of NVIDIA's licenses at [`SL_PIN`]), for a Windows build with DLSS,
 /// which compiles DLSS Frame Generation through Streamline from the tree's headers (third_party/streamline,
 /// build_compile::packages::sl_sdk: a player's build with DLSS always has its NGX SDK), unless the developer's own
-/// Streamline SDK (`LONGSHOT_SL_SDK`) is used: its runtime is the developer's to put there.
+/// Streamline SDK (`RELINK_SL_SDK`) is used: its runtime is the developer's to put there.
 pub fn takes_streamline(upscalers: &[Upscaler], windows: bool, asked: bool, own_sl_sdk: bool) -> bool {
     asked && windows && upscalers.contains(&Upscaler::Dlss) && !own_sl_sdk
 }
@@ -811,7 +811,7 @@ pub fn fetch(
         let sdk = match own_ngx_sdk {
             Some(s) => s.to_path_buf(),
             None => {
-                // (the SDK folder the compile reads: the cached files, linked into the layout LONGSHOT_NGX_SDK has)
+                // (the SDK folder the compile reads: the cached files, linked into the layout RELINK_NGX_SDK has)
                 let sdk = dir.join(format!("ngx-{}-{}", if windows { "windows" } else { "linux" }, &DLSS_REPO.1[..12]));
                 for file in DLSS_COMMON.iter().chain(platform) {
                     let from = cached(&dir, DLSS_REPO, file, out, r)?;
@@ -887,7 +887,7 @@ mod tests {
         for f in SL_RUNTIME {
             assert!(pinned_files().any(|(n, h)| n == f.dest && h == f.sha256), "{}", f.dest);
         }
-        // (beside longshot-game.exe, where vk_dlssg.cpp loads sl.interposer.dll from, and no license read as Longshot's)
+        // (beside relink-game.exe, where vk_dlssg.cpp loads sl.interposer.dll from, and no license read as ReLink's)
         let out = Path::new("game");
         assert!(streamline_files(out).iter().all(|p| p.parent() == Some(out)));
         let licenses: Vec<&str> = SL_RUNTIME.iter().map(|f| f.dest).filter(|d| d.ends_with(".txt")).collect();
@@ -905,7 +905,7 @@ mod tests {
         assert!(!takes_streamline(&dlss, true, false, false), "not asked: the profile's choice, the receipt");
         assert!(!takes_streamline(&dlss, false, true, false), "Linux");
         assert!(!takes_streamline(&[Upscaler::Fsr4], true, true, false), "no DLSS");
-        assert!(!takes_streamline(&dlss, true, true, true), "the developer's own LONGSHOT_SL_SDK");
+        assert!(!takes_streamline(&dlss, true, true, true), "the developer's own RELINK_SL_SDK");
         // (not asked, or asked where it is not taken: no state, nothing fetched)
         let d = crate::scratch("runtimes-sl-rt-none");
         let ngx = d.join("ngx");

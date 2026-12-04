@@ -1,7 +1,7 @@
 //! The diagnostics bundle: one zip of what helps with a problem, ready to attach to an issue, sent nowhere. The logs
 //! and every other text in it redacted ([`crate::redact`]: the home folder and the user's name out), the build's record
 //! and the profile's settings (never the saves: a file in a `saves` folder, or a `.sav`/`.bin`, is never taken), and
-//! this PC's system. `longshot-builder diagnostics --out <zip>` and the error and crash windows' Save diagnostics make
+//! this PC's system. `relink-builder diagnostics --out <zip>` and the error and crash windows' Save diagnostics make
 //! it.
 
 use crate::redact::Who;
@@ -129,7 +129,7 @@ mod tests {
 
     #[test]
     fn saves_never_go() {
-        assert!(allowed(Path::new("/p/logs/longshot_log.txt")));
+        assert!(allowed(Path::new("/p/logs/relink_log.txt")));
         assert!(allowed(Path::new("/p/profile.json")));
         assert!(!allowed(Path::new("/p/saves/profile.json")), "nothing of a saves folder");
         assert!(!allowed(Path::new("/p/game.sav")));

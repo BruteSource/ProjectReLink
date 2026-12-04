@@ -1,9 +1,9 @@
-#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+#:schema https://raw.githubusercontent.com/pixl27/ProjectReLink/main/website/public/schemas/mod.schema.json
 id = "system/developer"
 name = "Developer"
 version = "1.0.0"
 description = "The Debug tab's renderer and recording settings: threads, caches, Intel's compiler, input recording and the pipeline list."
-author = "Longshot"
+author = "ReLink"
 license = "GPL-3.0-or-later"
 api = "0.1"
 permissions = []
@@ -204,7 +204,7 @@ presetExempt = true
 abi = ["renderer"]
 place = { tab = "debug", after = "save_pipeline_list", order = 5 }
 
-# (the device policy's rules over this PC's defaults, each a switch before: hidden, set for a run with LONGSHOT_SET, gpu/vk/device_policy.h device_policy_settings)
+# (the device policy's rules over this PC's defaults, each a switch before: hidden, set for a run with RELINK_SET, gpu/vk/device_policy.h device_policy_settings)
 
 [[settings]]
 id = "robust_buffers"

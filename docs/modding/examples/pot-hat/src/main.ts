@@ -2,11 +2,11 @@
 // his head, as the game holds what he carries (actors.attach: the game's own model bind, to a bone of his model); the
 // first time he is hurt, it falls off (detach). docs/modding/actors.md#attaching. TypeScript: the game compiles src/ as it loads it.
 
-import type { Actor } from "longshot";
-import { attach, attached, detach, list } from "longshot/actors";
-import { after, mapLoaded, update } from "longshot/game";
-import log from "longshot/log";
-import { state } from "longshot/player";
+import type { Actor } from "relink";
+import { attach, attached, detach, list } from "relink/actors";
+import { after, mapLoaded, update } from "relink/game";
+import log from "relink/log";
+import { state } from "relink/player";
 
 /** Link's head bone, by its name in his model ("Head" is one of his child model's bones; that the bind follows it is
  *  what a game run confirms: tests/game-features/attach tries it and others). */

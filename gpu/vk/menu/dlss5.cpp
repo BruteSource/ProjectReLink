@@ -1,7 +1,7 @@
 // DLSS 5: NVIDIA's neural rendering model over the upscaler's picture, before the HUD (vk_dlss.cpp dlss_nr_chain). Its
 // settings are the graphics system mod's (game/mods/graphics/mod.toml, "dlss5" and "dlss5_*", on the Graphics tab under
 // Sharpness, and the DLSS 5 settings page it opens: the menu mod's layout.ts), offered only where it can run (LS_CAP_DLSS5: NVIDIA's nvngx_dlssnr.dll found in one of the folders NGX
-// searches, the game's ngx folder, LOCALAPPDATA's Longshot/ngx or RX_VK_DLSS_DIR; on Windows the community FP16
+// searches, the game's ngx folder, LOCALAPPDATA's ReLink/ngx or RX_VK_DLSS_DIR; on Windows the community FP16
 // conversion of that file counts too, in such a folder's fp16 folder, dlss_nr_model.h; an NVIDIA GPU and a build with
 // DLSS). It runs behind a temporal Upscaler (DLSS, DLAA or FSR). On an RTX 50 with both files the DLSS 5 model setting
 // chooses which one runs, after a restart (LS_CAP_DLSS5_MODEL). The defaults are the Default preset's (menu/dlss5.h);

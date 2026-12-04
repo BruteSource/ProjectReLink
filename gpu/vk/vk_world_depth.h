@@ -1,4 +1,4 @@
-// (longshot) Script mods' World roots tested against the game's scene depth (vk_world_depth.cpp; the math and the copies' state
+// (relink) Script mods' World roots tested against the game's scene depth (vk_world_depth.cpp; the math and the copies' state
 // machine are world_depth.h, tests/world_depth_test.cpp). docs/dev/reference/architecture.md, Mod UI in the renderer, rule 5.
 //
 // The thread that presents publishes the World roots it will draw (vk_ui.cpp); the replay's recording, at the frame's gameplay

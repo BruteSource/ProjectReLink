@@ -29,7 +29,7 @@
 #include "../gpu/vk/compat/relink_env.h"
 #endif
 #include "background_pause.h"   /* (Pause in background: a movie's clock leaves the holds out) */
-/* (longshot) A movie's clock (clock_ns, out_ns): the wall's, less the time the game was held by Pause in background
+/* (relink) A movie's clock (clock_ns, out_ns): the wall's, less the time the game was held by Pause in background
    (host/background_pause.c), as its sound's is: after a hold the movie goes on from the picture it was at, with nothing
    skipped to catch up. tests/test_pause_background.py */
 static int64_t movie_now(void) { return hos_now_ns() - hos_background_held_ns(); }
@@ -164,7 +164,7 @@ typedef struct {
     int64_t out_ns, gap_worst_ns;    /* when the last picture was handed out; the longest time between two, for the report */
     int64_t gaps[2][4];              /* (HOS_VIDEO_LOG) those times, the movie's first 5 s and after: under 20 ms, 20-50, 50-90, over */
     SRWLOCK lock;
-    HANDLE worker;                   /* (longshot) the decode worker: submissions decoded off the acquire thread */
+    HANDLE worker;                   /* (relink) the decode worker: submissions decoded off the acquire thread */
     int worker_on, worker_quit, worker_busy, worker_stopping;
 } Dec;
 

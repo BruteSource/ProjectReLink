@@ -1,19 +1,19 @@
 //! A launcher profile: one folder that is what a player's profile plays with, which the launcher (or the builder's
-//! first run) makes and the builder and the game are given whole (`LONGSHOT_PROFILE=<folder>`, [`SWITCH`]). The layout
+//! first run) makes and the builder and the game are given whole (`RELINK_PROFILE=<folder>`, [`SWITCH`]). The layout
 //! and the file's format are docs/dev/reference/profiles.md's; the C# launcher follows the same page, and the game's
-//! own paths are host/longshot_profile.h's.
+//! own paths are host/relink_profile.h's.
 //!
 //! ```text
 //! <profile>/
 //!   profile.json         which profile it is: its name, colour, the version and the game copy it plays, its build's
 //!                        upscalers, the save slot it starts on ([`Profile`]); every key it does not know kept
 //!   settings/            the game's settings, its own folder: settings.toml, one table per mod, only what differs
-//!                        from the defaults (game/crates/longshot-game/src/settings_file.rs); an older Longshot's
+//!                        from the defaults (game/crates/relink-game/src/settings_file.rs); an older ReLink's
 //!                        settings.ini there is read into it once by the game; RecompLauncher's launcher.ini there
 //!                        read over it at each start ([`SETTINGS_LAUNCHER`])
 //!   saves/               the saves alone: save/<uid>/slot_NN/, save-work/
 //!   mods/                its mods, manifest mods alone (a folder with mod.toml each; one in an emulator's layout is
-//!                        imported first: `Longshot.exe mod import`)
+//!                        imported first: `ReLink.exe mod import`)
 //! ```
 //!
 //! What is here: [`Profile`], `profile.json` read and written keeping every key it does not know as it is, in its
@@ -33,8 +33,8 @@ pub use serde_json::value::RawValue;
 
 use std::path::{Path, PathBuf};
 
-/// The environment switch that names the profile's folder (host/longshot_profile.h's `LONGSHOT_PROFILE`).
-pub const SWITCH: &str = "LONGSHOT_PROFILE";
+/// The environment switch that names the profile's folder (host/relink_profile.h's `RELINK_PROFILE`).
+pub const SWITCH: &str = "RELINK_PROFILE";
 
 /// The profile's own file.
 pub const FILE: &str = "profile.json";
@@ -44,14 +44,14 @@ pub const SETTINGS_DIR: &str = "settings";
 /// The game's settings file, in [`SETTINGS_DIR`] (build_core::settings_folder's choice, said in the game's `hello`):
 /// TOML, one table per mod, written for the game alone.
 pub const SETTINGS: &str = "settings.toml";
-/// An older Longshot's settings file, `longshot_options.ini`'s `key=value` lines, in [`SETTINGS_DIR`] (at the profile's
+/// An older ReLink's settings file, `relink_options.ini`'s `key=value` lines, in [`SETTINGS_DIR`] (at the profile's
 /// top before that): the game reads it once into [`SETTINGS`] when that is not there, and leaves it as it is.
 pub const SETTINGS_OLD: &str = "settings.ini";
 /// A launcher's settings, in [`SETTINGS_DIR`]: `key=value` lines that RecompLauncher writes before each start
 /// (recomplauncher.json `config`: it cannot write [`SETTINGS`]' quoted tables). The game reads, at each start, the
-/// lines changed since it last read them over [`SETTINGS`] (game/crates/longshot-game settings_file::LAUNCHER_FILE).
+/// lines changed since it last read them over [`SETTINGS`] (game/crates/relink-game settings_file::LAUNCHER_FILE).
 pub const SETTINGS_LAUNCHER: &str = "launcher.ini";
-/// The saves' folder: `save/` and `save-work/` alone (host/longshot_profile.h's `longshot_profile_saves`).
+/// The saves' folder: `save/` and `save-work/` alone (host/relink_profile.h's `relink_profile_saves`).
 pub const SAVES: &str = "saves";
 /// The mods' folder: manifest mods alone (docs/dev/reference/mods.md).
 pub const MODS: &str = "mods";
@@ -91,7 +91,7 @@ impl Layout {
         self.dir.join(SETTINGS_DIR).join(SETTINGS)
     }
 
-    /// `settings/settings.ini`: an older Longshot's, read once by the game ([`SETTINGS_OLD`]).
+    /// `settings/settings.ini`: an older ReLink's, read once by the game ([`SETTINGS_OLD`]).
     #[must_use]
     pub fn settings_old(&self) -> PathBuf {
         self.dir.join(SETTINGS_DIR).join(SETTINGS_OLD)

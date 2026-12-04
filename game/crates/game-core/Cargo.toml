@@ -18,7 +18,7 @@ occ-raster.workspace = true
 thiserror.workspace = true
 
 [features]
-# Game-free tests of the crates above game-core (api, longshot-game): the stand-in host's guest memory, named locations a
+# Game-free tests of the crates above game-core (api, relink-game): the stand-in host's guest memory, named locations a
 # test sets (locations::set_for_tests), and the MainThread token for tests.
 fake = ["guest/fake", "host-sys/fake", "game-sites/fake", "cloth/fake", "occ-raster/fake"]
 

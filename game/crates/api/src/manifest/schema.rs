@@ -1,12 +1,12 @@
 //! The JSON Schema (draft 2020-12) of `mod.toml` (read as JSON), for an author's editor: made here, beside the reader it describes, of
-//! the same limits, the same permission table and the same key names, so the two cannot part. `Longshot.exe mod
+//! the same limits, the same permission table and the same key names, so the two cannot part. `ReLink.exe mod
 //! schema` prints it, `mod init` and `mod types` write it to a mod's `types/mod.schema.json` and point its `mod.toml`
 //! at [`URL`]. Its descriptions are `docs/modding/manifest.md`'s and `settings.md`'s wording.
 //!
-//! The schema takes every manifest [`super::parse`] takes, for every reader: Longshot's own built-in mods' fields
+//! The schema takes every manifest [`super::parse`] takes, for every reader: ReLink's own built-in mods' fields
 //! (a setting's `legacyId` and `button`, `ipc`, `system`) are in it, each said to be built-in only. What a schema cannot say is left to the reader, and `mod check` says it: a value twice across two lists (a
 //! permission in both lists, a setting's id, a dependency), a mod naming itself, a default against its own bounds, the
-//! reserved owners `longshot/` and `system/`, and the strict JSON rules (no key twice). The tests hold it to the
+//! reserved owners `relink/` and `system/`, and the strict JSON rules (no key twice). The tests hold it to the
 //! shared vectors: every manifest they take passes it, and every one they refuse fails it, but for those.
 
 use serde_json::{Value as J, json};
@@ -82,7 +82,7 @@ fn permission() -> J {
         .map(|p| {
             let told = p.told();
             let description =
-                if p.system() { format!("(Longshot's own system mods only) {told}") } else { told.to_owned() };
+                if p.system() { format!("(ReLink's own system mods only) {told}") } else { told.to_owned() };
             json!({"const": p.name(), "description": description})
         })
         .collect();
@@ -185,12 +185,12 @@ fn setting() -> J {
             "id",
             json!({"type": "string", "minLength": 1, "maxLength": ID_MAX, "description":
                 "A lower-case letter, then letters, digits and _ (and - with a store), at most 64; unique in the mod. \
-                 What get and set take, and with store options its line's key in longshot_options.ini"}),
+                 What get and set take, and with store options its line's key in relink_options.ini"}),
         ),
         (
             "type",
             json!({"enum": types, "description":
-                "toggle, choice, slider, number, text, keybind or color (button and binding: Longshot's own built-in \
+                "toggle, choice, slider, number, text, keybind or color (button and binding: ReLink's own built-in \
                  mods only)"}),
         ),
         ("label", bounded(LABEL_MAX, "Its row's name, 1 to 128 bytes, no control character")),
@@ -237,13 +237,13 @@ fn setting() -> J {
         (
             "toggle",
             json!({"type": "boolean", "description":
-                "(binding; Longshot's own built-in mods only) the control has a Toggle column: its value"}),
+                "(binding; ReLink's own built-in mods only) the control has a Toggle column: its value"}),
         ),
         (
             "store",
             json!({"enum": ["options", "run"], "description":
-                "In place of scope: options, kept in longshot_options.ini under its id (a key no other mod's setting \
-                 holds, and none of Longshot's own); run, kept for the run alone"}),
+                "In place of scope: options, kept in relink_options.ini under its id (a key no other mod's setting \
+                 holds, and none of ReLink's own); run, kept for the run alone"}),
         ),
         ("place", place),
         ("presetExempt", json!({"type": "boolean", "description": "Quality presets leave its row alone"})),
@@ -294,54 +294,54 @@ fn setting() -> J {
         (
             "legacyId",
             json!({"type": "integer", "minimum": 0, "maximum": 65535, "description":
-                "(Longshot's own system mods only, until input movies name settings by key) its old HOS_OPT_* number"}),
+                "(ReLink's own system mods only, until input movies name settings by key) its old HOS_OPT_* number"}),
         ),
         (
             "abi",
             json!({"type": "array", "uniqueItems": true, "items": {"enum": ["renderer", "host"]}, "description":
-                "(Longshot's own area mods only) the native sides that read it: each puts its field in the generated \
+                "(ReLink's own area mods only) the native sides that read it: each puts its field in the generated \
                  LsSettings snapshot (game/settings_abi.h)"}),
         ),
         (
             "needs",
             json!({"enum": crate::settings::decl::CAPABILITIES, "description":
-                "(Longshot's own area mods only) a capability of this PC its row needs to be shown at all"}),
+                "(ReLink's own area mods only) a capability of this PC its row needs to be shown at all"}),
         ),
         (
             "choiceNeeds",
             json!({"type": "array", "items": {"enum": capability_or_none()}, "description":
-                "(Longshot's own area mods only; choice) a capability per option, \"\" always offered: an option \
+                "(ReLink's own area mods only; choice) a capability per option, \"\" always offered: an option \
                  whose capability is missing is listed only while it is the value"}),
         ),
         (
             "choicesFrom",
             json!({"enum": crate::settings::decl::CHOICE_LISTS, "description":
-                "(Longshot's own area mods only; choice) the list its choices continue with after its options"}),
+                "(ReLink's own area mods only; choice) the list its choices continue with after its options"}),
         ),
         (
             "codec",
             json!({"enum": ["int", "size", "device", "monitor", "mic", "gpu", "aspect", "view", "language", "outputText", "preset", "theme"],
-                   "description": "(Longshot's own area mods only) how its line in longshot_options.ini is written, \
+                   "description": "(ReLink's own area mods only) how its line in relink_options.ini is written, \
                                    when not as its whole number"}),
         ),
         (
             "first",
             json!({"type": "integer", "minimum": -1000, "maximum": 1000, "description":
-                "(Longshot's own area mods only; choice) the first option's value in the file and the snapshot: the \
+                "(ReLink's own area mods only; choice) the first option's value in the file and the snapshot: the \
                  value is first plus the index"}),
         ),
         (
             "shownIn",
             json!({"type": "array", "minItems": 1, "maxItems": OPTIONS_MAX, "items": {"type": "integer"},
-                   "description": "(Longshot's own area mods only) the values of shownIf's setting that show the row, \
+                   "description": "(ReLink's own area mods only) the values of shownIf's setting that show the row, \
                                    when not every one but 0"}),
         ),
-        ("verb", bounded(LABEL_MAX, "(Longshot's own area mods only; button) what its press does, for a prompt")),
+        ("verb", bounded(LABEL_MAX, "(ReLink's own area mods only; button) what its press does, for a prompt")),
         (
             "picks",
             bounded(
                 80,
-                "(Longshot's own area mods only; button) a choice setting of the mod: the button's row opens a page of one button an option, a press setting the choice then pressing",
+                "(ReLink's own area mods only; button) a choice setting of the mod: the button's row opens a page of one button an option, a press setting the choice then pressing",
             ),
         ),
         (
@@ -349,68 +349,68 @@ fn setting() -> J {
             json!({"type": "array", "minItems": 1, "maxItems": OPTIONS_MAX, "items": {"type": "object",
                    "required": ["label", "first"], "additionalProperties": false, "properties": {
                        "label": {"type": "string"}, "first": {"type": "integer", "minimum": 0}}},
-                   "description": "(Longshot's own system mods only; choice) the headings of its options on a picking \
+                   "description": "(ReLink's own system mods only; choice) the headings of its options on a picking \
                                    button's page: each a title and the index of the first option under it, in order"}),
         ),
         (
             "confirm",
             bounded(
                 HELP_MAX,
-                "(Longshot's own area mods only; button, choice with a press, or toggle) the question asked before it acts (a toggle: before it turns on)",
+                "(ReLink's own area mods only; button, choice with a press, or toggle) the question asked before it acts (a toggle: before it turns on)",
             ),
         ),
         (
             "stopsAtEnds",
-            json!({"type": "boolean", "description": "(Longshot's own area mods only) a choice held at its ends"}),
+            json!({"type": "boolean", "description": "(ReLink's own area mods only) a choice held at its ends"}),
         ),
         (
             "wraps",
-            json!({"type": "boolean", "description": "(Longshot's own area mods only) a slider that goes round"}),
+            json!({"type": "boolean", "description": "(ReLink's own area mods only) a slider that goes round"}),
         ),
         (
             "commitOnRelease",
-            json!({"type": "boolean", "description": "(Longshot's own area mods only) a heavy slider, set when its drag ends"}),
+            json!({"type": "boolean", "description": "(ReLink's own area mods only) a heavy slider, set when its drag ends"}),
         ),
         (
             "notPickable",
             json!({"type": "array", "minItems": 1, "items": {"type": "integer", "minimum": 0}, "description":
-                "(Longshot's own area mods only; choice) options shown but never picked: the arrows pass them"}),
+                "(ReLink's own area mods only; choice) options shown but never picked: the arrows pass them"}),
         ),
         (
             "shownOrder",
             json!({"type": "array", "uniqueItems": true, "items": {"type": "integer", "minimum": 0}, "description":
-                "(Longshot's own area mods only; choice) its options' indexes, each once, in the order its list shows \
+                "(ReLink's own area mods only; choice) its options' indexes, each once, in the order its list shows \
                  them: the values and the saved settings keep their numbers"}),
         ),
         (
             "choiceTop",
             json!({"enum": crate::settings::decl::CHOICE_TOPS, "description":
-                "(Longshot's own area mods only; choice or slider) the capability whose number its values stop at"}),
+                "(ReLink's own area mods only; choice or slider) the capability whose number its values stop at"}),
         ),
         (
             "hidden",
-            json!({"type": "boolean", "description": "(Longshot's own area mods only) no row anywhere: kept, listed \
+            json!({"type": "boolean", "description": "(ReLink's own area mods only) no row anywhere: kept, listed \
                    and set for a run, never shown"}),
         ),
         (
             "switch",
-            json!({"type": "string", "pattern": "^(RX|HOS|LONGSHOT)_[A-Z0-9_]+$", "description":
-                "(Longshot's own area mods only) the environment switch that sets it for a run, as LONGSHOT_SET would"}),
+            json!({"type": "string", "pattern": "^(RX|HOS|RELINK)_[A-Z0-9_]+$", "description":
+                "(ReLink's own area mods only) the environment switch that sets it for a run, as RELINK_SET would"}),
         ),
         (
             "switchValues",
             json!({"type": "array", "items": {"type": "string", "maxLength": 32}, "description":
-                "(Longshot's own area mods only; choice, with switch) the switch's value per option, \"\" for none"}),
+                "(ReLink's own area mods only; choice, with switch) the switch's value per option, \"\" for none"}),
         ),
         (
             "switchScale",
             json!({"type": "integer", "description":
-                "(Longshot's own area mods only; slider, with switch) the switch's value times this, then switchAdd"}),
+                "(ReLink's own area mods only; slider, with switch) the switch's value times this, then switchAdd"}),
         ),
         (
             "switchAdd",
             json!({"type": "integer", "minimum": 0, "maximum": 1, "description":
-                "(Longshot's own area mods only; slider, with switch) added to the switch's value: 1 where 0 is Auto"}),
+                "(ReLink's own area mods only; slider, with switch) added to the switch's value: 1 where 0 is Auto"}),
         ),
         ("hintWhen", rules_schema("its line by the facts now: the first rule that holds, over its own")),
         ("textWhen", rules_schema("its value's text by the facts now: the first rule that holds, over its own")),
@@ -422,19 +422,19 @@ fn setting() -> J {
         (
             "hideWhen",
             json!({"type": "string", "maxLength": crate::settings::when::WHEN_MAX, "description":
-                "(Longshot's own area mods only) an expression over the facts: its row hidden while it holds"}),
+                "(ReLink's own area mods only) an expression over the facts: its row hidden while it holds"}),
         ),
         (
             "valueFrom",
             json!({"type": "string", "maxLength": 64, "description":
-                "(Longshot's own area mods only) the fact its row shows as its value (a view of other settings)"}),
+                "(ReLink's own area mods only) the fact its row shows as its value (a view of other settings)"}),
         ),
         (
             "restartWhen",
             json!({"type": "string", "maxLength": crate::settings::when::WHEN_MAX, "description":
-                "(Longshot's own area mods only) an expression over the facts: a restart applies it while it holds"}),
+                "(ReLink's own area mods only) an expression over the facts: a restart applies it while it holds"}),
         ),
-        ("restartLabel", bounded(LABEL_MAX, "(Longshot's own area mods only) its name in the restart question")),
+        ("restartLabel", bounded(LABEL_MAX, "(ReLink's own area mods only) its name in the restart question")),
     ]);
     json!({"type": "object", "required": ["id", "type", "label"], "properties": properties, "allOf": all})
 }
@@ -489,7 +489,7 @@ fn system() -> J {
     json!({
         "type": "object",
         "additionalProperties": false,
-        "description": "(Longshot's own system mods only) how it starts; only a system mod's is read",
+        "description": "(ReLink's own system mods only) how it starts; only a system mod's is read",
         "properties": {
             "enabled": {"enum": ["always", "with-mods"], "description":
                 "always: loads with no mod of the player's too; with-mods (the default): only beside one"},
@@ -511,9 +511,9 @@ pub fn schema() -> J {
     let mut s = json!({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$id": URL,
-        "title": "Longshot mod.toml",
-        "description": "A Longshot mod's manifest: who the mod is, which version it is, what it needs and what it asks \
-                        for (docs/modding/manifest.md). Fields Longshot does not know are ignored",
+        "title": "ReLink mod.toml",
+        "description": "A ReLink mod's manifest: who the mod is, which version it is, what it needs and what it asks \
+                        for (docs/modding/manifest.md). Fields ReLink does not know are ignored",
         "type": "object",
         "required": ["id", "name", "version"],
         "dependentRequired": {"entry": ["runtime"], "content": ["runtime"], "ipc": ["runtime"]},
@@ -552,7 +552,7 @@ fn rules() -> J {
         // (no multiplayer is local)
         {"if": {"properties": {"multiplayer": {"const": "local"}}},
          "then": {"properties": {"permissions": not_shared.clone(), "optionalPermissions": not_shared}}},
-        // (a player's mod at most SETTINGS_MAX settings, a menu's worth; Longshot's own system mods hold the engine's,
+        // (a player's mod at most SETTINGS_MAX settings, a menu's worth; ReLink's own system mods hold the engine's,
         // as many as it has)
         {"if": {"required": ["id"], "properties": {"id": {"pattern": "^system/"}}},
          "else": {"properties": {"settings": {"maxItems": SETTINGS_MAX}}}},
@@ -570,16 +570,16 @@ fn properties() -> J {
     let version = format!("^{PART}\\.{PART}\\.{PART}$");
     let op = format!(" *(?:<=|>=|<|>|=) *{PART}(?:\\.{PART}){{0,2}}");
     let mod_id = format!("{ID_HALF}/{ID_HALF}");
-    let dependency = format!("^ *(?:(?:\\(\\?\\)|\\?|~)? *{mod_id}(?:{op})?|! *{mod_id}|longshot(?:{op})?) *$");
+    let dependency = format!("^ *(?:(?:\\(\\?\\)|\\?|~)? *{mod_id}(?:{op})?|! *{mod_id}|relink(?:{op})?) *$");
     let path = path_pattern();
     let ipc = "^(?:unix:(?:/|\\$XDG_RUNTIME_DIR/|\\$TMPDIR/|\\$HOME/)|pipe:)[A-Za-z0-9._{}/-]+$";
     fields(vec![
-        ("$schema", json!({"type": "string", "description": "This schema, for editors; Longshot ignores it"})),
+        ("$schema", json!({"type": "string", "description": "This schema, for editors; ReLink ignores it"})),
         (
             "id",
             json!({"type": "string", "pattern": id_pattern(), "maxLength": 129, "description":
                 "The mod's id, owner/name: each half 1 to 64 of a-z, 0-9, ., _ and -, starting and ending with a \
-                 letter or a digit, no two of . _ - together. longshot/ and system/ are Longshot's own"}),
+                 letter or a digit, no two of . _ - together. relink/ and system/ are ReLink's own"}),
         ),
         ("name", bounded(128, "The name players see: 1 to 128 bytes, no control characters")),
         ("author", bounded(128, "Who made it, as the Mods tab shows it: 1 to 128 bytes, no control characters")),
@@ -607,7 +607,7 @@ fn properties() -> J {
             bounded(
                 1024,
                 "What the mod does, a sentence or two (1 to 1024 bytes): the launcher shows it when the mod is \
-                 selected, and a repo's index carries it. Longshot's built-in mods each have one",
+                 selected, and a repo's index carries it. ReLink's built-in mods each have one",
             ),
         ),
         (
@@ -660,9 +660,9 @@ fn properties() -> J {
             "dependencies",
             list(
                 json!({"type": "string", "pattern": dependency}),
-                "Other mods and the Longshot release: [prefix] <id> [<operator> <version>]. Prefixes: none \
+                "Other mods and the ReLink release: [prefix] <id> [<operator> <version>]. Prefixes: none \
                  (required), ? (optional), (?) (hidden optional), ! (incompatible, no version), ~ (required, without \
-                 ordering); operators <, <=, =, >=, >; longshot names the Longshot release and takes no prefix",
+                 ordering); operators <, <=, =, >=, >; relink names the ReLink release and takes no prefix",
             ),
         ),
         (
@@ -704,7 +704,7 @@ fn properties() -> J {
             "ipc",
             json!({"type": "array", "uniqueItems": true, "minItems": 1, "maxItems": IPC_MAX,
                    "items": {"type": "string", "maxLength": IPC_ENDPOINT_MAX, "pattern": ipc},
-                   "description": "(Longshot's own system mods only, for now) the local endpoints the mod may \
+                   "description": "(ReLink's own system mods only, for now) the local endpoints the mod may \
                                    connect to: 1 to 32 patterns, \"unix:<path>\" or \"pipe:<name>\", with {a-b} \
                                    ranges and $XDG_RUNTIME_DIR, $TMPDIR, $HOME. Needs the permission ipc, which needs \
                                    it. Only with runtime"}),
@@ -760,7 +760,7 @@ fn properties() -> J {
             "sites",
             json!({"type": "array", "description":
                 "Kept for the spec's inline form of a mod's own sites; not read yet. A mod's own hook sites are its \
-                 sites.toml beside mod.toml, with the permission hooks.unsafe (Longshot's own built-in Rust mods: the \
+                 sites.toml beside mod.toml, with the permission hooks.unsafe (ReLink's own built-in Rust mods: the \
                  sites their handlers use)"}),
         ),
         (
@@ -772,7 +772,7 @@ fn properties() -> J {
                    "description":
                 "The values the mod's rules and handlers read at a hit, by name and type (f32, i32, u32 or bool, or a \
                  table of 1 to 64 of one: \"f32[8]\"), at most 256 values in all. Its script publishes them whole \
-                 with longshot/hooks' publish"}),
+                 with relink/hooks' publish"}),
         ),
         (
             "replaces",
@@ -828,5 +828,5 @@ fn rules_schema(what: &str) -> J {
             "vars": {"type": "array", "items": var, "description": "its values: expressions, or texts of their own"},
             "from": {"type": "string", "description": "a text fact, in place of text"},
         }},
-        "description": format!("(Longshot's own area mods only) {what} (a list of {{ when, text, vars }} or {{ when, from }})")})
+        "description": format!("(ReLink's own area mods only) {what} (a list of {{ when, text, vars }} or {{ when, from }})")})
 }

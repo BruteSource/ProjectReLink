@@ -1,4 +1,4 @@
-//! The game's Rust in the object store: `liblongshot_rs.a` by a key of every input it is built from, and one shared
+//! The game's Rust in the object store: `librelink_rs.a` by a key of every input it is built from, and one shared
 //! cargo build for the PC (docs/dev/reference/build.md, "The game's Rust in the store").
 //!
 //! ```text
@@ -8,7 +8,7 @@
 //! <store>/rust/work/<tl>.lock           held while a build syncs `src/` and runs cargo
 //! ```
 //!
-//! The key hashes every file the library is built from ([`gather`]: the crates longshot-rs needs, the workspace's
+//! The key hashes every file the library is built from ([`gather`]: the crates relink-rs needs, the workspace's
 //! Cargo.toml and Cargo.lock, and what their build scripts and `include_*!` read), the toolchain (`rustc -vV`, `cargo
 //! -V`), the target, the C compilers cargo is given and the variables that change a Rust build. It names no folder:
 //! two checkouts (two jj workspaces, two commits) whose Rust is the same have one key, and the second links the first's
@@ -18,9 +18,9 @@
 //! Cargo.lock): its files are copied in when their bytes changed, so an unchanged file keeps its time and cargo builds
 //! again only the crates that changed (and their dependents); the ~190 crates from crates.io compile once for
 //! the PC. No other checkout's target folder holds a stale build script's output, as a target folder shared between
-//! checkouts did. `--remap-path-prefix` names `src/` `/longshot` in what it builds.
+//! checkouts did. `--remap-path-prefix` names `src/` `/relink` in what it builds.
 //!
-//! The store's Rust is kept to [`DEFAULT_MB`] (`LONGSHOT_RUST_STORE_MB`): after each cargo build, the least recently
+//! The store's Rust is kept to [`DEFAULT_MB`] (`RELINK_RUST_STORE_MB`): after each cargo build, the least recently
 //! used libraries and target folders go until it fits (never the one just used). It is apart from the cache's budget
 //! (build_driver::storage): one warm target folder would be most of its 12 GB, and it would let it go each build.
 
@@ -32,24 +32,24 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-/// The size the store's Rust is kept to when `LONGSHOT_RUST_STORE_MB` names none: 30 GB (a warm target folder for
+/// The size the store's Rust is kept to when `RELINK_RUST_STORE_MB` names none: 30 GB (a warm target folder for
 /// Linux and one for Windows, and a few hundred libraries).
 pub const DEFAULT_MB: u64 = 30 * 1024;
 
 /// The key's format: a new one makes every key new.
-const FORMAT: &str = "longshot-rs store v1";
+const FORMAT: &str = "relink-rs store v1";
 
 /// What the library's build reads besides the crates (theirs: [`closure`]), from the tree's root: the folders and files
 /// the game's build scripts and `include_*!` name. A file missing from it fails cargo's build, never a wrong library.
 const EXTRA: &[&str] = &[
-    // (game/modapi, game/sites, game/strings, the mods' folders: api's, game-sites' and longshot-game's build scripts)
+    // (game/modapi, game/sites, game/strings, the mods' folders: api's, game-sites' and relink-game's build scripts)
     "game",
     // (script's build compiles QuickJS)
     "third_party/quickjs-ng",
     "third_party/fonts",
     "third_party/oxc-runtime",
     "docs/modding/template",
-    "assets/longshot.png",
+    "assets/relink.png",
     "tests/mod_vectors",
     // (build-core's build script reads the switch table: a build dependency of the game's)
     "gpu/vk/switches.def",
@@ -69,8 +69,8 @@ fn affects(name: &str) -> bool {
         "RUSTFLAGS"
             | "CARGO_ENCODED_RUSTFLAGS"
             | "CARGO_BUILD_RUSTFLAGS"
-            | "LONGSHOT_GLSLANG"
-            | "LONGSHOT_REQUIRE_SHADERS"
+            | "RELINK_GLSLANG"
+            | "RELINK_REQUIRE_SHADERS"
     ) || name.starts_with("CARGO_PROFILE_")
         // (but CARGO_TARGET_DIR, each checkout's own and replaced by the store's: it changes no output)
         || (name.starts_with("CARGO_TARGET_") && name != "CARGO_TARGET_DIR")
@@ -135,7 +135,7 @@ fn sha256_file(p: &Path) -> Result<String> {
     Ok(hex(&Sha256::digest(&bytes)))
 }
 
-/// The tree's Rust inputs ([`EXTRA`], the crates longshot-rs needs, Cargo.lock, the files gen/shaders/STAMP names).
+/// The tree's Rust inputs ([`EXTRA`], the crates relink-rs needs, Cargo.lock, the files gen/shaders/STAMP names).
 pub fn gather(root: &Path) -> Result<Inputs> {
     let manifest_path = root.join("Cargo.toml");
     let text = fs::read_to_string(&manifest_path).at(&manifest_path)?;
@@ -195,7 +195,7 @@ fn normal(p: &str) -> String {
     out.join("/")
 }
 
-/// The crates (their folders from the root) longshot-rs is built from: it and its path dependencies, each one's in turn
+/// The crates (their folders from the root) relink-rs is built from: it and its path dependencies, each one's in turn
 /// (a test's too: cargo reads a member's dev dependencies to resolve the workspace, though it builds none of them).
 /// Read from the manifests, so no cargo runs.
 pub fn closure(root: &Path, ws: &toml::Table) -> Result<BTreeSet<String>> {
@@ -210,7 +210,7 @@ pub fn closure(root: &Path, ws: &toml::Table) -> Result<BTreeSet<String>> {
         })
         .unwrap_or_default();
     let mut seen = BTreeSet::new();
-    let mut todo = vec!["longshot-rs".to_string()];
+    let mut todo = vec!["relink-rs".to_string()];
     while let Some(dir) = todo.pop() {
         if !seen.insert(dir.clone()) {
             continue;
@@ -421,7 +421,7 @@ impl WorkLock {
 }
 
 /// The record in `src/` of what [`sync`] put there: `<sha256> <size> <mtime ns> <path>` a line.
-const SYNCED: &str = ".longshot-synced";
+const SYNCED: &str = ".relink-synced";
 
 /// `src` made the inputs' copy: each file copied in when its bytes are not the ones there (an unchanged file keeps its
 /// time, so cargo builds it again only when it changed), the workspace's Cargo.toml as cargo is given it, and what an
@@ -496,7 +496,7 @@ mod tests {
         fs::write(p, text).unwrap();
     }
 
-    /// A tree like the workspace: longshot-rs over a game crate over a builder crate, and a builder crate it does not
+    /// A tree like the workspace: relink-rs over a game crate over a builder crate, and a builder crate it does not
     /// need (its member and path dependency left out of the manifest cargo is given).
     fn tree(name: &str) -> PathBuf {
         let d = crate::testdir(name);
@@ -504,12 +504,12 @@ mod tests {
             &d,
             "Cargo.toml",
             "[workspace]\nmembers = [\"builder/crates/lift\", \"builder/crates/core\", \"game/crates/g\", \
-             \"longshot-rs\"]\n[workspace.dependencies]\ng = { path = \"game/crates/g\" }\n\
+             \"relink-rs\"]\n[workspace.dependencies]\ng = { path = \"game/crates/g\" }\n\
              core = { path = \"builder/crates/core\" }\nlift = { path = \"builder/crates/lift\" }\nserde = \"1\"\n",
         );
         write(&d, "Cargo.lock", "lock\n");
-        write(&d, "longshot-rs/Cargo.toml", "[package]\nname = \"longshot-rs\"\n[dependencies]\ng.workspace = true\n");
-        write(&d, "longshot-rs/src/lib.rs", "");
+        write(&d, "relink-rs/Cargo.toml", "[package]\nname = \"relink-rs\"\n[dependencies]\ng.workspace = true\n");
+        write(&d, "relink-rs/src/lib.rs", "");
         write(
             &d,
             "game/crates/g/Cargo.toml",

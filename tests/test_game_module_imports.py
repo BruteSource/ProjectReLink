@@ -67,7 +67,7 @@ def runtime_definitions():
             names.update(m.group(1) for m in c_data.finditer(text))
     rust = re.compile(r"#\[(?:unsafe\()?no_mangle\)?\][^\n]*\n(?:\s*#\[[^\n]*\n)*\s*pub\s+(?:unsafe\s+)?"
                       r"(?:extern\s+\"C\"\s+fn|static(?:\s+mut)?)\s+([A-Za-z_]\w*)")
-    for d in ("game", "longshot-rs"):
+    for d in ("game", "relink-rs"):
         for f in sorted((ROOT / d).rglob("*.rs")):
             names.update(m.group(1) for m in rust.finditer(f.read_text(encoding="utf-8", errors="replace")))
     return names

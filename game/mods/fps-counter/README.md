@@ -24,7 +24,7 @@ Its test holds every frame, at Dev at the Large size, under 2 ms of script.
 
 ## Settings and keys
 
-The renderer's old rows, with their keys, all kept in `longshot_options.ini`:
+The renderer's old rows, with their keys, all kept in `relink_options.ini`:
 
 - `fps_counter` (choice: Off, FPS, Frame time, Graph, Breakdown, Dev; Off; Debug tab, after Cheats): the level.
 - `fps_counter_position` (choice: the four corners; Top right) and `fps_counter_size` (Auto, Small, Medium, Large).
@@ -35,12 +35,12 @@ No keys.
 
 ## API and permissions
 
-- `longshot/stats`' `frame(detail, render)` and `history(since, raw)`, under **`stats.read`**: the renderer's frame statistics at
+- `relink/stats`' `frame(detail, render)` and `history(since, raw)`, under **`stats.read`**: the renderer's frame statistics at
   the level's detail.
-- `longshot/stats`' `system()`, under **`stats.system`** (medium: the hardware's names identify the PC, so the mod holds
+- `relink/stats`' `system()`, under **`stats.system`** (medium: the hardware's names identify the PC, so the mod holds
   no way off it): the footer's version, CPU, GPU and driver.
-- `longshot/ui`, a HUD root, under **`ui.hud`**: the counter.
-- `longshot/settings`, `longshot/time`.
+- `relink/ui`, a HUD root, under **`ui.hud`**: the counter.
+- `relink/settings`, `relink/time`.
 
 ## Sites and hooks
 
@@ -49,5 +49,5 @@ None.
 ## Testing
 
 ```sh
-Longshot.exe mod test game/mods/fps-counter
+ReLink.exe mod test game/mods/fps-counter
 ```

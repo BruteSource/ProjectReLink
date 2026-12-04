@@ -62,7 +62,7 @@ enum class SoftwareMmaForm : uint32_t {
     Dot2 = 3,          // (UnrolledF16 with each K pair one f16 pair dot product into f32, OpFDot2MixAcc32VALVE)
 };
 
-/// (longshot) The Dot2 form's OpFDot2MixAcc32VALVE needs these (VK_VALVE_shader_mixed_float_dot_product's
+/// (relink) The Dot2 form's OpFDot2MixAcc32VALVE needs these (VK_VALVE_shader_mixed_float_dot_product's
 /// shaderMixedFloatDotProductFloat16AccFloat32). As numbers: the SPIR-V headers in use do not have them yet
 inline constexpr spv::Capability kDotProductFloat16AccFloat32VALVE = static_cast<spv::Capability>(6912);
 inline constexpr const char* kMixedFloatDotProductExtension = "SPV_VALVE_mixed_float_dot_product";
@@ -72,16 +72,16 @@ struct SoftwareMmaTypes {
     Sirit::Id f16x2{};   // (the Dot2 form's: a word's two f16 as the dot product takes them)
 };
 
-/// (longshot) B through workgroup memory (see above): tile is a Workgroup array variable holding 16 u32x4 a subgroup, subgroup_id
+/// (relink) B through workgroup memory (see above): tile is a Workgroup array variable holding 16 u32x4 a subgroup, subgroup_id
 /// the SubgroupId input. The subgroups must be 32 lanes and full; the caller adds the variables to the entry point
 struct SoftwareMmaStagedB {
     Sirit::Id tile, subgroup_id;
     Sirit::Id u32_pointer, u32x4_pointer;   // (Workgroup pointers)
 };
-/// (longshot) A subgroup's tile: its 32 lanes' two B words each, as u32x4
+/// (relink) A subgroup's tile: its 32 lanes' two B words each, as u32x4
 inline constexpr uint32_t kSoftwareMmaTileVectors = 16;
 inline constexpr uint32_t kSoftwareMmaTileBytes = kSoftwareMmaTileVectors * 16;
-/// (longshot) B through workgroup memory's indices, written once for the emitter (Ops over SPIR-V ids, DefineSoftwareMma) and for
+/// (relink) B through workgroup memory's indices, written once for the emitter (Ops over SPIR-V ids, DefineSoftwareMma) and for
 /// tests/test_mma_software.py (Ops over plain numbers: every lane must read the words the shuffles hand it). The subgroup's tile
 /// starts at u32x4 SubgroupId * kSoftwareMmaTileVectors; lane l stores its B word w at u32x4 tile + l / 2, component 2 (l % 2) + w;
 /// it loads its four runs j at u32x4 tile + 4 (l % 4) + j; and B's word from lane 8 (l % 4) + from (from 0-7), half upper, is

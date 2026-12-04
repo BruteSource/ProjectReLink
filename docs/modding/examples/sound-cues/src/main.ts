@@ -1,14 +1,14 @@
 // Sound Cues: a chime where an enemy dies, heard from where it fell (to the left or the right, quieter far away), and a
-// ping on a key of the player's choosing (F7 until they change it in the mod's settings page). Built on longshot/audio
+// ping on a key of the player's choosing (F7 until they change it in the mod's settings page). Built on relink/audio
 // (docs/modding/audio.md): both files are in the mod's own folder, decoded off the game's thread at the start, and mixed
 // over the game's sound after the mod's Sound volume (its row in the Mods tab) and the player's Volume.
 //
-// The enemies' deaths come from longshot/actors' `died`, its actor followed by the voice (playOn) for as long as the
+// The enemies' deaths come from relink/actors' `died`, its actor followed by the voice (playOn) for as long as the
 // chime lasts. TypeScript, compiled by the game as it loads it.
 
-import audio from "longshot/audio";
-import { died } from "longshot/actors";
-import { action } from "longshot/input";
+import audio from "relink/audio";
+import { died } from "relink/actors";
+import { action } from "relink/input";
 
 const chime = audio.load("sounds/chime.ogg");   // (loading at first: a voice played before it is ready waits for it)
 const ping = audio.load("sounds/ping.wav");

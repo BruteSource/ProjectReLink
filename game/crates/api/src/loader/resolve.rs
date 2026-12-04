@@ -23,9 +23,9 @@ pub struct Input<'a> {
     pub installed: &'a [&'a ModManifest],
     /// The list, in its order.
     pub list: &'a [ListEntry<'a>],
-    /// This Longshot's release.
-    pub longshot: Version,
-    /// This Longshot's API version, `(major, minor)`.
+    /// This ReLink's release.
+    pub relink: Version,
+    /// This ReLink's API version, `(major, minor)`.
     pub api: (u32, u32),
     /// The game's build id, or `None`: `game.builds` not checked.
     pub game_build: Option<&'a str>,
@@ -40,10 +40,10 @@ pub enum OffReason {
     NotInstalled,
     /// The pinned version is not there.
     VersionNotInstalled,
-    /// Written for an API this Longshot does not run.
+    /// Written for an API this ReLink does not run.
     Api,
-    /// Needs another Longshot release.
-    Longshot,
+    /// Needs another ReLink release.
+    ReLink,
     /// Not for this game's build.
     GameBuild,
     /// Requires an API feature this game lacks.
@@ -72,7 +72,7 @@ impl OffReason {
             OffReason::NotInstalled => "not-installed",
             OffReason::VersionNotInstalled => "version-not-installed",
             OffReason::Api => "api",
-            OffReason::Longshot => "longshot",
+            OffReason::ReLink => "relink",
             OffReason::GameBuild => "game-build",
             OffReason::Feature => "feature",
             OffReason::DependencyMissing => "dependency-missing",
@@ -91,8 +91,8 @@ impl OffReason {
         match self {
             OffReason::NotInstalled => "it is not installed",
             OffReason::VersionNotInstalled => "the version profile.json pins is not installed",
-            OffReason::Api => "it was written for an API version this Longshot does not run",
-            OffReason::Longshot => "it needs another Longshot release",
+            OffReason::Api => "it was written for an API version this ReLink does not run",
+            OffReason::ReLink => "it needs another ReLink release",
             OffReason::GameBuild => "it is not for this game's build",
             OffReason::Feature => "it requires an API feature this game lacks",
             OffReason::DependencyMissing => "a mod it needs is not installed",
@@ -220,7 +220,7 @@ impl<'a> R<'a, '_> {
         }
     }
 
-    /// Step 2: what a mod needs of this Longshot and this game, alone.
+    /// Step 2: what a mod needs of this ReLink and this game, alone.
     fn own_checks(&mut self) {
         let input = self.input;
         for i in 0..self.c.len() {
@@ -235,8 +235,8 @@ impl<'a> R<'a, '_> {
                     continue;
                 }
             }
-            if m.dependencies.iter().any(|d| d.is_longshot() && !d.takes(input.longshot)) {
-                self.off(i, OffReason::Longshot, Some("longshot".into()));
+            if m.dependencies.iter().any(|d| d.is_relink() && !d.takes(input.relink)) {
+                self.off(i, OffReason::ReLink, Some("relink".into()));
                 continue;
             }
             if let Some(build) = input.game_build
@@ -278,7 +278,7 @@ impl<'a> R<'a, '_> {
                     if self.pending[i].is_some() {
                         break;
                     }
-                    if dep.kind == DepKind::Incompatible || dep.is_longshot() {
+                    if dep.kind == DepKind::Incompatible || dep.is_relink() {
                         continue;
                     }
                     let t = self.alive_of(&dep.id);
@@ -341,7 +341,7 @@ impl<'a> R<'a, '_> {
         self.man(i)
             .dependencies
             .iter()
-            .filter(|d| !matches!(d.kind, DepKind::Incompatible | DepKind::Unordered) && !d.is_longshot())
+            .filter(|d| !matches!(d.kind, DepKind::Incompatible | DepKind::Unordered) && !d.is_relink())
             .filter_map(|d| self.alive_of(&d.id))
             .collect()
     }
@@ -512,14 +512,14 @@ pub struct Need {
     pub have: Option<Version>,
 }
 
-/// Each dependency of `m` on another mod (not `longshot`, not an incompatible one), in its manifest's order, and where
+/// Each dependency of `m` on another mod (not `relink`, not an incompatible one), in its manifest's order, and where
 /// it stands after the resolve `r` of `installed`: it loads (at a version it takes, or not), no copy of it is there, it
 /// is off (`on` says which mods are switched on), or it is on and does not load itself.
 #[must_use]
 pub fn needs(installed: &[&ModManifest], r: &Resolution, m: &ModManifest, on: impl Fn(&str) -> bool) -> Vec<Need> {
     let mut out = Vec::new();
     for d in &m.dependencies {
-        if d.is_longshot() || d.kind == DepKind::Incompatible {
+        if d.is_relink() || d.kind == DepKind::Incompatible {
             continue;
         }
         if let Some(&k) = r.order.iter().find(|&&k| installed[k].id == d.id) {
@@ -576,7 +576,7 @@ mod tests {
             let input = Input {
                 installed: &installed,
                 list: &list,
-                longshot: Version::parse(case["longshot"].as_str().unwrap(), false).unwrap(),
+                relink: Version::parse(case["relink"].as_str().unwrap(), false).unwrap(),
                 api: (api.0.parse().unwrap(), api.1.parse().unwrap()),
                 game_build: case["game_build"].as_str(),
                 features: features.as_deref(),
@@ -624,7 +624,7 @@ mod tests {
         let input = Input {
             installed: &installed,
             list: &list,
-            longshot: Version::new(0, 9, 0),
+            relink: Version::new(0, 9, 0),
             api: (0, 3),
             game_build: None,
             features: None,
@@ -640,7 +640,7 @@ mod tests {
         let mans = [
             read(
                 r#"{"id":"c/a","name":"a","version":"1.0.0","dependencies":
-                ["c/b >= 2.0.0","c/l","? c/off","c/gone","c/fails","! c/x","longshot >= 0.1.0"]}"#,
+                ["c/b >= 2.0.0","c/l","? c/off","c/gone","c/fails","! c/x","relink >= 0.1.0"]}"#,
             ),
             read(r#"{"id":"c/b","name":"b","version":"1.5.0"}"#),
             read(r#"{"id":"c/l","name":"l","version":"1.0.0"}"#),
@@ -653,7 +653,7 @@ mod tests {
         let input = Input {
             installed: &installed,
             list: &list,
-            longshot: Version::new(1, 0, 0),
+            relink: Version::new(1, 0, 0),
             api: (0, 1),
             game_build: None,
             features: None,

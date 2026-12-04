@@ -1,8 +1,8 @@
-//! `longshot/audio`'s `routeToPad` (`audio.pad`): the routes of the game's own sounds to the controller's speaker.
+//! `relink/audio`'s `routeToPad` (`audio.pad`): the routes of the game's own sounds to the controller's speaker.
 //!
 //! A route names sounds by two patterns, over the name of a sound archive of the game's (`Sound/Resource/<archive>.bars.zs`)
 //! and the name of a sound in it, and says where they play ([`PadMode`]) and how strongly the pad vibrates meanwhile. The
-//! routes are published whole, in the order they were made, to the host ([`PadRouteSink`], `longshot-game`'s
+//! routes are published whole, in the order they were made, to the host ([`PadRouteSink`], `relink-game`'s
 //! `pad_routes`), which reads the player's archives, finds each sound's route by [`route_of`] and plays it on the pad as
 //! the route's mode says (`host/audio_source.c`, `host/pad_speaker.c`). The host knows no sound's name: the routes do.
 //! Each route has a slot, 1 to [`ROUTES`], stable while it stands: the host's id for it.

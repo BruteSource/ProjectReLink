@@ -67,7 +67,7 @@ std::string share_saved_line(const std::string& name, long long n, const std::st
 /// The rest of it, once the worker has answered (share_result: 1 copied, 2 the issue opened)
 std::string share_done_line(int r) {
     return fmt_text("%s%s%s", (r & 1) ? "The report is copied. " : "The report is in the zip. ",
-                       (r & 2) ? "Issue 14 is open in your browser: attach" : "Open git.magicbean.dev/MagicBeanDev/Longshot/issues/14 and attach",
+                       (r & 2) ? "Issue 14 is open in your browser: attach" : "Open github.com/pixl27/ProjectReLink/issues and attach",
                        " the zip to a comment, then paste the report and say where you played.");
 }
 /// The help box's line when the zip could not be written in that folder (share_folder_name)
@@ -85,7 +85,7 @@ bool is_dir(const std::string& p) {
     return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
 }
 /// The mods the game loaded, by the emulators' layout (the old game/mods.c's rule; the game's loader, api::loader, also takes
-/// folders with a mod.toml and packages): under the profile's mods (LONGSHOT_PROFILE), a folder holding romfs or exefs,
+/// folders with a mod.toml and packages): under the profile's mods (RELINK_PROFILE), a folder holding romfs or exefs,
 /// up to four folders deep; names starting with '-' or '_' are off
 void share_find_mods(const std::string& dir, const std::string& name, int depth, std::vector<std::string>& out) {
     if (depth > 0 && (is_dir(dir + "/romfs") || is_dir(dir + "/exefs"))) {
@@ -326,7 +326,7 @@ std::vector<std::string> share_values(long long pipelines, bool v2, long long co
     v[3] = std::string(share_upscaler()) + ", " + share_resolution(opts.resolution);   // (the report's English)
     v[4] = std::string(share_framegen(opts.framegen)) + " / " + share_hdr(opts.hdr);
     std::vector<std::string> mods;
-    const char* profile = getenv("LONGSHOT_PROFILE");
+    const char* profile = getenv("RELINK_PROFILE");
     if (profile && *profile) share_find_mods(std::string(profile) + "/mods", "", 0, mods);
     std::sort(mods.begin(), mods.end(), [](const std::string& a, const std::string& b) {   // (case-insensitive, as the builders sort)
         return std::lexicographical_compare(a.begin(), a.end(), b.begin(), b.end(),

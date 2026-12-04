@@ -1,4 +1,4 @@
-//! The native parts of the JavaScript Longshot ships (`longshot/ui`'s, the together source's, `longshot/behaviour`'s):
+//! The native parts of the JavaScript ReLink ships (`relink/ui`'s, the together source's, `relink/behaviour`'s):
 //! the members of the `native` object each source is called with.
 //!
 //! The services' members are a table of [`NativeSpec`]s, each a function over the game's set of services
@@ -16,7 +16,7 @@
 //! - the UI's `commit(ops)`, `onEvents(fn)` and `requestFlush(fn)` (`api::services::ui`): a UI member's array or object
 //!   argument crosses as its JSON text (`JSON.stringify`), and a function argument of any member is a callback slot
 //!   kept past the call only when its service keeps it;
-//! - `longshot/ui`'s (UI's channel: `api::services::ui`): `commit(ops)`, `onEvents(fn)` and
+//! - `relink/ui`'s (UI's channel: `api::services::ui`): `commit(ops)`, `onEvents(fn)` and
 //!   `requestFlush(fn)` as the UI's, and `measure(text, style, def)`, a text's size as UI lays it out; with the UI's
 //!   `project`, `hideGameHud` and `showGameHud`;
 //! - the together source's `inspect()`, `logs(id)`, `restart(id)`, `setEnabled(id, on)` and `reload(id)`
@@ -29,7 +29,7 @@
 //! The engine defines its own: the together source's `context`, `self`, `onDeliver` (how the host delivers what
 //! arrives), `checkPermission`, `caller` and `callerHas` (the mod whose call of an export runs now, and what it holds),
 //! `netLimits`, `ipcLimits` and `ipcPid` (any context: a worker's source reads them), and the workers' members
-//! (crate::worker); the UI's `settings` (`longshot/settings`' `get`, `set` and `onChange` over its `changed` event) and
+//! (crate::worker); the UI's `settings` (`relink/settings`' `get`, `set` and `onChange` over its `changed` event) and
 //! `actorRef` (an actor's handle object as `[id, generation]`), both the next group's too, whose `next` is `true`.
 //!
 //! Every member the sources name is given: the UI's, the together source's (exports, events and registries between
@@ -51,11 +51,11 @@ use crate::runtime::ModState;
 /// Which source's `native` a member is on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NativeGroup {
-    /// `longshot/ui` and its jsx-runtime (`game/modapi/ui/runtime.js`): UI's channel.
+    /// `relink/ui` and its jsx-runtime (`game/modapi/ui/runtime.js`): UI's channel.
     Ui,
-    /// `longshot/mods`, `/net`, `/ipc`, `/worker` (`game/modapi/together/runtime.js`).
+    /// `relink/mods`, `/net`, `/ipc`, `/worker` (`game/modapi/together/runtime.js`).
     Together,
-    /// `longshot/behaviour` (`game/modapi/behaviour/runtime.js`).
+    /// `relink/behaviour` (`game/modapi/behaviour/runtime.js`).
     Behaviour,
 }
 
@@ -131,7 +131,7 @@ pub static NATIVES: &[NativeSpec] = &[
         undo: None,
         rejects: false,
     },
-    // (longshot/ui's channel: api::services::ui, UI)
+    // (relink/ui's channel: api::services::ui, UI)
     ui(NativeGroup::Ui, "commit", 2, ui_commit),
     ui(NativeGroup::Ui, "onEvents", 1, ui_on_events),
     ui(NativeGroup::Ui, "requestFlush", 1, ui_request_flush),
@@ -177,7 +177,7 @@ fn frame_cpu_ms(_s: &Services, cx: &mut CallCx<'_>, _args: &[Value]) -> ApiResul
 
 /// UI's `commit(ops)`: a batch of the next channel (its JSON text) checked whole; `false` refused (a fault).
 fn ui_commit(s: &Services, cx: &mut CallCx<'_>, args: &[Value]) -> ApiResult<Value> {
-    let text = text_arg(args, 0, "longshot/ui commit: ops are an array of ops; the argument")?;
+    let text = text_arg(args, 0, "relink/ui commit: ops are an array of ops; the argument")?;
     // (the batch's numbers: its canvases' typed arrays in one Float32Array, its draw ops' bulk commands')
     let blob: &[u8] = match args.get(1) {
         Some(Value::Bytes(b)) => b,
@@ -191,7 +191,7 @@ fn ui_on_events(s: &Services, cx: &mut CallCx<'_>, args: &[Value]) -> ApiResult<
     let f = match args.first() {
         Some(Value::Callback(cb)) => Some(*cb),
         Some(Value::Null) => None,
-        _ => return Err(ApiError::argument("longshot/ui onEvents: a function (or null)")),
+        _ => return Err(ApiError::argument("relink/ui onEvents: a function (or null)")),
     };
     s.ui_on_events(cx, f).map(|()| Value::Null)
 }
@@ -199,7 +199,7 @@ fn ui_on_events(s: &Services, cx: &mut CallCx<'_>, args: &[Value]) -> ApiResult<
 /// UI's `requestFlush(fn)`.
 fn ui_request_flush(s: &Services, cx: &mut CallCx<'_>, args: &[Value]) -> ApiResult<Value> {
     let Some(Value::Callback(cb)) = args.first() else {
-        return Err(ApiError::argument("longshot/ui requestFlush: a function"));
+        return Err(ApiError::argument("relink/ui requestFlush: a function"));
     };
     s.ui_request_flush(cx, *cb).map(|()| Value::Null)
 }
@@ -208,11 +208,11 @@ fn ui_request_flush(s: &Services, cx: &mut CallCx<'_>, args: &[Value]) -> ApiRes
 /// `style` (an id, or null: the default text). `def`, the style's definition as JSON text, is the reconciler's for a
 /// style no batch has sent yet: the service measures with it when it has no style of that id.
 fn ui_measure(s: &Services, cx: &mut CallCx<'_>, args: &[Value]) -> ApiResult<Value> {
-    let text = text_arg(args, 0, "longshot/ui measure: the text")?;
+    let text = text_arg(args, 0, "relink/ui measure: the text")?;
     let style = match args.get(1) {
         None | Some(Value::Null) => None,
         Some(Value::Int(n)) if *n >= 1 => u32::try_from(*n).ok(),
-        _ => return Err(ApiError::argument("longshot/ui measure: a style is an id of styles() (or null)")),
+        _ => return Err(ApiError::argument("relink/ui measure: a style is an id of styles() (or null)")),
     };
     let def = match args.get(2) {
         Some(Value::String(t)) if style.is_some() => Some(t.as_str()),
@@ -384,7 +384,7 @@ fn native_arg(m: &ModState, v: &Val) -> JsResult<Value> {
 }
 
 fn call_native(m: &ModState, spec: &NativeSpec, args: &[Val]) -> JsResult<Val> {
-    let what = format!("longshot/{} {}()", spec.group.name(), spec.name);
+    let what = format!("relink/{} {}()", spec.group.name(), spec.name);
     let cx = &m.cx;
     let mut vals = Vec::with_capacity(args.len());
     // (a function argument is a callback slot for the call: kept past it only when the service keeps it)
@@ -471,7 +471,7 @@ fn call_spec(m: &ModState, spec: &NativeSpec, what: &str, vals: &[Value], made: 
     };
     let w = m.weak();
     let done = std::cell::Cell::new(false);
-    let back_what = format!("longshot/{} {}()", back.group.name(), back.name);
+    let back_what = format!("relink/{} {}()", back.group.name(), back.name);
     // (the result is kept as it is, never made the script's: it goes back to the service unchanged)
     cx.new_function(undo, 0, move |cx, _this, _args| {
         if done.replace(true) {
@@ -494,7 +494,7 @@ pub(crate) fn import_function(m: &ModState, id: &str, name: &str) -> JsResult<Va
             return Err(bind::throw_error(
                 &m,
                 ErrorClass::Host,
-                "a call to another mod: no call member (a bug in Longshot)",
+                "a call to another mod: no call member (a bug in ReLink)",
                 &[],
             ));
         };
@@ -514,17 +514,17 @@ pub(crate) fn import_function(m: &ModState, id: &str, name: &str) -> JsResult<Va
     })
 }
 
-/// The UI's `native.settings`: `longshot/settings`' `get` and `set`, and `onChange(fn)` over its `changed` event.
+/// The UI's `native.settings`: `relink/settings`' `get` and `set`, and `onChange(fn)` over its `changed` event.
 fn define_settings(m: &ModState, native: &Val) -> JsResult<()> {
     let cx = &m.cx;
-    let Some(ns) = bind::module_object(m, "longshot/settings") else { return Ok(()) };
+    let Some(ns) = bind::module_object(m, "relink/settings") else { return Ok(()) };
     let null = cx.null();
     let s = cx.new_object_proto(&null)?;
     // (the closure keeps no value of the context: it finds the event again on the namespace at each call)
     let w = m.weak();
     let on_change = cx.new_function("onChange", 1, move |cx, _this, args| {
         let Some(m) = w.upgrade() else { return Ok(cx.undefined()) };
-        let Some(ns) = bind::module_object(&m, "longshot/settings") else { return Ok(cx.undefined()) };
+        let Some(ns) = bind::module_object(&m, "relink/settings") else { return Ok(cx.undefined()) };
         let ev = cx.get(&ns, "changed")?;
         let on = cx.get(&ev, "on")?;
         cx.call(&on, &ev, &args[..args.len().min(1)])
@@ -606,13 +606,13 @@ fn cx_define(m: &ModState, native: &Val, name: &str, v: Val) -> JsResult<()> {
     m.cx.define(native, name, v, JS_PROP_ENUMERABLE)
 }
 
-/// What `longshot/mods guard()` is told of a permission's name: nothing for a permission of this API (or a `net:`
+/// What `relink/mods guard()` is told of a permission's name: nothing for a permission of this API (or a `net:`
 /// origin's), why not for anything else.
 fn permission_refused(name: Option<&str>) -> Option<String> {
     match name {
         Some(n) if api::manifest::permission::known(n) => None,
-        Some(n) => Some(format!("longshot/mods guard(): \"{n}\" is no permission of this API")),
-        None => Some("longshot/mods guard(): its first argument is a permission's name".into()),
+        Some(n) => Some(format!("relink/mods guard(): \"{n}\" is no permission of this API")),
+        None => Some("relink/mods guard(): its first argument is a permission's name".into()),
     }
 }
 
@@ -653,7 +653,7 @@ fn define_together_own(m: &ModState, native: &Val) -> JsResult<()> {
         Ok(cx.bool(holds))
     })?;
     cx_define(m, native, "callerHas", caller_has)?;
-    // (any context: a worker's longshot/net and longshot/ipc objects read them when they are made)
+    // (any context: a worker's relink/net and relink/ipc objects read them when they are made)
     for (name, v) in
         [("netLimits", Services::net_limits()), ("ipcLimits", Services::ipc_limits()), ("ipcPid", Services::ipc_pid())]
     {
@@ -791,7 +791,7 @@ mod tests {
             Box::new(crate::runtime::ServiceHooks),
             std::sync::Arc::new(api::call::Settlements::default()),
         );
-        let dir = std::path::PathBuf::from("/nonexistent/longshot-script-test");
+        let dir = std::path::PathBuf::from("/nonexistent/relink-script-test");
         let host = crate::engine::RuntimeHost::for_mod(ModId::new("me/test"), dir, false);
         let m = crate::runtime::make(host, &crate::engine::Limits::default(), &shared).expect("a runtime");
         let a =

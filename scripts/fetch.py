@@ -13,8 +13,8 @@ is accepted (its flag, or a typed yes when asked; nothing is downloaded without 
         driver's folder and is never to be put beside the game).
           --game: the runtimes copied into <game folder>/ngx too, where the game looks first (relink-builder does the same
                   for the folder it builds with DLSS)
-          --runtime-dir: the runtimes copied into that folder instead (Linux: $XDG_DATA_HOME/longshot/ngx; Windows:
-                  %LOCALAPPDATA%\\Longshot\\ngx. RX_VK_DLSS_DIR names another when the game runs)
+          --runtime-dir: the runtimes copied into that folder instead (Linux: $XDG_DATA_HOME/relink/ngx; Windows:
+                  %LOCALAPPDATA%\\ReLink\\ngx. RX_VK_DLSS_DIR names another when the game runs)
           --build-only: only what the build reads, not the runtimes (CI's link check)
         Then build with relink-builder --ngx-sdk <sdk folder> (dev.py: RELINK_NGX_SDK=<sdk folder>).
     python -I scripts/fetch.py fsr [--accept-amd-license] [--game <game folder>] [<folder>]
@@ -29,19 +29,19 @@ is accepted (its flag, or a typed yes when asked; nothing is downloaded without 
         Intel publishes no XeSS library for Linux
     python -I scripts/fetch.py streamline [--accept-nvidia-license] [--game <game folder>] [--build-only] [<sdk folder>]
         NVIDIA Streamline's SDK (2.14.16), for a Windows build with NVIDIA DLSS Frame Generation through Streamline
-        (LONGSHOT_SL_SDK, gpu/vk/vk_dlssg.cpp), into <sdk folder> (default sdk/sl in the development folder): the licenses,
-        the headers and the runtime the game loads from beside longshot-game.exe. Its binaries are only in its release's zip,
+        (RELINK_SL_SDK, gpu/vk/vk_dlssg.cpp), into <sdk folder> (default sdk/sl in the development folder): the licenses,
+        the headers and the runtime the game loads from beside relink-game.exe. Its binaries are only in its release's zip,
         not in its repository: scripts/sl_sdk.py, which this runs, has the release, its tables and the options' detail.
-        Then build with LONGSHOT_SL_SDK=<sdk folder> to compile with its headers in place of third_party/streamline's.
+        Then build with RELINK_SL_SDK=<sdk folder> to compile with its headers in place of third_party/streamline's.
     fsr and xess --game: the files copied into <game folder> too, where the game looks after RX_VK_FSR_DIR / RX_VK_XESS_DIR
-        and beside the executable (longshot-builder's --upscaler fsr4 / xess do the same for the folder they build). A
+        and beside the executable (relink-builder's --upscaler fsr4 / xess do the same for the folder they build). A
         player's own DLL there that is not the pinned one is left alone.
 
 The vendors' files are theirs, under their own licenses, fetched beside them. AMD's and Intel's ask for no acceptance step;
 one is asked all the same, as for NVIDIA's: one rule for all three, and nobody gets the files without having seen the terms.
-Players' builds fetch the same files themselves: longshot-builder (builder/crates/build-driver/src/runtimes.rs, --upscaler and
+Players' builds fetch the same files themselves: relink-builder (builder/crates/build-driver/src/runtimes.rs, --upscaler and
 --accept-licenses), with the same pins, which tests/test_ngx_sdk.py keeps the same as these. This is the developers' and
-CI's way to the files (an SDK folder for LONGSHOT_NGX_SDK, CI's DLSS link check). The tests load it as a module.
+CI's way to the files (an SDK folder for RELINK_NGX_SDK, CI's DLSS link check). The tests load it as a module.
 """
 import argparse
 import importlib.util
@@ -56,7 +56,7 @@ from helpers import ROOT, sha256_file as sha256  # noqa: E402
 TIMEOUT = 60   # (seconds without an answer, or between two reads, before a download gives up: a stalled one ends the build)
 TRIES = 3      # (a download cut off is made again, this many times in all)
 
-# (each vendor's pinned commit: changing one changes the license text the player accepts, here and in the Longshot
+# (each vendor's pinned commit: changing one changes the license text the player accepts, here and in the ReLink
 # Launcher's App/ViewModels/SettingsStepViewModel.cs, which names the same commits)
 DLSS_COMMIT = "9981c6350dc58c0ce21f024fd65e31e851c31689"   # (v310.9.16)
 FSR_COMMIT = "7539ae8b6568ad29ed78a753404351daf3b5cca7"    # (tag v2.4.0: FSR 4.1.2, FSR 3.1.6)
@@ -181,7 +181,7 @@ class Dlss(Sdk):
 
     def default_folder(self, platform=None):
         """sdk/ngx-linux or sdk/ngx-windows in the development folder: dev.py's builds take the one for their system
-        (longshot-builder keeps its own, in its cache's runtimes/)"""
+        (relink-builder keeps its own, in its cache's runtimes/)"""
         return dev_sdk("ngx-" + (platform or host_platform()))
 
 

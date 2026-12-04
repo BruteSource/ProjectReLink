@@ -1,9 +1,9 @@
-#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+#:schema https://raw.githubusercontent.com/pixl27/ProjectReLink/main/website/public/schemas/mod.schema.json
 id = "system/grass"
 name = "Grass"
 version = "1.0.0"
 description = "How far the short grass blades reach."
-author = "Longshot"
+author = "ReLink"
 license = "GPL-3.0-or-later"
 api = "0.1"
 permissions = ["gfx.constants"]

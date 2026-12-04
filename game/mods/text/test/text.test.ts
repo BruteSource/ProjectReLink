@@ -1,8 +1,8 @@
-// Text speed and size's tests, on the fake game (Longshot.exe mod test game/mods/text; cargo test -p modtool runs them
-// too): its rows and their lines in longshot_options.ini, and the numbers each choice publishes for its rules, as the
+// Text speed and size's tests, on the fake game (ReLink.exe mod test game/mods/text; cargo test -p modtool runs them
+// too): its rows and their lines in relink_options.ini, and the numbers each choice publishes for its rules, as the
 // native mod had them. The rules themselves are game-sites' test (program/tests.rs, this rules.toml on written hits).
 
-import type { Tests } from "longshot/testing";
+import type { Tests } from "relink/testing";
 import { INSTANT, sizeScale, speedScale } from "../src/text.ts";
 
 export default {
@@ -16,7 +16,7 @@ export default {
     assert.ok(speed!.presetExempt && size!.presetExempt, "the quality presets leave them alone");
     game.setSetting("text_speed", 2);
     await game.frames(1);
-    assert.equal(game.optionsLine("text_speed"), "2", "kept as text_speed= in longshot_options.ini");
+    assert.equal(game.optionsLine("text_speed"), "2", "kept as text_speed= in relink_options.ini");
   },
 
   "each choice's number is the native mod's": async (_game, assert) => {

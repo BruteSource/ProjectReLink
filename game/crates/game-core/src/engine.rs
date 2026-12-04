@@ -11,10 +11,10 @@
 //! Outcome sites (a branch, allow, jump, replace or can-return site on a worker thread) can only be
 //! set at start: nothing is set there at run time. A built-in mod's outcome site (Voice language's
 //! `options.voiceWritten`, Camera centering's `camera.followYaw`, each in its mod's `sites.toml`) has its engine
-//! callback in the mod's crate, installed by `longshot-game` at start right after these ([`MOD_OUTCOME_SITES`] lists
+//! callback in the mod's crate, installed by `relink-game` at start right after these ([`MOD_OUTCOME_SITES`] lists
 //! them). The system mods' other sites (text speed, Damage taken, sprint, widescreen, Skip title, shadows) are not
 //! installed here: each mod handles its own through
-//! the API. `camera.lens` is the core's: its callback applies the mods' field-of-view factors (`longshot/camera`'s
+//! the API. `camera.lens` is the core's: its callback applies the mods' field-of-view factors (`relink/camera`'s
 //! `setFovScale`, the Field of view mod's setting among them) and serves the mods' cameras.
 
 use game_sites::{Handler, SiteCx, SiteId, chain};
@@ -202,7 +202,7 @@ fn on_camera_update(cx: &mut SiteCx<'_, '_>) -> i32 {
     0
 }
 
-/// `camera.lens`: the gameplay view's angle scaled by the mods' field-of-view factors (`longshot/camera`'s
+/// `camera.lens`: the gameplay view's angle scaled by the mods' field-of-view factors (`relink/camera`'s
 /// `setFovScale`), a mod's camera told it, and a mod's override with a field of view in its place.
 fn on_camera_lens(cx: &mut SiteCx<'_, '_>) -> i32 {
     crate::camera::lens::lens(cx.guest());
@@ -529,7 +529,7 @@ mod tests {
 }
 
 /// The outcome sites a built-in mod owns: their engine callbacks are the mods' (`ENGINE_CALLBACKS` in each mod's
-/// `hooks`), installed by `longshot-game` at start after the core's. `longshot-game`'s tests check that its list
+/// `hooks`), installed by `relink-game` at start after the core's. `relink-game`'s tests check that its list
 /// installs exactly these.
 pub const MOD_OUTCOME_SITES: &[&str] = &["options.voiceWritten", "camera.followYaw"];
 

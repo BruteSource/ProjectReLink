@@ -10,7 +10,7 @@
 //! dictionaries (`build_assets::zs`). It writes nowhere but `--out`, fetches nothing, and says no name unless asked:
 //! without `--json` or `--out` it says each list's count.
 //!
-//! The JSON (lib/game-data.js's, unchanged): `{"data": 1, "notice", "longshot", "made", "game": {"language",
+//! The JSON (lib/game-data.js's, unchanged): `{"data": 1, "notice", "relink", "made", "game": {"language",
 //! "languages"}, "lists": {name: [rows]}}`, each row an object with a `"name"`, each list sorted by name (then file,
 //! then kind), so two runs on one game give the same lists. A list the game has nothing for is empty. With
 //! `--output json` the document is the command's `result` when `--json` is given, else `{"file", "counts"}`.
@@ -121,7 +121,7 @@ pub(crate) fn open_romfs(cx: &BuilderCx<'_>) -> Result<Box<dyn Romfs>> {
         return Ok(Box::new(Folder::new(if romfs.is_dir() { &romfs } else { input }).map_err(failed)?));
     }
     Err(Error::Failed(
-        "no game's files to read: build the game first (Longshot.exe builds it from your game), or give --profile"
+        "no game's files to read: build the game first (ReLink.exe builds it from your game), or give --profile"
             .into(),
     ))
 }
@@ -186,7 +186,7 @@ struct Made {
 /// The document's text: its head (the notice within its first bytes), then each list.
 fn document(made: &Made) -> String {
     let mut s = format!(
-        "{{\"data\":{SHAPE},\"notice\":{},\"longshot\":{},\"made\":{},\"game\":{},\"lists\":{{",
+        "{{\"data\":{SHAPE},\"notice\":{},\"relink\":{},\"made\":{},\"game\":{},\"lists\":{{",
         json!(gamedata::NOTICE),
         json!(env!("CARGO_PKG_VERSION")),
         json!(crate::sources::now()),

@@ -1,24 +1,24 @@
 # System mods
 
-A **system mod** is a script mod that ships with Longshot. It is in the repository under
-[`game/mods/<name>/`](../../game/mods), and every build installs it into the game folder. A new Longshot release
+A **system mod** is a script mod that ships with ReLink. It is in the repository under
+[`game/mods/<name>/`](../../game/mods), and every build installs it into the game folder. A new ReLink release
 brings its new version. Its id is `system/<name>`. It is written against the same API as every other mod and tested
 the same way, in the fake game.
 
 The first one is [`system/mod-inspector`](#the-mod-inspector), a debugger and profiler of the mods that run. The second is
 [`system/discord`](#the-discord-status), the player's Discord status. The Insert menu (`system/menu`) and its Mods tab
-(`system/mods-tab`) are system mods too, over `longshot/settings-host` and `longshot/mods-host`
-(docs/dev/reference/settings-declarations.md): plain UI code that reads the game with `useHost` (`longshot/ui`), again
+(`system/mods-tab`) are system mods too, over `relink/settings-host` and `relink/mods-host`
+(docs/dev/reference/settings-declarations.md): plain UI code that reads the game with `useHost` (`relink/ui`), again
 when the engine says something it shows changed; the engine compares, caches and slices the rendering, so a system mod
 never polls or counts frames. So are the CRT filter (`system/crt`) and Colour vision
-(`system/colour-vision`), each an output effect of `longshot/gfx` with its shaders in `effects/`, and Area names
-(`system/area-names`), a HUD banner over `longshot/game`'s state: their settings keep the Insert menu's keys and rows
+(`system/colour-vision`), each an output effect of `relink/gfx` with its shaders in `effects/`, and Area names
+(`system/area-names`), a HUD banner over `relink/game`'s state: their settings keep the Insert menu's keys and rows
 (`store = "options"` and a `"place"`, as any mod's may: [settings](settings.md#the-options-file)). A built-in mod is
 TypeScript unless it truly needs native code ([Built-in Rust mods](#built-in-rust-mods) says which do, and why).
 
 **Contents:** [What is different](#what-is-different) · [Trust](#trust-in-the-program-not-the-manifest) ·
 [System-only permissions](#system-only-permissions) · [System mods only for now](#system-mods-only-for-now) · [On, off and required](#on-off-and-required) ·
-[The longshot/mods API for system mods](#the-longshotmods-api-for-system-mods) · [System mods as libraries](#system-mods-as-libraries) ·
+[The relink/mods API for system mods](#the-relinkmods-api-for-system-mods) · [System mods as libraries](#system-mods-as-libraries) ·
 [The mod inspector](#the-mod-inspector) · [The Discord status](#the-discord-status) ·
 [Other mods and the Discord status](#other-mods-and-the-discord-status) ·
 [Settings and switches that were the engine's](#settings-and-switches-that-were-the-engines) ·
@@ -28,7 +28,7 @@ TypeScript unless it truly needs native code ([Built-in Rust mods](#built-in-rus
 
 | | A mod the player installs | A system mod |
 |---|---|---|
-| Where it comes from | the portal, a file, a folder in `mods/` | Longshot's own build |
+| Where it comes from | the portal, a file, a folder in `mods/` | ReLink's own build |
 | Where it is | the profile's `mods/` (a folder or a package), or the builder's mod store | in the program itself, read at `<game folder>/system_mods/<name>/`, a folder in no disk; never `mods/` |
 | Id | `owner/name`, `local/...` | `system/<name>`. A mod the player installs that names a `system/` id is refused |
 | The profile's `profile.json` | its entry: order, switch, version, grants | its switch only, and only once the player changes it. Its files are never named there |
@@ -36,7 +36,7 @@ TypeScript unless it truly needs native code ([Built-in Rust mods](#built-in-rus
 | System-only permissions | never | `mods.inspect`, `mods.control`, `ipc` |
 | Order | the player's | first, before every mod of the player's. It cannot be moved |
 | Uninstalling | the player's | not possible. It can be switched off unless it is `required` |
-| Budgets, faults, sandbox | [the same](scripting.md#the-limits) | the same. A fault is logged as an error that names it as a bug in Longshot |
+| Budgets, faults, sandbox | [the same](scripting.md#the-limits) | the same. A fault is logged as an error that names it as a bug in ReLink |
 | Hot reload | reloaded when its files change | never reloaded or watched: its files are the program's |
 
 ## Trust: in the program, not the manifest
@@ -55,11 +55,11 @@ The game never takes a mod's word that it is a system mod. A script system mod's
    changed since the build is compiled as it loads too.
 2. **The game reads only those.** The loader reads a system mod at `<game folder>/system_mods/<name>/` through
    `api::system_disk::SystemDisk`, which serves that folder from the embedded files and never from the disk: whatever
-   the game folder holds there is not looked at, so no file can stand in for Longshot's own mods, and nothing is
+   the game folder holds there is not looked at, so no file can stand in for ReLink's own mods, and nothing is
    hashed when the game starts. The builder installs no `system_mods/` folder (an older build's is taken out), and the
    broker reads a system mod's `"ipc"` bound from the same embedded manifest (`game_system_manifest`).
 
-The table is also in the game folder's `longshot_version.txt`, as a line
+The table is also in the game folder's `relink_version.txt`, as a line
 `system_mods=<name>:<sha256>:<flags>,...` (`<flags>`: 1 on, 2 always, 4 required; 8 is reserved, never reused: it was
 the Discord status's "with-presence" until 2026-11-20): the hash is the system mod's version
 ([the line](../dev/reference/mods.md#what-the-build-stamps-for-the-launcher)).
@@ -73,21 +73,21 @@ What is refused, and how it shows:
 |---|---|
 | A folder put in the game folder's `system_mods/` (by hand) | never read: that folder is the program's |
 | A mod in `mods/` whose id is `system/...` | refused by the manifest reader: it is `local/<its path>`, and never loads |
-| A mod in `mods/` that lists `mods.inspect` or `mods.control` | never starts, granted or not. Its row says "it asks for mods.inspect, which only Longshot's built-in mods may hold" |
+| A mod in `mods/` that lists `mods.inspect` or `mods.control` | never starts, granted or not. Its row says "it asks for mods.inspect, which only ReLink's built-in mods may hold" |
 | A mod in `mods/` that names `ipc`, or `"ipc"` endpoints | refused by the manifest reader: it never loads |
 
 Whoever can write the game folder can also change the game itself, so this cannot stop that. What it stops is a mod
-the player installs, or copies in, passing for one of Longshot's own.
+the player installs, or copies in, passing for one of ReLink's own.
 
 ## System-only permissions
 
 | Permission | The player would be told | What needs it |
 |---|---|---|
-| `mods.inspect` | Can see how your other mods run: their time, memory, faults and log | `inspect()`, `logs()` of `longshot/mods` |
-| `mods.control` | Can restart your other mods and switch them on and off | `restart()`, `setEnabled()`, `reload()` of `longshot/mods` |
-| `ipc` | Can talk to other programs on this PC through the local sockets or pipes it names | [`longshot/ipc`](ipc.md)'s `connect()`, to the endpoints its manifest's `"ipc"` declares |
-| `settings.host` | Can change every setting of the Insert menu | every member of `longshot/settings-host` (the menu, `system/menu`) |
-| `mods.host` | Can switch your mods on and off, change their settings and permissions, and restart the game | every member of `longshot/mods-host` (the Mods tab, `system/mods-tab`) |
+| `mods.inspect` | Can see how your other mods run: their time, memory, faults and log | `inspect()`, `logs()` of `relink/mods` |
+| `mods.control` | Can restart your other mods and switch them on and off | `restart()`, `setEnabled()`, `reload()` of `relink/mods` |
+| `ipc` | Can talk to other programs on this PC through the local sockets or pipes it names | [`relink/ipc`](ipc.md)'s `connect()`, to the endpoints its manifest's `"ipc"` declares |
+| `settings.host` | Can change every setting of the Insert menu | every member of `relink/settings-host` (the menu, `system/menu`) |
+| `mods.host` | Can switch your mods on and off, change their settings and permissions, and restart the game | every member of `relink/mods-host` (the Mods tab, `system/mods-tab`) |
 
 They are in the [permission table](permissions.md), marked *system mods only*. A system mod is never asked about them:
 it holds what its manifest lists. The game checks each call: `api::services::net` for `ipc`, and the inspector's
@@ -96,7 +96,7 @@ The check needs both a system mod and the grant, so a mod that is not a system m
 
 ## System mods only for now
 
-These powers are Longshot's own system mods' alone in this API. Opening one to a player's mod needs a permission for
+These powers are ReLink's own system mods' alone in this API. Opening one to a player's mod needs a permission for
 it and a design for the trust prompt that grants it, so they stay closed until both exist. Some may open later.
 
 | Power | Where the code gates it |
@@ -111,7 +111,7 @@ it and a design for the trust prompt that grants it, so they stay closed until b
 | Calling and wrapping the game's functions, and the start-time picture size | built-in Rust mods only (Widescreen UI) |
 | Memory written and read at once, the memory's bases, the raw pad (`pad_hid`), other mods' cheats files | `ModApi::system_only` (`api::services::native`; the Cheats mod) |
 | Named game locations and in-place writes of a game resource, a host event per memory pool and GPU writes | built-in Rust mods only (Grass, Prompts) |
-| Prebuilt SPIR-V for its screen effects | read for a system mod only (`longshot/gfx`); a player's mod's shaders are compiled at the start |
+| Prebuilt SPIR-V for its screen effects | read for a system mod only (`relink/gfx`); a player's mod's shaders are compiled at the start |
 
 A field-of-view factor is not one of them: `camera.setFovScale` is any mod's, with `camera.write`. What would move each
 Rust mod's power into the public API is in [game/DESIGN.md](../../game/DESIGN.md#the-mod-trait).
@@ -125,7 +125,7 @@ system = { enabled = "with-mods", required = false }
 ```
 
 A run turns a system mod off with `HOS_SYSTEM_MODS_OFF` and sets any mod's
-setting with `LONGSHOT_SET` ([below](#a-setting-for-one-run-longshot_set)).
+setting with `RELINK_SET` ([below](#a-setting-for-one-run-relink_set)).
 
 | `enabled` | Means |
 |---|---|
@@ -141,7 +141,7 @@ and played are required:
 |---|---|
 | `system/graphics`, `system/audio`, `system/controls`, `system/interface`, `system/gameplay`, `system/developer` | each declares one of the menu's settings areas, the engine's own settings the renderer and host read from it (`api::settings::AREA_MODS`): without it those settings have no rows and no declared values |
 | `system/prompts` | the button prompts' textures the host builds for the player's controller: it alone writes them where the game keeps them while it runs, so without it the prompts show the wrong buttons |
-| `system/reshade-presets` | holds Longshot's own [ReShade presets](reshade.md), which players' saved choices name |
+| `system/reshade-presets` | holds ReLink's own [ReShade presets](reshade.md), which players' saved choices name |
 | `system/menu` | the Insert menu itself: without it there is no menu, so no way back to switch anything on again in the game |
 | `system/mods-tab` | the Mods tab, where the player switches mods and answers permission prompts: without it a mod switched off could only come back through the launcher |
 
@@ -160,15 +160,15 @@ default holds, including a later release's.
 A system mod's switch is `profile.json`'s entry in every game with a profile, with mods of the player's or none: a
 game with none reads `profile.json` for the system mods' entries alone (2026-11-20; before, it took the defaults, so a
 player who switched the Discord status off in a game with no mods had it on again at the next start). A game started
-without a profile (no `LONGSHOT_PROFILE`) has the system mods alone, as their defaults say, and writes nothing.
+without a profile (no `RELINK_PROFILE`) has the system mods alone, as their defaults say, and writes nothing.
 
 Safe start (`HOS_NO_MODS=1`) is a game with no mods: it loads the `"always"` system mods, and no other and none of the
 player's (today that is `system/discord`, which kept the Discord status there as it was before it was a mod).
 The profile's `profile.json` is read for their switches only, so a status the player switched off stays off there, and it is never
-written. A safe start for one start comes from the builder: `LONGSHOT_SAFE_START=1` (`Longshot.exe play --safe-start`,
+written. A safe start for one start comes from the builder: `RELINK_SAFE_START=1` (`ReLink.exe play --safe-start`,
 the launcher's Safe start) starts no player mods that run, system mods still start, and the Mods tab's **Safe start**
 line says "Started without mods (safe start)"; otherwise the line says how to ask for one
-(`game/crates/longshot-game/src/safe_start.rs`).
+(`game/crates/relink-game/src/safe_start.rs`).
 
 `HOS_SYSTEM_MODS_OFF=<name>[,<name>...]` (or `*`, every one) keeps those system mods from being looked at in this run
 ([switches](../dev/reference/switches.md)). The parity gates set `*`; the Discord status's old `HOS_DISCORD=0` is
@@ -183,31 +183,31 @@ Whenever you run the game while working on a system mod, turn this on.
 which names are system mods, so a folder there that is no system mod is not loaded), and the log says so at the start. They then reload as a folder mod does ([hot reload](dev.md)): a saved
 change reloads the mod, and so do the inspector's **Reload** and <kbd>Shift</kbd>+<kbd>F8</kbd>; what needs a restart
 (its `mod.toml`, sites, permissions) still waits for one. A game with no profile watches the folder too (its notices cover it). The built-in Rust mods are compiled into the game and are not
-changed by it. It is read from the environment only (`longshot_env.txt` sets no `_DIR` switch):
+changed by it. It is read from the environment only (`relink_env.txt` sets no `_DIR` switch):
 
 ```sh
-HOS_SYSTEM_MODS_DIR=$PWD/game/mods ./Longshot ...
+HOS_SYSTEM_MODS_DIR=$PWD/game/mods ./ReLink ...
 ```
 
 The menu system mod's `themes/` holds the three built-in [Menu themes](themes.md). With this switch, saving one shows
 in the running game without a reload (the permission prompt and the warnings stay in the Modern dark compiled into the
 program).
 
-### A setting for one run: LONGSHOT_SET
+### A setting for one run: RELINK_SET
 
-`LONGSHOT_SET="<mod id>:<key>=<value>[,...]"` sets any mod's settings for one run, over the player's, and never writes
-them (not to `longshot_options.ini`, not to the mod's storage): `longshot-builder play --set <mod id>:<key>=<value>`
+`RELINK_SET="<mod id>:<key>=<value>[,...]"` sets any mod's settings for one run, over the player's, and never writes
+them (not to `relink_options.ini`, not to the mod's storage): `relink-builder play --set <mod id>:<key>=<value>`
 (repeated for each) passes it. A value is written as the options file writes it (a toggle `1` or `0`, a choice's
 index, a number, a text; `\,` is a comma in it); one the setting does not take is said in the log and the player's value
-kept, a malformed entry said and left out (`game/crates/longshot-game/src/run_set.rs`). A test run's switches that set one
+kept, a malformed entry said and left out (`game/crates/relink-game/src/run_set.rs`). A test run's switches that set one
 setting each are these now: `system/cheats:debug_tools=1` (was `HOS_GAME_CHEATS=1`),
 `system/cheats:heart_protection=1` (`HOS_GAME_PROTECT_HEARTS=1`), `system/skip-title:skip_opening=1`
 (`HOS_SKIP_OPENING=1`) and `system/discord:appId=<id>` (`HOS_DISCORD_APP_ID`).
 
-## The longshot/mods API for system mods
+## The relink/mods API for system mods
 
 ```ts
-import { inspect, logs, restart, setEnabled, reload } from "longshot/mods";
+import { inspect, logs, restart, setEnabled, reload } from "relink/mods";
 ```
 
 | Member | Permission | Gives |
@@ -219,7 +219,7 @@ import { inspect, logs, restart, setEnabled, reload } from "longshot/mods";
 | `reload(id)` | `mods.control` | A reload of a folder mod, dev mode or not (true when there is one to make) |
 
 An id that is no mod's is `ArgumentError`. A call without the permission is `PermissionError`. The types are in
-the API's `longshot.d.ts` (`InspectedMod`, `ModsSnapshot`, `ModLogLine`, `SlowFrame`).
+the API's `relink.d.ts` (`InspectedMod`, `ModsSnapshot`, `ModLogLine`, `SlowFrame`).
 
 **What it costs.** The numbers are counters the script runtime keeps anyway at each frame's end (`script::budget`):
 a ring of the last 120 frames' times (`History`), the frames over the warning, the collector's time, and the last
@@ -229,7 +229,7 @@ measured. (The service that hands them to `inspect()` is `api::services::inspect
 builds its snapshot only when it is called, at most once per frame. The log lines
 are copied as they are written, at most 100 a second per mod.
 
-**A mod's own time, for any mod.** `stats.modTime()` of `longshot/stats` gives a mod its own script time, with no
+**A mod's own time, for any mod.** `stats.modTime()` of `relink/stats` gives a mod its own script time, with no
 permission: `{ id, frameMs, averageMs, maxMs }`, the same numbers as its row here (the last frame, over a second, the
 most), or null while it is not measured. A read has the view made for a second after it (60 frames), so the first read
 (and the first after a second with none) finds null and the next frame's has the numbers; read it a few times a
@@ -250,10 +250,10 @@ permission of the caller's (`guard`), keys what it keeps by `caller()`, and limi
   them by the build's table): nothing is fetched. A range is against the system mod's own `version`.
 - Switched off by the player, a system mod is a mod that is off: a required dependent does not load
   (`dependency-disabled`), an optional one runs and its calls are refused (`ModCallError`, `not-running`).
-- Its types are its `mod.d.ts` beside `mod.toml` (committed; written by `Longshot.exe mod types --lib`), and the `api`
+- Its types are its `mod.d.ts` beside `mod.toml` (committed; written by `ReLink.exe mod types --lib`), and the `api`
   crate's build (its `build.rs`, at each build: the declarations are not checked in) puts them into the API's
-  `longshot.d.ts`: a dependent's `types/` (`Longshot.exe mod types`) has `"mod:system/<name>"` with no portal and no
-  path. A change of its exports is a `Longshot.exe mod types --lib`; the next build of the game's Rust takes it.
+  `relink.d.ts`: a dependent's `types/` (`ReLink.exe mod types`) has `"mod:system/<name>"` with no portal and no
+  path. A change of its exports is a `ReLink.exe mod types --lib`; the next build of the game's Rust takes it.
 - The fake game runs this checkout's system mod beside a mod that depends on it (`game.systemMod(name)`; `{ off: true }`
   switched off), as the game runs its build's ([tools.md](tools.md)).
 
@@ -296,12 +296,12 @@ a command a frame and a mod at most (some 140 for a mod's, under 860 for the Fra
 they changed. Sizes are virtual px (1080 high, wider on an ultrawide screen), scaled to the picture, so it reads the same
 on a 4K screen. Its source is
 [`game/mods/mod-inspector/src/main.tsx`](../../game/mods/mod-inspector/src/main.tsx), TSX on
-[`longshot/ui`](ui.md) that the game compiles as it loads it, as any mod's (the game build installs `src/` itself, with no Node), and its tests are in
+[`relink/ui`](ui.md) that the game compiles as it loads it, as any mod's (the game build installs `src/` itself, with no Node), and its tests are in
 `test/`, against the fake game.
 
 ## The Discord status
 
-`system/discord` is the player's Discord status (Rich Presence): "Playing Longshot" and the time played, and under it
+`system/discord` is the player's Discord status (Rich Presence): "Playing ReLink" and the time played, and under it
 where Link is and his age over his hearts, Gold Skulltula tokens and pieces of heart ("Kakariko Village - Adult" over
 "❤️ 2.75/3 · 🕷️ 12 · 💗 2"), or the version on the title screen ("v3.0.0 RC7"). It was the engine's own C until
 2026-11-20, and says the same texts: its tests hold a table of what that C said for 270 states and 500-odd templates
@@ -312,12 +312,12 @@ is in. A map the game names no place for, or one whose name is still being read,
 (`SomePlace_Adult`). The mod keeps no list of the game's maps or places.
 
 It is the whole of the status: the engine has no Discord client of its own. The mod talks to the Discord client on
-the PC itself, over [`longshot/ipc`](ipc.md):
+the PC itself, over [`relink/ipc`](ipc.md):
 
 | | Where | What |
 |---|---|---|
-| What the status says | `src/status.ts` | the place: `game.state().map`'s name as the player's game names it (`src/main.ts` reads it with `read.mapName`, the map's own name until then), the age, `player.state()`'s `life`, `maxLife`, `rupees`, `skulltulas` and `heartPieces`, `longshot.version.longshot`, the player's templates (its settings); Link "in a map" while he was seen in the last 90 s (the pause menu, a cutscene and a load keep him out a while) |
-| Discord's protocol | `src/discord.ts`, `src/main.ts` | frames of `<op u32 LE><length u32 LE><JSON>`; the handshake `{"v":1,"client_id":<appId>}` answered by a frame (Ready) within 2 s; `SET_ACTIVITY` with a nonce and the game's process id (`ipc.pid`); a Ping answered by a Pong of its payload; a Close ends it. Discord's rules: a line cut to 128 bytes at a whole letter and left out under 2, a picture that is an art asset's key, never a link (else `longshot`), the JSON made by `JSON.stringify` |
+| What the status says | `src/status.ts` | the place: `game.state().map`'s name as the player's game names it (`src/main.ts` reads it with `read.mapName`, the map's own name until then), the age, `player.state()`'s `life`, `maxLife`, `rupees`, `skulltulas` and `heartPieces`, `relink.version.relink`, the player's templates (its settings); Link "in a map" while he was seen in the last 90 s (the pause menu, a cutscene and a load keep him out a while) |
+| Discord's protocol | `src/discord.ts`, `src/main.ts` | frames of `<op u32 LE><length u32 LE><JSON>`; the handshake `{"v":1,"client_id":<appId>}` answered by a frame (Ready) within 2 s; `SET_ACTIVITY` with a nonce and the game's process id (`ipc.pid`); a Ping answered by a Pong of its payload; a Close ends it. Discord's rules: a line cut to 128 bytes at a whole letter and left out under 2, a picture that is an art asset's key, never a link (else `relink`), the JSON made by `JSON.stringify` |
 | Where Discord is | `src/main.ts`, mod.toml's `"ipc"` | `discord-ipc-0` to `9` (and Flatpak's `app/com.discordapp.Discord/`, Snap's `snap.discord/`) in the first of `$XDG_RUNTIME_DIR`, `$TMPDIR` and `/tmp` that is set, as the engine's C chose; `pipe:discord-ipc-0` to `9` on Windows. The broker opens them when the game is confined |
 | The rate | `src/main.ts` | a change sent at once, but never sooner than 15 s after the last send (then when those 15 s are up); the last again every 60 s (the keep-alive). A send that fails, or Discord closing, ends the connection |
 | Reconnecting | `src/main.ts` | a sweep of the endpoints every 15 s while none answers; while disconnected it does nothing else |
@@ -331,16 +331,16 @@ line `discord_status=`; that line is not read any more.
 | Setting | Default | Was |
 |---|---|---|
 | `text`, Status text | the place and age over the hearts; the version on the title | `discord_text=` |
-| `image`, Picture | `longshot` (the application's art): an art asset's key; a link is not taken (`longshot` is sent instead) | `discord_image=` |
-| `imageText`, Picture's text | `Longshot {version} {build}` | `discord_image_text=` |
-| `appId`, Discord application id | Longshot's application, `1570559772111933578` | `discord_app_id=` |
+| `image`, Picture | `relink` (the application's art): an art asset's key; a link is not taken (`relink` is sent instead) | `discord_image=` |
+| `imageText`, Picture's text | `ReLink {version} {build}` | `discord_image_text=` |
+| `appId`, Discord application id | ReLink's application, `1570559772111933578` | `discord_app_id=` |
 | `modsMaySet`, Let mods set my Discord status | off | (new: [other mods](#other-mods-and-the-discord-status)) |
 
 The old lines are not read: a player's texts from before the mod start again at their defaults. The Insert menu's row
 is gone: its key `discord_status` is retired, never reused (`tests/test_menu_ini_keys.py`'s `RETIRED`). It has no menu
 row and no place:
 the Mods tab switches the mod (`game/mods/discord/README.md`). `HOS_SYSTEM_MODS_OFF=discord` keeps the mod off for the run, and
-`LONGSHOT_SET=system/discord:appId=<id>` sets the application id for the run, over the `appId` setting.
+`RELINK_SET=system/discord:appId=<id>` sets the application id for the run, over the `appId` setting.
 
 ### What it costs
 
@@ -363,7 +363,7 @@ theirs to translate (the `text` setting).
 ## Other mods and the Discord status
 
 `system/discord` (version 0.3.0) exports `setActivity` and `clearActivity`, so another mod can put its own lines in the
-player's status: a fishing tally, a speedrun's split. Its types are in the API's `longshot.d.ts`; the
+player's status: a fishing tally, a speedrun's split. Its types are in the API's `relink.d.ts`; the
 [discord-status example](examples/discord-status) is one such mod.
 
 ```ts
@@ -371,7 +371,7 @@ import { setActivity, clearActivity } from "mod:system/discord";   // "? system/
 
 await setActivity({ details: "Fishing: 12 caught", state: "Lake Hylia", smallImage: "fish", smallText: "Fishing",
   priority: 60 });   // { shown: true }, or { shown: false, reason }
-await clearActivity();   // { shown: false }: Longshot's own status (or the next mod's) shows again
+await clearActivity();   // { shown: false }: ReLink's own status (or the next mod's) shows again
 ```
 
 - **A slot each.** Each calling mod has one status, keyed by `caller()`; a call replaces that mod's last.
@@ -389,7 +389,7 @@ await clearActivity();   // { shown: false }: Longshot's own status (or the next
 - **No links.** Discord's media proxy fetches a picture's link itself, so a link would carry what a mod read off the PC
   with no `net:` grant, and tell a server when the player plays. So every picture is an art asset's key of the
   application, the player's own too: a Picture setting that is a link (one a player set while links were taken) sends
-  `longshot` instead.
+  `relink` instead.
 - **The rate.** One send queue for everything, as before: a change at once, never sooner than 15 s after the last send.
   And each mod calls `setActivity` and `clearActivity` at most 10 times in 10 s together (`LimitError` past that, its own
   count: another mod's calls are not counted against it).
@@ -408,7 +408,7 @@ await clearActivity();   // { shown: false }: Longshot's own status (or the next
 - **Permissions.** The calling mod needs `discord.status` ("Can change your Discord status, which your Discord friends
   see", medium), asked for at its prompt like any permission: what it sets is on the player's Discord profile, under
   their name. Without it, `setActivity` and `clearActivity` throw `PermissionError` (`permission` is
-  `"discord.status"`; a `guard` of [longshot/mods](mods-together.md#who-is-calling-and-guarded-exports)). The call runs
+  `"discord.status"`; a `guard` of [relink/mods](mods-together.md#who-is-calling-and-guarded-exports)). The call runs
   in `system/discord`, with its `ipc` and `state.read`: the calling mod gets neither.
 - **Game data stays on the PC** (spec 12.5). What Discord shows leaves the PC, so `discord.status` and `ipc` count as a
   way off it: a manifest that holds `discord.status` with raw game data (`romfs.read`, `memory.read`) is refused, and a
@@ -420,12 +420,12 @@ await clearActivity();   // { shown: false }: Longshot's own status (or the next
 ## Settings and switches that were the engine's
 
 A system mod's settings and switch are its own, in its store and in `profile.json`, from their defaults: the engine's
-old `longshot_options.ini` lines for them (`discord_*=`, `discord_status=`) and an older list's `"cheats"` are not
+old `relink_options.ini` lines for them (`discord_*=`, `discord_status=`) and an older list's `"cheats"` are not
 read. (They were carried over once before the mod API's clean break.)
 
 ## Built-in Rust mods
 
-Some of Longshot's built-in mods are Rust: cheats, Camera centering, Scene, Settings, shadows, Grass, HDR,
+Some of ReLink's built-in mods are Rust: cheats, Camera centering, Scene, Settings, shadows, Grass, HDR,
 Sprint and walk, Voice language and Widescreen UI. Each is Rust because it
 needs what the public API does not give a script yet, or native code on the same hit (each one's reason:
 [game/DESIGN.md](../../game/DESIGN.md#the-mod-trait)); the rest are TypeScript. The game is built with them (each folder of `game/mods/` with a `Cargo.toml` is one, a crate the
@@ -434,10 +434,10 @@ game's registry of native mods lists), so nothing of theirs is in `SYSTEM_FILES`
 | File | What it is |
 |---|---|
 | `mod.toml` | Its manifest, in the [player's format](manifest.md): `id` (`system/<name>`), `name`, `version`, `description`, `permissions`, `sites` (the game's hook sites its handlers use), `settings` (each with its `place` in the Insert menu) and `system`. It names no code: the folder's `Cargo.toml` makes it a Rust mod. The game's build reads it with the game's own reader, and a bad one fails the build, naming the mod and the error |
-| `sites.toml` | The hook sites the mod alone handles, in the one format of every owner's sites ([hooks](../dev/reference/hooks.md#the-format)), read with the core's by the same reader: each site's definition and where it is in each supported game build (its `builds.<id>` entry; `Longshot.exe mod sites port` writes a new build's). A build with no place for one of its required sites leaves the mod out, and the game holds it back, "not available for your game version", saying which. A mod uses only the core's sites and its own (a test reads its `mod.toml` and sources). A mod that handles only the core's sites has none. Text speed and size (`game/mods/text`, TypeScript) is the whole example: its site's row and its `rules.toml` over it, named nowhere else |
-| `src/hooks.rs` | Its sites' callbacks: what runs at each site, over the site's registers. On an outcome site (one that changes the game's outcome on a worker thread, which takes no handler at run time: Voice language's `options.voiceWritten`) it is an engine callback, listed in the crate's `ENGINE_CALLBACKS` and installed at start by `longshot-game` (its registry's `NATIVE_ENGINE`) whether the mod runs or not; it reads a value the mod sets while it runs |
+| `sites.toml` | The hook sites the mod alone handles, in the one format of every owner's sites ([hooks](../dev/reference/hooks.md#the-format)), read with the core's by the same reader: each site's definition and where it is in each supported game build (its `builds.<id>` entry; `ReLink.exe mod sites port` writes a new build's). A build with no place for one of its required sites leaves the mod out, and the game holds it back, "not available for your game version", saying which. A mod uses only the core's sites and its own (a test reads its `mod.toml` and sources). A mod that handles only the core's sites has none. Text speed and size (`game/mods/text`, TypeScript) is the whole example: its site's row and its `rules.toml` over it, named nowhere else |
+| `src/hooks.rs` | Its sites' callbacks: what runs at each site, over the site's registers. On an outcome site (one that changes the game's outcome on a worker thread, which takes no handler at run time: Voice language's `options.voiceWritten`) it is an engine callback, listed in the crate's `ENGINE_CALLBACKS` and installed at start by `relink-game` (its registry's `NATIVE_ENGINE`) whether the mod runs or not; it reads a value the mod sets while it runs |
 | `src/lib.rs` | The mod (`api::Mod`) and its one entry point, `api::native_mod!(<the mod>, keys: [<the setting keys its code reads>]);`: the `pub fn new()` the game's registry calls when the mod starts, and a compile-time check that each key is in its `mod.toml`. The mod reads its manifest, if it needs it, from `cx.manifest()` |
-| `effects/*.glsl` | Its screen effects' shaders, carried in its code (`include_bytes!`) and compiled when it makes the effect and run through `longshot/gfx` as a script mod's are (`ModApi::gfx`; [Output effects](gfx.md#output-effects)) |
+| `effects/*.glsl` | Its screen effects' shaders, carried in its code (`include_bytes!`) and compiled when it makes the effect and run through `relink/gfx` as a script mod's are (`ModApi::gfx`; [Output effects](gfx.md#output-effects)) |
 | `Cargo.toml` | Its crate, `sysmod-<name>` |
 
 The sites a built-in mod uses stay the core's (in `game/sites/sites.toml`, not the mod's `sites.toml`) when something
@@ -454,14 +454,14 @@ under its id, which never changes; `"run"`: never kept), `place`, `presetExempt`
 are fields every mod's setting may have, and a script mod's and a Rust mod's are read and kept by the same code. What a
 built-in mod's alone may have is a `"button"`, `hidden = true` (no row anywhere, neither in the Insert menu nor on the
 mod's page: a value the game keeps for itself, such as Auto (this PC)'s fingerprint, or a developer's choice that was
-an environment switch; kept, listed by `longshot --list-settings` and set for a run with `LONGSHOT_SET` like any other),
-`switch = "RX_VK_..."` (the environment switch that sets it for a run, as `LONGSHOT_SET` would: read from the game's process
-environment, which the builder makes with `longshot_env.txt` resolved, by `longshot-game` `run_set.rs` `switches`; with
+an environment switch; kept, listed by `relink --list-settings` and set for a run with `RELINK_SET` like any other),
+`switch = "RX_VK_..."` (the environment switch that sets it for a run, as `RELINK_SET` would: read from the game's process
+environment, which the builder makes with `relink_env.txt` resolved, by `relink-game` `run_set.rs` `switches`; with
 `switchValues`, a choice's switch value per option, `switchScale`, a slider's multiplier, and `switchAdd`, added to it; [switches](../dev/reference/switches.md#switches-that-set-a-setting)),
 and, until input movies name settings by key, a `legacyId` (its old option number).
 
-**The registry.** `longshot-game`'s `build.rs` walks `game/mods/*/` and makes the registry of the native mods
-(`longshot-game/src/registry.rs`): for each folder with a `Cargo.toml` or a manifest with no `runtime`, its `mod.toml` checked by the game's reader
+**The registry.** `relink-game`'s `build.rs` walks `game/mods/*/` and makes the registry of the native mods
+(`relink-game/src/registry.rs`): for each folder with a `Cargo.toml` or a manifest with no `runtime`, its `mod.toml` checked by the game's reader
 (`api::manifest::native`) as the game is built, embedded, and parsed once into the manifest the loader, the Insert
 menu's start-up rows and the input movies read, and its constructor, which runs only when the loader starts the mod.
 Its test checks every built-in mod's manifest; `api::native_mod!` checks each crate's setting keys at compile time.
@@ -472,8 +472,8 @@ Its test checks every built-in mod's manifest; `api::native_mod!` checks each cr
    `api` among its dependencies), and `src/lib.rs` with the mod and its `api::native_mod!` line.
 2. Its crate in the three lists cargo needs and a build script cannot write: the root `Cargo.toml`'s workspace
    `members` and `[workspace.dependencies]` (`sysmod-<name> = { path = "game/mods/<name>" }`), and
-   `game/crates/longshot-game/Cargo.toml`'s `[dependencies]` (`sysmod-<name>.workspace = true`).
-   `longshot-game/tests/registry.rs` fails while one of them is missing.
+   `game/crates/relink-game/Cargo.toml`'s `[dependencies]` (`sysmod-<name>.workspace = true`).
+   `relink-game/tests/registry.rs` fails while one of them is missing.
 
 **A mod of settings alone** (Audio, Controls, Developer, Gameplay, Graphics and Interface: the declarations of the
 engine's own settings, whose effects are the renderer's and the host's) is its folder's `mod.toml` and README alone: no
@@ -483,28 +483,28 @@ its test holds each of its settings to `store = "options"` or `"run"`.
 Nothing else names it: the registry finds it by its folder. The game's own code names a mod's crate only for a bridge
 to the host (the controllers' reads, the widescreen picture), each listed in that test.
 
-`Longshot.exe mod check` reads a folder as a player's mod, so it refuses a built-in one's `system/` id.
+`ReLink.exe mod check` reads a folder as a player's mod, so it refuses a built-in one's `system/` id.
 The built-in mods are checked as the build takes them instead (`modtool`'s `check_built_in`, run over every
 `game/mods/*` by its test `every_built_in_mod_passes`): a script one by the system mods' reader and every rule of
 `mod check`, a Rust one's `mod.toml` by `api::manifest::native` and its `sites.toml` by the tables' reader.
 
 ## Making a system mod
 
-1. Put it in `game/mods/<name>/`, laid out as `Longshot.exe mod init` lays out a mod: `mod.toml` with
+1. Put it in `game/mods/<name>/`, laid out as `ReLink.exe mod init` lays out a mod: `mod.toml` with
    `id = "system/<name>"` and its `system` object, its TypeScript in `src/`, a `tsconfig.json` that extends
    `game/mods/tsconfig.base.json` (the other mods' four lines; `game/mods/.gitignore` is every mod's), the API's types
-   in `types/` (written by `Longshot.exe mod types`, not committed), and `test/`. There is no `package.json`: nothing
+   in `types/` (written by `ReLink.exe mod types`, not committed), and `test/`. There is no `package.json`: nothing
    needs npm. `src/` is what ships and what the game runs (it compiles it as it loads it): `mod.toml`'s `entry` is
    `src/main.ts`. Everything is shipped but the top-level `test/`, `types/`,
-   `node_modules/`, `package.json`, `package-lock.json`, `tsconfig.json`, `longshot-env.d.ts` and names starting with
+   `node_modules/`, `package.json`, `package-lock.json`, `tsconfig.json`, `relink-env.d.ts` and names starting with
    `.`; so the embedded files are the sources the game runs.
-2. Test it with `Longshot.exe mod test` in its folder. The fake game trusts a mod as a system mod by its folder
+2. Test it with `ReLink.exe mod test` in its folder. The fake game trusts a mod as a system mod by its folder
    (`game/mods/<name>` of a checkout). It gives `inspect()` the numbers a test sets (`game.modStats(id, {...})`,
    a stand-in's log lines for `logs()`: `{ logs: [{ frame, level, text }] }`, and its `lastSlow`, what is left out
    worked out as the host does).
    It records what `mods.control` asked (`game.controls`) without switching anything.
-3. After a change, run `cargo run -p schema-gen` (and `Longshot.exe mod check --types` for the types). Every change to a system
-   mod's files changes the files embedded in the game side (`liblongshot_rs.a`), which `api`'s build script makes again
+3. After a change, run `cargo run -p schema-gen` (and `ReLink.exe mod check --types` for the types). Every change to a system
+   mod's files changes the files embedded in the game side (`librelink_rs.a`), which `api`'s build script makes again
    at its next build, so testing a change in the game takes that build, or `HOS_SYSTEM_MODS_DIR` without one.
 4. A menu row of its own is not needed: its declared settings are its page in the Mods tab.
 
@@ -514,15 +514,15 @@ The built-in mods are checked as the build takes them instead (`modtool`'s `chec
   each shipped file, so they are in the game side's library and nothing is installed. The builder takes out an older
   build's `system_mods/` folder.
 - **Loader.** `api::system` scans the folder (`embedded_dir`) through `api::system_disk::SystemDisk`, which the game's
-  disk lays over it (`longshot-game` `runtime::disk`). `api::loader`
+  disk lays over it (`relink-game` `runtime::disk`). `api::loader`
   (`scan_systems`) makes the row: its grants, its required flag, the system-only refusal for every other row, no dev
-  watch; native system mods come from the compile-time list in `longshot-game`. The loader puts system mods first,
+  watch; native system mods come from the compile-time list in `relink-game`. The loader puts system mods first,
   keeps them from being moved, and writes their switch only once changed (`put_systems`); it reads `profile.json` for their switches with no mod of the player's and in Safe start too (Safe start
   never writing). The Mods tab (the mods-tab system mod, `game/mods/mods-tab`) groups them under **Built-in**, by their `system/`
   id: only the loader gives one.
 - **The Discord status.** All of it is `game/mods/discord` (TypeScript: `src/` ships as it is, and the game compiles it); its
   tests, in the fake game against a fake Discord (`game.ipc`), are `test/`. The engine's part is generic:
-  [`longshot/ipc`](ipc.md) (`api::services::net`, the engine `host/net_engine.c`), the `"always"` start
+  [`relink/ipc`](ipc.md) (`api::services::net`, the engine `host/net_engine.c`), the `"always"` start
   (`api::system`, `api::loader`), a system mod as a library (`api::services::together`: the exports of the build's system mods are
   known while they are off) and `time.gameStarted()` (`api::services::time`). Its API to
   other mods is `src/mods.ts` (the slots) and `src/main.ts`'s exports; its tests' callers are `test/callers/`, and

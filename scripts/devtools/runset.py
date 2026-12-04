@@ -1,12 +1,12 @@
-"""A run's settings for the game (#2434), as dev.py's commands pass them: `LONGSHOT_SET`'s entries, `<mod id>:<key>=<value>`
-each, commas between them and `\\,` a comma of a value (game/crates/longshot-game/src/run_set.rs reads them; a later
+"""A run's settings for the game (#2434), as dev.py's commands pass them: `RELINK_SET`'s entries, `<mod id>:<key>=<value>`
+each, commas between them and `\\,` a comma of a value (game/crates/relink-game/src/run_set.rs reads them; a later
 entry of a setting wins). A settings file of the game's form (settings.toml: a table per mod id, a key per setting)
 gives the same entries, so a check, a queue job or a measurement takes a file of its own for its run alone. Python's
 standard library only."""
 import re
 import tomllib
 
-SWITCH = "LONGSHOT_SET"
+SWITCH = "RELINK_SET"
 # (a mod's id, `owner/name`, as api::manifest::id_valid takes it; a setting's key)
 _ENTRY = re.compile(r"^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*:[A-Za-z0-9_.-]+=")
 
@@ -46,6 +46,6 @@ def from_file(path):
 
 
 def joined(current, entries):
-    """LONGSHOT_SET's value: current's entries (the environment's, "" for none), then these, which win over them"""
+    """RELINK_SET's value: current's entries (the environment's, "" for none), then these, which win over them"""
     parts = [p for p in [(current or "").strip().strip(",")] if p] + list(entries)
     return ",".join(parts)

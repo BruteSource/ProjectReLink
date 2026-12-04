@@ -13,7 +13,7 @@
 //!
 //! The hook site `options.voiceWritten` (this mod's `sites.toml`) is a replace site on the update's one call of
 //! f_80a9d1c0. It is an outcome site, so no handler may be set there at run time: its engine callback
-//! ([`on_options_voice_written`], in [`ENGINE_CALLBACKS`]) is installed by `longshot-game` at start, beside the core's,
+//! ([`on_options_voice_written`], in [`ENGINE_CALLBACKS`]) is installed by `relink-game` at start, beside the core's,
 //! and reads [`FOLLOW`], which the mod turns on while it runs. The game's answer always stands; with [`FOLLOW`] on it
 //! is also yes when the option's value is not the one it had at the update before: then the game's own branch reads
 //! the option and applies it, as for a write. The first update only notes the value (the default was applied just
@@ -35,7 +35,7 @@ use guest::GuestCtx;
 /// Set on any thread; the site reads it with one relaxed load at each hit, so a change shows at the next.
 pub static FOLLOW: AtomicBool = AtomicBool::new(false);
 
-/// The mod's engine callbacks, by site: installed by `longshot-game` at start (an outcome site takes no handler at
+/// The mod's engine callbacks, by site: installed by `relink-game` at start (an outcome site takes no handler at
 /// run time), whether the mod runs or not; [`FOLLOW`] says whether it does anything.
 pub const ENGINE_CALLBACKS: &[(&str, SiteFn)] = &[("options.voiceWritten", on_options_voice_written)];
 

@@ -2,7 +2,7 @@
 (read and unpacked), atomic writes and subprocesses that stop with a clear message. Python's
 standard library only.
 
-fetch.py, renhdrum.py, check_third_party.py and longshot_builder.py import it. python -I leaves
+fetch.py, renhdrum.py, check_third_party.py and relink_builder.py import it. python -I leaves
 scripts/ off sys.path, so each puts its own folder there first. (The release tool, release.py, lives in MagicBeanDev/Tooling
 and does not import it.)
 """
@@ -27,7 +27,7 @@ def sha256_file(path):
 
 
 def urlopen(url, timeout):
-    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "longshot"}), timeout=timeout)
+    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "relink"}), timeout=timeout)
 
 
 def read_url(url, timeout=120):

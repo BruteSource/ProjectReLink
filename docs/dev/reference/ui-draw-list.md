@@ -1,6 +1,6 @@
 # UI's draw list: the renderer contract
 
-The UI is the mods' UI in Rust (`longshot/ui`; [game/DESIGN.md](../../../game/DESIGN.md),
+The UI is the mods' UI in Rust (`relink/ui`; [game/DESIGN.md](../../../game/DESIGN.md),
 "The mods' UI in Rust"). The game side does everything a UI does: the trees, the styles, the layout, the text, the
 widgets, the focus. What it hands a renderer each present is one **frame**: a list of primitives in the target's own
 pixels, and what changed of the textures they sample. This page is that frame's contract, complete enough that a second

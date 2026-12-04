@@ -21,10 +21,10 @@ fn streamline_s_sdk_is_taken_for_a_windows_build_with_its_headers_only() {
     s.sl_sdk = Some(d.clone());
     s.windows = true;
     let (none, why) = sl_sdk(&s, tree, true);
-    assert!(none.is_none() && why.unwrap().contains("has no include/sl.h"), "a wrong LONGSHOT_SL_SDK: not the tree's");
+    assert!(none.is_none() && why.unwrap().contains("has no include/sl.h"), "a wrong RELINK_SL_SDK: not the tree's");
     std::fs::create_dir_all(d.join("include")).unwrap();
     std::fs::write(d.join("include/sl.h"), "").unwrap();
-    assert_eq!(sl_sdk(&s, tree, true), (Some(d.clone()), None), "a developer's own LONGSHOT_SL_SDK comes first");
+    assert_eq!(sl_sdk(&s, tree, true), (Some(d.clone()), None), "a developer's own RELINK_SL_SDK comes first");
     s.windows = false;
     let (none, why) = sl_sdk(&s, tree, true);
     assert!(none.is_none() && why.unwrap().contains("Windows game only"), "Streamline has no Linux runtime");

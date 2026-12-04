@@ -163,9 +163,9 @@ def main():
     a = p.parse_args()
     rx = (ROOT / "host" / "rx_backend.c").read_text(encoding="utf-8")
     sdl = (ROOT / "host" / "posix" / "display_sdl.c").read_text(encoding="utf-8")
-    queue = between(rx, "const char *hos_options_file(void);", "/* (longshot) the FPS counter's Breakdown")
+    queue = between(rx, "const char *hos_options_file(void);", "/* (relink) the FPS counter's Breakdown")
     queue = queue.split("\n", 1)[1]   # (the line after hos_options_file's)
-    keys = between(sdl, "/* ---- keys: SDL's scancodes", "/* ---- (longshot) typed text")
+    keys = between(sdl, "/* ---- keys: SDL's scancodes", "/* ---- (relink) typed text")
     down = between(sdl, "case HOS_SDL_EV_KEY_DOWN: {", "case HOS_SDL_EV_MOUSE_DOWN:")
     api = (ROOT / "gpu" / "vk" / "vk_api.h").read_text(encoding="utf-8")
     api_part = (re.search(r"enum \{ MKW_VK_KEY_PRESS_OWN\b.*?\};", api, re.S).group(0) + "\n" +

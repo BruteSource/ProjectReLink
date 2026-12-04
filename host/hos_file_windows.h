@@ -1,4 +1,4 @@
-/* (longshot, Windows) The confined game's file-open layer (host/hos_file_windows.c): Windows' file functions in the game's
+/* (relink, Windows) The confined game's file-open layer (host/hos_file_windows.c): Windows' file functions in the game's
    import tables, a refused open asked of the builder (game/game.h game_builder_file) */
 #pragma once
 /* (host/sandbox_windows.c, inside the AppContainer, once the builder's pipes are reached) every module's import table patched, and

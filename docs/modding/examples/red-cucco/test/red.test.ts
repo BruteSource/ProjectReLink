@@ -1,7 +1,7 @@
 // Red Cucco's tests against the fake game: the content stage's names and the files the game would make of its skin.
 // UNCONFIRMED in the game: that the copy shows the mod's image (docs/dev/reference/assets.md, what a game run must confirm).
 
-import type { FakeContent, FakeGame, Tests } from "longshot/testing";
+import type { FakeContent, FakeGame, Tests } from "relink/testing";
 
 const WORD = "Mf949833e";   // (the FNV-1a 32 of "local/red-cucco")
 const RED = `Animal_${WORD}_RedCucco`;
@@ -17,7 +17,7 @@ export default {
     await game.start();
     assert.equal(content(game).error, null);
     assert.equal(content(game).names.RedCucco, RED);
-    assert.equal(content(game).outputs[`packs/${RED}.txt`], `longshot content pack 1\nname ${RED}\nfrom Animal_Cucco\n`
+    assert.equal(content(game).outputs[`packs/${RED}.txt`], `relink content pack 1\nname ${RED}\nfrom Animal_Cucco\n`
       + `component ModelInfoRef packs/${RED}/ModelInfoRef.json\nskin-model ${WORD}_RedCucco\n`
       + `skin Mt_Body_Animal_Cucco_Alb auto skins/${RED}/0.png\n`);
   },

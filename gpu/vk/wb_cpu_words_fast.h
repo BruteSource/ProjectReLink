@@ -1,4 +1,4 @@
-// (longshot) Fast O(1) page-word bitset hash + 1024-bit Bloom filter for cpu_words and write-back helpers
+// (relink) Fast O(1) page-word bitset hash + 1024-bit Bloom filter for cpu_words and write-back helpers
 // (gpu/vk/vk_memory.cpp, RX_VK_WB_CPU_WORDS_FAST).
 #pragma once
 

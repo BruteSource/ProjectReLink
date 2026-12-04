@@ -1,4 +1,4 @@
-//! System mods (`docs/modding/system-mods.md`): the mods that ship with Longshot, loaded before the player's,
+//! System mods (`docs/modding/system-mods.md`): the mods that ship with ReLink, loaded before the player's,
 //! under the ids `"system/<name>"`. They hold what no mod the player installs can: no permission prompt, and the
 //! system-only permissions (`mods.inspect`, `mods.control`, `ipc`).
 //!
@@ -17,7 +17,7 @@
 //! With no mod of the player's and no system mod that loads without one (`always`), nothing here reads a file.
 //! `HOS_SYSTEM_MODS_OFF` names system mods not looked at this run (`*`: none).
 //!
-//! `HOS_SYSTEM_MODS_DIR=<dir>` (development only, environment only: `longshot_env.txt` takes no `_DIR` switch) reads
+//! `HOS_SYSTEM_MODS_DIR=<dir>` (development only, environment only: `relink_env.txt` takes no `_DIR` switch) reads
 //! the script system mods from `<dir>/<name>/` (a checkout's `game/mods`) instead of the embedded copies: their sources
 //! as they are (the table still says which names are system mods), and reloaded
 //! by hot reload as a folder mod is ([`crate::watch`]). Native mods are compiled in and not changed by it.

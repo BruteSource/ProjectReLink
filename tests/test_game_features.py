@@ -1,4 +1,4 @@
-"""The game's Rust (longshot-rs) never builds with the features the builder's mod tools turn on: host-sys's `fake`
+"""The game's Rust (relink-rs) never builds with the features the builder's mod tools turn on: host-sys's `fake`
 host (and game-sites' and game-core's) or serde_json's `preserve_order`. modtool depends on them, so they must never reach
 the game's own dependency graph; CI checks modtool in a cargo invocation of its own for the same reason."""
 
@@ -14,7 +14,7 @@ class GameFeaturesTest(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("cargo"), "no cargo")
     def test_the_game_has_no_fake_host_and_no_preserve_order(self):
-        r = subprocess.run(["cargo", "tree", "-p", "longshot-rs", "--locked", "--offline", "--prefix", "none",
+        r = subprocess.run(["cargo", "tree", "-p", "relink-rs", "--locked", "--offline", "--prefix", "none",
                             "--format", "{p} [{f}]"], cwd=ROOT, capture_output=True, text=True, timeout=600)
         if r.returncode != 0 and "offline" in r.stderr:
             self.skipTest("the crates are not in cargo's cache (run cargo fetch)")

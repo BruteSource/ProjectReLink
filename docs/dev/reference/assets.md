@@ -46,8 +46,8 @@ renames them leaving every other byte as it was, as the game-free tests check ag
 `content.model` serves a model file the mod brings; the start checks it against the copied actor's model and says in the
 log which bones the actor's components name that it lacks. An actor's `animations` puts `.anim.bfres` files of the mod in
 its Animation component's `AnimationResources`, before or after the game's; each is checked against the actor's model,
-and the log names its clips and the bones it moves that the model lacks. `longshot-mod skeleton` writes a model's bones
-as glTF from the player's game, and `longshot-mod anim` writes a glTF's animations as an `.anim.bfres` of the mod's own
+and the log names its clips and the bones it moves that the model lacks. `relink-mod skeleton` writes a model's bones
+as glTF from the player's game, and `relink-mod anim` writes a glTF's animations as an `.anim.bfres` of the mod's own
 curves.
 
 ## glTF to BFRES: design

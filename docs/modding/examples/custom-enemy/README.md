@@ -23,7 +23,7 @@ life, drop, behaviour tree and a behaviour written in TypeScript.
 The types of the game's components and its tree schema, made from your own game, are not in the builder's tools yet;
 they would be made of your game files, so they stay out of git and out of the package.
 
-`Longshot.exe mod test` runs [test/custom-enemy.test.ts](test/custom-enemy.test.ts) in the fake game: the content stage's
+`ReLink.exe mod test` runs [test/custom-enemy.test.ts](test/custom-enemy.test.ts) in the fake game: the content stage's
 files, then the component's dispatch. None of it has been run in the game yet: what a game run must confirm is in
 [docs/dev/reference/actor-components.md](../../../../docs/dev/reference/actor-components.md#what-a-game-run-has-to-confirm),
 and for the tree's new nodes in

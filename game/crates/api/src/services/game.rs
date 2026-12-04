@@ -132,7 +132,7 @@ impl Services {
         let Some(Value::String(given)) = filter.field("flag") else { return Ok(None) };
         if given.is_empty() || given.len() > FLAG_NAME {
             return Err(ApiError::argument(format!(
-                "longshot/game flagChanged.on(): a flag's name is 1 to {FLAG_NAME} bytes (this one is {})",
+                "relink/game flagChanged.on(): a flag's name is 1 to {FLAG_NAME} bytes (this one is {})",
                 given.len()
             )));
         }
@@ -153,7 +153,7 @@ impl Services {
         let name: &str = &name;
         if name.is_empty() || name.len() > FLAG_NAME {
             return Err(ApiError::argument(format!(
-                "longshot/game flagChanged.on(): a flag's name is 1 to {FLAG_NAME} bytes (this one is {})",
+                "relink/game flagChanged.on(): a flag's name is 1 to {FLAG_NAME} bytes (this one is {})",
                 name.len()
             )));
         }
@@ -173,7 +173,7 @@ impl Services {
         }
         if !found && distinct.len() >= game_core::watch::FLAGS_MAX {
             return Err(ApiError::limit(format!(
-                "longshot/game flagChanged.on(): {} flags are watched already, all mods together",
+                "relink/game flagChanged.on(): {} flags are watched already, all mods together",
                 game_core::watch::FLAGS_MAX
             )));
         }

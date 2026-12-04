@@ -1,6 +1,6 @@
 """NVIDIA DLSS Frame Generation through NVIDIA Streamline (gpu/vk/vk_dlssg.cpp, vk_dlssg_layer.cpp) without a GPU, the game
 or NVIDIA's SDK: Reflex's frame limit for the frames shown; the stubs of a build without Streamline; what is checked before
-sl.interposer.dll is loaded; the places the renderer hands over to Streamline (its loader, Longshot's layer under it, its
+sl.interposer.dll is loaded; the places the renderer hands over to Streamline (its loader, ReLink's layer under it, its
 Reflex, the frame chain's inputs, the present and its hold) and stands its own frame generation, NGX's and its Reflex aside;
 the Frame generation by row's restart; the folders NGX is told of through Streamline; what the log says of the NVIDIA app's
 DLSS override; and, run with a stand-in SDK whose Reflex sleep blocks, the exit (Streamline shut down when the window
@@ -618,7 +618,7 @@ def main():
     layer = read("vk_dlssg_layer.cpp")
     rules = read("dlssg_rules.h")
 
-    # a build without Streamline (no LONGSHOT_SL) has every function of the two headers, as stubs that say it is not there
+    # a build without Streamline (no RELINK_SL) has every function of the two headers, as stubs that say it is not there
     # and that name nothing of NVIDIA's
     sl, stubs = dlssg.split("\n#else  // (no Streamline SDK in this build", 1)
     layer_sl, layer_stubs = layer.split("\n#else  // (no Streamline in this build", 1)
@@ -638,12 +638,12 @@ def main():
     for part, file in ((stubs, "vk_dlssg.cpp"), (layer_stubs, "vk_dlssg_layer.cpp")):
         need("#include" not in part and "sl::" not in part and "logf(" not in part,
              "%s: the stubs of a build without Streamline include, name or say something" % file)
-    # and nothing of Streamline's SDK is included outside LONGSHOT_SL
+    # and nothing of Streamline's SDK is included outside RELINK_SL
     for text, file in ((dlssg, "vk_dlssg.cpp"), (layer, "vk_dlssg_layer.cpp")):
-        guard = re.search(r"^#if(?:def LONGSHOT_SL$| defined\(LONGSHOT_SL\))", text.split('#include "vk_dlssg', 1)[1], re.M)
-        need(guard, "%s: no LONGSHOT_SL guard after its own header" % file)
+        guard = re.search(r"^#if(?:def RELINK_SL$| defined\(RELINK_SL\))", text.split('#include "vk_dlssg', 1)[1], re.M)
+        need(guard, "%s: no RELINK_SL guard after its own header" % file)
         before = text.split('#include "vk_dlssg', 1)[1][:guard.start()]
-        need('#include "sl' not in before and "#include <windows.h>" not in before, "%s: Streamline's headers outside LONGSHOT_SL" % file)
+        need('#include "sl' not in before and "#include <windows.h>" not in before, "%s: Streamline's headers outside RELINK_SL" % file)
 
     # dlssg_load: nothing of Streamline is loaded unless the rows as saved ask DLSS FG for frames (dlssg_rules.h) and its
     # files are there, on a PC with an NVIDIA GPU, sl.interposer.dll with NVIDIA's signature, by its full path
@@ -659,7 +659,7 @@ def main():
     need('"slShutdown"' in load and "!s.shutdown" in load, "dlssg_load: Streamline starts without its slShutdown")
     switches = block(sl, "void run_switches(dlssg_rules::Start& s) {")
     # (a --prepare-shaders run has no window, so no close to shut Streamline down: it is not started there)
-    for line in ('s.killed = env_switch("RX_VK_DLSSG") == 0;', 's.prepare_only = env_on("LONGSHOT_PREPARE_ONLY");', "s.built = true;"):
+    for line in ('s.killed = env_switch("RX_VK_DLSSG") == 0;', 's.prepare_only = env_on("RELINK_PREPARE_ONLY");', "s.built = true;"):
         need(line in switches, "run_switches: no %s" % line)
     need("s.built && !s.killed && !s.prepare_only && !s.dlss_fg_off && !s.framegen_off" in rules,
          "dlssg_rules.h possible(): Streamline may start in a run that makes no DLSS FG frames")
@@ -673,7 +673,7 @@ def main():
          "vk_dlssg.cpp: a GPU DLSS-G does not run on, or plugins that did not load, do not give up")
     need("if (!s.active.exchange(false)) return;" in block(sl, "void give_up(State& s, const char* why, int result) {"), "give_up: not once")
 
-    # Streamline's loader in place of vulkan-1.dll's, asked first; Longshot's layer under it, the instance made without it
+    # Streamline's loader in place of vulkan-1.dll's, asked first; ReLink's layer under it, the instance made without it
     # when the loader refuses it; the GPU and the device told to Streamline
     main_cpp = read("vk_main.cpp")
     ordered(block(main_cpp, "bool load_global() {"), "dlssg_load()", 'LoadLibraryExA("vulkan-1.dll"',
@@ -683,7 +683,7 @@ def main():
             "if (dlssg_layer) dlssg_layer_instance_extensions(ext_list, all);",
             "for (int with_layer = dlssg_layer ? 1 : 0; with_layer >= 0 && made != VK_SUCCESS; with_layer--) {",
             "ci.enabledExtensionCount = (uint32_t)(with_layer ? ext_list.size() : without_layer);",
-            what="create_instance: an instance the loader refuses with Longshot's layer is not made again without it")
+            what="create_instance: an instance the loader refuses with ReLink's layer is not made again without it")
     need('env_switch("RX_VK_DLSSG_LAYER") == 0' in block(sl, "const char* dlssg_instance_layer() {") and
          "if (!dlssg_active()" in block(sl, "const char* dlssg_instance_layer() {"),
          "dlssg_instance_layer: the layer is named without Streamline, or RX_VK_DLSSG_LAYER=0 does not leave it out")
@@ -818,7 +818,7 @@ def main():
     folders = block(sl, "std::vector<std::wstring> dlss_runtime_folders(")
     theirs_all = block(ngx, "std::vector<fs::path> runtime_dirs(const fs::path& game) {")
     for theirs, ours in (('env_path(L"RX_VK_DLSS_DIR")', '_wgetenv(L"RX_VK_DLSS_DIR")'), ('game / L"ngx"', r'game + L"\\ngx"'),
-                         ('l / L"Longshot" / L"ngx"', r'L"\\Longshot\\ngx"')):
+                         ('l / L"ReLink" / L"ngx"', r'L"\\ReLink\\ngx"')):
         need(theirs in theirs_all and ours in folders,
              "dlss_runtime_folders: not the folders vk_dlss.cpp's runtime_dirs names for DLSS's runtime (%s)" % ours)
     ordered(load, "s.paths = {s.dir};", "dlss_runtime_folders(s.game_dir)", "pref.pathsToPlugins = s.path_list.data();",
@@ -845,7 +845,7 @@ def main():
 
         # the NVIDIA app's DLSS override: said once, as what it changes, NGX's side (DLSS's and DLSS-G's models from NVIDIA's
         # folder, with the presets the app sets); of Streamline's plugins, only what Streamline decided, once it has: kept
-        # beside longshot-game.exe when it found no NVIDIA version of one. Streamline's warnings still go to the log
+        # beside relink-game.exe when it found no NVIDIA version of one. Streamline's warnings still go to the log
         cpp = Path(tmp) / "sl_log.cpp"
         exe = Path(tmp) / "sl_log"
         cpp.write_text(SL_LOG_FIXTURE.replace("/* SL_LOG */", block(sl, "void sl_log(sl::LogType type, const char* msg) {")),
@@ -861,7 +861,7 @@ def main():
             for fact in ("NGX", "NGX\\models", "preset", "nvngx_dlss.dll", "nvngx_dlssg.dll"):
                 need(fact in told[0], "sl_log (%s): the override's line does not say what NGX takes (%s): %s" % (mode, fact, told[0]))
         kept = [s for s in said["kept"] if "plugins" in s]
-        need(len(kept) == 1 and "keeps" in kept[0] and "beside longshot-game.exe" in kept[0],
+        need(len(kept) == 1 and "keeps" in kept[0] and "beside relink-game.exe" in kept[0],
              "sl_log: Streamline keeping its own plugins is not said once: %s" % said["kept"])
         need(any(s.startswith("vk: Streamline warning: ") and "Could not find version matching" in s for s in said["kept"]),
              "sl_log: Streamline's warning is not passed on")

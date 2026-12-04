@@ -22,7 +22,7 @@
 //! **The renderer's part** ([`draw`], `gfx.programs`): the tree-shadow mask evened out over frames
 //! (`tree_shadow_smoothing`, `tree_shadow_radius`; was `RX_VK_MASK_BLEND` and `RX_VK_MASK_RADIUS`), and a depth bias on
 //! the characters' shadow maps (`character_shadow_bias`, was `RX_VK_SHADOW_BIAS`) and the sun's (`sun_shadow_bias`, was
-//! `RX_VK_CASCADE_BIAS`). Settings for the run alone, set with `LONGSHOT_SET=system/shadows:<key>=<value>`.
+//! `RX_VK_CASCADE_BIAS`). Settings for the run alone, set with `RELINK_SET=system/shadows:<key>=<value>`.
 
 pub mod draw;
 pub mod hooks;

@@ -101,7 +101,7 @@ pub fn table_c(plan: &Plan) -> String {
     let fns: BTreeSet<u64> = plan.functions.keys().chain(plan.hooks.keys()).copied().collect();
     let fns32: Vec<u32> = fns.iter().filter_map(|&a| u32::try_from(a).ok().filter(|&x| x != 0)).collect();
     let mut s = String::with_capacity(fns.len() * 96);
-    s.push_str("/* Written by longshot-builder: the function table, PtrHash index, and hooked addresses. */\n#include \"a64.h\"\n");
+    s.push_str("/* Written by relink-builder: the function table, PtrHash index, and hooked addresses. */\n#include \"a64.h\"\n");
     for a in &fns {
         let _ = writeln!(s, "void f_{a:08x}(Ctx *A64_NOESC);");
     }
@@ -166,7 +166,7 @@ pub fn table_c(plan: &Plan) -> String {
 /// each NVN function routed to the host's driver (host/nvn_native.c `nvn2_dispatch`). Also the counts of each.
 pub fn imports_c(image: &Image, host: &Host) -> (String, usize, usize) {
     let mut s = String::from(
-        "/* Written by longshot-builder: the imports the host does not define, and the NVN functions it routes. */\n\
+        "/* Written by relink-builder: the imports the host does not define, and the NVN functions it routes. */\n\
          #include \"a64.h\"\n\
          void a64_unimplemented(Ctx *A64_NOESC c, const char *sym, int *seen);\n\
          void nvn2_dispatch(Ctx *c, const char *name, void **cache);\n",
@@ -277,7 +277,7 @@ pub fn image_c(image: &Image, npdm: &Npdm) -> String {
         .map(|(m, &init)| (m, init))
         .collect();
     let main = image.module("main");
-    let mut s = String::from("/* Written by longshot-builder: the image's boot constants. */\n#include \"a64.h\"\n");
+    let mut s = String::from("/* Written by relink-builder: the image's boot constants. */\n#include \"a64.h\"\n");
     let inits: Vec<String> = mods.iter().map(|(_, i)| format!("{i:#x}ULL")).collect();
     let names: Vec<String> = mods.iter().map(|(m, _)| format!("\"{}\"", m.name)).collect();
     // (an empty array is no C: a module-less image has one 0 never read, its count 0)

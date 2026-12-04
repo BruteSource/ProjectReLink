@@ -14,17 +14,17 @@ Hashes, formats and draw state only: no game code or data (assets/pipeline_state
 Not recorded by Hookshot: converted from the records another emulator keeps. Fritchii (a Lichii fork) ships a "recipe" for
 The game: the pipelines its testers' sessions drew, and states it predicts, with each shader named by a fingerprint and no code
 (`nx2_recipe.h`, `nx2_shader_extract.h` on its `oot-gather-fix` branch). The fingerprint (SHA-256 of the stage's control
-section with four bytes masked, then its code area) and Longshot's code key (`vk_shader.cpp` `code_key`) hash the same bytes,
-so the converter's own `longshot_shaders.bin` names the recipe's shaders by code key (41,165 of 41,216). The render state
+section with four bytes masked, then its code area) and ReLink's code key (`vk_shader.cpp` `code_key`) hash the same bytes,
+so the converter's own `relink_shaders.bin` names the recipe's shaders by code key (41,165 of 41,216). The render state
 maps by meaning: target and depth formats (Maxwell render-target formats to NVN's), samples, topology class, blend factors and
 equations (to `nvn_blend_st`), channel mask, polygon mode, depth clamp, alpha to coverage.
 
-The recipe was recorded with dynamic vertex input, so it has no vertex formats, and Longshot numbers texture answers by its
+The recipe was recorded with dynamic vertex input, so it has no vertex formats, and ReLink numbers texture answers by its
 own translation, so it has no variants. A pipeline is here only when main's lists fix both for its program (one vertex input
 and one variant there), or it needs neither: mesh draws take no vertex input, and a program none of whose stages asks about
 a texture or image has variant 0. Pipelines main's lists hold already are left out.
 
 Checked against main's lists: of the recipe's pipelines they hold too, converted the same way, 13,323 of 19,738 match one of
 their records field for field. The rest differ in draw state the game uses more than one of (blend, write masks, depth
-clamp), or in blend enables past the last target, which Lichii clears and Longshot keys only on a GPU without dynamic blend
+clamp), or in blend enables past the last target, which Lichii clears and ReLink keys only on a GPU without dynamic blend
 state. Point-topology states the recipe predicts for programs main's lists draw as triangles are left out.

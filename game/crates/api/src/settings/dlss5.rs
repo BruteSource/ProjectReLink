@@ -4,7 +4,7 @@
 //! Custom set's options line (`dlss5_custom`: `"resolution:65,detail:164,..."`, each row by its name, so a row added later
 //! takes its Default value).
 //!
-//! The rules (`longshot-game` `settings_now` `rules_after`, [`after`]): a preset row moved by hand makes the rows the
+//! The rules (`relink-game` `settings_now` `rules_after`, [`after`]): a preset row moved by hand makes the rows the
 //! Custom set, unless it brings them all back to Default (the set there was is kept); the preset row says Default while
 //! every row is at Default, else Custom; choosing Default keeps the rows as they were as the Custom set first, then puts
 //! Default's values in; choosing Custom gives the set back (with none, the rows stay at Default). `settings_host` shows the

@@ -9,7 +9,7 @@
 //! - the other mods' `cheats/` files, listed;
 //! - handlers on the game's hook sites its manifest lists ([`ModApi::site_handler`]), and the log.
 //!
-//! And, for any built-in mod, `longshot/gfx`'s output effects over the shaders it carries and its `gfx.programs` hooks
+//! And, for any built-in mod, `relink/gfx`'s output effects over the shaders it carries and its `gfx.programs` hooks
 //! ([`ModApi::gfx`]): the script API's own code, a script mod's checks.
 
 use std::path::{Path, PathBuf};
@@ -248,7 +248,7 @@ impl ModApi<'_> {
     }
 }
 
-/// A built-in mod's screen effects, through `longshot/gfx`'s own code (a script mod's `gfx.outputEffect`,
+/// A built-in mod's screen effects, through `relink/gfx`'s own code (a script mod's `gfx.outputEffect`,
 /// `Effect.set`, `info` and `release`): the shaders are the ones it carries, its `effects/*.glsl`, compiled and
 /// checked as a script mod's are.
 pub struct ModGfx<'m, 'a> {
@@ -256,7 +256,7 @@ pub struct ModGfx<'m, 'a> {
 }
 
 impl<'a> ModApi<'a> {
-    /// Its screen effects (`longshot/gfx`; the permission `gfx.shader` for each call that makes or changes one).
+    /// Its screen effects (`relink/gfx`; the permission `gfx.shader` for each call that makes or changes one).
     pub fn gfx(&mut self) -> ModGfx<'_, 'a> {
         ModGfx { api: self }
     }

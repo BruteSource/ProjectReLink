@@ -2,10 +2,10 @@
 // unsafe tier's example (docs/modding/unsafe.md): it holds memory.read, which no mod with the network may hold, and the
 // Mods tab marks it Unsafe. TSX, compiled by the game as it loads it.
 
-import { List, Text, Window, mount, styles, useGame, useState } from "longshot/ui";
-import { Button, Column, Row, TextInput } from "longshot/ui/kit";
-import { read, regions } from "longshot/memory";
-import { MemoryError } from "longshot";
+import { List, Text, Window, mount, styles, useGame, useState } from "relink/ui";
+import { Button, Column, Row, TextInput } from "relink/ui/kit";
+import { read, regions } from "relink/memory";
+import { MemoryError } from "relink";
 
 const LINES = 8;
 const WIDTH = 16;

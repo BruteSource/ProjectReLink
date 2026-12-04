@@ -1,4 +1,4 @@
-"""The mods' world layer in the renderer (longshot/gfx's gfx.world; the Modding API spec's 10.1 and 10.2;
+"""The mods' world layer in the renderer (relink/gfx's gfx.world; the Modding API spec's 10.1 and 10.2;
 docs/modding/world.md, and ui.md's World drawn in the scene), game-free:
 
   - the game side's list as the renderer's primitives (gpu/vk/world_list.h, tests/world_list_test.cpp, against
@@ -165,7 +165,7 @@ def check_wiring(c):
     c.true("shaders: the models' near plane, bias and fade's third as the shapes'",
            "const float kNear = 0.05;" in mvert and "return 0.05 + 0.004 * dist;" in mfrag and "1.0 / 3.0" in mfrag)
     c.true("game side: the renderer is said to draw the models (has(\"gfx.model\") true)", "models: true" in
-           (ROOT / "game/crates/longshot-game/src/hosts.rs").read_text(encoding="utf-8"))
+           (ROOT / "game/crates/relink-game/src/hosts.rs").read_text(encoding="utf-8"))
     # World roots drawn in the scene (occlude "depth")
     publish = block(layer, "void world_labels_publish(")
     c.true("renderer: publishing no label with none published is one relaxed load",
@@ -183,13 +183,13 @@ def check_wiring(c):
     frag_ok = "min(s.rgb / s.a, vec3(1.0))" in frag and "(v_flags & 128u) == 0u" in frag
     c.true("shaders: a label's texel unmultiplied, made linear unless the atlas is sRGB (world_layer.h label_texel)", frag_ok)
     # the game side
-    hosts = (ROOT / "game/crates/longshot-game/src/hosts.rs").read_text(encoding="utf-8")
+    hosts = (ROOT / "game/crates/relink-game/src/hosts.rs").read_text(encoding="utf-8")
     c.true("game side: the renderer is said to draw the world layer (has(\"gfx.world\") true)",
            re.search(r"Drawn \{[^}]*\bworld: true\b[^}]*\}", hosts) is not None)
     ui = (ROOT / "game/crates/api/src/services/ui.rs").read_text(encoding="utf-8")
     runtime = (ROOT / "game/modapi/ui/runtime.js").read_text(encoding="utf-8")
     # (UI's service holds the schema's permissions by their bindings' enum: gfx.world is Permission::GfxWorld)
-    c.true("game side: a World root's permission is gfx.world, in UI's service and in longshot/ui's mount()",
+    c.true("game side: a World root's permission is gfx.world, in UI's service and in relink/ui's mount()",
            'world: self.holds_p(id, Permission::GfxWorld),' in ui and 'world: "gfx.world" }' in runtime)
 
 

@@ -1,16 +1,16 @@
 // Echo Client: a WebSocket client in its smallest useful form. It connects to an echo server, tells it each map Link
 // enters, and logs what comes back. The server is declared in mod.toml's "net", which makes the permission
-// net:wss://echo.example.org; the player grants it, and Longshot's network broker makes the connection
+// net:wss://echo.example.org; the player grants it, and ReLink's network broker makes the connection
 // (docs/modding/net.md). What arrives is heard at the frame's serial phase, like every other event.
 //
 // It is polite with the server: after a close or a failed connection it waits before trying again, twice as long each
 // time (1 s, 2 s... at most 10 s), and it never retries a refusal that waiting cannot change (the permission).
 
-import game, { frame, update } from "longshot/game";
-import log from "longshot/log";
-import net from "longshot/net";
-import type { Socket } from "longshot/net";
-import { LimitError, PermissionError } from "longshot";
+import game, { frame, update } from "relink/game";
+import log from "relink/log";
+import net from "relink/net";
+import type { Socket } from "relink/net";
+import { LimitError, PermissionError } from "relink";
 
 const SERVER = "wss://echo.example.org/lines";
 const FIRST_WAIT = 60;    // frames

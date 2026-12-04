@@ -821,7 +821,7 @@ int table_loads_wanted(const char* env, bool host_import, bool device_addresses)
     if (v != 1 && v != 2) v = 0;
     return host_import && device_addresses ? v : 0;
 }
-/// (longshot, mma_layout.h mesh_fallback_shared_warp) the policy's default (device_policy.h mesh_shared_warp: Mesa's Intel
+/// (relink, mma_layout.h mesh_fallback_shared_warp) the policy's default (device_policy.h mesh_shared_warp: Mesa's Intel
 /// driver, and AMD's Windows driver on GPUs whose compute stages run only wider than 32 lanes, GCN); env is RX_VK_MESH_SHARED_WARP, unset or empty the
 /// default, an off word off, anything else on (tests/test_mesh_fallback_shared_warp.py, tests/test_gcn_mesh_shared_warp.py)
 bool shared_warp_wanted(bool by_policy, const char* env) {

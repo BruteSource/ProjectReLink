@@ -1,4 +1,4 @@
-//! What only the game side's top crate (`longshot-game`, over the host and the renderer) can give the services: each a
+//! What only the game side's top crate (`relink-game`, over the host and the renderer) can give the services: each a
 //! trait here, set on the services once at start ([`Services::set_hosts`]). The services work without them: a part
 //! that has none reads as absent (no memory map: every range unmapped; no post sink: effects wait unpublished; no audio
 //! out: sounds load and play silently).
@@ -23,7 +23,7 @@ pub enum MemPart {
     Heap,
     /// An address region the game mapped.
     Region,
-    /// Longshot's own objects.
+    /// ReLink's own objects.
     System,
 }
 
@@ -295,7 +295,7 @@ pub enum PostPoint {
     Output,
     /// On a program's colour target after each of its draws ([`PostPass::program`]: `gfx.programs.afterDraw`).
     AfterDraw,
-    /// At present: after the HUD, frame generation and Longshot's overlays' place, on the picture as the display takes
+    /// At present: after the HUD, frame generation and ReLink's overlays' place, on the picture as the display takes
     /// it (an output effect's).
     Present,
 }
@@ -328,7 +328,7 @@ pub struct RendererFacts {
     pub menu_open: bool,
 }
 
-/// Where the post-process passes go: `longshot-game::post` publishes them to the renderer (`game_post_passes`).
+/// Where the post-process passes go: `relink-game::post` publishes them to the renderer (`game_post_passes`).
 pub trait PostSink: Send + Sync {
     /// The passes to draw from the next frame on, in place of the last list.
     fn publish(&self, passes: &[PostPass]);
@@ -528,7 +528,7 @@ pub struct ProgramHook {
     pub kind: ProgramHookKind,
 }
 
-/// Where the program hooks go: `longshot-game::programs` publishes them to the renderer (`game_program_hooks`) and
+/// Where the program hooks go: `relink-game::programs` publishes them to the renderer (`game_program_hooks`) and
 /// keeps what it reports of the watched programs (`game_programs_seen`).
 pub trait ProgramSink: Send + Sync {
     /// The hooks to apply from the next draw on, in place of the last list.
@@ -537,7 +537,7 @@ pub trait ProgramSink: Send + Sync {
     fn seen(&self, program: u64) -> Option<u64>;
 }
 
-/// Where the controller speaker's routes go (`audio.routeToPad`): `longshot-game::pad_routes` keeps them for the host,
+/// Where the controller speaker's routes go (`audio.routeToPad`): `relink-game::pad_routes` keeps them for the host,
 /// which reads the player's sound archives and routes each sound it finds (`game.h`'s `game_pad_route_*`).
 pub trait PadRouteSink: Send + Sync {
     /// The routes from now on, in the order they were made, in place of the last list.
@@ -561,7 +561,7 @@ pub trait AudioOut: Send + Sync {
 }
 
 /// Decodes a mod's Ogg Vorbis file whole (at most [`super::audio_mix::FILE_MAX`]), on the audio service's decoding
-/// thread. The decoder is the host's (`longshot-game`'s, over lewton): `api` takes no codec crate; WAV it reads itself.
+/// thread. The decoder is the host's (`relink-game`'s, over lewton): `api` takes no codec crate; WAV it reads itself.
 pub trait AudioDecode: Send + Sync {
     /// The file's samples (1 or 2 channels, more mixed down to 2, at its own rate: the mixer resamples), or why not. A
     /// result of more than `max_bytes` (2 a sample) is refused, before its samples are made when the file says its
@@ -580,7 +580,7 @@ pub struct StreamInfo {
     pub frames: Option<u64>,
 }
 
-/// Opens streamed sounds (`audio.load(path, { stream: true })`): the host's (`longshot-game`'s, over lewton).
+/// Opens streamed sounds (`audio.load(path, { stream: true })`): the host's (`relink-game`'s, over lewton).
 pub trait AudioStreams: Send + Sync {
     /// A streamed file checked (Ogg Vorbis, 8000 to 192000 Hz): a decoder over its bytes, or why not.
     fn open(&self, file: Arc<[u8]>) -> Result<Box<dyn StreamDecoder>, String>;
@@ -699,7 +699,7 @@ pub trait ContentReader: Send + Sync {
 }
 
 /// A mod's serial hook site reached on the game's main thread, told there and then (game/DESIGN.md, "Serial in-place
-/// listeners and engine rows"): `longshot-game` takes the main thread's token from `phase::in_place` and the runtime
+/// listeners and engine rows"): `relink-game` takes the main thread's token from `phase::in_place` and the runtime
 /// without waiting, and calls [`super::Services::visit_now`]. Called on the thread that reached the site, once the
 /// hooks have seen it is the acquire phase's.
 pub trait InPlace: Send + Sync {
@@ -751,12 +751,12 @@ pub struct CheatLine {
     pub on: bool,
 }
 
-/// The Mods tab's side of the game (`longshot-game`): the loader's snapshot, its edits, the map's reload, the
-/// restart, the cheats; for `longshot/mods-host`.
+/// The Mods tab's side of the game (`relink-game`): the loader's snapshot, its edits, the map's reload, the
+/// restart, the cheats; for `relink/mods-host`.
 pub trait ModsTabHost: Send + Sync {
     /// The newest snapshot of the tab (`reading`: it is open, its rows built again each frame while it is).
     fn snapshot(&self, reading: bool) -> Arc<crate::loader::TabSnapshot>;
-    /// The game holds a channel to Longshot Builder.
+    /// The game holds a channel to ReLink Builder.
     fn builder(&self) -> bool;
     /// The Safe start: 0 none, 1 set for the game (`HOS_NO_MODS`), 2 the builder's for this start.
     fn safe_start(&self) -> u8;
@@ -801,13 +801,13 @@ pub struct Hosts {
     pub reader: Option<Arc<dyn ContentReader>>,
     /// The mods' serial sites told in place (none: every visit is told at the next frame).
     pub in_place: Option<Arc<dyn InPlace>>,
-    /// Where UI goes (none: no UI thread, `longshot/ui` not available).
+    /// Where UI goes (none: no UI thread, `relink/ui` not available).
     pub ui: Option<Arc<dyn super::ui::UiSink>>,
     /// The game's item icons, for `<Icon item>`.
     pub icons: Option<Arc<dyn ItemIcons>>,
     /// What the renderer draws of the mods' asks (nothing: [`Drawn::default`]).
     pub drawn: Drawn,
-    /// The Mods tab, for `longshot/mods-host`.
+    /// The Mods tab, for `relink/mods-host`.
     pub mods_tab: Option<Arc<dyn ModsTabHost>>,
     /// The screen effects' compiler: a mod's `.glsl` to SPIR-V when the mod asks for the effect (none: a mod's effects
     /// are refused, the system mods' prebuilt ones aside).
@@ -816,7 +816,7 @@ pub struct Hosts {
     pub at_start: Option<Arc<dyn SettingsAtStart>>,
 }
 
-/// The game's settings as this run started with them, beside today's (`longshot-game`'s snapshots): what a setting
+/// The game's settings as this run started with them, beside today's (`relink-game`'s snapshots): what a setting
 /// that applies at the next start runs with, and which of them changed since. Any thread.
 pub trait SettingsAtStart: Send + Sync {
     /// A native setting's whole-number value at the start (the snapshot's field), `None` for one it has none of.
@@ -835,7 +835,7 @@ pub trait SettingsAtStart: Send + Sync {
         None
     }
     /// Whether the Output resolution takes no live preview this run: handheld at the start, or the size the
-    /// run's (`LONGSHOT_SET`).
+    /// run's (`RELINK_SET`).
     fn preview_held(&self) -> bool {
         true
     }
@@ -871,7 +871,7 @@ pub trait ShaderCompiler: Send + Sync {
 }
 
 impl super::Services {
-    /// The host's parts, given once at start by `longshot-game`.
+    /// The host's parts, given once at start by `relink-game`.
     pub fn set_hosts(&self, hosts: Hosts) {
         self.perms.borrow_mut().set_prompts_drawn(hosts.drawn.prompts);
         *self.hosts.borrow_mut() = hosts;

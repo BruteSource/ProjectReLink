@@ -7,7 +7,7 @@
 //! - [`bindings`]: generated from the schema: the types, the per-namespace traits, the function and event tables;
 //! - [`services`]: each namespace's service, and the set of them;
 //! - [`settings`]: declared settings, the game's own included;
-//! - [`loader`] and [`system`]: the mods found, listed, resolved, started and stopped; Longshot's system mods;
+//! - [`loader`] and [`system`]: the mods found, listed, resolved, started and stopped; ReLink's system mods;
 //! - [`disk`]: the files, behind a trait (in memory for tests);
 //! - [`perms`] and [`claims`]: what the player granted each mod and the prompt that asks; what one mod may own;
 //! - [`spirv`]: a mod's shader checked against the effects' template (the renderer's `fx_spirv_check`);

@@ -1,7 +1,7 @@
-//! `Longshot.exe mod <command>`: every mod tool, in the builder, on the game's own crates. Node is never needed to
+//! `ReLink.exe mod <command>`: every mod tool, in the builder, on the game's own crates. Node is never needed to
 //! make, test, pack or install a mod.
 //!
-//! The builder parses its own flags (`--profile`, `--output`; the cache is LONGSHOT_CACHE's) and hands the rest to
+//! The builder parses its own flags (`--profile`, `--output`; the cache is RELINK_CACHE's) and hands the rest to
 //! [`run`] with its context ([`BuilderCx`]). Each command is a module of `cmd`; they share:
 //!
 //! - [`args`]: a command's own arguments;
@@ -57,13 +57,13 @@ pub use error::Error;
 use out::Out;
 
 /// `mod help`'s text.
-pub const USAGE: &str = "usage: Longshot.exe [--profile DIR] [--output text|json] mod <command> [options]
+pub const USAGE: &str = "usage: ReLink.exe [--profile DIR] [--output text|json] mod <command> [options]
 
   Making a mod:
     init [folder] [--id OWNER.NAME] [--test]
                                         a new mod: manifest, src/main.ts, tsconfig.json, the API types;
                                         --test: a starter test too (test/main.test.ts, for mod test)
-    types [folder] [--game] [--lib]     the API types (types/longshot.d.ts) refreshed; --game: the types of your
+    types [folder] [--game] [--lib]     the API types (types/relink.d.ts) refreshed; --game: the types of your
                                         own game's actor components and tree nodes (never commit or ship them);
                                         --lib: a library's mod.d.ts, from its exports
     schema                              mod.toml's JSON Schema, printed (init and types write it to
@@ -93,7 +93,7 @@ pub const USAGE: &str = "usage: Longshot.exe [--profile DIR] [--output text|json
                                         adding each one's builds entry (IMAGE: what a lift made of it)
     publish [folder] [--git] [--url URL] [--repo DIR --key FILE [--name NAME]]
                                         the release: check, pack (or pin the commit), the repo entry; with --repo
-                                        added to a static repo's longshot-repo.json and signed
+                                        added to a static repo's relink-repo.json and signed
     publish --new-key FILE              an Ed25519 key pair for your repo (the public key printed)
     data [--out FILE] [--json] [--lists a,b] [--language L]
                                         the game data reference, from your own game (never share it)
@@ -107,7 +107,7 @@ pub const USAGE: &str = "usage: Longshot.exe [--profile DIR] [--output text|json
     show <id>[@version]                 a version in the store: its files, source, hash and dates
     serve                               the mod operations as JSON lines on stdin and stdout (for a launcher)
     source add <url> [--path DIR] [--follow-branch] [--accept-key KEY] [--yes]
-                                        a source: a git repository (a repo, or one mod), a longshot-repo.json or
+                                        a source: a git repository (a repo, or one mod), a relink-repo.json or
                                         an .lsmod (https://); what it is is shown, --yes adds it
     source list [--refresh] | remove <url> | refresh [url] | order <url>...
     tags [--source URL]                 the tags and categories the sources' mods have

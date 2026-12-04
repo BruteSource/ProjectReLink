@@ -1,5 +1,5 @@
 """The runtime loads the game module (host/game_module.c), without a game: fake modules (tests/game_module_fake.c),
-built as shared libraries, loaded the way the builder's play has the runtime load game.so (LONGSHOT_GAME_MODULE), and
+built as shared libraries, loaded the way the builder's play has the runtime load game.so (RELINK_GAME_MODULE), and
 each refusal's sentence.
 
 - a module of this table ABI and lift ABI loads: the image's constants reach the runtime's names (hos_image_base ...),
@@ -7,7 +7,7 @@ each refusal's sentence.
   through A64_DIRTY is the module's own;
 - a missing file, a library without ls_game_module, a module of another table ABI, one lifted with another lift ABI
   (a64_config.h's base) and one whose table is incomplete are each refused with their sentence, and nothing is taken;
-- a runtime with no game linked in and no LONGSHOT_GAME_MODULE loads game.so beside it, and without one says so.
+- a runtime with no game linked in and no RELINK_GAME_MODULE loads game.so beside it, and without one says so.
 
 Linux (dlopen); on Windows the same code loads game.dll by LoadLibraryExW, which this check does not run.
 
@@ -52,11 +52,11 @@ def main():
                  ("incomplete.so", "its table is incomplete"), ("-", "has no game in it")]
         for module, expect in cases:
             path = "-" if module == "-" else str(tmp / module)
-            env = {k: v for k, v in os.environ.items() if k != "LONGSHOT_GAME_MODULE"}
+            env = {k: v for k, v in os.environ.items() if k != "RELINK_GAME_MODULE"}
             r = subprocess.run([str(exe), path, expect], capture_output=True, text=True, timeout=60, env=env)
             if r.returncode:
                 raise SystemExit("FAIL: %s\n%s%s" % (module, r.stdout, r.stderr))
-        # (no LONGSHOT_GAME_MODULE and no game linked in: game.so beside the executable, as RX_GAME_MODULE's game folder
+        # (no RELINK_GAME_MODULE and no game linked in: game.so beside the executable, as RX_GAME_MODULE's game folder
         # holds it)
         (tmp / "game.so").write_bytes((tmp / "good.so").read_bytes())
         r = subprocess.run([str(exe), "-", "ok"], capture_output=True, text=True, timeout=60, env=env)

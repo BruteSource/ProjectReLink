@@ -1,7 +1,7 @@
 // The prelude (Modding API spec 7.2, 12.3), run once on each mod's context before any of its code: the C adapter's
 // (host/modapi/bindings.c prelude_src), unchanged. It is a bare function expression, called with the global, the API's
-// module objects (the module "longshot"'s first) and the error classes as one line of text
-// ("LongshotError|ArgumentError:|PermissionError:permission|UnknownNameError:list,value"), and returns
+// module objects (the module "relink"'s first) and the error classes as one line of text
+// ("ReLinkError|ArgumentError:|PermissionError:permission|UnknownNameError:list,value"), and returns
 // [display, makeError].
 //
 // - The cuts, SES-lockdown style: eval removed from the global; Function, AsyncFunction, GeneratorFunction and
@@ -11,7 +11,7 @@
 // - The builtins whose C is quadratic or unbounded done here past a size, in steps the interrupt sees: string searches
 //   of a long needle, Array.prototype's methods over a length above 2^22 (refused), flat and flatMap, the default sorts,
 //   an array's search for a long string, a big TypedArray's default sort.
-// - The error classes made in this realm (LongshotError extends Error, the others extend it) and put on "longshot".
+// - The error classes made in this realm (ReLinkError extends Error, the others extend it) and put on "relink".
 // - Every built-in reachable from the global, and every API object, frozen. globalThis stays open for the mod's own
 //   names; the API is never on it.
 (function (g, mods, errorSpec) {
@@ -21,7 +21,7 @@
     toTag = Object.prototype.toString, Str = String, ErrorC = Error, TypeErrorC = TypeError;
   function tame(proto, name) {
     const stub = function () {
-      throw new TypeErrorC(name + ' cannot make code from text in a mod (Longshot\'s sandbox has no eval)');
+      throw new TypeErrorC(name + ' cannot make code from text in a mod (ReLink\'s sandbox has no eval)');
     };
     define(stub, 'prototype', { value: proto, writable: false, enumerable: false, configurable: false });
     define(proto, 'constructor', { value: stub, writable: false, enumerable: false, configurable: false });
@@ -193,7 +193,7 @@
   const mutating = ['copyWithin', 'fill', 'pop', 'push', 'reverse', 'shift', 'sort', 'splice', 'unshift'];
   function tooLong(name, n) {
     return new RangeErrorC('Array.prototype.' + name + ': a length of ' + n + ' is over the ' + ARRAY_CAP +
-      ' a mod\'s array methods take (Longshot\'s sandbox)');
+      ' a mod\'s array methods take (ReLink\'s sandbox)');
   }
   function receiver(o, name, mutates) {
     if (o === null || o === undefined || (typeof o !== 'object' && typeof o !== 'function')) return o;

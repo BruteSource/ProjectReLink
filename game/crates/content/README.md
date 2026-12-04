@@ -10,7 +10,7 @@ What mods add to the game's files: the RomFS layers over the host's index, the t
 
 ## Used by / uses
 
-Used by `api`, `longshot-game`, `mod-store` and `modtool`. Uses `host-sys` and `strict-json`.
+Used by `api`, `relink-game`, `mod-store` and `modtool`. Uses `host-sys` and `strict-json`.
 
 ## Tests
 

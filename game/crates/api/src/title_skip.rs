@@ -296,7 +296,7 @@ mod tests {
     static SKIP_TESTS: Mutex<()> = Mutex::new(());
 
     fn saves(name: &str, slots: &[(&str, bool)]) -> PathBuf {
-        let root = std::env::temp_dir().join(format!("longshot-title-skip-{name}-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("relink-title-skip-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let p = root.join("save").join("0123");
         for (i, (slot, caption)) in slots.iter().enumerate() {

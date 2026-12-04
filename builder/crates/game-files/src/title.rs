@@ -3,8 +3,8 @@
 //! A title's metadata (at +0x20 of its record, [`crate::nup`]) is a list of records, each u32 kind, u32 size, then its
 //! bytes: 1 the NPDM, 3 the icon (a JPEG), 4 the version ("1.1.1"), 5 the name, 8 a short name. What is read is kept in
 //! the game folder, so an update built from the folder (with no .nup) has them too, and the game reads the title from
-//! there: `longshot_title.txt` (its first line: host/hos_paths.h hos_game_title) and `.longshot_icon.jpg`. Without a
-//! name the game is "Longshot".
+//! there: `relink_title.txt` (its first line: host/hos_paths.h hos_game_title) and `.relink_icon.jpg`. Without a
+//! name the game is "ReLink".
 
 use crate::nup::{Nup, read_at};
 use build_core::{IoContext, Result};
@@ -12,11 +12,11 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 /// The window title's file in the game folder.
-pub const TITLE_FILE: &str = "longshot_title.txt";
+pub const TITLE_FILE: &str = "relink_title.txt";
 /// The icon's file in the game folder.
-pub const ICON_FILE: &str = ".longshot_icon.jpg";
+pub const ICON_FILE: &str = ".relink_icon.jpg";
 /// What follows the game's name in the window's title.
-pub const SUFFIX: &str = " (Longshot)";
+pub const SUFFIX: &str = " (ReLink)";
 const ICON: u32 = 3;
 const NAME: u32 = 5;
 
@@ -114,7 +114,7 @@ mod tests {
         std::fs::create_dir_all(&d).unwrap();
         assert_eq!(kept(&d), (None, None));
         keep(&d, "A Game", Some(&[0xff, 0xd8, 0xff, 1])).unwrap();
-        assert_eq!(kept(&d), (Some("A Game (Longshot)".into()), Some(vec![0xff, 0xd8, 0xff, 1])));
+        assert_eq!(kept(&d), (Some("A Game (ReLink)".into()), Some(vec![0xff, 0xd8, 0xff, 1])));
         std::fs::remove_dir_all(&d).unwrap();
     }
 }

@@ -1,18 +1,18 @@
-// longshot/behaviour: scripted components, a mod's own behaviour attached to actor types (docs/modding/behaviour.md), in
+// relink/behaviour: scripted components, a mod's own behaviour attached to actor types (docs/modding/behaviour.md), in
 // JavaScript run inside each mod's own runtime. It is the source of truth for both places it runs:
 //
 //   - the game: modapi/generate.py turns this file into host/modapi/behaviour_js.h (a C string), and
 //     host/modapi/ui_module.c evaluates it in the mod's QuickJS context the first time the mod imports the module;
-//   - the fake game (`Longshot.exe mod test`): the same file, run on the game's own engine over a fake game
+//   - the fake game (`ReLink.exe mod test`): the same file, run on the game's own engine over a fake game
 //     (game/crates/modtool/src/testing_game/).
 //
 // It is one function expression (no `;` after it), called once a runtime with:
 //
 //   native  the host's part (host/modapi/ui_module.c behaviour_module): attached(), the [type, component name] pairs the
 //           mod's content module declared (content.actor's `scripts`), the actor types its own new actors are
-//   api     { longshot, actors, game, log }: the runtime's own (frozen) objects of those modules
+//   api     { relink, actors, game, log }: the runtime's own (frozen) objects of those modules
 //
-// and returns { "longshot/behaviour": ... }, frozen.
+// and returns { "relink/behaviour": ... }, frozen.
 //
 // How it runs. Nothing is built on new engine hooks: a component is fed by the actors' events (spawned, removed, died,
 // damaged, lifted: each subscribed with the type as its filter, so the host tells it only of attached types) and by
@@ -23,15 +23,15 @@
 // wait for the next: each actor's dt says how long it waited). Nothing here comes from the game.
 //
 // Calls and queries from a behaviour tree (call, query: docs/dev/reference/behaviour-trees.md#calling-a-mods-code-from-a-tree)
-// go over the mod's own flags (content.flag) and longshot/game: a tree's node that sets a game flag sets one of the mod's,
+// go over the mod's own flags (content.flag) and relink/game: a tree's node that sets a game flag sets one of the mod's,
 // which flagChanged hears at the serial point a frame later (call runs the function then and sets the flag back to 0);
 // a tree's node that reads a game flag reads one the mod's query function wrote at the last serial point (game.update). No
 // script runs on the game's threads: a tree only sets and reads flags. Caps: CALLS calls and QUERIES queries a mod.
-(function longshotBehaviour(native, api) {
+(function relinkBehaviour(native, api) {
   "use strict";
   const ObjectC = Object, MapC = Map, NumberC = Number, SymbolC = Symbol;
   const freeze = ObjectC.freeze, isFinite = NumberC.isFinite;
-  const L = api.longshot, A = api.actors, G = api.game, LOG = api.log;
+  const L = api.relink, A = api.actors, G = api.game, LOG = api.log;
   const COMPONENTS = 64, TYPES = 64, ACTORS = 256, UPDATES = 512, SCRIPTS = 16, CALLS = 32, QUERIES = 32;
   const FLAG = /^M[0-9a-f]{8}\.[A-Za-z][A-Za-z0-9]{0,23}$/;   // (a mod's flag: content.flag's <word>.<id>)
   const HOOKS = ["onSpawn", "onUpdate", "onDamaged", "onDied", "onLifted", "onRemoved"];
@@ -80,7 +80,7 @@
       if (!warned) {
         warned = true;
         // (said once; `stats()` counts them)
-        LOG.warn("longshot/behaviour: more than " + ACTORS + " actors have components: the others get none (stats().dropped)");
+        LOG.warn("relink/behaviour: more than " + ACTORS + " actors have components: the others get none (stats().dropped)");
       }
       return null;
     }
@@ -419,5 +419,5 @@
     return rec && rec.states.has(name) ? rec.states.get(name) : undefined;
   }
 
-  return freeze({ "longshot/behaviour": freeze({ component, attach, call, query, stats, stateFor }) });
+  return freeze({ "relink/behaviour": freeze({ component, attach, call, query, stats, stateFor }) });
 })

@@ -474,7 +474,7 @@ mod tests {
 
     #[test]
     fn a_comment_after_a_wide_character_is_read_by_its_bytes() {
-        let dir = std::env::temp_dir().join(format!("longshot-sourcemap-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("relink-sourcemap-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("main.js"), "let s = '\u{20ac}\u{20ac}sourceMappingURL=x';\n").unwrap();
         let mut m = SourceMaps::default();

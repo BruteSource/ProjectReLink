@@ -3,7 +3,7 @@
 Offline, standard library only; never builds or runs the game or downloads sources.
 Default: validate manifest paths, PNG signature/IHDR dimensions and SHA-256.
 --review-sources: compare the recorded review hashes with the working source files;
-ReLink uses --root, LongshotLauncher uses --launcher-source when supplied.
+ReLink uses --root, ReLinkLauncher uses --launcher-source when supplied.
 A missing external checkout is explicitly NOT CHECKED, not a passed source review.
 This check never updates capture provenance or stamps a human review automatically.
 """
@@ -17,8 +17,8 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE = Path('docs/user/images/guide')
-LONGSHOT = 'https://git.magicbean.dev/MagicBeanDev/Longshot'
-LAUNCHER = 'https://git.magicbean.dev/MagicBeanDev/LongshotLauncher'
+RELINK = 'https://github.com/pixl27/ProjectReLink'
+LAUNCHER = 'https://github.com/pixl27/ProjectReLink'
 SHA256 = re.compile(r'[0-9a-f]{64}\Z')
 PNG = b'\x89PNG\r\n\x1a\n'
 
@@ -101,9 +101,9 @@ def check(root, review_sources=False, launcher_source=None):
             if not isinstance(source, dict) or not isinstance(source.get('revision'), str) or not source['revision']:
                 raise ValueError('reviewed_source must name its reviewed revision')
             repository = source.get('repository')
-            if repository not in (LONGSHOT, LAUNCHER):
+            if repository not in (RELINK, LAUNCHER):
                 raise ValueError('unrecognized reviewed_source repository')
-            source_root = root if repository == LONGSHOT else launcher_source
+            source_root = root if repository == RELINK else launcher_source
             # Validate paths/hashes even when an external checkout is not available.
             files = hashes(source.get('files'), source_root or root)
             fixture_files = hashes(entry['fixture_files'], root) if 'fixture_files' in entry else {}
@@ -148,7 +148,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=ROOT, help='ReLink checkout (default: this script\'s checkout)')
     parser.add_argument('--review-sources', action='store_true', help='flag changed UI/fixture files for human review')
-    parser.add_argument('--launcher-source', type=Path, help='local LongshotLauncher checkout to review; never downloaded')
+    parser.add_argument('--launcher-source', type=Path, help='local ReLinkLauncher checkout to review; never downloaded')
     args = parser.parse_args()
     if args.launcher_source is not None and not args.review_sources:
         parser.error('--launcher-source requires --review-sources')

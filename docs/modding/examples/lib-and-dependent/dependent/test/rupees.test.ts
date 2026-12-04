@@ -1,10 +1,10 @@
-// Example Dependent's tests, run with `Longshot.exe mod test` on the game's engine over a fake game. The dependent imports
+// Example Dependent's tests, run with `ReLink.exe mod test` on the game's engine over a fake game. The dependent imports
 // "mod:local/example-lib", so each test runs the library beside it (game.addMod, from its folder), or a stand-in for it
 // (game.fakeMod), as the game would: the resolver loads the library first, and keeps this mod off without it (checked
 // against the resolver by tests/mod_vectors/resolve.json; tests/test_mod_examples.py checks those cases use these
 // manifests).
 
-import type { AddedFakeMod, FakeGame, Tests } from "longshot/testing";
+import type { AddedFakeMod, FakeGame, Tests } from "relink/testing";
 
 const texts = (game: FakeGame | AddedFakeMod): string[] => game.logs.map((l) => l.text);
 const withLib = (game: FakeGame): AddedFakeMod => game.addMod("../lib");

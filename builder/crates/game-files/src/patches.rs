@@ -1,7 +1,7 @@
 //! The mods' ExeFS patches: IPS, IPS32 and IPSwitch (`.pchtxt`) files for the game's main, applied when the game is
 //! built.
 //!
-//! Longshot compiles the game's code ahead of time, so a patch to its instructions cannot be applied when the game
+//! ReLink compiles the game's code ahead of time, so a patch to its instructions cannot be applied when the game
 //! runs: the patch files of the mods that are on are read at the build, and the image ([`apply`]) writes them into
 //! main before it relocates it, as emulators and Atmosphere apply a patch file before the dynamic linker runs. The code
 //! is then translated from the patched instructions, and the image holds the patched data. The game lists what was
@@ -10,7 +10,7 @@
 //! The mods are manifest mods, the one mod format (a folder with `mod.toml` in a profile's `mods/`): the Mod API's
 //! layer finds them, with their order and switches, and hands [`collect`] their folders; a mod's patch files are its
 //! `exefs/*.ips` and `*.pchtxt`. A mod in the emulators' layout (bare `romfs/`, `exefs/` and `cheats/` folders) is
-//! never read here: `Longshot.exe mod import` turns it into a manifest mod once ([`crate::mod_layout`]). Where two files
+//! never read here: `ReLink.exe mod import` turns it into a manifest mod once ([`crate::mod_layout`]). Where two files
 //! write one byte the later wins. A file is for the game when its build id is main's: an IPS
 //! file's name, a pchtxt's `@nsobid` (trailing zeros may be left out). IPS offsets count the NSO header (0x100 bytes)
 //! before main's image; a pchtxt offset adds its `@flag offset_shift` first; a pchtxt line applies between `@enabled`
@@ -23,7 +23,7 @@
 //! `clashes::refuse`).
 //!
 //! The formats' parse follows valentderah/totk-pc-recomp's tools/exefs_patches.py (MIT, Copyright (c) 2026 Valiantsin
-//! Dzerakh), through Longshot's earlier Python builder.
+//! Dzerakh), through ReLink's earlier Python builder.
 
 use crate::nso::{Nso, RelocKind};
 use build_core::{Error, IoContext, Result};
@@ -516,7 +516,7 @@ pub fn collect(main: &Nso, mods: &[Mod], log: &mut dyn FnMut(String)) -> Result<
 /// `exefs_patches.txt` in the game folder: what the build applied, a line a file (api::loader::exefs's exefs_status).
 pub fn list_text(files: &[PatchFile]) -> String {
     let mut lines = vec![
-        "# The mods' ExeFS patch files this game was built with (longshot-builder): mod, file, FNV-1a of its bytes, kind, note"
+        "# The mods' ExeFS patch files this game was built with (relink-builder): mod, file, FNV-1a of its bytes, kind, note"
             .to_string(),
     ];
     lines.extend(files.iter().filter(|f| f.on || f.switch.is_some()).map(|f| {

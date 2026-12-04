@@ -1,11 +1,11 @@
-// Enemy HUD: the enemies around Link with their health, on the HUD, and a count of those defeated. Built on longshot/actors:
+// Enemy HUD: the enemies around Link with their health, on the HUD, and a count of those defeated. Built on relink/actors:
 // a frozen list of the live actors each frame, filtered events, and handles. (Labels over each enemy in the world are
 // docs/modding/examples/enemy-names: this is the HUD's version.) TSX, compiled by the game as it loads it.
 
-import { died, list, spawned } from "longshot/actors";
-import { Text, mount, styles, useGame } from "longshot/ui";
-import { Badge, Column, Row } from "longshot/ui/kit";
-import log from "longshot/log";
+import { died, list, spawned } from "relink/actors";
+import { Text, mount, styles, useGame } from "relink/ui";
+import { Badge, Column, Row } from "relink/ui/kit";
+import log from "relink/log";
 
 const ENEMY = /^Enemy_/;   // (the game names its enemies' actors Enemy_<name>)
 const SHOWN = 8;

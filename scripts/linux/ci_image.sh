@@ -24,7 +24,7 @@ INPUTS=(
   mise.lock
   .pre-commit-config.yaml
 )
-REPOSITORY=magicbeandev/longshot-ci   # (-<name>)
+REPOSITORY=magicbeandev/relink-ci   # (-<name>)
 NAMES=(checks lite)
 FALLBACK=ghcr.io/catthehacker/ubuntu:act-24.04   # (the runners' own image: Ubuntu 24.04, with Node for the actions)
 tag() {

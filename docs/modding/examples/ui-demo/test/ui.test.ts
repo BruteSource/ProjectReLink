@@ -1,7 +1,7 @@
 // UI demo's tests, on the fake game with UI's own layout and text (game.ui, docs/modding/ui.md "Testing it"):
 // the UI shows from the end of the first frame, and an action reaches the mod at its next frame.
 
-import type { Tests } from "longshot/testing";
+import type { Tests } from "relink/testing";
 
 type Node = { kind: string; text?: string; children?: readonly Node[] };
 type Root = { surface: string; closed: boolean; node: Node };

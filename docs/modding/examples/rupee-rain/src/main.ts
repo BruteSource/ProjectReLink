@@ -5,12 +5,12 @@
 // waiting out the moments the game takes no writes (anything but play), and when a write lands: after this frame's
 // update, so this frame's reads still see the old count and the next frame's see the new one.
 
-import { frame, update, state, flags } from "longshot/game";
-import player from "longshot/player";
-import log from "longshot/log";
+import { frame, update, state, flags } from "relink/game";
+import player from "relink/player";
+import log from "relink/log";
 
 // The switch, a flag the player turns on (with a debug tool, or another mod). Made up for the example: a real debug
-// mod takes a name from Longshot's flag name list, or a flag of its own.
+// mod takes a name from ReLink's flag name list, or a flag of its own.
 const SWITCH = "example.rupee-rain";
 const STEP = 5;          // rupees a drop
 const EVERY = 0.5;       // seconds between drops

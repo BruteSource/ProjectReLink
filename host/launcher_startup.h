@@ -6,7 +6,7 @@
 #include <string.h>
 
 static inline int launcher_startup(void) {
-    const char *enabled = getenv("LONGSHOT_LAUNCHER_STARTUP");
+    const char *enabled = getenv("RELINK_LAUNCHER_STARTUP");
     return enabled && !strcmp(enabled, "1");
 }
 

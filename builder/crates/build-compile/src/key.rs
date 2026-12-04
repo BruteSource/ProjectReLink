@@ -195,11 +195,11 @@ mod tests {
     #[test]
     fn flags_name_their_folders_and_leave_the_depfile_out() {
         let mut a = Anchors::new();
-        a.add("root", Path::new("/src/longshot"));
-        a.add("work", Path::new("/src/longshot/work"));
-        let f = s(&["-I/src/longshot/work/gen", "-MD", "-MF", "/x/a.d", "-I/src/longshot/host", "-O2"]);
+        a.add("root", Path::new("/src/relink"));
+        a.add("work", Path::new("/src/relink/work"));
+        let f = s(&["-I/src/relink/work/gen", "-MD", "-MF", "/x/a.d", "-I/src/relink/host", "-O2"]);
         assert_eq!(normal_flags(&f, &a), "-I<work>/gen\0-I<root>/host\0-O2");
-        assert_eq!(a.resolve("<work>/gen/a.h"), PathBuf::from("/src/longshot/work/gen/a.h"));
+        assert_eq!(a.resolve("<work>/gen/a.h"), PathBuf::from("/src/relink/work/gen/a.h"));
         assert_eq!(a.resolve("/usr/include/stdio.h"), PathBuf::from("/usr/include/stdio.h"));
     }
 
@@ -225,7 +225,7 @@ mod tests {
         // (a sysroot mounted at another /tmp/.mount_* at each start, as an AppImage's is: a key holding its place would
         // compile everything again; the sysroot is named by what it is)
         let key = |mount: &str| {
-            let sysroot = format!("/tmp/.mount_{mount}/usr/lib/longshot/sysroot");
+            let sysroot = format!("/tmp/.mount_{mount}/usr/lib/relink/sysroot");
             let mut a = Anchors::new();
             a.add("sysroot", Path::new(&sysroot));
             normal_flags(&s(&[&format!("--sysroot={sysroot}"), "-O2"]), &a)

@@ -1,7 +1,7 @@
 /* The game's lines for a host fixture (host/options_path.h: game_setting_line, game_setting_by_run; game.h game_settings_at_start, the start's snapshot, with HOS_SETTING_START where the fixture has
    none), from the file hos_options_file() names, standing in for the game that reads
-   settings.toml (game/crates/longshot-game/src/settings_file.rs): each `key=text` or `key = "text"` line, the last of a
-   key's its value; table headers and notes skipped. No run's values (--set, LONGSHOT_SET). Included once, after
+   settings.toml (game/crates/relink-game/src/settings_file.rs): each `key=text` or `key = "text"` line, the last of a
+   key's its value; table headers and notes skipped. No run's values (--set, RELINK_SET). Included once, after
    hos_options_file is declared. */
 #include <stdio.h>
 #include <stdlib.h>

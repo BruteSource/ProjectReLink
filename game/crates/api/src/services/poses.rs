@@ -1,4 +1,4 @@
-//! `longshot/actors`' poses and holds: an actor's bones read (`pose`) and posed (`poseBone`, `clearPose`), and an actor
+//! `relink/actors`' poses and holds: an actor's bones read (`pose`) and posed (`poseBone`, `clearPose`), and an actor
 //! held still (`freeze`), over `game_core::pose`. Each pose and hold is a live effect in the journal: a mod that stops
 //! takes its poses and holds with it. One mod poses an actor at once; holds of several mods stand together, and the
 //! actor moves again when none is left. An actor the list removes ends every pose and hold of it.

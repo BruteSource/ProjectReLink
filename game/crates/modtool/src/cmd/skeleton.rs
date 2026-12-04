@@ -113,7 +113,7 @@ pub(crate) fn gltf(bones: &[Bone]) -> Value {
     json!({
         "asset": {
             "version": "2.0",
-            "generator": "Longshot.exe mod skeleton (made of your own game's model: never ship it)",
+            "generator": "ReLink.exe mod skeleton (made of your own game's model: never ship it)",
         },
         "scene": 0,
         "scenes": [{"nodes": roots}],

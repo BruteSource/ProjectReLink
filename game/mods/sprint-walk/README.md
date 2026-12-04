@@ -13,7 +13,7 @@ him walk with the movement keys on the keyboard.
 - `sprint` (toggle, off; legacy id 97). Turning it on moves Shift from B to Sprint (B goes to V) and the left stick's
   press from LS to Sprint; turning it off puts them back. Controls the player rebound are left alone.
 
-All are kept in `longshot_options.ini`. Keys: Sprint is Shift or the left stick's press, Walk is Caps Lock, unless the
+All are kept in `relink_options.ini`. Keys: Sprint is Shift or the left stick's press, Walk is Caps Lock, unless the
 Controls page changes them.
 
 ## API and permissions
@@ -29,7 +29,7 @@ Its own sites (`sites.toml`): `sprint.link` and `sprint.stance`. Its handlers co
 
 ```sh
 cargo test -p sysmod-sprint-walk
-Longshot.exe mod check game/mods/sprint-walk
+ReLink.exe mod check game/mods/sprint-walk
 ```
 
 ## Why it is built in

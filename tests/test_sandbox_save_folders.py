@@ -22,7 +22,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-USER = "/home/p/.local/share/longshot"
+USER = "/home/p/.local/share/relink"
 RULES = "builder/crates/build-core/src/files_rules.rs"   # (the roots' one list, both systems')
 LINUX_RULES = "builder/crates/build-core/src/sandbox_linux.rs"   # (the builder's Linux roots; its Rust tests run them)
 WIN_PLAN = "builder/crates/build-core/src/sandbox_windows/plan.rs"   # (the builder's Windows plan)
@@ -39,10 +39,10 @@ def save_dir_rules():
     """A launcher profile's saves/ (host/save_dir.h): the sandbox grants it every folder host/nn_fs.c writes there, on both
     systems, and nothing else"""
     check(SAVES == {"save", "save-work"}, "host/nn_fs.c's folders in the saves' folder are not save/ and save-work/: %s" % sorted(SAVES))
-    # (and modstore/: the mods' per-save data, which the game side keeps there with the saves, longshot-game's runtime.rs
+    # (and modstore/: the mods' per-save data, which the game side keeps there with the saves, relink-game's runtime.rs
     # save_storage_root)
-    runtime = (ROOT / "game/crates/longshot-game/src/runtime.rs").read_text(encoding="utf-8")
-    check('saves.join("modstore")' in runtime, "longshot-game's runtime no longer keeps the mods' per-save data in the profile's saves/modstore/")
+    runtime = (ROOT / "game/crates/relink-game/src/runtime.rs").read_text(encoding="utf-8")
+    check('saves.join("modstore")' in runtime, "relink-game's runtime no longer keeps the mods' per-save data in the profile's saves/modstore/")
     want = SAVES | {"modstore"}
     linux = (ROOT / LINUX_RULES).read_text(encoding="utf-8")
     granted = set(re.findall(r'root\(Some\(&s\.join\("([^"]+)"\)\), Access::Write,', linux))

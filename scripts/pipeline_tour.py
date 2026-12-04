@@ -30,7 +30,7 @@ not do, the Debug tab's inventory, goes through the live input file (HOS_INPUT_L
 (HOS_NO_SDL) and nothing reaches the desktop. As fast as the game goes: no window (HOS_HEADLESS), the smallest output (640x360, the
 game's own upscaler at 50%: a pipeline's key has formats and state, not sizes), frame pacing off, no frame generation, the cap
 Uncapped with every frame a 60th of a second of game time (HOS_FPS_MAX=1000, HOS_FPS_STEP=0), text at once, and the opening skipped
-by the game itself (LONGSHOT_SET's system/skip-title:skip_opening) in every part but the one that watches it. Every wait on the game counts its frames (the
+by the game itself (RELINK_SET's system/skip-title:skip_opening) in every part but the one that watches it. Every wait on the game counts its frames (the
 bridge's wait present), so a faster game waits less; only the inventory's live lines are spaced in wall time as well (the game
 reads that file every 30 ms). Each step has a limit: a step that does not happen fails the run, it does not wander. --env and
 --ini run it under other settings (RX_VK_FORCE_MESH_FALLBACK=1, dlss=0, hdr=1, HOS_HANDHELD=1); the options file is restored.
@@ -229,10 +229,10 @@ def run_env(args):
         env.pop("HOS_HEADLESS", None)
         env["HOS_WINDOW_SIZE"] = args.window
         env["HOS_WINDOW_NOACTIVATE"] = "1"
-    # (the mods' settings for the run, LONGSHOT_SET: Game speed Per frame, the output 640x360, the Debug tab's tools for the
+    # (the mods' settings for the run, RELINK_SET: Game speed Per frame, the output 640x360, the Debug tab's tools for the
     # inventory through the live input, hearts protected but for the Game Over, the opening skipped by the game unless this
     # run watches it)
-    env["LONGSHOT_SET"] = ",".join([
+    env["RELINK_SET"] = ",".join([
         "system/gameplay:game_speed=0",
         "system/graphics:output_res=640x360",
         "system/cheats:debug_tools=1",
@@ -741,7 +741,7 @@ def parser():
     r.add_argument("--env", action="append", default=[], help="NAME=VALUE over the run's switches (NAME=- drops one)")
     r.add_argument("--ini", action="append", default=[], help="key=value in relink_options.ini for the run")
     r.add_argument("--window", metavar="WxH", help="a window instead of the headless run")
-    r.add_argument("--skip-opening", action="store_true", help="the game skips the new-game opening (LONGSHOT_SET system/skip-title:skip_opening=1)")
+    r.add_argument("--skip-opening", action="store_true", help="the game skips the new-game opening (RELINK_SET system/skip-title:skip_opening=1)")
     r.add_argument("--dry-run", action="store_true", help="the route's steps, without the game")
     r.add_argument("--mem", action="append", default=[], metavar="KEY=VALUE",
                    help="the memory guard's limits over its defaults (%s)" % ", ".join("%s=%s" % kv for kv in sorted(MEM.items())))

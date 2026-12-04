@@ -10,7 +10,7 @@ The builder's windows under `--output user`: a build's progress, an error, the c
 
 ## Used by / uses
 
-Used by `longshot-builder`. Uses `crash`.
+Used by `relink-builder`. Uses `crash`.
 
 ## Tests
 

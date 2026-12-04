@@ -371,7 +371,7 @@ int fifo_pick(int frames, int shown, int k) {
     return ((k + 1) * frames * 2 + shown) / (2 * shown) - 1;
 }
 
-/// (longshot) The time RX_VK_FG_GAME_CLOCK=0's hand-over gives a fixed set's game frame, for a set on the game's presents
+/// (relink) The time RX_VK_FG_GAME_CLOCK=0's hand-over gives a fixed set's game frame, for a set on the game's presents
 /// (fixed_clock) whose game frame is due (game_due) before the hand-over (now): its due time and how far its place is
 /// behind the hand-over. 0 otherwise: a game frame due after the hand-over has its own time to be held to, and at the
 /// hand-over itself it is due a lead and the GPU's delay later, never before. fifo_catch_up holds the game frame to the
@@ -1369,7 +1369,7 @@ int framegen_capped(int framegen, int dlss_most) {
     return framegen >= 2 && dlss_most > 0 ? std::min(framegen, dlss_most + 1) : framegen;
 }
 namespace {
-// (longshot) Frame generation as it runs where its row takes a restart (framegen_hold): the kind the game started with
+// (relink) Frame generation as it runs where its row takes a restart (framegen_hold): the kind the game started with
 // (framegen_restart_value; -1 while the row takes none, and each change runs at once), and the row's last value of that kind
 // a reader saw. Read where the setting is read, on any thread: the menu, the bridge, a preset or the options file change
 // the setting, and the next reader moves on with it while it stays of that kind
@@ -1393,12 +1393,12 @@ int framegen_restart_now(int v) {
     return kind >= 0 && dlssg_active() ? kind : framegen_restart_value(v);   // (Streamline's: as the start's, nothing pending)
 }
 namespace {
-// (longshot) Frame generation's Auto by NVIDIA DLSS Frame Generation: the multiplier the rule settled on (framegen_rows.h
+// (relink) Frame generation's Auto by NVIDIA DLSS Frame Generation: the multiplier the rule settled on (framegen_rows.h
 // auto_dlss_multiplier, auto_settle), -1 none (not Auto), 0 not DLSS FG's, 1 its 2x does not fit the display at the game's
 // frame rate cap, else DLSS-G's multiplier. Written by do_present's thread alone (the replay's; the game's under
 // RX_VK_ASYNC=0), once a present (framegen_auto_dlss_update, before framegen_record); read anywhere
 std::atomic<int> auto_dlss_settled{-1};
-// (longshot) Whether Auto has run DLSS-G (its 2x and up) since it was chosen: DLSS-G's feature is kept at Auto's 1 for
+// (relink) Whether Auto has run DLSS-G (its 2x and up) since it was chosen: DLSS-G's feature is kept at Auto's 1 for
 // Auto's own way back only, not for one a Fixed multiplier made before Auto came at 1 (framegen_auto_dlss_keeps). Written
 // with auto_dlss_settled
 std::atomic<bool> auto_dlss_back{false};
@@ -1810,7 +1810,7 @@ bool framegen_hud_wanted() { return fsr3fi::frames_wanted() || dlss_fg_takes_hud
 // too where FSR 3.1 does not ask for them (framegen_hud_wanted). With its UI recomposition (RX_VK_DLSS_FG_UIR=1) it is
 // given the HUD alone as well (hud_ui, shaders/fg_hud_ui.comp: from the mask, and from the layer where T is known), and lays
 // it back over its made frames itself. In Native HDR the copies are the game's linear picture and the frame is its own
-// HDR10 picture: the scene under the HUD is encoded as HDR10 too, as Longshot's own HDR10 output encodes a linear
+// HDR10 picture: the scene under the HUD is encoded as HDR10 too, as ReLink's own HDR10 output encodes a linear
 // picture (hudless_pq, shaders/fg_hudless_pq.comp: PQ of Rec. 2020 at the paper white, as hdr_encode.comp).
 namespace {
 struct HudState {

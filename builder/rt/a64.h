@@ -1,5 +1,5 @@
 /* The guest model every lifted function and the host share: the CPU context, guest memory, the page marks, and the
-   runtime's entry points (a64_rt.c). Written into gen/rt/ by `longshot-builder dev lift`
+   runtime's entry points (a64_rt.c). Written into gen/rt/ by `relink-builder dev lift`
    (docs/dev/reference/builder.md, "The gen/ folder"), with a64_config.h beside it: the choices the lift made (polls,
    the GPU page bitmap, the window's base and size), so the host is compiled against the same model as the IR it links
    with.
@@ -8,7 +8,7 @@
    same symbols (builder/crates/llvm/src/lib.rs `ctx` and `RUNTIME`). The host's C (host/, gpu/) includes it.
 
    After a64-kit's rt/a64.h (NotRexed, TOTKPort) with Hookshot's and Longshot's changes: its context layout, kept
-   field for field, and its 64-bit window (written into gen/rt/ by longshot-builder's lift). */
+   field for field, and its 64-bit window (written into gen/rt/ by relink-builder's lift). */
 #ifndef A64_H
 #define A64_H
 #include <stdint.h>

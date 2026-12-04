@@ -1,11 +1,11 @@
-//! The Rust the game links: `liblongshot_rs.a`, the workspace's one staticlib (longshot-rs/, over game/crates/).
+//! The Rust the game links: `librelink_rs.a`, the workspace's one staticlib (relink-rs/, over game/crates/).
 //!
-//! A player's build compiles no Rust: a release's longshot-builder carries the library for its own platform, built from
-//! the tree it carries, in that tree (`longshot-rs/prebuilt/<platform>/`, build-driver's `sources::carried_rust_path`),
+//! A player's build compiles no Rust: a release's relink-builder carries the library for its own platform, built from
+//! the tree it carries, in that tree (`relink-rs/prebuilt/<platform>/`, build-driver's `sources::carried_rust_path`),
 //! and a build of that tree for that platform links it ([`Carried`], which build-driver gives only for the carried
 //! tree). Any other build (a checkout's: a developer's tree, whatever its Rust; another platform's; a program that
 //! carries none) takes it from the object store by a key of its Rust inputs, or builds it there with cargo
-//! (`cargo build -p longshot-rs --profile game --target <the game's>`) in one shared folder for the PC
+//! (`cargo build -p relink-rs --profile game --target <the game's>`) in one shared folder for the PC
 //! ([`crate::rust_store`]): a second checkout of the same Rust runs no cargo, and a change builds only its crates.
 //! A player's build time does not grow, and a developer's change is what the game links.
 
@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use crate::rust_store::{self, RustStore};
 
 /// The library's file name (llvm-mingw's and Linux's: `lib<name>.a`).
-pub const LIBRARY: &str = "liblongshot_rs.a";
+pub const LIBRARY: &str = "librelink_rs.a";
 
 /// The library the program carries, for a build of the tree it carries: built from that tree, for `target`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -80,7 +80,7 @@ impl Target {
     /// The library's file name.
     pub fn library(self) -> &'static str {
         match self {
-            Target::WindowsMsvc => "longshot_rs.lib",
+            Target::WindowsMsvc => "relink_rs.lib",
             _ => LIBRARY,
         }
     }
@@ -94,9 +94,9 @@ impl Target {
     }
 }
 
-/// Whether the tree has Rust for the game (a tree from before longshot-rs has none, and links none).
+/// Whether the tree has Rust for the game (a tree from before relink-rs has none, and links none).
 pub fn has_rust(root: &Path) -> bool {
-    root.join("longshot-rs").join("Cargo.toml").is_file()
+    root.join("relink-rs").join("Cargo.toml").is_file()
 }
 
 /// The carried library when it is `target`'s: its file, else `None` (cargo builds it).
@@ -106,7 +106,7 @@ pub fn carried_for(carried: Option<&Carried>, target: Target) -> Option<&Path> {
 
 /// The library to link for `target`: the carried one when it is `target`'s ([`Carried`]: the tree is the one the
 /// program carries), else the store's library of the tree's Rust, built there by cargo when it has none (`cargo`:
-/// `LONGSHOT_CARGO`'s, else the PATH's), linked into `work`. `None` when the tree has no Rust.
+/// `RELINK_CARGO`'s, else the PATH's), linked into `work`. `None` when the tree has no Rust.
 #[allow(clippy::too_many_arguments)]
 pub fn library(
     root: &Path,
@@ -137,7 +137,7 @@ pub fn library(
             }
         };
         let why = if checkout {
-            "no cargo was found: install Rust (mise install) or set LONGSHOT_CARGO".to_owned()
+            "no cargo was found: install Rust (mise install) or set RELINK_CARGO".to_owned()
         } else {
             "this tree is a player's (it has no builder/), which cargo cannot build: use a release's builder on its own \
              platform, or a checkout"
@@ -145,7 +145,7 @@ pub fn library(
         };
         return Err(Error::player(
             "rust_missing",
-            format!("The game's Rust (longshot-rs) for {} cannot be had: {carried}, and {why}.", target.platform()),
+            format!("The game's Rust (relink-rs) for {} cannot be had: {carried}, and {why}.", target.platform()),
         ));
     };
     let built = from_store(root, work, store, target, &cargo, cc, r)?;
@@ -213,10 +213,10 @@ fn from_store(
         ));
     }
     let tc = std::time::Instant::now();
-    // (no --locked: the manifest cargo is given has only longshot-rs's crates as members, so cargo trims the copied
+    // (no --locked: the manifest cargo is given has only relink-rs's crates as members, so cargo trims the copied
     // Cargo.lock of the others' packages; the versions it keeps are the lock's)
     let out = std::process::Command::new(cargo)
-        .args(["build", "--profile", "game", "-p", "longshot-rs", "--target", target.triple()])
+        .args(["build", "--profile", "game", "-p", "relink-rs", "--target", target.triple()])
         .arg("--manifest-path")
         .arg(src.join("Cargo.toml"))
         .current_dir(root)
@@ -236,11 +236,11 @@ fn from_store(
                 target.triple()
             ));
         }
-        return Err(Error::tool("cargo build -p longshot-rs", tail));
+        return Err(Error::tool("cargo build -p relink-rs", tail));
     }
     let built = target_dir.join(target.triple()).join("game").join(file);
     if !built.is_file() {
-        return Err(Error::tool("cargo build -p longshot-rs", format!("no {} after the build", built.display())));
+        return Err(Error::tool("cargo build -p relink-rs", format!("no {} after the build", built.display())));
     }
     let lib = store.put(&key, file, &built, &key_text)?;
     r.log(format!(
@@ -262,11 +262,11 @@ fn from_store(
     place(&lib)
 }
 
-/// `--remap-path-prefix` of the shared sources (`src`) to `/longshot`, so what cargo builds names no folder of the PC:
+/// `--remap-path-prefix` of the shared sources (`src`) to `/relink`, so what cargo builds names no folder of the PC:
 /// added to the flags cargo reads for the target (RUSTFLAGS when the environment sets it, as cargo then reads only
 /// it; else the target's, after any [`cc_env`] gives).
 fn remap_flags(target: Target, src: &Path, cc: &[(String, OsString)]) -> Vec<(String, OsString)> {
-    let remap = format!("--remap-path-prefix={}=/longshot", src.display());
+    let remap = format!("--remap-path-prefix={}=/relink", src.display());
     let name = format!("CARGO_TARGET_{}_RUSTFLAGS", target.triple().replace('-', "_").to_ascii_uppercase());
     if let Some(mut v) = std::env::var_os("RUSTFLAGS") {
         // (cargo then reads RUSTFLAGS alone: the target's flags [`cc_env`] gives, the CPU level among them, go in it)
@@ -486,7 +486,7 @@ mod tests {
         let s = crate::options::Settings::from_lookup(|_| None);
         let cpu = vec!["-march=x86-64-v3".to_string(), "-ffp-contract=off".to_string()];
         assert_eq!(target_cpu(&cpu), Some("x86-64-v3"));
-        assert_eq!(target_cpu(&["-march=native".into(), "-DLONGSHOT_NATIVE_CPU=x".into()]), Some("native"));
+        assert_eq!(target_cpu(&["-march=native".into(), "-DRELINK_NATIVE_CPU=x".into()]), Some("native"));
         assert_eq!(target_cpu(&[]), None);
         let mut linux = linux_toolchain(Vec::new());
         linux.cpu = cpu.clone();
@@ -507,7 +507,7 @@ mod tests {
             let to_cargo = remap_flags(target, Path::new("/src"), &cc);
             let (_, v) = &to_cargo[0];
             let v = v.to_string_lossy();
-            assert!(v.contains("-Ctarget-cpu=x86-64-v3") && v.contains("--remap-path-prefix=/src=/longshot"), "{v}");
+            assert!(v.contains("-Ctarget-cpu=x86-64-v3") && v.contains("--remap-path-prefix=/src=/relink"), "{v}");
         }
     }
 
@@ -561,10 +561,10 @@ mod tests {
 
     fn tree(name: &str) -> PathBuf {
         let d = crate::testdir(name);
-        std::fs::create_dir_all(d.join("longshot-rs/src")).unwrap();
+        std::fs::create_dir_all(d.join("relink-rs/src")).unwrap();
         std::fs::create_dir_all(d.join("builder")).unwrap();
         std::fs::write(d.join("Cargo.toml"), "[workspace]\n").unwrap();
-        std::fs::write(d.join("longshot-rs/Cargo.toml"), "[package]\n").unwrap();
+        std::fs::write(d.join("relink-rs/Cargo.toml"), "[package]\n").unwrap();
         d
     }
 
@@ -585,7 +585,7 @@ mod tests {
             format!(
                 "#!/bin/sh\n[ \"$1\" = -V ] && {{ echo cargo 1; exit 0; }}\necho x >> '{}'\n\
                  while [ \"$1\" != --target ]; do shift; done\nmkdir -p \"$CARGO_TARGET_DIR/$2/game\"\n\
-                 echo cargo > \"$CARGO_TARGET_DIR/$2/game/liblongshot_rs.a\"\n",
+                 echo cargo > \"$CARGO_TARGET_DIR/$2/game/librelink_rs.a\"\n",
                 d.join("builds").display()
             ),
         )
@@ -630,7 +630,7 @@ mod tests {
         let lib = d.join("carried").join(LIBRARY);
         std::fs::create_dir_all(lib.parent().unwrap()).unwrap();
         std::fs::write(&lib, "carried").unwrap();
-        std::fs::write(d.join("longshot-rs/src/lib.rs"), "").unwrap();
+        std::fs::write(d.join("relink-rs/src/lib.rs"), "").unwrap();
         let carried = Carried { target: Target::Linux, library: lib.clone() };
         let r = quiet();
         // (the tree the program carries: its library, cargo never run)
@@ -648,7 +648,7 @@ mod tests {
         assert_eq!(again, Some(other.join("rust").join(LIBRARY)));
         assert_eq!(builds(&d), 1, "a hit runs no cargo");
         // (a source changed: cargo again)
-        std::fs::write(d.join("longshot-rs/src/lib.rs"), "// changed").unwrap();
+        std::fs::write(d.join("relink-rs/src/lib.rs"), "// changed").unwrap();
         library(&d, &work, Target::Linux, None, &store, Some(&cargo), &[], &r).unwrap();
         assert_eq!(builds(&d), 2);
         library(&d, &work, Target::WindowsGnu, Some(&carried), &store, Some(&cargo), &[], &r).unwrap();

@@ -5,7 +5,7 @@
 //! fit's in the programs of its shape (`patchCurve`: `gfx.curve`; matched by content, not by key) and a uniform-buffer
 //! word scaled (`scaleConstant`: `gfx.constants`).
 //!
-//! The hooks are kept here and published whole to the renderer through [`ProgramSink`] (`longshot-game::programs`)
+//! The hooks are kept here and published whole to the renderer through [`ProgramSink`] (`relink-game::programs`)
 //! at the frame's end when any changed; the renderer reports the watched programs back once a present. The renderer
 //! knows a program by its key alone: what a key draws is the mod's to know (a system mod's feature). Each hook is a
 //! live effect in the journal: a stopped mod's are taken off.

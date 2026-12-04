@@ -1,54 +1,54 @@
 # Making mods with a coding agent
 
-A coding agent (Claude Code, Codex, any agent that runs commands) can make a Longshot mod with you from nothing but the
-launcher's builder and your game: no Longshot checkout, no Node, no Python. The builder is the tool: `Longshot.exe mod
+A coding agent (Claude Code, Codex, any agent that runs commands) can make a ReLink mod with you from nothing but the
+launcher's builder and your game: no ReLink checkout, no Node, no Python. The builder is the tool: `ReLink.exe mod
 <command>` makes a mod, checks and type-checks it, runs its tests over a fake game, plays the game with it linked in,
 and publishes it ([the tools](tools.md)).
 
 This page is for the agent. The person's side (what to tell the agent, what stays theirs) is in [Your first
-mod](getting-started.md#make-it-with-a-coding-agent). Tell the agent "I want to make a mod for Longshot that ...:
-Longshot's program is <path>; read
-https://git.magicbean.dev/MagicBeanDev/Longshot/src/branch/main/docs/modding/agents.md", and it has what it needs.
+mod](getting-started.md#make-it-with-a-coding-agent). Tell the agent "I want to make a mod for ReLink that ...:
+ReLink's program is <path>; read
+https://github.com/pixl27/ProjectReLink/blob/main/docs/modding/agents.md", and it has what it needs.
 
 ## The builder's command line
 
-The builder is the program the launcher runs to build your game: `Longshot.exe` on Windows, the builder's binary of the
-same name elsewhere. It answers `Longshot.exe mod <command>`; `Longshot.exe mod help` lists every command. A command
+The builder is the program the launcher runs to build your game: `ReLink.exe` on Windows, the builder's binary of the
+same name elsewhere. It answers `ReLink.exe mod <command>`; `ReLink.exe mod help` lists every command. A command
 that takes a mod's folder takes it as its first argument (default: the folder you are in).
 
 | Command | What it does |
 |---|---|
-| `Longshot.exe mod init [folder] [--id OWNER/NAME] [--test]` | A new mod: `mod.toml`, `src/main.ts` (it logs Link's hearts), `tsconfig.json`, the API's types, a `.gitignore` and a README; `--test`: a starter test too, `test/main.test.ts`, which `mod test` runs |
-| `Longshot.exe mod types [folder]` | The API's types written again: `types/longshot.d.ts`, `types/longshot-testing.d.ts`, `types/longshot-env.d.ts`, `types/mod.schema.json` |
-| `Longshot.exe mod check [folder] [--types]` | The mod as the game would take it: its manifest and the lint rules, its modules compiled and linked, its assets and sites; `--types`: TypeScript 7's type check too (tsgo) |
-| `Longshot.exe mod format [folder] [--check]` | Its sources formatted |
-| `Longshot.exe mod schema` | `mod.toml`'s JSON Schema (`init` and `types` write it to `types/mod.schema.json`; `mod.toml`'s first line, `#:schema`, names it) |
-| `Longshot.exe mod test [folder] [--filter TEXT] [--echo]` | Its tests, headless, on the game's engine over a fake game: seconds, no game run |
-| `Longshot.exe mod run [folder] [-- game arguments]` | The game played with the mod's folder linked in, in dev mode, reloaded when a file changes |
-| `Longshot.exe mod pack [folder] [--out FILE]` | The mod in one file, an `.lsmod`: to hand to a player or host as a release file (a mod shared from git needs none: [Your first mod](getting-started.md#9-check-and-share-it)) |
-| `Longshot.exe mod vendor`, `anim`, `publish`, `data` | [The tools](tools.md) |
+| `ReLink.exe mod init [folder] [--id OWNER/NAME] [--test]` | A new mod: `mod.toml`, `src/main.ts` (it logs Link's hearts), `tsconfig.json`, the API's types, a `.gitignore` and a README; `--test`: a starter test too, `test/main.test.ts`, which `mod test` runs |
+| `ReLink.exe mod types [folder]` | The API's types written again: `types/relink.d.ts`, `types/relink-testing.d.ts`, `types/relink-env.d.ts`, `types/mod.schema.json` |
+| `ReLink.exe mod check [folder] [--types]` | The mod as the game would take it: its manifest and the lint rules, its modules compiled and linked, its assets and sites; `--types`: TypeScript 7's type check too (tsgo) |
+| `ReLink.exe mod format [folder] [--check]` | Its sources formatted |
+| `ReLink.exe mod schema` | `mod.toml`'s JSON Schema (`init` and `types` write it to `types/mod.schema.json`; `mod.toml`'s first line, `#:schema`, names it) |
+| `ReLink.exe mod test [folder] [--filter TEXT] [--echo]` | Its tests, headless, on the game's engine over a fake game: seconds, no game run |
+| `ReLink.exe mod run [folder] [-- game arguments]` | The game played with the mod's folder linked in, in dev mode, reloaded when a file changes |
+| `ReLink.exe mod pack [folder] [--out FILE]` | The mod in one file, an `.lsmod`: to hand to a player or host as a release file (a mod shared from git needs none: [Your first mod](getting-started.md#9-check-and-share-it)) |
+| `ReLink.exe mod vendor`, `anim`, `publish`, `data` | [The tools](tools.md) |
 
-With `--output json` before `mod` (`Longshot.exe --output json mod check`), a command prints one JSON document and
+With `--output json` before `mod` (`ReLink.exe --output json mod check`), a command prints one JSON document and
 nothing else: `{"ok", "command", "result", "notes"}`, or the failure's `error`. The exit status is 0, 1 (a problem
 found, a test failed), 2 (a usage error) or 77 (`check --types` without tsgo); `run`'s is the game's ([the
 tools](tools.md)).
 
 ## Where things are
 
-- These guides, in Longshot's repository ([`docs/modding/`](https://git.magicbean.dev/MagicBeanDev/Longshot/src/branch/main/docs/modding)). Start with
+- These guides, in ReLink's repository ([`docs/modding/`](https://github.com/pixl27/ProjectReLink/blob/main/docs/modding)). Start with
   [getting-started.md](getting-started.md), [scripting.md](scripting.md) and [the API guide](api-guide.md).
-- The examples, forty-eight small mods, nearly all with their tests ([`docs/modding/examples/`](https://git.magicbean.dev/MagicBeanDev/Longshot/src/branch/main/docs/modding/examples); [the
+- The examples, forty-eight small mods, nearly all with their tests ([`docs/modding/examples/`](https://github.com/pixl27/ProjectReLink/blob/main/docs/modding/examples); [the
   list](examples.md)). The game folder carries neither.
-- `longshot_log.txt`, the game's log, where a mod's log lines and faults go: `mod where` prints its path.
+- `relink_log.txt`, the game's log, where a mod's log lines and faults go: `mod where` prints its path.
 
 The API's types are the mod's own: `mod init` writes them into its `types/`, and `mod types` writes them again after a
-Longshot update or a change of `mod.toml`'s `requires` or `settings`. `types/longshot.d.ts` is the whole API as this
-Longshot has it, with its documentation: read it before guessing a name, and prefer it to an older guide.
+ReLink update or a change of `mod.toml`'s `requires` or `settings`. `types/relink.d.ts` is the whole API as this
+ReLink has it, with its documentation: read it before guessing a name, and prefer it to an older guide.
 
 ## The loop
 
-1. `Longshot.exe mod init my-mod` writes `my-mod/`: `mod.toml`, `src/main.ts`, `tsconfig.json` for TypeScript 7 and
-   `types/`. Tests go in `test/` (`*.test.ts`, their types from `"longshot/testing"`: [testing](testing.md)).
+1. `ReLink.exe mod init my-mod` writes `my-mod/`: `mod.toml`, `src/main.ts`, `tsconfig.json` for TypeScript 7 and
+   `types/`. Tests go in `test/` (`*.test.ts`, their types from `"relink/testing"`: [testing](testing.md)).
 2. `mod check --types` after each change: what would stop the game loading the mod, the permissions it uses against
    those it declares, and the types. `--types` needs tsgo (TypeScript 7), the mod's own in `node_modules/.bin` or one
    on the PATH; without it the command says so and exits 77, and `mod check` alone still does the rest.
@@ -72,14 +72,14 @@ find the game `run` started by themselves ([the running game](tools.md#the-runni
 
 | Command | What it gives |
 |---|---|
-| `Longshot.exe mod status` | The game (its state, map, frame rate) and each mod's state and faults, and any question of a mod's waiting for the player |
-| `Longshot.exe mod log [id] [--lines N] [--follow]` | A mod's last log lines, or the new ones as they come |
-| `Longshot.exe mod wait <STATE or EVENT>` | Waits for `play`, `in_play`, `map NAME`, `frames N` and the like |
-| `Longshot.exe mod shot [PATH]` | A screenshot of the next frame |
-| `Longshot.exe mod reload [id]`, `restart [id]` | The mod loaded again, or started again from its entry |
-| `Longshot.exe mod eval <code>` | Code run in the mod's own runtime, its result printed. Only when the game was started with `mod run --eval` |
-| `Longshot.exe mod press`, `stick`, `sequence`, `teleport` | Drive the game: buttons, sticks, input scripts, a destination |
-| `Longshot.exe mod quit` | The game closed |
+| `ReLink.exe mod status` | The game (its state, map, frame rate) and each mod's state and faults, and any question of a mod's waiting for the player |
+| `ReLink.exe mod log [id] [--lines N] [--follow]` | A mod's last log lines, or the new ones as they come |
+| `ReLink.exe mod wait <STATE or EVENT>` | Waits for `play`, `in_play`, `map NAME`, `frames N` and the like |
+| `ReLink.exe mod shot [PATH]` | A screenshot of the next frame |
+| `ReLink.exe mod reload [id]`, `restart [id]` | The mod loaded again, or started again from its entry |
+| `ReLink.exe mod eval <code>` | Code run in the mod's own runtime, its result printed. Only when the game was started with `mod run --eval` |
+| `ReLink.exe mod press`, `stick`, `sequence`, `teleport` | Drive the game: buttons, sticks, input scripts, a destination |
+| `ReLink.exe mod quit` | The game closed |
 
 `mod where` says where the profile, the game, its log and the bridge are; `mod doctor` says what is missing. With
 `--output json` each prints one JSON document.

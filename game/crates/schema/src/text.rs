@@ -170,9 +170,9 @@ pub(crate) fn is_feature_name(s: &str) -> bool {
     s.split('.').all(lower_camel)
 }
 
-/// `MODULE`: `longshot`, then `/word` parts of lower case, digits and `-`.
+/// `MODULE`: `relink`, then `/word` parts of lower case, digits and `-`.
 pub(crate) fn is_module_name(s: &str) -> bool {
-    let Some(rest) = s.strip_prefix("longshot") else { return false };
+    let Some(rest) = s.strip_prefix("relink") else { return false };
     if rest.is_empty() {
         return true;
     }
@@ -227,7 +227,7 @@ mod tests {
 
     #[test]
     fn anchors_are_the_docs() {
-        assert_eq!(md_anchor("longshot/game"), "longshotgame");
+        assert_eq!(md_anchor("relink/game"), "relinkgame");
         assert_eq!(md_anchor("Vec3 (record)"), "vec3-record");
         assert_eq!(md_anchor("Store (interface)"), "store-interface");
     }
@@ -254,7 +254,7 @@ mod tests {
         assert!(!is_permission_name("State") && !is_permission_name("net:<>") && !is_permission_name("a..b"));
         assert!(is_feature_name("player.state.life") && !is_feature_name("player..x"));
         assert!(
-            is_module_name("longshot") && is_module_name("longshot/ui/jsx-runtime") && !is_module_name("longshot/")
+            is_module_name("relink") && is_module_name("relink/ui/jsx-runtime") && !is_module_name("relink/")
         );
         assert!(is_version("0.1") && is_version("10.0") && !is_version("01.1") && !is_version("1"));
         assert!(is_claim_name("audio.groups") && !is_claim_name("Camera") && !is_claim_name(""));

@@ -67,7 +67,7 @@ fn the_shape_and_the_hash_rule() {
     let s = of(&mods(), &l, &["data"]);
     let ids: Vec<&str> = s.mods.iter().map(|e| e.id.as_str()).collect();
     assert_eq!(ids, ["local/code", "a/code", "a/sites", "local/data"], "the list's order, then by id");
-    let text = "longshot mods stamp 1\n\
+    let text = "relink mods stamp 1\n\
                 local/code\tsha256:e\tpatches,subsdk\n\
                 a/code\tsha256:c\tpatches,sites\n\
                 a/sites\tsha256:s\tsites\n\

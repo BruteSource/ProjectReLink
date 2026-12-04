@@ -14,7 +14,7 @@ const BUILD: &str = "00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff";
 
 /// A scratch folder of its own for a test.
 fn scratch(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("longshot-builder-whole-{name}-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("relink-builder-whole-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
@@ -88,12 +88,12 @@ fn quiet() -> Reporter {
     Reporter::to(Format::Text, Box::new(std::io::sink()))
 }
 
-/// clang (or `CC`); a test fails without one, unless `LONGSHOT_NO_CLANG=1` says to pass over what needs it.
+/// clang (or `CC`); a test fails without one, unless `RELINK_NO_CLANG=1` says to pass over what needs it.
 fn clang() -> Option<String> {
     let cc = std::env::var("CC").unwrap_or_else(|_| "clang".into());
     let found = Command::new(&cc).arg("--version").output().ok().filter(|o| o.status.success()).map(|_| cc);
-    if found.is_none() && std::env::var("LONGSHOT_NO_CLANG").as_deref() != Ok("1") {
-        panic!("no clang to compile the lift's files with (LONGSHOT_NO_CLANG=1 passes over these checks)");
+    if found.is_none() && std::env::var("RELINK_NO_CLANG").as_deref() != Ok("1") {
+        panic!("no clang to compile the lift's files with (RELINK_NO_CLANG=1 passes over these checks)");
     }
     found
 }
@@ -579,7 +579,7 @@ fn a_function_a_switch_changes_keeps_the_counts_of_a_profile_of_the_game_s_own_c
     let built = profile::code_hash(pcs.iter().map(|&pc| image.insn(pc).unwrap_or(0)));
     assert_ne!(own, built, "the switch changes f0's words");
     let p = dir.join("guest.profile");
-    std::fs::write(&p, format!("longshot-guest-profile 1 build x\nf {F0:x} {own:x} 4242\nb {F0:x} 4242\n")).unwrap();
+    std::fs::write(&p, format!("relink-guest-profile 1 build x\nf {F0:x} {own:x} 4242\nb {F0:x} 4242\n")).unwrap();
     o.profiling = Profiling::Use { path: p, share: 1.0, max: 10 };
     run(&o, &quiet()).unwrap();
     let name = std::fs::read_dir(&o.gen_dir)
@@ -721,7 +721,7 @@ fn float_image(dir: &Path) -> (PathBuf, PathBuf) {
     std::fs::write(&bin, &mem).unwrap();
     let hash = profile::code_hash([0x9400_0004, fadd0, 0xd65f_03c0]);
     let p = dir.join("guest.profile");
-    std::fs::write(&p, format!("longshot-guest-profile 1 build {BUILD}\nf {F0:x} {hash:016x} 1000\nb {F0:x} 1000\n"))
+    std::fs::write(&p, format!("relink-guest-profile 1 build {BUILD}\nf {F0:x} {hash:016x} 1000\nb {F0:x} 1000\n"))
         .unwrap();
     (image, p)
 }
@@ -763,7 +763,7 @@ fn the_float_middle_path_is_on_by_default_in_the_hot_units_and_their_keys_only()
     // and its text. The hot unit's float slow path has its middle path, inline)
     o.fp_nan_mid = Some(BTreeSet::new());
     let (on, log) = logged(&o);
-    assert!(log.contains("LONGSHOT_FP_NAN_MID, in the 1 units made now (not those kept from before): 1 of the 1 float fast paths of the functions given it"), "{log}");
+    assert!(log.contains("RELINK_FP_NAN_MID, in the 1 units made now (not those kept from before): 1 of the 1 float fast paths of the functions given it"), "{log}");
     assert_eq!((on.how, on.units_lifted), (How::Lifted, 1));
     assert_ne!(on.key, off.key);
     // (the default's lift is this one: the same whole key and units)
@@ -843,7 +843,7 @@ fn a_hot_unit_s_key_holds_which_of_its_functions_the_middle_path_leaves_out() {
     std::fs::write(
         &p,
         format!(
-            "longshot-guest-profile 1 build {BUILD}\nf {F0:x} {h0:016x} 1000\nb {F0:x} 1000\nf {F1:x} {h1:016x} 1000\nb {F1:x} 1000\n"
+            "relink-guest-profile 1 build {BUILD}\nf {F0:x} {h0:016x} 1000\nb {F0:x} 1000\nf {F1:x} {h1:016x} 1000\nb {F1:x} 1000\n"
         ),
     )
     .unwrap();
@@ -890,7 +890,7 @@ fn the_hot_split_is_in_the_key_only_when_on() {
     let dir = scratch("hot-split");
     let mut o = options(&dir);
     // (the options' own value: off. The build's switch is on by default and sets it,
-    // build_driver::stages::lift_options; longshot-builder's tests/hot_split.rs checks that default)
+    // build_driver::stages::lift_options; relink-builder's tests/hot_split.rs checks that default)
     assert_eq!(o.hot_split, None, "LiftOptions::new: off until the build sets it");
     // (off, the options' text is a lift's without the option, so no unit's key moves)
     assert_eq!(

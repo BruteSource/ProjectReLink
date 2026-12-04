@@ -15,7 +15,7 @@ The lifter's mid IR: one guest function as blocks of typed SSA values over the g
 
 ## Used by / uses
 
-Used by `sem`, `edits`, `passes`, `llvm`, `lift` and `longshot-builder`. Uses thiserror.
+Used by `sem`, `edits`, `passes`, `llvm`, `lift` and `relink-builder`. Uses thiserror.
 
 ## Rules it keeps
 

@@ -1,8 +1,8 @@
 //! The game's own banner for the launcher's Steam tile: one pinned frame of the game's staff-roll movie, from the
-//! player's own dump, with Longshot's mark drawn over its middle.
+//! player's own dump, with ReLink's mark drawn over its middle.
 //!
-//! Nothing composed ships. The picture exists only in the player's own game folder (`longshot_hero.png`), made from
-//! the player's own romfs and the repository's own glyph master and face; the launcher (LongshotLauncher's
+//! Nothing composed ships. The picture exists only in the player's own game folder (`relink_hero.png`), made from
+//! the player's own romfs and the repository's own glyph master and face; the launcher (ReLinkLauncher's
 //! `SteamShortcuts.GameHero`) prefers it for the tile's detail-page banner and drops its generated logo capsule beside
 //! it, which would otherwise be a second mark over this one. A game without the movie, or a PC without a decoder, gets
 //! no banner and the launcher's own stands: nothing here stops or fails a build.
@@ -12,7 +12,7 @@
 //!
 //! - The frame is decoded whole and the band is cut here, not by ffmpeg's crop filter, which clamps an out-of-bounds
 //!   band silently and hands back the wrong rows at the right size.
-//! - An existing `longshot_hero.png` is never replaced, whole or broken: the game folder is the player's, and a banner
+//! - An existing `relink_hero.png` is never replaced, whole or broken: the game folder is the player's, and a banner
 //!   they put there (or one an earlier build made) is theirs.
 //! - The mark is drawn from the files the repository already ships, the start-up screen's glyph master and the
 //!   Libertinus face its fallback word is set in. The start-up screen's flourish under the wording is deliberately not
@@ -37,8 +37,8 @@ use std::borrow::Cow;
 use std::path::Path;
 
 /// The banner's file in the game folder: the name the launcher reads for its Steam hero
-/// (https://git.magicbean.dev/MagicBeanDev/LongshotLauncher/pulls/377 is that half).
-pub const HERO_FILE: &str = "longshot_hero.png";
+/// (https://github.com/pixl27/ProjectReLink is that half).
+pub const HERO_FILE: &str = "relink_hero.png";
 /// The hero slot's size (Steam's detail page; `3840x1240` is its 2x).
 pub const HERO_W: usize = 1920;
 /// See [`HERO_W`].
@@ -57,7 +57,7 @@ const GLYPH_PNG: &str = "assets/relink.png";
 /// The face the start-up screen sets its fallback word in (`gpu/vk/vk_menu.cpp`), from `third_party/`.
 const WORD_FONT: &str = "third_party/fonts/libertinus/LibertinusSerif-Semibold.ttf";
 /// The word under the glyph.
-const WORD: &str = "LONGSHOT";
+const WORD: &str = "RELINK";
 /// `ui::kBannerInk`'s heading colour on the start-up screen, opaque (`paste_colour` takes a value a channel).
 const CREAM: [u8; 4] = [246, 232, 204, 255];
 /// `ui::spaced`'s gap as a share of the letter size.
@@ -411,7 +411,7 @@ pub fn make(romfs: &dyn Romfs, game: &Path, root: &Path, r: &Reporter) -> Result
     }
     fsx::write_if_changed(&dst, &png)?;
     r.log(format!(
-        "the banner: {HERO_FILE}, from {movie}'s frame {frame}, with Longshot's mark drawn from the repository's own glyph and face"
+        "the banner: {HERO_FILE}, from {movie}'s frame {frame}, with ReLink's mark drawn from the repository's own glyph and face"
     ));
     Ok(true)
 }
@@ -543,11 +543,11 @@ mod tests {
         std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/av1-4.webm")).unwrap()
     }
 
-    /// The real movie, on a PC that has the dump: `LONGSHOT_HERO_ROMFS=<romfs> cargo test -p build-assets
+    /// The real movie, on a PC that has the dump: `RELINK_HERO_ROMFS=<romfs> cargo test -p build-assets
     /// the_dump_on_this_pc_makes_the_banner`. Skipped (not failed) where there is no dump to name.
     #[test]
     fn the_dump_on_this_pc_makes_the_banner() {
-        let Ok(romfs) = std::env::var("LONGSHOT_HERO_ROMFS") else { return };
+        let Ok(romfs) = std::env::var("RELINK_HERO_ROMFS") else { return };
         let d = scratch("dump");
         let made = make(&Folder::new(Path::new(&romfs)).unwrap(), &d, &root(), &reporter()).unwrap();
         assert!(made, "the real movie makes a banner");

@@ -1,5 +1,5 @@
 #version 450
-// (longshot) The painter's per-pixel fills (gpu/vk/vk_paint.cpp): a radial gradient (List::AddGradient, target.w 0) or a
+// (relink) The painter's per-pixel fills (gpu/vk/vk_paint.cpp): a radial gradient (List::AddGradient, target.w 0) or a
 // rounded rect's shadow (List::AddShadow, target.w 1).
 //
 // The shadow: the rect's fill blurred by a Gaussian of sigma, in closed form (Evan Wallace's: the erf across x, four

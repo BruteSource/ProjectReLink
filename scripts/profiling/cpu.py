@@ -117,7 +117,7 @@ class Names:
         r = self.cache.get(frame)
         if r is None:
             mod, _, off = frame.rpartition("+")
-            if mod in ("relink-game", "longshot", "relink_vk.so"):   # (a Linux capture: its ELF maps are not read, so do not mislabel it)
+            if mod in ("relink-game", "relink", "relink_vk.so"):   # (a Linux capture: its ELF maps are not read, so do not mislabel it)
                 raise SystemExit("a Linux capture (%s): `perf.py cpu` reads Windows captures with lld-link maps only" % mod)
             if mod not in self.syms and self.system.search(mod):
                 local = os.path.join(self.maps_dir, mod + ".map")
@@ -373,7 +373,7 @@ def machine(folder):
         env = process.get("env", {})
         keep = ("HOS_FPS_MAX", "HOS_FPS_LOG", "HOS_WINDOW_SIZE", "HOS_ASPECT", "RX_VK_ASYNC", "RX_VK_PIPE_SKIP", "HOS_INPUT_FRAME_CLOCK")
         info["switches"] = " ".join("%s=%s" % (k, env[k]) for k in keep if k in env)
-        rendering = {k: env[k] for k in env if k.startswith(("RX_VK_FRAMEGEN", "RX_VK_DLSS", "RX_VK_FSR", "LONGSHOT_SET",
+        rendering = {k: env[k] for k in env if k.startswith(("RX_VK_FRAMEGEN", "RX_VK_DLSS", "RX_VK_FSR", "RELINK_SET",
                                                               "HOS_HANDHELD"))}
         if rendering:
             info["switches"] += " " + " ".join("%s=%s" % kv for kv in sorted(rendering.items()))

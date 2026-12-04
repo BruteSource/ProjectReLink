@@ -9,16 +9,16 @@ screen forgets the last map, so a loaded save shows its place.
 
 ## Settings and keys
 
-- `area_name_banner` (toggle, off; Gameplay tab): the banner. Kept in `longshot_options.ini` (`"store": "options"`).
+- `area_name_banner` (toggle, off; Gameplay tab): the banner. Kept in `relink_options.ini` (`"store": "options"`).
 
 No keys.
 
 ## API and permissions
 
-- `longshot/game`'s `state()` each frame, under **`state.read`**: which map is playing, and whether it is a load, a
+- `relink/game`'s `state()` each frame, under **`state.read`**: which map is playing, and whether it is a load, a
   movie or the pause screen.
-- `longshot/ui`, a HUD root of a Box and its Text, under **`ui.hud`**: the banner.
-- `longshot/settings`: its own setting.
+- `relink/ui`, a HUD root of a Box and its Text, under **`ui.hud`**: the banner.
+- `relink/settings`: its own setting.
 
 ## Sites and hooks
 
@@ -27,7 +27,7 @@ None.
 ## Testing
 
 ```sh
-Longshot.exe mod test game/mods/area-names
+ReLink.exe mod test game/mods/area-names
 ```
 
 ## Why it is built in

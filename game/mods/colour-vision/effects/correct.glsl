@@ -1,7 +1,7 @@
 #version 450
 // Colour vision's correction, an output effect's one pass (game/mods/colour-vision, docs/modding/gfx.md#output-effects):
 // the finished picture recoloured for a red-green or blue-yellow colour vision deficiency, at present, after the CRT
-// filter and before Longshot's overlays. Ported from the renderer's present pass (gpu/vk/shaders/colour_vision.frag and
+// filter and before ReLink's overlays. Ported from the renderer's present pass (gpu/vk/shaders/colour_vision.frag and
 // colour_vision.glsl, and hdr_encode.comp's correction in nits, until the mod's): the same functions, word for word.
 //  - On the SDR picture (hdr 0): its colours as the display shows them, sRGB-encoded, are decoded to light, corrected in
 //    Rec. 709 and encoded again.

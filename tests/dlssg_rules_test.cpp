@@ -21,11 +21,11 @@ static Start asking() {
 int main() {
     // ---- the start ----
     // (Streamline's log goes to a folder the sandboxed game writes, not to the game folder)
-    CHECK(sl_logs_dir(L"C:\\Games\\Longshot", false) == L"C:\\Games\\Longshot\\logs");
-    CHECK(sl_logs_dir(L"C:\\Games\\Longshot", true) == L"C:\\Games\\Longshot\\diagnostics\\logs");
+    CHECK(sl_logs_dir(L"C:\\Games\\ReLink", false) == L"C:\\Games\\ReLink\\logs");
+    CHECK(sl_logs_dir(L"C:\\Games\\ReLink", true) == L"C:\\Games\\ReLink\\diagnostics\\logs");
 
     // (a layer's manifest the builder wrote is used only when it names this renderer, once)
-    const std::string mine = "C:\\\\G\\\\longshot_vk.dll";
+    const std::string mine = "C:\\\\G\\\\relink_vk.dll";
     CHECK(layer_manifest_names("{ \"library_path\": \"" + mine + "\" }", mine));
     CHECK(!layer_manifest_names("{ \"library_path\": \"C:\\\\G\\\\evil.dll\" }", mine));
     CHECK(!layer_manifest_names("{ \"library_path\": \"" + mine + ".evil.dll\" }", mine));

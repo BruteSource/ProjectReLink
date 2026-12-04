@@ -1,6 +1,6 @@
-//! Longshot's own shaders, compiled with glslang: nothing compiled is checked in (.gitignore), every output is made here.
+//! ReLink's own shaders, compiled with glslang: nothing compiled is checked in (.gitignore), every output is made here.
 //!
-//! Every path that builds Longshot runs this before it compiles: a developer's build (`mise run shaders`, dev.py's
+//! Every path that builds ReLink runs this before it compiles: a developer's build (`mise run shaders`, dev.py's
 //! builder), the `api` crate's build script, CI's checks, the release, whose pack carries the outputs to players
 //! (build-driver's `generated_shaders`), and a build from source. The builder refuses a tree whose `gen/shaders/STAMP`
 //! is missing or older than its sources (build-compile's `gen_shaders`).
@@ -142,11 +142,11 @@ pub fn pinned_version(root: &Path) -> Option<String> {
     lock.lines().find_map(|l| l.strip_prefix("tool glslang ")?.split(' ').next().map(String::from))
 }
 
-/// The pinned glslang, or `None`: `LONGSHOT_GLSLANG`'s, the tree's (`toolchain/glslang`: `mise run tools`), then the
-/// PATH's, each only when its version is [`pinned_version`]. `LONGSHOT_GLSLANG=none`: none (a PC without it, for the
+/// The pinned glslang, or `None`: `RELINK_GLSLANG`'s, the tree's (`toolchain/glslang`: `mise run tools`), then the
+/// PATH's, each only when its version is [`pinned_version`]. `RELINK_GLSLANG=none`: none (a PC without it, for the
 /// checks).
 pub fn pinned(root: &Path) -> Option<PathBuf> {
-    pinned_of(root, std::env::var_os("LONGSHOT_GLSLANG"), on_path)
+    pinned_of(root, std::env::var_os("RELINK_GLSLANG"), on_path)
 }
 
 fn pinned_of(root: &Path, named: Option<OsString>, on_path: impl Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
@@ -516,7 +516,7 @@ impl Scratch {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         loop {
             let n = NEXT.fetch_add(1, Ordering::Relaxed);
-            let dir = std::env::temp_dir().join(format!("longshot-shaders-{}-{n}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("relink-shaders-{}-{n}", std::process::id()));
             match fs::create_dir(&dir) {
                 Ok(()) => return Ok(Scratch(dir)),
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}

@@ -140,7 +140,7 @@ class Built(unittest.TestCase):
                          ["gpu/vk/vk_draw.cpp", "host/nvn_native.c", "builder/Cargo.toml"])
 
     def test_covers_what_the_builder_reads(self):
-        """Every path of the tree that longshot-builder's sources name (builder/crates' root.join("...")) is one BUILT
+        """Every path of the tree that relink-builder's sources name (builder/crates' root.join("...")) is one BUILT
         covers: a change there is a build"""
         named = set()
         for top, _, files in os.walk(os.path.join(ROOT, "builder", "crates")):
@@ -321,17 +321,17 @@ class Limits(unittest.TestCase):
         d = tempfile.mkdtemp()
         out, game = os.path.join(d, "launch"), os.path.join(d, "build")
         os.makedirs(os.path.join(game, "cache"))
-        with open(os.path.join(game, "cache", "longshot_programs.bin"), "wb") as f:
+        with open(os.path.join(game, "cache", "relink_programs.bin"), "wb") as f:
             f.write(b"for another driver")
-        os.utime(os.path.join(game, "cache", "longshot_programs.bin"), (1000, 1000))
+        os.utime(os.path.join(game, "cache", "relink_programs.bin"), (1000, 1000))
         now = [5000.0]
 
         def tick(s):
             now[0] += s
             if now[0] > 5010 and not os.path.isdir(os.path.join(out, "game")):   # (the job's copy appears)
                 os.makedirs(os.path.join(out, "game", "cache"))
-            if now[0] > 5030 and not os.path.exists(os.path.join(out, "game", "cache", "longshot_programs.bin")):
-                p = os.path.join(out, "game", "cache", "longshot_programs.bin")
+            if now[0] > 5030 and not os.path.exists(os.path.join(out, "game", "cache", "relink_programs.bin")):
+                p = os.path.join(out, "game", "cache", "relink_programs.bin")
                 with open(p, "wb") as f:
                     f.write(b"made again")
                 os.utime(p, (now[0], now[0]))
@@ -355,7 +355,7 @@ class Limits(unittest.TestCase):
         d = tempfile.mkdtemp()
         out, game = os.path.join(d, "launch"), os.path.join(d, "build")
         os.makedirs(os.path.join(game, "cache"))
-        with open(os.path.join(game, "cache", "longshot_programs.bin"), "wb") as f:
+        with open(os.path.join(game, "cache", "relink_programs.bin"), "wb") as f:
             f.write(b"warm already")
         now = [5000.0]
 
@@ -381,10 +381,10 @@ class Limits(unittest.TestCase):
         """The warm-up is done once the program cache was written and settled, whatever else the game wrote in cache/"""
         d = tempfile.mkdtemp()
         self.addCleanup(__import__("shutil").rmtree, d, True)
-        with open(os.path.join(d, "longshot_vk_pipelines.bin"), "w") as f:
+        with open(os.path.join(d, "relink_vk_pipelines.bin"), "w") as f:
             f.write("x")
         self.assertFalse(checks.caches_written(d, 0))
-        for name in ("longshot_programs.zst.bin", "longshot_programs.bin"):
+        for name in ("relink_programs.zst.bin", "relink_programs.bin"):
             p = os.path.join(d, name)
             with open(p, "w") as f:
                 f.write("x")
@@ -394,7 +394,7 @@ class Limits(unittest.TestCase):
             os.remove(p)
 
     def test_harvest_gives_back(self):
-        """A launch's grown caches go back to the check's build through longshot-builder's `dev runtime --give-back`
+        """A launch's grown caches go back to the check's build through relink-builder's `dev runtime --give-back`
         (its cache files, its translator's), never copied here; nothing without a builder or a cache/"""
         d = tempfile.mkdtemp()
         self.addCleanup(__import__("shutil").rmtree, d, True)
@@ -408,7 +408,7 @@ class Limits(unittest.TestCase):
             self.assertTrue(checks.harvest(copy, game, "lb"))
         cmd, env = ran[0]
         self.assertEqual(cmd, ["lb", "dev", "runtime", copy, "--base", game, "--give-back", "--output", "text"])
-        self.assertIn("LONGSHOT_CACHE", env)
+        self.assertIn("RELINK_CACHE", env)
 
     def test_full_build_then_prepare(self):
         """A whole build: the build job (build mode, its shaders left), then their preparation (shared mode), over the

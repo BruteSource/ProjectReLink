@@ -1,4 +1,4 @@
-//! What every stage of the builder (`longshot-builder`) shares.
+//! What every stage of the builder (`relink-builder`) shares.
 //!
 //! The builder turns a player's own dump into a game folder in stages (`docs/dev/reference/build.md`): read the game
 //! files, lift the game's code, compile, finish. Each stage is a crate of its own; this one holds what they have in
@@ -62,7 +62,7 @@ mod sys;
 
 pub use error::{Error, IoContext, Result, disk_full, is_disk_full};
 
-/// An on/off switch's value, as the game reads one (`gpu/vk/compat/longshot_env.h`): `1`, `on`, `yes`, `true` on;
+/// An on/off switch's value, as the game reads one (`gpu/vk/compat/relink_env.h`): `1`, `on`, `yes`, `true` on;
 /// empty, `0`, `off`, `no`, `false` off (any case, spaces around); `None` for any other word. The one parser of the
 /// builder's switches: what an unknown word means is each switch's own default.
 pub fn switch(value: &str) -> Option<bool> {

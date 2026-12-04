@@ -2,7 +2,7 @@
 //! folder through every stage of a player's build, the game run, then one instruction of one function changed and the
 //! game built again, which must compile that function's unit alone.
 //!
-//! The build is `build_driver::build::build`, the function `longshot-builder build` runs, with the builder's own stages
+//! The build is `build_driver::build::build`, the function `relink-builder build` runs, with the builder's own stages
 //! but for three test-only seams, each through the driver's `Stages` (none in the player's path):
 //! - the read stage is the builder's (`build_driver::read`), but takes the synthetic game's build id
 //!   (`read::read_exefs_of`): the player's check stays the supported build alone;
@@ -21,10 +21,10 @@
 //! check lets start at once. The profile's mods are the manifest mods alone: one left in the emulators' layout in its
 //! `mods/` is said by the update (`mod_needs_import`) and not built in.
 //!
-//! It needs the pinned clang (the checkout's tools.lock tools at tools/, `mise run tools`, `longshot-builder dev tools install .
-//! --system linux-x64`, which the synthetic tree takes as its own; else LONGSHOT_LLVM, EMSDK or the PATH, as
+//! It needs the pinned clang (the checkout's tools.lock tools at tools/, `mise run tools`, `relink-builder dev tools install .
+//! --system linux-x64`, which the synthetic tree takes as its own; else RELINK_LLVM, EMSDK or the PATH, as
 //! build-driver's tools/mod.rs), able to target AArch64, and lld:
-//! `cargo test -p synthetic-game -- --ignored`. Without them it says so and passes, unless `LONGSHOT_E2E=1` (CI) asks
+//! `cargo test -p synthetic-game -- --ignored`. Without them it says so and passes, unless `RELINK_E2E=1` (CI) asks
 //! for it. Linux only (the host maps guest memory with mmap).
 #![cfg(target_os = "linux")]
 
@@ -51,9 +51,9 @@ fn game_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("game")
 }
 
-/// The test's folder: `LONGSHOT_E2E_SCRATCH`, else cargo's for tests (on disk, beside the target).
+/// The test's folder: `RELINK_E2E_SCRATCH`, else cargo's for tests (on disk, beside the target).
 fn scratch() -> PathBuf {
-    let d = std::env::var_os("LONGSHOT_E2E_SCRATCH")
+    let d = std::env::var_os("RELINK_E2E_SCRATCH")
         .map(PathBuf::from)
         .unwrap_or_else(|| Path::new(env!("CARGO_TARGET_TMPDIR")).join("synthetic-game"));
     let _ = std::fs::remove_dir_all(&d);
@@ -125,7 +125,7 @@ fn write_nup(path: &Path, main: Vec<u8>) {
     std::fs::write(path, nup.build()).unwrap();
 }
 
-/// The synthetic tree the build reads as Longshot's (`--root`): the test's host, with the real RomFS readers copied in.
+/// The synthetic tree the build reads as ReLink's (`--root`): the test's host, with the real RomFS readers copied in.
 fn write_tree(tree: &Path) {
     let (repo, g) = (repo(), game_dir());
     let host = tree.join("host");
@@ -162,7 +162,7 @@ fn write_tree(tree: &Path) {
     }
 }
 
-/// An FFmpeg of empty archives and headers at `prefix` (LONGSHOT_FFMPEG's form): the plan links the game with FFmpeg,
+/// An FFmpeg of empty archives and headers at `prefix` (RELINK_FFMPEG's form): the plan links the game with FFmpeg,
 /// which the synthetic host does not use.
 fn write_ffmpeg(prefix: &Path) {
     for l in build_compile::packages::FFMPEG_LIBS {
@@ -371,8 +371,8 @@ fn the_synthetic_game_builds_runs_and_builds_again_one_unit() {
     let d = scratch();
     let Some(cc) = clang(&d) else {
         assert!(
-            std::env::var("LONGSHOT_E2E").as_deref() != Ok("1"),
-            "LONGSHOT_E2E=1: the synthetic game needs clang for AArch64 and lld"
+            std::env::var("RELINK_E2E").as_deref() != Ok("1"),
+            "RELINK_E2E=1: the synthetic game needs clang for AArch64 and lld"
         );
         eprintln!("synthetic game: skipped (no clang for AArch64 with lld)");
         return;
@@ -404,10 +404,10 @@ fn the_synthetic_game_builds_runs_and_builds_again_one_unit() {
     // the record and the version at the top)
     let game = d.join("game");
     let data = build_core::game_layout::data(&game);
-    for f in ["longshot-game", "longshot_build.json", "longshot_version.txt"] {
+    for f in ["relink-game", "relink_build.json", "relink_version.txt"] {
         assert!(game.join(f).is_file(), "the game folder has no {f}");
     }
-    for f in ["image.bin", "longshot_romfs.idx"] {
+    for f in ["image.bin", "relink_romfs.idx"] {
         assert!(data.join(f).is_file(), "the game folder has no {f} in {}", data.display());
     }
     let (said, result) = play(&built.exe);
@@ -443,7 +443,7 @@ fn the_synthetic_game_builds_runs_and_builds_again_one_unit() {
     std::fs::create_dir_all(profile.join("mods/owner.new/romfs")).unwrap();
     std::fs::write(profile.join("mods/owner.new/mod.toml"), b"").unwrap();
     // (no shader preparation: the synthetic game has no renderer)
-    let env = |k: &str| (k == "LONGSHOT_NO_PREPARE").then(|| "1".to_string());
+    let env = |k: &str| (k == "RELINK_NO_PREPARE").then(|| "1".to_string());
     let mut host = Synthetic { d: &d, events: Events::default(), updates: vec![], results: vec![], asks: 1 };
     let mut checks = vec![];
     let args = ["--fullscreen".to_string()];

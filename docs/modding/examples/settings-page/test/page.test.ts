@@ -1,7 +1,7 @@
 // The settings page's tests on the fake game (docs/modding/ui.md, "Testing it"): hosted as the Insert menu hosts a
 // mod's page, with UI's own layout, focus and drawing.
 
-import type { Tests } from "longshot/testing";
+import type { Tests } from "relink/testing";
 
 const MOD = "local/settings-page";
 

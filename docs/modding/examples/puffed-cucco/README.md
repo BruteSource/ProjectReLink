@@ -7,8 +7,8 @@ game's in the copy's AnimationResources.
 `anims/puff.gltf` is the source, written by hand: one channel, the bone's scale, by its name. The game's file is made of
 it on the author's PC:
 
-    Longshot.exe mod anim docs/modding/examples/puffed-cucco/anims/puff.gltf --loop
-    Longshot.exe mod test docs/modding/examples/puffed-cucco
+    ReLink.exe mod anim docs/modding/examples/puffed-cucco/anims/puff.gltf --loop
+    ReLink.exe mod test docs/modding/examples/puffed-cucco
 
 `anims/puff.anim.bfres` is kept with the mod (the curve only: nothing of the game's). For clips that move bones from
 their rest pose, animate against your own game's skeleton (never commit or ship it; exporting it is not in the

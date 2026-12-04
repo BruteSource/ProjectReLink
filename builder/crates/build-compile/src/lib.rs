@@ -219,10 +219,10 @@ mod prepare_tests {
         use std::os::unix::fs::PermissionsExt;
         let d = testdir("prepare-rust");
         let (root, work) = (d.join("tree"), d.join("work"));
-        for dir in [root.join("longshot-rs"), root.join("builder"), work.clone()] {
+        for dir in [root.join("relink-rs"), root.join("builder"), work.clone()] {
             std::fs::create_dir_all(dir).unwrap();
         }
-        std::fs::write(root.join("longshot-rs/Cargo.toml"), "[package]\nname = \"longshot-rs\"\n").unwrap();
+        std::fs::write(root.join("relink-rs/Cargo.toml"), "[package]\nname = \"relink-rs\"\n").unwrap();
         std::fs::write(root.join("Cargo.toml"), "[workspace]\n").unwrap();
         let script = |name: &str, body: &str| {
             let f = d.join(name);
@@ -233,7 +233,7 @@ mod prepare_tests {
         let lib = work.join("rust").join(rust::LIBRARY);
         let cargo = script(
             "cargo",
-            "[ \"$1\" = -V ] && exit 0\nd=\"$CARGO_TARGET_DIR/x86_64-unknown-linux-gnu/game\"\nmkdir -p \"$d\" && : > \"$d/liblongshot_rs.a\"\n",
+            "[ \"$1\" = -V ] && exit 0\nd=\"$CARGO_TARGET_DIR/x86_64-unknown-linux-gnu/game\"\nmkdir -p \"$d\" && : > \"$d/librelink_rs.a\"\n",
         );
         let asked = d.join("asked.txt");
         // (-dumpmachine, the link's probe, says nothing; a link writes its command, one argument a line, and its output)
@@ -247,7 +247,7 @@ mod prepare_tests {
         );
         let mut o = Options::new(&root, &work);
         let cargo_path = cargo.display().to_string();
-        o.settings = Settings::from_lookup(|n| (n == "LONGSHOT_CARGO").then(|| cargo_path.clone()));
+        o.settings = Settings::from_lookup(|n| (n == "RELINK_CARGO").then(|| cargo_path.clone()));
         let tc = toolchain::Toolchain {
             windows: false,
             mingw: None,
@@ -296,8 +296,8 @@ mod prepare_tests {
             nm: None,
         };
         let p = plan::Plan { ffmpeg_linux_libs: vec!["libavcodec.a".into()], ..Default::default() };
-        let rust = ["/w/rust-target/liblongshot_rs.a".to_string()];
-        let cmd = prepare_link_command(&tc, &p, Path::new("/w/prepare/longshot"), Path::new("/w/objs.rsp"), &rust, 4);
+        let rust = ["/w/rust-target/librelink_rs.a".to_string()];
+        let cmd = prepare_link_command(&tc, &p, Path::new("/w/prepare/relink"), Path::new("/w/objs.rsp"), &rust, 4);
         let at = |a: &str| cmd.iter().position(|x| x == a).unwrap_or_else(|| panic!("{a} in {cmd:?}"));
         assert!(at("@/w/objs.rsp") < at(&rust[0]), "the objects that call into the Rust come before its archive");
         assert!(at(&rust[0]) < at("-lpthread"), "the Rust's own needs after it");
@@ -311,7 +311,7 @@ mod prepare_tests {
     #[test]
     fn the_preparation_s_driver_links_the_c_plus_plus_in_the_game_s_rust() {
         let (Some(clang), Some(_)) = (toolchain::which("clang"), toolchain::which("ld.lld")) else {
-            assert_eq!(std::env::var("LONGSHOT_NO_CLANG").as_deref(), Ok("1"), "no clang and ld.lld to link with");
+            assert_eq!(std::env::var("RELINK_NO_CLANG").as_deref(), Ok("1"), "no clang and ld.lld to link with");
             return;
         };
         let d = crate::testdir("prepare-cxx");
@@ -485,8 +485,8 @@ fn prepare(o: &Options, r: &Reporter) -> Result<Prepared> {
     }
     let store = store::Store::open(&o.store_dir());
     let set_dir = match &o.mode {
-        // (the release's set: compiled, but for the objects a set named outright (LONGSHOT_THIRD_PARTY_OBJECTS: the last
-        // release's, `longshot-packager release last-objects`) holds by their keys, taken as they are; never the set written now)
+        // (the release's set: compiled, but for the objects a set named outright (RELINK_THIRD_PARTY_OBJECTS: the last
+        // release's, `relink-packager release last-objects`) holds by their keys, taken as they are; never the set written now)
         Mode::ThirdPartySet(out) => match &o.settings.third_party_objects {
             Some(Some(seed)) if seed != out => Some(seed.clone()),
             _ => None,
@@ -566,7 +566,7 @@ pub fn run(o: &Options, r: &Reporter) -> Result<Outcome> {
         };
         r.log(format!("dry run: {} files to compile besides the lift's, {} missing", units.len(), missing.len()));
         // (a release's check: the program carries the game's Rust for this tree and platform, so a player's build
-        // compiles no Rust; `longshot-builder dev release dry-run` looks for the line)
+        // compiles no Rust; `relink-builder dev release dry-run` looks for the line)
         if rust::has_rust(&o.root) {
             let held = rust::carried_for(o.carried_rust.as_ref(), rust::Target::of(&tc)).is_some();
             r.log(format!(
@@ -980,29 +980,29 @@ fn parallel<T: Send>(n: usize, jobs: usize, f: impl Fn(usize) -> T + Sync) -> Ve
     out.into_inner().unwrap_or_else(|p| p.into_inner()).into_iter().flatten().collect()
 }
 
-/// The game's Windows resources: Longshot's desktop and window icons, and the
-/// name Windows shows for the exe when the driver wrote it (`<work>/longshot_game.res`; a resource of an older
+/// The game's Windows resources: ReLink's desktop and window icons, and the
+/// name Windows shows for the exe when the driver wrote it (`<work>/relink_game.res`; a resource of an older
 /// builder with a game icon in it is kept without the icon); and the manifest.
 fn exe_resources(o: &Options, l: &Layout) -> Result<Vec<PathBuf>> {
     use generated::res;
     let mut out = Vec::new();
-    let shell = match std::fs::read(o.root.join("assets/longshot-desktop.ico")) {
+    let shell = match std::fs::read(o.root.join("assets/relink-desktop.ico")) {
         Ok(ico) => Ok(ico),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => std::fs::read(o.root.join("assets/longshot.ico")),
-        Err(e) => return Err(Error::io(o.root.join("assets/longshot-desktop.ico"), e)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => std::fs::read(o.root.join("assets/relink.ico")),
+        Err(e) => return Err(Error::io(o.root.join("assets/relink-desktop.ico"), e)),
     };
     if let Ok(ico) = shell {
         let shell = res::ico_images(&ico)?;
-        let window = match std::fs::read(o.root.join("assets/longshot-window.ico")) {
+        let window = match std::fs::read(o.root.join("assets/relink-window.ico")) {
             Ok(ico) => res::ico_images(&ico)?,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
-            Err(e) => return Err(Error::io(o.root.join("assets/longshot-window.ico"), e)),
+            Err(e) => return Err(Error::io(o.root.join("assets/relink-window.ico"), e)),
         };
-        let brand = o.work.join("longshot_brand.res");
+        let brand = o.work.join("relink_brand.res");
         generated::write(&brand, &res::icon_res(&shell, &window))?;
         out.push(brand);
     }
-    let named = o.work.join("longshot_game.res");
+    let named = o.work.join("relink_game.res");
     if let Ok(cached) = std::fs::read(&named) {
         let mut use_named = named.clone();
         if !out.is_empty() {
@@ -1011,7 +1011,7 @@ fn exe_resources(o: &Options, l: &Layout) -> Result<Vec<PathBuf>> {
                 if title_only == res::icon_res(&[], &[]) {
                     use_named = PathBuf::new();
                 } else {
-                    use_named = o.work.join("longshot_game_title_only.res");
+                    use_named = o.work.join("relink_game_title_only.res");
                     generated::write(&use_named, &title_only)?;
                 }
             }
@@ -1020,7 +1020,7 @@ fn exe_resources(o: &Options, l: &Layout) -> Result<Vec<PathBuf>> {
             out.push(use_named);
         }
     }
-    let manifest = l.out.join("longshot_manifest.res");
+    let manifest = l.out.join("relink_manifest.res");
     generated::write(&manifest, &res::manifest_res())?;
     out.push(manifest);
     Ok(out)
@@ -1176,7 +1176,7 @@ fn links(
             if s.tracy {
                 // (the client's sockets, the user name it shows the viewer, and its C API's import library for the renderer)
                 cmd.extend(["-lws2_32".into(), "-lsecur32".into()]);
-                cmd.extend(tc.linker(&[format!("/implib:{}", l.out.join("longshot_tracy.lib").display())]));
+                cmd.extend(tc.linker(&[format!("/implib:{}", l.out.join("relink_tracy.lib").display())]));
             }
         }
         cmd.extend(threads.iter().cloned());
@@ -1383,7 +1383,7 @@ fn link_renderer(
         return Ok(Ok(None));
     }
     let threads = tc.linker(&[if linux { format!("--threads={jobs}") } else { format!("/threads:{jobs}") }]);
-    let vdll = l.out.join(if linux { "longshot_vk.so" } else { "longshot_vk.dll" });
+    let vdll = l.out.join(if linux { "relink_vk.so" } else { "relink_vk.dll" });
     let vrsp = l.out.join("vk_objs.rsp");
     link::response_file(&vrsp, &vk_objs)?;
     let mut cmd: Vec<String>;
@@ -1423,7 +1423,7 @@ fn link_renderer(
             }
         }
         if s.tracy {
-            cmd.push(l.out.join("longshot_tracy.lib").display().to_string());
+            cmd.push(l.out.join("relink_tracy.lib").display().to_string());
         }
     }
     cmd.extend(threads.iter().cloned());
@@ -1464,14 +1464,14 @@ fn link_renderer(
     Ok(Ok(Some(vdll)))
 }
 
-/// (longshot) DLSS 5's forwarder, a library of its own beside the renderer: the renderer calls the community FP16 model
+/// (relink) DLSS 5's forwarder, a library of its own beside the renderer: the renderer calls the community FP16 model
 /// through it (gpu/vk/vk_dlss.cpp `NrDirect`; the model refuses a caller whose module name lacks "nvngx.dll").
-pub const NR_FORWARDER: &str = "longshot_nvngx.dll_nr.dll";
+pub const NR_FORWARDER: &str = "relink_nvngx.dll_nr.dll";
 
 /// [`NR_FORWARDER`] linked in the build's folder (or found as the last link left it): its one C file,
 /// gpu/vk/dlss_nr_forwarder.c, compiled and linked in one command, run again only when that command or the file
 /// changed ([`link::run`]'s record names the source). Only a Windows build with NVIDIA's NGX SDK makes it: the direct
-/// path that loads it is under `LONGSHOT_NGX`. `/Brepro`: no time stamp in it, so the same source makes the same bytes
+/// path that loads it is under `RELINK_NGX`. `/Brepro`: no time stamp in it, so the same source makes the same bytes
 /// (a pack brings it only when it changed). `None` elsewhere
 fn link_forwarder(
     r: &Reporter,
@@ -1524,7 +1524,7 @@ pub fn in_prepare(u: &Unit) -> bool {
 }
 
 /// The game's Rust on the links' commands ([`rust_link`]), worked out once for all of them: [`run`] starts it as the
-/// compile starts, so cargo's build of longshot-rs runs beside the C rather than after it, and each link waits for it.
+/// compile starts, so cargo's build of relink-rs runs beside the C rather than after it, and each link waits for it.
 #[derive(Default)]
 pub struct RustLink(std::sync::OnceLock<std::result::Result<Vec<String>, std::sync::Mutex<Option<Error>>>>);
 
@@ -1548,7 +1548,7 @@ impl RustLink {
     }
 }
 
-/// The game's Rust on a link's command (longshot-rs: the library the program carries for this tree, else cargo's
+/// The game's Rust on a link's command (relink-rs: the library the program carries for this tree, else cargo's
 /// build, rust.rs) and the system libraries its standard library needs; nothing for a tree without Rust.
 fn rust_link(o: &Options, r: &Reporter, tc: &toolchain::Toolchain, l: &Layout) -> Result<Vec<String>> {
     let target = rust::Target::of(tc);
@@ -1592,7 +1592,7 @@ fn stand_ins_c(names: &[String]) -> String {
 
 /// The shader preparation's driver, linked: the game's executable without the lifted game ([`in_prepare`]), so
 /// `--prepare-shaders` runs the game's own code for it (it returns before the image and the OS layer) while the
-/// game's units still compile. Named as the game is, in a folder of its own (`prepare/longshot-game`): NVIDIA's driver files
+/// game's units still compile. Named as the game is, in a folder of its own (`prepare/relink-game`): NVIDIA's driver files
 /// its shader cache by the program's file name (host/hos_main.c driver_cache_folder), so play finds what it made. The
 /// game's Rust is linked in as the game's link has it ([`rust_link`]); the lifted game's symbols the host still names
 /// (its table, its boot) are stand-ins ([`stand_ins_c`]). Linux only for now (`None` elsewhere, and when it does not

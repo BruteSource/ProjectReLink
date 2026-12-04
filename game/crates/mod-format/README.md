@@ -1,6 +1,6 @@
 # mod-format
 
-A mod's JavaScript and TypeScript formatted with oxc's formatter (oxfmt's engine), so an author needs no Node: `Longshot.exe mod format [folder] [--check]`. It owns which files of a mod are formatted and the options (oxfmt's defaults, 120 wide, or the folder's `.oxfmtrc.json`).
+A mod's JavaScript and TypeScript formatted with oxc's formatter (oxfmt's engine), so an author needs no Node: `ReLink.exe mod format [folder] [--check]`. It owns which files of a mod are formatted and the options (oxfmt's defaults, 120 wide, or the folder's `.oxfmtrc.json`).
 
 ## Main parts
 

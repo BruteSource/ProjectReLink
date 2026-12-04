@@ -3,7 +3,7 @@
 A content mod can give its actors a look of their own: the **images** on a copied actor's model (a skin), a **model** of
 its own, and **animations** of its own. Everything the game needs is made on the player's PC, from the mod's own files
 and the player's own copy of the game, the first time the game starts with the mod, and kept in `modcache/`: a mod ships
-only what its author made (PNG images, glTF sources, the animation files `Longshot.exe mod anim` writes), never a file of the
+only what its author made (PNG images, glTF sources, the animation files `ReLink.exe mod anim` writes), never a file of the
 game or one made from it.
 
 > **Preview, not yet run in the game.** The files are made after the game's own (read on a PC with the game: every
@@ -17,7 +17,7 @@ The examples: [red-cucco](examples/red-cucco) (a skin) and [puffed-cucco](exampl
 ## Skins
 
 ```ts
-import { actor } from "longshot/content";
+import { actor } from "relink/content";
 
 actor({
   id: "RedCucco",
@@ -40,7 +40,7 @@ other actor using that model keep their textures: only this copy's references ch
   one (a skin of a shared texture renames it only in this model). A name the model does not use: the skin is not made,
   and the log says which. The game's names follow a pattern: `_Alb` the colour, `_Nrm` the normal map, `_Rgh` the
   roughness, `_AO` the ambient occlusion, `_Emm` the glow. Your game's models and textures are its `models` and
-  `textures` lists ([`Longshot.exe mod data`](tools.md#data)), made on your PC.
+  `textures` lists ([`ReLink.exe mod data`](tools.md#data)), made on your PC.
 - **The image**: a PNG (any colour type and bit depth, not interlaced), at most 4096 pixels a side; any size, though the
   game texture's own is the one its UVs were painted for. Its alpha is kept.
 - **`format`**: `"auto"` (when left out) or `"bc7"`: BC7, compressed as the game's textures are (a quarter of RGBA8), in
@@ -54,7 +54,7 @@ other actor using that model keep their textures: only this copy's references ch
 ## Models
 
 ```ts
-import { actor, model } from "longshot/content";
+import { actor, model } from "relink/content";
 
 const lantern = model({
   id: "Lantern",
@@ -96,7 +96,7 @@ and not built. Until then `content.model` is for files you can make yourself.
 ## Animations
 
 ```ts
-import { actor } from "longshot/content";
+import { actor } from "relink/content";
 
 actor({
   id: "PuffedCucco",
@@ -122,9 +122,9 @@ others).
 
 1. **The skeleton**, from your own game, to animate against: the model's bones, their names and rest poses (the model
    is the copied actor's ModelInfo's `<ModelProjectName>.<FmdbName>`, as `read.component(actor, "ModelInfo")` gives
-   them). `Longshot.exe mod skeleton --model <ModelProjectName>.<FmdbName>` ([tools](tools.md#skeleton)) writes it as a
+   them). `ReLink.exe mod skeleton --model <ModelProjectName>.<FmdbName>` ([tools](tools.md#skeleton)) writes it as a
    `.skeleton.gltf`. That file is made of your game's file:
-   **never commit or ship it** (`Longshot.exe mod pack` leaves `*.skeleton.gltf` out).
+   **never commit or ship it** (`ReLink.exe mod pack` leaves `*.skeleton.gltf` out).
 2. **Animate** it in your 3D tool (Blender imports and exports glTF): each animation named as the clip it is (`Wait`),
    moving bones by their names. Keep the skeleton's units and rest pose; translation, rotation and scale are each taken
    where the animation gives them (a bone part it does not animate is left as the skeleton has it). Export glTF 2.0
@@ -132,14 +132,14 @@ others).
 3. **Write the game's file**:
 
    ```sh
-   Longshot.exe mod anim anims/puff.glb --loop    # anims/puff.anim.bfres: every animation of the glTF, 30 frames a second
+   ReLink.exe mod anim anims/puff.glb --loop    # anims/puff.anim.bfres: every animation of the glTF, 30 frames a second
    ```
 
    It holds your curves only (the bones' names and your keys), so it ships with the mod. `--fps` samples at another rate,
    `--loop` marks the clips looping, `--out` names the file, `--name` the name written inside it (the file's name
    without `.anim.bfres` when left out). A clip is at most 1023 frames.
 
-`Longshot.exe mod check` reads the mod's PNGs and glTF files as the game and `anim` take them, and says which would be refused.
+`ReLink.exe mod check` reads the mod's PNGs and glTF files as the game and `anim` take them, and says which would be refused.
 
 ## In the fake game
 

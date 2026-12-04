@@ -1,4 +1,4 @@
-// (longshot) Wave 16A (RX_VK_TEX_BTREE_GET_FAST): 2-level 128-entry Chunked B-Trees for
+// (relink) Wave 16A (RX_VK_TEX_BTREE_GET_FAST): 2-level 128-entry Chunked B-Trees for
 // GpuWriteHistory and gpu_owned, plus an L1d-resident 64x2 POD TexGetMemo.
 // Pure C++20 header with zero Vulkan dependency.
 #pragma once

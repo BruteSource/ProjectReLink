@@ -1,4 +1,4 @@
-// (longshot) Longshot's own Vulkan layer under NVIDIA Streamline (vk_dlssg_layer.cpp), named in the instance only while
+// (relink) ReLink's own Vulkan layer under NVIDIA Streamline (vk_dlssg_layer.cpp), named in the instance only while
 // Streamline makes DLSS FG's frames (vk_dlssg.h dlssg_instance_layer). Streamline's sl.interposer.dll loads vulkan-1.dll
 // itself and passes the game's instance layers on to it, so a layer the game names sits between the DLSS-G plugin and the
 // driver: it sees the plugin's own presents, the made image's and the game's, which the game does not. It reads when they

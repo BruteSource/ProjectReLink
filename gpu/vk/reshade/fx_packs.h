@@ -1,7 +1,7 @@
 #pragma once
 
 // The ReShade presets installed, as the game hands them over (game.h game_reshade_presets): every mod's reshade/ files,
-// Longshot's own among them, copied into memory (fx_files.h). The list changes while the game runs (a mod switched, a
+// ReLink's own among them, copied into memory (fx_files.h). The list changes while the game runs (a mod switched, a
 // file edited): packs() is the one now, and whoever holds a Packs keeps its files readable until it lets go. The
 // setting's number is a place in this list: 0 Off, 1 User (the player's own file in the reshade folder beside the
 // settings), then the presets. A preset's id stays the same across lists, its place does not. Any thread.

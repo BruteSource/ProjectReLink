@@ -28,7 +28,7 @@
 //! - `EVENTS` and `FILTERS`: every event's and filter's spec (its path, permission, phase order, scope, payload; an
 //!   event's filter with its `parse`, a filter's read-only fields and its `check_draft`);
 //! - `CONSTANTS`: each namespace's constants, a text or a record the services give;
-//! - `MODULES`: every module a script imports, with the JavaScript Longshot ships for the ones made of it.
+//! - `MODULES`: every module a script imports, with the JavaScript ReLink ships for the ones made of it.
 //!
 //! The error classes ([`ErrorClass`](crate::error::ErrorClass)) and the contexts
 //! ([`Context`](crate::call::Context)) are written by hand; the generated code checks at compile time that the
@@ -41,7 +41,7 @@ include!(concat!(env!("OUT_DIR"), "/bindings.rs"));
 #[cfg(not(feature = "runtime"))]
 include!(concat!(env!("OUT_DIR"), "/permissions.rs"));
 
-/// The API's TypeScript declarations, `longshot.d.ts`: made from the schema at each build (`schema::emit::dts`), never
+/// The API's TypeScript declarations, `relink.d.ts`: made from the schema at each build (`schema::emit::dts`), never
 /// checked in; the mod tools write them into a mod's `types/`.
 #[cfg(feature = "runtime")]
-pub const DTS: &str = include_str!(concat!(env!("OUT_DIR"), "/longshot.d.ts"));
+pub const DTS: &str = include_str!(concat!(env!("OUT_DIR"), "/relink.d.ts"));

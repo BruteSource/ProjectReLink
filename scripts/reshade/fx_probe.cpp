@@ -25,7 +25,7 @@ static int probe_pack(const std::filesystem::path& folder) {
     std::vector<std::string> presets;
     for (const auto& [name, data] : files)
         if (name.starts_with("presets/") && name.ends_with(".ini")) presets.push_back(name);
-    const fs::path root = "longshot-pack0", shaders = root / "shaders";
+    const fs::path root = "relink-pack0", shaders = root / "shaders";
     add_memory_root(root, std::move(files));
     for (const auto& name : presets) {
         std::string error;

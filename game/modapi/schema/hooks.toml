@@ -1,8 +1,8 @@
-# The module "longshot/hooks": hook sites (spec 8.3), in three tiers (docs/dev/reference/hooks.md#permissions): a row
+# The module "relink/hooks": hook sites (spec 8.3), in three tiers (docs/dev/reference/hooks.md#permissions): a row
 # of sites.toml that hooks one of the game's own sites by name needs hooks.observe for an event and hooks.change for a
 # filter; the mod's own sites, and setValue, need hooks.unsafe. The thunk checks the lowest tier, the service each
 # row's. A mod declares its sites in its sites.toml; the build resolves them like the engine's (builder/crates/sites;
-# Longshot.exe mod check and mod sites port read them the same way), and the game says which it was built with
+# ReLink.exe mod check and mod sites port read them the same way), and the game says which it was built with
 # (mod_sites.txt in the game folder). Game side: api::services::hooks over game_sites::modsite; the fake game:
 # game/crates/modtool/src/testing_game/game.sites. The rule of who may change the outcome (docs/dev/reference/hooks.md):
 # a listener runs only at a serial site; a worker site's listener hears what was recorded at the next frame, and a data

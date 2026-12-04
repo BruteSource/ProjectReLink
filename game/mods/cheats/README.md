@@ -39,7 +39,7 @@ None.
 
 ```sh
 cargo test -p sysmod-cheats
-Longshot.exe mod check game/mods/cheats
+ReLink.exe mod check game/mods/cheats
 ```
 
 ## Why it is built in

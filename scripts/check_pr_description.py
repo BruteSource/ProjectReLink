@@ -17,7 +17,7 @@ draft) passes with a notice listing what is left. Tooling's forge.py imports thi
 template, pr ready and pr merge run review().
 
     python -I scripts/check_pr_description.py --file body.md [--title T] [--diff pr.diff] [--wip]
-    python -I scripts/check_pr_description.py --pr 12 [--repo MagicBeanDev/Longshot] [--server https://git.magicbean.dev]
+    python -I scripts/check_pr_description.py --pr 12 [--repo pixl27/ProjectReLink] [--server https://git.magicbean.dev]
 
 --pr reads the PR, its title and its diff from the Forgejo API (token: FORGEJO_TOKEN or GITHUB_TOKEN). Exit status 0
 when it passes, 1 when it doesn't. Standard library only; .forgejo/workflows/pr-description.yml runs it on every PR.
@@ -43,7 +43,7 @@ TITLE = re.compile(r"^(%s)(\([\w./-]+\))?!?: \S" % "|".join(TYPES))
 # The mods the modding docs carry: code a game runs (the examples, the mod template `mod init` writes), not docs
 MOD_CODE = ("docs/modding/examples/", "docs/modding/template/")
 # (builder/: the builder lifts the game's code)
-GAME_PATHS = ("gpu/", "host/", "game/", "longshot-rs/", "builder/", "assets/", "third_party/") + MOD_CODE
+GAME_PATHS = ("gpu/", "host/", "game/", "relink-rs/", "builder/", "assets/", "third_party/") + MOD_CODE
 
 REQUIRED = ("Summary", "Testing", "Measurements", "Risks")
 TESTED, STILL = "Tested", "Still to test"
@@ -61,7 +61,7 @@ COMMIT = re.compile(r"^[0-9a-f]{7,40}$")
 COLUMN = re.compile(r"^(?P<side>before|after)\b[^:@]*:\s*(?P<build>[^@]+?)\s*@\s*(?P<hash>[^\s,;()]+)", re.I)
 DELTA = re.compile(r"^(Δ|delta|diff|change)\b", re.I)
 # A switch the game, the build or a script reads, quoted in the code (each has its row in gpu/vk/switches.def)
-SWITCH = re.compile(r"[\"'`]((?:RX|HOS|LONGSHOT)_[A-Z0-9_]+)[\"'`]")
+SWITCH = re.compile(r"[\"'`]((?:RX|HOS|RELINK)_[A-Z0-9_]+)[\"'`]")
 
 
 # --- reading Markdown -------------------------------------------------------------------------------------------
@@ -446,7 +446,7 @@ def main(argv=None):
     p.add_argument("--title", help="with --file: the PR's title")
     p.add_argument("--diff", help="with --file: the PR's unified diff")
     p.add_argument("--wip", action="store_true", help="with --file: treat it as work in progress (a notice only)")
-    p.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY") or "MagicBeanDev/Longshot")
+    p.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY") or "pixl27/ProjectReLink")
     p.add_argument("--server", default=os.environ.get("GITHUB_SERVER_URL") or "https://git.magicbean.dev")
     a = p.parse_args(argv)
     merge_base, diff, title = None, None, a.title

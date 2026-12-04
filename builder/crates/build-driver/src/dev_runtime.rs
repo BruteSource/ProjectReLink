@@ -1,4 +1,4 @@
-//! `longshot-builder dev runtime` (docs/dev/reference/build.md, "A runtime for development"): a developer's game folder
+//! `relink-builder dev runtime` (docs/dev/reference/build.md, "A runtime for development"): a developer's game folder
 //! made from a base game folder, sharing with it what it can. Four ways:
 //!
 //! - a build ([`Runtime`], `BuildOptions::runtime`): `dev build`'s, its files that are the base's bytes hard links of the
@@ -51,7 +51,7 @@ impl CacheStamp {
         Some(CacheStamp { translator, format: crate::tools::program_cache_format(root) })
     }
 
-    /// The stamp a build wrote in game folder `game`'s `longshot_version.txt`.
+    /// The stamp a build wrote in game folder `game`'s `relink_version.txt`.
     pub fn of_folder(game: &Path) -> Option<CacheStamp> {
         let translator = shaders::translator_of(game)?;
         Some(CacheStamp { translator, format: shaders::program_cache_format_of(game) })
@@ -83,7 +83,7 @@ impl CacheStamp {
 /// <word>`), and the SHA-256 of the shader list they were prepared for (`shaders <hex>`), when known. Written when the
 /// preparation's outputs were all seeded from folders of that stamp, or by a preparation that got to its end; gone with
 /// the caches. Without it, or of another stamp, the caches stand for nothing ([`kept`]). The folder's own, never shared.
-pub const CACHES_NOTE: &str = "cache/longshot_runtime_caches.txt";
+pub const CACHES_NOTE: &str = "cache/relink_runtime_caches.txt";
 
 /// [`CACHES_NOTE`], read.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -106,9 +106,9 @@ fn write_caches_note(game: &Path, stamp: &CacheStamp, shaders: Option<&str>) {
     let _ = fsx::write_if_changed(&game.join(CACHES_NOTE), text.as_bytes());
 }
 
-/// The SHA-256 of game folder `game`'s shader list (`longshot_shaders.bin`), as its install note lists it: no file read.
+/// The SHA-256 of game folder `game`'s shader list (`relink_shaders.bin`), as its install note lists it: no file read.
 fn shader_list(game: &Path) -> Option<String> {
-    let list = build_core::game_layout::data(game).join("longshot_shaders.bin");
+    let list = build_core::game_layout::data(game).join("relink_shaders.bin");
     let rel = list.strip_prefix(game).ok()?.to_string_lossy().replace('\\', "/");
     folder::read_note(game).remove(&rel).map(|i| i.sha256).filter(|h| h.len() == 64)
 }
@@ -184,41 +184,41 @@ impl Seeded {
 
 /// The renderer's cache files a runtime seeds, publishes and gives back (gpu/vk, `cache_path`'s): what a preparation or
 /// a run makes that any folder of the same [`CacheStamp`] and drivers can use. Besides them, the pipeline cache's play
-/// files (`longshot_vk_pipelines_play_<n>.bin`).
+/// files (`relink_vk_pipelines_play_<n>.bin`).
 const SHARED: [&str; 22] = [
-    "longshot_programs.bin",
-    "longshot_programs.idx",
-    "longshot_programs.zst.bin",
-    "longshot_programs.zst.idx",
-    "longshot_programs.fallback.bin",
-    "longshot_programs.fallback.idx",
-    "longshot_shader_store_ref.txt",
-    "longshot_module_ids.bin",
-    "longshot_pipelines.bin",
-    "longshot_pipelines.bin.predicted",
-    "longshot_pipelines.bin.predicted_keys",
-    "longshot_pipelines.bin.built",
-    "longshot_computes.bin",
-    "longshot_compute_variants.bin",
-    "longshot_pipeline_states.bin",
-    "longshot_pipeline_states_v1.bin",
-    "longshot_prepared.bin",
-    "longshot_vk_pipelines.bin",
-    "longshot_vk_pipelines.stamp",
-    "longshot_vk_pipelines.base",
-    "longshot_textures_drawn.bin",
-    "longshot_fsr4_pipelines.bin",
+    "relink_programs.bin",
+    "relink_programs.idx",
+    "relink_programs.zst.bin",
+    "relink_programs.zst.idx",
+    "relink_programs.fallback.bin",
+    "relink_programs.fallback.idx",
+    "relink_shader_store_ref.txt",
+    "relink_module_ids.bin",
+    "relink_pipelines.bin",
+    "relink_pipelines.bin.predicted",
+    "relink_pipelines.bin.predicted_keys",
+    "relink_pipelines.bin.built",
+    "relink_computes.bin",
+    "relink_compute_variants.bin",
+    "relink_pipeline_states.bin",
+    "relink_pipeline_states_v1.bin",
+    "relink_prepared.bin",
+    "relink_vk_pipelines.bin",
+    "relink_vk_pipelines.stamp",
+    "relink_vk_pipelines.base",
+    "relink_textures_drawn.bin",
+    "relink_fsr4_pipelines.bin",
 ];
 
 /// The renderer's files in the cache folder that are the folder's own, never shared: its driver's faults (the programs
 /// that driver is not asked for there), its markers of a preparation or a load under way.
 #[cfg_attr(not(test), allow(dead_code))]
 const OWN: [&str; 5] = [
-    "longshot_driver_faults.txt",
-    "longshot_prepare_skipped",
-    "longshot_driver_env.txt",
-    "longshot_load_start.txt",
-    "longshot_load_start.txt.waited",
+    "relink_driver_faults.txt",
+    "relink_prepare_skipped",
+    "relink_driver_env.txt",
+    "relink_load_start.txt",
+    "relink_load_start.txt.waited",
 ];
 
 /// Whether a file of this name directly in a game folder's `cache/` is a cache file to seed, publish or give back: one
@@ -226,7 +226,7 @@ const OWN: [&str; 5] = [
 /// under way (`.warming`, `.predicting`, `.running`), locks, files half written, records of the folder's preparation.
 fn is_cache_file(name: &str) -> bool {
     let play = name
-        .strip_prefix("longshot_vk_pipelines_play_")
+        .strip_prefix("relink_vk_pipelines_play_")
         .and_then(|n| n.strip_suffix(".bin"))
         .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
     play || SHARED.contains(&name)
@@ -515,7 +515,7 @@ const PLAY_STATE: [&str; 5] = ["cache", "logs", "diagnostics", "user", "bug-repo
 
 /// The runtime's note of the files its last copy put there (`{"base": ..., "files": [...]}`, names with `/`): what a
 /// refresh removes when the base no longer has it.
-pub const COPIED_NOTE: &str = ".longshot_runtime.json";
+pub const COPIED_NOTE: &str = ".relink_runtime.json";
 
 /// The files at the top of a runtime that are the tools' around it (dev.py's `dev_packs.json`): a copy neither copies
 /// them from the base nor removes them.
@@ -528,11 +528,11 @@ fn left_alone(rel: &str) -> bool {
 
 /// The files the game (or its player) writes in its folder at the top: its switches, its language, its performance
 /// choice and the settings of a flat folder.
-const THE_GAMES: [&str; 5] = ["longshot_env.txt", "language.txt", crate::perf::CHOICE, "settings.ini", "settings.toml"];
+const THE_GAMES: [&str; 5] = ["relink_env.txt", "language.txt", crate::perf::CHOICE, "settings.ini", "settings.toml"];
 
 /// Whether `rel` is a file the game writes in its folder, so a runtime's own is never replaced or removed by a copy:
 /// what is in `config/` (the organized folder's) or `settings/` (a flat one's), and [`THE_GAMES`]; but not the build's
-/// own settings file (`settings`, folder::options_path: `config/build.ini`, or a flat folder's `longshot_options.ini`),
+/// own settings file (`settings`, folder::options_path: `config/build.ini`, or a flat folder's `relink_options.ini`),
 /// which the builder writes (`compile_shaders=`).
 fn the_games(rel: &str, settings: &str) -> bool {
     rel != settings && (rel.starts_with("config/") || rel.starts_with("settings/") || THE_GAMES.contains(&rel))
@@ -746,7 +746,7 @@ pub fn copy_runtime(
 ) -> Result<()> {
     let t = std::time::Instant::now();
     let (base, dir) = (layout::game_folder(base), layout::game_folder(dir));
-    // (what its caches were made for, before the copy's longshot_version.txt says the base's)
+    // (what its caches were made for, before the copy's relink_version.txt says the base's)
     let old = CacheStamp::of_folder(&dir);
     let c = copy(&base, &dir)?;
     let seeded = match CacheStamp::of_folder(&base) {
@@ -820,47 +820,47 @@ mod tests {
     fn game(dir: &Path, translator: &str) {
         let src = dir.with_extension("src");
         fs::create_dir_all(&src).unwrap();
-        fs::write(src.join("longshot-game"), b"program").unwrap();
-        fs::write(src.join("longshot_vk.so"), b"renderer").unwrap();
-        fs::write(src.join("longshot_shaders.bin"), b"list").unwrap();
-        let files = ["longshot-game", "longshot_vk.so", "longshot_shaders.bin"].map(|n| (src.join(n), dir.join(n)));
+        fs::write(src.join("relink-game"), b"program").unwrap();
+        fs::write(src.join("relink_vk.so"), b"renderer").unwrap();
+        fs::write(src.join("relink_shaders.bin"), b"list").unwrap();
+        let files = ["relink-game", "relink_vk.so", "relink_shaders.bin"].map(|n| (src.join(n), dir.join(n)));
         folder::install(dir, &files, &[], &[], None).unwrap();
         let version = format!("translator_stamp={translator}\nprogram_cache_format=3\n");
-        fs::write(dir.join("longshot_version.txt"), version).unwrap();
+        fs::write(dir.join("relink_version.txt"), version).unwrap();
         fs::create_dir_all(dir.join("cache")).unwrap();
         for name in shaders::LEFT {
             fs::write(dir.join("cache").join(name), name).unwrap();
         }
-        fs::write(dir.join("cache/longshot_prepared_key.txt"), b"key").unwrap();
-        fs::write(dir.join("cache/longshot_programs.bin.lock"), b"").unwrap();
+        fs::write(dir.join("cache/relink_prepared_key.txt"), b"key").unwrap();
+        fs::write(dir.join("cache/relink_programs.bin.lock"), b"").unwrap();
         prepared(dir, Some(&stamp(translator)));
     }
 
     #[test]
     fn cache_files_are_the_renderer_s_shared_caches_alone() {
-        for name in ["longshot_programs.bin", "longshot_vk_pipelines.bin", "longshot_vk_pipelines_play_12.bin"] {
+        for name in ["relink_programs.bin", "relink_vk_pipelines.bin", "relink_vk_pipelines_play_12.bin"] {
             assert!(is_cache_file(name), "{name}");
         }
         for name in [
-            "longshot_driver_faults.txt",
-            "longshot_prepare_skipped",
-            "longshot_load_start.txt.waited",
-            "longshot_pipelines.bin.running",
-            "longshot_pipelines.bin.warming",
-            "longshot_pipelines.bin.predicting",
-            "longshot_vk_pipelines_play_.bin",
-            "longshot_prepared_key.txt",
-            "longshot_runtime_caches.txt",
-            "longshot_programs.bin.lock",
-            "longshot_programs.bin.new",
+            "relink_driver_faults.txt",
+            "relink_prepare_skipped",
+            "relink_load_start.txt.waited",
+            "relink_pipelines.bin.running",
+            "relink_pipelines.bin.warming",
+            "relink_pipelines.bin.predicting",
+            "relink_vk_pipelines_play_.bin",
+            "relink_prepared_key.txt",
+            "relink_runtime_caches.txt",
+            "relink_programs.bin.lock",
+            "relink_programs.bin.new",
             ".used",
-            "longshot_legacy_shader_store.txt",
+            "relink_legacy_shader_store.txt",
         ] {
             assert!(!is_cache_file(name), "{name}");
         }
     }
 
-    /// Every file the renderer names in its shader cache folder (`cache_path("longshot_...")` in gpu/vk) is one a
+    /// Every file the renderer names in its shader cache folder (`cache_path("relink_...")` in gpu/vk) is one a
     /// runtime shares ([`SHARED`]) or one it never does ([`OWN`]): a new cache file is a choice made here.
     #[test]
     fn every_file_the_renderer_keeps_in_its_cache_folder_is_shared_or_its_own() {
@@ -873,12 +873,12 @@ mod tests {
             let text = fs::read_to_string(vk.join(&rel)).unwrap_or_default();
             for (i, _) in text.match_indices("cache_path(") {
                 let args = &text[i..text[i..].find(')').map_or(text.len(), |e| i + e)];
-                for lit in args.split('"').skip(1).step_by(2).filter(|l| l.starts_with("longshot_")) {
+                for lit in args.split('"').skip(1).step_by(2).filter(|l| l.starts_with("relink_")) {
                     named.insert(lit.to_string());
                 }
             }
         }
-        assert!(named.contains("longshot_prepared.bin"), "the renderer's cache_path names are read: {named:?}");
+        assert!(named.contains("relink_prepared.bin"), "the renderer's cache_path names are read: {named:?}");
         for name in &named {
             assert!(SHARED.contains(&name.as_str()) || OWN.contains(&name.as_str()), "{name}: shared or its own?");
         }
@@ -890,31 +890,31 @@ mod tests {
         let (base, rt) = (d.join("base"), d.join("rt"));
         game(&base, "new");
         fs::create_dir_all(rt.join("cache/prompts")).unwrap();
-        fs::write(rt.join("cache/longshot_programs.bin"), b"old programs").unwrap();
-        fs::write(rt.join("cache/longshot_prepared_key.txt"), b"old key").unwrap();
+        fs::write(rt.join("cache/relink_programs.bin"), b"old programs").unwrap();
+        fs::write(rt.join("cache/relink_prepared_key.txt"), b"old key").unwrap();
         fs::write(rt.join("cache/a.lock"), b"").unwrap();
         fs::write(rt.join("cache/prompts/p"), b"kept").unwrap();
         let s = seed(&rt, Some(&stamp("old")), &stamp("new"), Some(&base), None);
         assert_eq!((s.dropped, s.from_base), (2, 3));
         // (the base's caches in, with their write times; its records and lock not)
-        assert_eq!(fs::read(rt.join("cache/longshot_programs.bin")).unwrap(), b"longshot_programs.bin");
+        assert_eq!(fs::read(rt.join("cache/relink_programs.bin")).unwrap(), b"relink_programs.bin");
         let time = |p: &Path| fs::metadata(p).unwrap().modified().unwrap();
-        assert_eq!(time(&rt.join("cache/longshot_programs.bin")), time(&base.join("cache/longshot_programs.bin")));
-        assert!(!fsx::same_file(&rt.join("cache/longshot_programs.bin"), &base.join("cache/longshot_programs.bin")));
-        assert!(!rt.join("cache/longshot_prepared_key.txt").exists());
-        assert!(!rt.join("cache/longshot_programs.bin.lock").exists());
+        assert_eq!(time(&rt.join("cache/relink_programs.bin")), time(&base.join("cache/relink_programs.bin")));
+        assert!(!fsx::same_file(&rt.join("cache/relink_programs.bin"), &base.join("cache/relink_programs.bin")));
+        assert!(!rt.join("cache/relink_prepared_key.txt").exists());
+        assert!(!rt.join("cache/relink_programs.bin.lock").exists());
         assert!(rt.join("cache/a.lock").exists() && rt.join("cache/prompts/p").exists());
         // (the same stamp: nothing dropped, what is there kept)
-        fs::write(rt.join("cache/longshot_programs.bin"), b"grown").unwrap();
+        fs::write(rt.join("cache/relink_programs.bin"), b"grown").unwrap();
         let again = seed(&rt, Some(&stamp("new")), &stamp("new"), Some(&base), None);
         assert_eq!((again.dropped, again.from_base), (0, 0));
-        assert_eq!(fs::read(rt.join("cache/longshot_programs.bin")).unwrap(), b"grown");
+        assert_eq!(fs::read(rt.join("cache/relink_programs.bin")).unwrap(), b"grown");
         // (another program cache format is another stamp: dropped; and a base of another seeds nothing)
         let other = CacheStamp { format: Some(4), ..stamp("new") };
         assert_eq!(seed(&rt, Some(&stamp("new")), &other, Some(&base), None).from_base, 0);
-        assert!(!rt.join("cache/longshot_programs.bin").exists());
+        assert!(!rt.join("cache/relink_programs.bin").exists());
         // (a folder built before the format was written: not dropped for it)
-        fs::write(rt.join("cache/longshot_programs.bin"), b"of before").unwrap();
+        fs::write(rt.join("cache/relink_programs.bin"), b"of before").unwrap();
         let before = CacheStamp { format: None, ..stamp("new") };
         assert_eq!(seed(&rt, Some(&before), &stamp("new"), None, None).dropped, 0);
         fs::remove_dir_all(&d).unwrap();
@@ -935,13 +935,13 @@ mod tests {
         // (a new shader list in the folder: prepared again)
         let src = rt.with_extension("src");
         fs::create_dir_all(&src).unwrap();
-        fs::write(src.join("longshot_shaders.bin"), b"another list").unwrap();
-        folder::install(&rt, &[(src.join("longshot_shaders.bin"), rt.join("longshot_shaders.bin"))], &[], &[], None)
+        fs::write(src.join("relink_shaders.bin"), b"another list").unwrap();
+        folder::install(&rt, &[(src.join("relink_shaders.bin"), rt.join("relink_shaders.bin"))], &[], &[], None)
             .unwrap();
         assert_eq!(kept(&rt, Some(&stamp("t"))), None, "another shader list");
         prepared(&rt, Some(&stamp("t")));
         assert!(kept(&rt, Some(&stamp("t"))).is_some(), "prepared for it");
-        // (caches put there by hand (packs base --seed: no longshot_version.txt): they stand for nothing, and a copy
+        // (caches put there by hand (packs base --seed: no relink_version.txt): they stand for nothing, and a copy
         // seeded from such a folder neither)
         for name in shaders::LEFT {
             fs::create_dir_all(seeded.join("cache")).unwrap();
@@ -959,13 +959,13 @@ mod tests {
         let (cache, shared) = (d.join("cache"), d.join("shaders/t/drivers"));
         fs::create_dir_all(&cache).unwrap();
         fs::create_dir_all(&shared).unwrap();
-        let (a, b, c) = ("longshot_programs.bin", "longshot_vk_pipelines.bin", "longshot_computes.bin");
+        let (a, b, c) = ("relink_programs.bin", "relink_vk_pipelines.bin", "relink_computes.bin");
         fs::write(cache.join(a), b"a").unwrap();
         fs::write(cache.join(b), b"b").unwrap();
-        fs::write(cache.join("longshot_driver_faults.txt"), b"faults").unwrap();
+        fs::write(cache.join("relink_driver_faults.txt"), b"faults").unwrap();
         clone_file(&cache.join(b), &shared.join(b)).unwrap();
         assert_eq!(publish(&cache, &shared, &quiet()), [a]);
-        assert!(!shared.join("longshot_driver_faults.txt").exists(), "the folder's own");
+        assert!(!shared.join("relink_driver_faults.txt").exists(), "the folder's own");
         let later = |p: &Path, secs| {
             let t = fs::metadata(p).unwrap().modified().unwrap() + std::time::Duration::from_secs(secs);
             File::options().write(true).open(p).unwrap().set_modified(t).unwrap();
@@ -1001,13 +1001,13 @@ mod tests {
         let (base, rt) = (d.join("base"), d.join("rt"));
         game(&base, "t");
         fs::create_dir_all(&rt).unwrap();
-        for name in ["longshot-game", "longshot_vk.so", "longshot_version.txt", folder::RECORD_FILE] {
+        for name in ["relink-game", "relink_vk.so", "relink_version.txt", folder::RECORD_FILE] {
             clone_file(&base.join(name), &rt.join(name)).unwrap();
         }
         fs::write(rt.join("dev_packs.json"), b"{}").unwrap();
         let c = copy(&base, &rt).unwrap();
         assert_eq!(c.linked, 3, "the clones of the builder's files made links");
-        assert!(fsx::same_file(&rt.join("longshot_vk.so"), &base.join("longshot_vk.so")));
+        assert!(fsx::same_file(&rt.join("relink_vk.so"), &base.join("relink_vk.so")));
         assert!(rt.join("dev_packs.json").is_file());
         fs::remove_dir_all(&d).unwrap();
     }
@@ -1019,27 +1019,27 @@ mod tests {
         game(&base, "t");
         copy(&base, &rt).unwrap();
         seed(&rt, None, &stamp("t"), Some(&base), None);
-        fs::write(rt.join("cache/longshot_vk_pipelines.bin"), b"longshot_vk_pipelines.bin, grown").unwrap();
-        fs::write(rt.join("cache/longshot_computes.bin"), b"new").unwrap();
-        fs::write(rt.join("cache/longshot_driver_faults.txt"), b"its own").unwrap();
+        fs::write(rt.join("cache/relink_vk_pipelines.bin"), b"relink_vk_pipelines.bin, grown").unwrap();
+        fs::write(rt.join("cache/relink_computes.bin"), b"new").unwrap();
+        fs::write(rt.join("cache/relink_driver_faults.txt"), b"its own").unwrap();
         give_back(&rt, &base, None, &quiet()).unwrap();
         assert_eq!(
-            fs::read(base.join("cache/longshot_vk_pipelines.bin")).unwrap(),
-            b"longshot_vk_pipelines.bin, grown"
+            fs::read(base.join("cache/relink_vk_pipelines.bin")).unwrap(),
+            b"relink_vk_pipelines.bin, grown"
         );
-        assert_eq!(fs::read(base.join("cache/longshot_computes.bin")).unwrap(), b"new");
-        assert_eq!(fs::read(base.join("cache/longshot_programs.bin")).unwrap(), b"longshot_programs.bin");
-        assert!(!base.join("cache/longshot_driver_faults.txt").exists());
-        assert!(!fsx::same_file(&base.join("cache/longshot_computes.bin"), &rt.join("cache/longshot_computes.bin")));
+        assert_eq!(fs::read(base.join("cache/relink_computes.bin")).unwrap(), b"new");
+        assert_eq!(fs::read(base.join("cache/relink_programs.bin")).unwrap(), b"relink_programs.bin");
+        assert!(!base.join("cache/relink_driver_faults.txt").exists());
+        assert!(!fsx::same_file(&base.join("cache/relink_computes.bin"), &rt.join("cache/relink_computes.bin")));
         assert!(matches!(give_back(&rt, &d, None, &quiet()), Err(Error::Player { code: "not_built_here", .. })));
         // (a runtime of another translator or program cache format gives nothing back)
-        fs::write(rt.join("longshot_version.txt"), "translator_stamp=t\nprogram_cache_format=4\n").unwrap();
+        fs::write(rt.join("relink_version.txt"), "translator_stamp=t\nprogram_cache_format=4\n").unwrap();
         assert!(matches!(
             give_back(&rt, &base, None, &quiet()),
             Err(Error::Player { code: "runtime_not_of_base", .. })
         ));
-        fs::write(rt.join("longshot_version.txt"), "translator_stamp=t\n").unwrap();
-        fs::write(base.join("longshot_version.txt"), "translator_stamp=t\n").unwrap();
+        fs::write(rt.join("relink_version.txt"), "translator_stamp=t\n").unwrap();
+        fs::write(base.join("relink_version.txt"), "translator_stamp=t\n").unwrap();
         assert!(matches!(
             give_back(&rt, &base, None, &quiet()),
             Err(Error::Player { code: "runtime_not_of_base", .. })
@@ -1054,7 +1054,7 @@ mod tests {
         let files = |list: &[(&str, u64, u64)]| -> BTreeMap<String, (u64, SystemTime)> {
             list.iter().map(|&(n, size, secs)| (n.to_string(), (size, at(secs)))).collect()
         };
-        let (bin, idx, pipes) = ("longshot_programs.bin", "longshot_programs.idx", "longshot_vk_pipelines.bin");
+        let (bin, idx, pipes) = ("relink_programs.bin", "relink_programs.idx", "relink_vk_pipelines.bin");
         let ours = files(&[(bin, 10, 5), (idx, 2, 5), (pipes, 4, 9)]);
         // (a smaller, newer file: the larger kept; the program cache grew, so its index goes with it)
         let got = units_to_take(&ours, &files(&[(bin, 8, 1), (idx, 2, 9), (pipes, 9, 1)]));
@@ -1073,16 +1073,16 @@ mod tests {
         game(&base, "t");
         copy(&base, &rt).unwrap();
         seed(&rt, None, &stamp("t"), Some(&base), None);
-        fs::write(rt.join("cache/longshot_programs.bin"), b"longshot_programs.bin, grown").unwrap();
-        fs::write(rt.join("cache/longshot_programs.idx"), b"its index").unwrap();
-        let lock = File::create(rt.join("cache/longshot_programs.bin.lock")).unwrap();
+        fs::write(rt.join("cache/relink_programs.bin"), b"relink_programs.bin, grown").unwrap();
+        fs::write(rt.join("cache/relink_programs.idx"), b"its index").unwrap();
+        let lock = File::create(rt.join("cache/relink_programs.bin.lock")).unwrap();
         lock.lock().unwrap();
         give_back(&rt, &base, None, &quiet()).unwrap();
-        assert_eq!(fs::read(base.join("cache/longshot_programs.bin")).unwrap(), b"longshot_programs.bin");
-        assert!(!base.join("cache/longshot_programs.idx").exists(), "the index not without its data");
+        assert_eq!(fs::read(base.join("cache/relink_programs.bin")).unwrap(), b"relink_programs.bin");
+        assert!(!base.join("cache/relink_programs.idx").exists(), "the index not without its data");
         drop(lock);
         give_back(&rt, &base, None, &quiet()).unwrap();
-        assert_eq!(fs::read(base.join("cache/longshot_programs.idx")).unwrap(), b"its index");
+        assert_eq!(fs::read(base.join("cache/relink_programs.idx")).unwrap(), b"its index");
         fs::remove_dir_all(&d).unwrap();
     }
 
@@ -1092,7 +1092,7 @@ mod tests {
         let base = d.join("base");
         game(&base, "t");
         // (a game program that fails if it runs: the caches stand, so it never does. By this system's name: the step
-        // finds the program as play::game_program does, longshot-game.exe on Windows)
+        // finds the program as play::game_program does, relink-game.exe on Windows)
         fs::write(base.join(build_core::game_layout::program_name_here()), b"#!/bin/sh\nexit 9\n").unwrap();
         let said = Said::default();
         prepare_only(&base, None, 1, &Reporter::to(build_core::report::Format::Text, Box::new(said.clone()))).unwrap();
@@ -1107,44 +1107,44 @@ mod tests {
         let d = scratch("runtime-copy");
         let (base, rt) = (d.join("base"), d.join("rt"));
         game(&base, "t");
-        fs::write(base.join("longshot_options.ini"), b"compile_shaders=0\n").unwrap();
+        fs::write(base.join("relink_options.ini"), b"compile_shaders=0\n").unwrap();
         fs::create_dir_all(base.join("logs")).unwrap();
         fs::write(base.join("logs/run.log"), b"log").unwrap();
         fs::write(base.join("loose.txt"), b"loose").unwrap();
-        fs::write(base.join(".longshot-builder.lock"), b"").unwrap();
-        fs::write(base.join("longshot_env.txt"), b"HOS_X=1\n").unwrap();
+        fs::write(base.join(".relink-builder.lock"), b"").unwrap();
+        fs::write(base.join("relink_env.txt"), b"HOS_X=1\n").unwrap();
         let c = copy(&base, &rt).unwrap();
         assert_eq!((c.linked, c.kept, c.removed), (3, 0, 0));
-        assert!(fsx::same_file(&rt.join("longshot-game"), &base.join("longshot-game")));
-        for name in ["longshot_options.ini", "loose.txt", "longshot_env.txt", folder::RECORD_FILE] {
+        assert!(fsx::same_file(&rt.join("relink-game"), &base.join("relink-game")));
+        for name in ["relink_options.ini", "loose.txt", "relink_env.txt", folder::RECORD_FILE] {
             assert!(rt.join(name).is_file() && !fsx::same_file(&rt.join(name), &base.join(name)), "{name}: a clone");
         }
         assert!(
-            !rt.join("logs").exists() && !rt.join("cache").exists() && !rt.join(".longshot-builder.lock.new").exists()
+            !rt.join("logs").exists() && !rt.join("cache").exists() && !rt.join(".relink-builder.lock.new").exists()
         );
         // (the copy's note lists the linked files as the base's: verify reads them as the builder's)
-        assert!(folder::ours(&rt, &rt.join("longshot-game")));
+        assert!(folder::ours(&rt, &rt.join("relink-game")));
         // (a refresh keeps what is the same, replaces what is not, removes what the base no longer has)
         let again = copy(&base, &rt).unwrap();
         assert_eq!((again.linked, again.cloned, again.removed), (0, 0, 0));
         fs::write(rt.join("loose.txt"), b"changed in the runtime").unwrap();
-        fs::write(rt.join("longshot_env.txt"), b"HOS_X=2\n").unwrap();
-        fs::write(rt.join("longshot_options.ini"), b"compile_shaders=1\n").unwrap();
+        fs::write(rt.join("relink_env.txt"), b"HOS_X=2\n").unwrap();
+        fs::write(rt.join("relink_options.ini"), b"compile_shaders=1\n").unwrap();
         fs::remove_file(base.join("loose.txt")).unwrap();
         let src = base.with_extension("src");
-        fs::write(src.join("longshot_vk.so"), b"renderer 2").unwrap();
-        let files = ["longshot-game", "longshot_vk.so"].map(|n| (src.join(n), base.join(n)));
+        fs::write(src.join("relink_vk.so"), b"renderer 2").unwrap();
+        let files = ["relink-game", "relink_vk.so"].map(|n| (src.join(n), base.join(n)));
         folder::install(&base, &files, &[], &[], None).unwrap();
         let third = copy(&base, &rt).unwrap();
         assert_eq!((third.linked, third.removed), (1, 1));
-        assert_eq!(fs::read(rt.join("longshot_vk.so")).unwrap(), b"renderer 2");
+        assert_eq!(fs::read(rt.join("relink_vk.so")).unwrap(), b"renderer 2");
         assert!(!rt.join("loose.txt").exists());
         // (the build's settings file is the builder's: the base's again; the game's own file is the runtime's)
-        assert_eq!(fs::read(rt.join("longshot_options.ini")).unwrap(), b"compile_shaders=0\n");
-        assert_eq!(fs::read(rt.join("longshot_env.txt")).unwrap(), b"HOS_X=2\n");
-        fs::remove_file(base.join("longshot_env.txt")).unwrap();
+        assert_eq!(fs::read(rt.join("relink_options.ini")).unwrap(), b"compile_shaders=0\n");
+        assert_eq!(fs::read(rt.join("relink_env.txt")).unwrap(), b"HOS_X=2\n");
+        fs::remove_file(base.join("relink_env.txt")).unwrap();
         copy(&base, &rt).unwrap();
-        assert!(rt.join("longshot_env.txt").is_file(), "the game's own file is never removed");
+        assert!(rt.join("relink_env.txt").is_file(), "the game's own file is never removed");
         // (the wrapper's file is neither copied nor removed)
         fs::write(base.join("dev_packs.json"), b"base's").unwrap();
         fs::write(rt.join("dev_packs.json"), b"runtime's").unwrap();

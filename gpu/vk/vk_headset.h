@@ -1,4 +1,4 @@
-// (longshot) The headset (docs/dev/reference/headset.md): OpenXR on the renderer's own device and queue. Everything the rest of the
+// (relink) The headset (docs/dev/reference/headset.md): OpenXR on the renderer's own device and queue. Everything the rest of the
 // renderer calls is here. Off unless the Headset row was on at the start: then each call returns at one test, no OpenXR library is
 // opened, no thread is started and the instance and the device are made as without it.
 #pragma once

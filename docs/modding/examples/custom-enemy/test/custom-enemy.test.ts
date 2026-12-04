@@ -1,8 +1,8 @@
-// Custom Enemy's tests, run with `Longshot.exe mod test` on the game's engine over a fake game: the content stage's files for the new enemy
+// Custom Enemy's tests, run with `ReLink.exe mod test` on the game's engine over a fake game: the content stage's files for the new enemy
 // (its life and drop through the files its components name, its tree, its scripted component), then the component's
 // dispatch: an enemy below half its life runs from Link, and its state goes with it. The fake RomFS is the test's own.
 
-import type { ContentPatch, FakeContent, FakeGame, Tests } from "longshot/testing";
+import type { ContentPatch, FakeContent, FakeGame, Tests } from "relink/testing";
 
 const WORD = "M08263cb7";   // (the FNV-1a 32 of "local/custom-enemy")
 const BRAVE = `Enemy_${WORD}_Brave`;
@@ -25,7 +25,7 @@ export default {
     await game.start();
     assert.equal(content(game).error, null);
     assert.deepEqual(content(game).names, { Brave: BRAVE });
-    assert.equal(content(game).outputs[`packs/${BRAVE}.txt`], `longshot content pack 1\nname ${BRAVE}\nfrom Enemy_Octorok\n`
+    assert.equal(content(game).outputs[`packs/${BRAVE}.txt`], `relink content pack 1\nname ${BRAVE}\nfrom Enemy_Octorok\n`
       + `component Life packs/${BRAVE}/Life.json\ncomponent Drop packs/${BRAVE}/Drop.json\ncomponent BSA packs/${BRAVE}/BSA.json\n`
       + `tree BraveAction trees/${TREE}.json AI/${TREE}.ainb\n`);
     assert.deepEqual(patch(game, `packs/${BRAVE}/Life.json`).ops,

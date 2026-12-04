@@ -1,7 +1,7 @@
 // Statues' tests, against the fake game: every actor of the fake game has a skeleton of three bones (Root, Spine_2 and
 // Head), which game.bones reads, with whether the actor's last update was skipped (held).
 
-import type { FakeGame, Tests } from "longshot/testing";
+import type { FakeGame, Tests } from "relink/testing";
 
 const said = (game: FakeGame) => game.logs.map((l) => l.text);
 const scene = (game: FakeGame) => game.enterMap("HyruleField_Child").setPlayer({ life: 12, position: { x: 0, y: 0, z: 0 } })

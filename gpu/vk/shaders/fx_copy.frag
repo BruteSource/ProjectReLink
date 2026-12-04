@@ -1,5 +1,5 @@
 #version 450
-// (longshot) An output effect's split (Effect.setSplit, gpu/vk/vk_effects.cpp): the picture it was given, as it is, drawn
+// (relink) An output effect's split (Effect.setSplit, gpu/vk/vk_effects.cpp): the picture it was given, as it is, drawn
 // into its last image left of the divider, the effect's last pass right of it: a live before/after on the frame itself.
 layout(set = 0, binding = 0) uniform sampler2D picture;
 layout(location = 0) out vec4 color;

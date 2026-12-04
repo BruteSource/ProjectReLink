@@ -7,7 +7,7 @@
 #include <string.h>
 
 /* The game folder, UTF-8, with its separator at the end ("" when it cannot be found): the executable's folder, or the
-   folder above when the game is an older builder's bin/longshot(.exe) beside image.bin (hos_paths.h's hos_game_path_*). Worked out once */
+   folder above when the game is an older builder's bin/relink(.exe) beside image.bin (hos_paths.h's hos_game_path_*). Worked out once */
 const char *hos_game_folder(void) {
     static char folder[MAX_PATH * 3];
     static volatile LONG state;   /* (0 not yet, 1 being worked out, 2 done) */
@@ -33,8 +33,8 @@ const char *hos_game_folder(void) {
     return folder;
 }
 
-/* An environment switch's value (gpu/vk/switches.def, longshot_env.txt: the builder has set them in the game's
-   environment, build_core::game_env), NULL when it is not set: longshot_env.h's env_on reads it so, inline. The string is the C library's,
+/* An environment switch's value (gpu/vk/switches.def, relink_env.txt: the builder has set them in the game's
+   environment, build_core::game_env), NULL when it is not set: relink_env.h's env_on reads it so, inline. The string is the C library's,
    good until the environment changes */
 const char *hos_switch(const char *name) { return name ? getenv(name) : NULL; }
 

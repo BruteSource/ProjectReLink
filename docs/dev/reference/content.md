@@ -1,6 +1,6 @@
 # Content
 
-How `longshot/content` works inside the game: the content stage that runs a mod's content module once at the start,
+How `relink/content` works inside the game: the content stage that runs a mod's content module once at the start,
 the files made of its declarations, the RomFS layers that serve them, and `content.read`, the game's data as the mods
 left it. What a mod sees is [Content](../../modding/content.md) in the modding docs; models, skins and
 animations are [Assets](assets.md).
@@ -12,7 +12,7 @@ animations are [Assets](assets.md).
 | Typed patches (rows, texts, placements, rails, flags) applied to the game's files | `game/crates/content/src/patch/` |
 | A path's curve: the rail made of a mod's points | `game/crates/content/src/plan/curve.rs` |
 | The RomFS layers | `game/crates/content/src/layers.rs` |
-| The reader of `content.read` | `game/crates/content/src/read.rs`, `game/crates/longshot-game/src/reader.rs` |
+| The reader of `content.read` | `game/crates/content/src/read.rs`, `game/crates/relink-game/src/reader.rs` |
 | The checks | `cargo test -p content`, `cargo test -p api`; `game/crates/content/vectors/content.json` holds the game side and the fake game (`mod-tools/lib/fake-content.js`) to the same outputs |
 
 ## The stage
@@ -28,7 +28,7 @@ given to the runtime's services at the first acquire phase and kept for the sess
 at every start and on every PC. A new actor's or item's game name is `<category>_<word>_<id>`, the category being the
 first part of the actor it copies (`Obj`, `Enemy`, `Npc`, `Item`..., `Mod` when it has none), at most 63 bytes. A
 model's name is `<word>_<id>`; a message file's `<folder>/<word>_<name>.msbt`; a flag's `<word>.<id>`; a placement's id
-the FNV-1a 64 of `longshot content place`, the mod's id, the map's file and the id, each followed by a NUL. A
+the FNV-1a 64 of `relink content place`, the mod's id, the map's file and the id, each followed by a NUL. A
 placement's SRTHash is not known: the FNV-1a 32 of its scale, rotation and position stands in.
 
 **The outputs**, in the stage's folder (`modcache/content/<key>/`): typed patches (`patches/rows-<table>.json`,
@@ -137,7 +137,7 @@ between points closer than its reach of one.
 ## Reading the merged data
 
 `content.read` answers from the game's data as the RomFS serves it, every mod's layer included. A call checks its names
-and queues the read (at most 64 wait, all mods together); a reader thread reads through `longshot-game`'s
+and queues the read (at most 64 wait, all mods together); a reader thread reads through `relink-game`'s
 `ContentReader` and settles the Promise at a later frame.
 
 - **Rows**: `RSDB/<table>.Product.<n>.rstbl.byml.zs`, the highest `<n>` the RomFS has. The rows are indexed once by

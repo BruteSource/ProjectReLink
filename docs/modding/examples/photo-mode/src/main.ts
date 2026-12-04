@@ -1,5 +1,5 @@
 // Photo Mode: press P (or Minus with the right stick pressed in) to stop the game's camera where it is and fly your own;
-// press it again to give it back. Built on longshot/camera and longshot/input (docs/modding/camera.md):
+// press it again to give it back. Built on relink/camera and relink/input (docs/modding/camera.md):
 //
 //  - camera.override() takes the claim `camera` (declared in mod.toml, so no other mod's camera can take it);
 //  - an exclusive pad filter (the claim `input.pad`) keeps the controller from Link while the photo mode is on, and reads
@@ -15,14 +15,14 @@
 //
 // Everything it takes is released on the way out, and by the game if the mod stops.
 
-import { has, NotAvailableError } from "longshot";
-import type { CameraOverride, Handle, Subscription, Vec3 } from "longshot";
-import camera from "longshot/camera";
-import game, { update } from "longshot/game";
-import { action, pad, pointer } from "longshot/input";
-import gfx from "longshot/gfx";
-import log from "longshot/log";
-import { hideGameHud } from "longshot/ui";
+import { has, NotAvailableError } from "relink";
+import type { CameraOverride, Handle, Subscription, Vec3 } from "relink";
+import camera from "relink/camera";
+import game, { update } from "relink/game";
+import { action, pad, pointer } from "relink/input";
+import gfx from "relink/gfx";
+import log from "relink/log";
+import { hideGameHud } from "relink/ui";
 
 const SPEED = 4;            // metres a second
 const TURN = 1.6;           // radians a second at full stick

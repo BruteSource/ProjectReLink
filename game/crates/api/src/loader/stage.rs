@@ -11,7 +11,7 @@
 //! written. A module that fails adds nothing. Cached by content in the game folder's `modcache/content/`:
 //!
 //! - `plans/<key>.json`: the declarations (`plan.json`), by the content of the mod's script files and mod.toml, the
-//!   other files' paths, sizes and times of writing (its data, which a JSON module or `longshot/files` reads), and the
+//!   other files' paths, sizes and times of writing (its data, which a JSON module or `relink/files` reads), and the
 //!   values of its settings marked `restart`: a start with the same ones runs no script, and its plan goes through
 //!   [`Services::content_added`] as the module's own declarations would. A plan with saved flags is not taken while the
 //!   mod lacks `save.flags` (the module runs again, and says why).
@@ -289,7 +289,7 @@ impl Loader {
             return Ok(m.all_permissions().map(|(p, _)| p.clone()).collect());
         }
         if let Some((name, _)) = m.all_permissions().find(|(p, _)| p.schema().system()) {
-            return Err(format!("it asks for {name}, which only Longshot's built-in mods may hold"));
+            return Err(format!("it asks for {name}, which only ReLink's built-in mods may hold"));
         }
         let have = services.perms.borrow().granted(&r.id);
         let mut grants = Grants::default();
@@ -324,7 +324,7 @@ impl Loader {
     /// The plan's key: the mod's script files and mod.toml by content, its other files by path, size and last write,
     /// and its settings marked `restart` by value.
     fn plan_key(&self, services: &Services, id: &ModId, root: &Path, m: &ModManifest) -> u64 {
-        let mut h = mix_str(SEED, "longshot content plan 1");
+        let mut h = mix_str(SEED, "relink content plan 1");
         h = mix_str(mix_str(h, crate::bindings::API_VERSION), "content 1");
         for s in m.settings.iter().filter(|s| s.restart) {
             h = mix_str(h, &s.id);
@@ -524,7 +524,7 @@ impl Loader {
             }
         };
         // (the key: the plan's outputs, the mod's files they copy by size and last write)
-        let mut key = mix(mix_str(SEED, "longshot content outputs"), &content::plan::VERSION.to_le_bytes());
+        let mut key = mix(mix_str(SEED, "relink content outputs"), &content::plan::VERSION.to_le_bytes());
         for o in &outputs {
             key = mix_str(key, &o.path);
             match &o.file {

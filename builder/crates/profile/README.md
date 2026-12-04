@@ -19,7 +19,7 @@ All of it is [`src/lib.rs`](src/lib.rs):
 
 ## Used by / uses
 
-Used by `llvm`, `lift` and `longshot-builder` (`dev profile`). Uses lzma-rs and thiserror.
+Used by `llvm`, `lift` and `relink-builder` (`dev profile`). Uses lzma-rs and thiserror.
 
 ## Rules it keeps
 

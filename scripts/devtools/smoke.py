@@ -39,7 +39,7 @@ def plan_of(a):
     folder = os.path.join(common.dev_path("runs"), "smoke", time.strftime("%Y%m%d-%H%M%S-") + os.path.basename(runtime))
     return {"runtime": runtime, "folder": folder, "save": a.save, "frames": a.frames, "timeout": a.timeout,
             "headless": not a.window, "desc": a.desc or "smoke: %s, save %s" % (os.path.basename(runtime), a.save),
-            "env": dict(gametests.COMMON_ENV, LONGSHOT_SET=SKIP_TITLE, RX_VK_SHOT_MENU="1")}
+            "env": dict(gametests.COMMON_ENV, RELINK_SET=SKIP_TITLE, RX_VK_SHOT_MENU="1")}
 
 
 def bad_lines(log):
@@ -76,18 +76,18 @@ def verdict(in_play, play, menu, bad, *, frames, shot):
 
 def run(plan):
     """The run, through the queue; returns the exit status"""
-    import longshot_bridge
+    import relink_bridge
     os.makedirs(plan["folder"])
     say("queued (shared); %s" % plan["desc"])
     with gametests.without_switches() as left_out:
         if left_out:
             say("left out of the run (set in this shell): %s" % ", ".join(left_out), err=True)
         try:
-            session = longshot_bridge.start_session(
+            session = relink_bridge.start_session(
                 plan["runtime"], run=os.path.join(plan["folder"], "game"), repo_save=plan["save"], env=plan["env"],
                 ready="present", headless=plan["headless"], timeout=1800,
                 wrapper=gametests.queue_wrapper(plan["desc"], "smoke"))
-        except longshot_bridge.Failed as e:
+        except relink_bridge.Failed as e:
             say("FAIL: the game did not start: %s" % e, err=True)
             return 2
     in_play, frames, shot, play, menu = False, False, False, None, None
@@ -95,7 +95,7 @@ def run(plan):
         def ask(cmd, timeout=None, **args):
             try:
                 return session.request(cmd, timeout=timeout, **args)
-            except longshot_bridge.Failed as e:
+            except relink_bridge.Failed as e:
                 say("%s: %s" % (cmd, e), err=True)
                 return None
         in_play = ask("wait", timeout=plan["timeout"], event="in_play") is not None
@@ -114,12 +114,12 @@ def run(plan):
     finally:
         try:
             info = session.stop(timeout=30, terminate=True)
-        except longshot_bridge.Failed as e:
+        except relink_bridge.Failed as e:
             say("could not stop it: %s" % e, err=True)
             info = session.info()
     log = info.get("log")
     if log and os.path.isfile(log):
-        shutil.copyfile(log, os.path.join(plan["folder"], "longshot_log.txt"))
+        shutil.copyfile(log, os.path.join(plan["folder"], "relink_log.txt"))
     fails = verdict(in_play, play, menu, bad_lines(log) if log else [], frames=frames, shot=shot)
     for f in fails:
         say("FAIL: " + f, err=True)
@@ -133,7 +133,7 @@ def cmd_smoke(a):
     if a.dry_run:
         print("\n".join("%s: %s" % kv for kv in sorted(plan.items())))
         return 0
-    if not os.path.isfile(gametests.longshot_exe(plan["runtime"])):
+    if not os.path.isfile(gametests.relink_exe(plan["runtime"])):
         say("no runtime at %s: make one with `dev.py rt`, or name one with --runtime" % plan["runtime"], err=True)
         return 2
     if not os.path.isdir(os.path.join(gametests.SAVES, a.save)):

@@ -8,11 +8,11 @@ camera turns still work.
 
 ## Settings and keys
 
-- `disable_camera_centering` (toggle, off; Controls tab; legacy id 45), kept in `longshot_options.ini`. No keys.
+- `disable_camera_centering` (toggle, off; Controls tab; legacy id 45), kept in `relink_options.ini`. No keys.
 
 ## API and permissions
 
-A Rust system mod with no permission: it sets no handler. Its engine callback is installed by `longshot-game` at the
+A Rust system mod with no permission: it sets no handler. Its engine callback is installed by `relink-game` at the
 start beside the core's, and skips the movement yaw while the mod runs and its setting is on; its stop sets it back
 (the game as shipped) through the undo journal.
 
@@ -24,7 +24,7 @@ Its own site (`sites.toml`): `camera.followYaw`, an outcome site (a jump): nothi
 
 ```sh
 cargo test -p sysmod-camera-centering
-Longshot.exe mod test game/mods/camera-centering
+ReLink.exe mod test game/mods/camera-centering
 ```
 
 ## Why it is built in

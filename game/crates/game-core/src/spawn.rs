@@ -1201,7 +1201,7 @@ pub fn fake_reset() {
     SPAWNER.respawns().clear();
 }
 
-/// Link's update as a fake game plays it (the feature `fake`: `Longshot.exe mod test`), on a context of its own whose
+/// Link's update as a fake game plays it (the feature `fake`: `ReLink.exe mod test`), on a context of its own whose
 /// stack is at `sp`: what [`link_update`] does on the guest worker that updates him.
 #[cfg(feature = "fake")]
 pub fn fake_link_update(sp: u64) {

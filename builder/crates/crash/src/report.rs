@@ -1,4 +1,4 @@
-//! The reports: the one Report automatically posts ([`Shown::build_report`]: Longshot-api's telemetry/crash, every
+//! The reports: the one Report automatically posts ([`Shown::build_report`]: ReLink-api's telemetry/crash, every
 //! field cleaned and capped) and the text Report manually copies ([`Shown::manual_text`]). Ported from
 //! host/hos_crash_dialog.c.
 
@@ -38,7 +38,7 @@ pub struct Shown {
     pub paths: Paths,
     /// Who is left out of the report.
     pub who: Who,
-    /// Where Report automatically sends to (longshot_version.txt's `crash_reports=`), None without one.
+    /// Where Report automatically sends to (relink_version.txt's `crash_reports=`), None without one.
     pub address: Option<String>,
 }
 
@@ -143,7 +143,7 @@ fn channel_of(version: &str) -> &'static str {
 /// The settings of the run's options file and the defaults: (key, value, changed), the changed ones first, then by
 /// key; the defaults when the run had no file. And the microphone's name in it, left out of every line.
 fn settings_rows(paths: &Paths) -> (Vec<(String, String, bool)>, Option<usize>, String) {
-    let defaults: Vec<(String, String)> = store::read_text(&paths.game.join("longshot_defaults.ini"), 256 << 10)
+    let defaults: Vec<(String, String)> = store::read_text(&paths.game.join("relink_defaults.ini"), 256 << 10)
         .map(|t| t.split('\n').filter_map(clean::setting).take(512).collect())
         .unwrap_or_default();
     let current = store::read_text(&paths.options_file(), 256 << 10).map(|t| store::settings_lines(&t));
@@ -188,7 +188,7 @@ impl Shown {
         };
         let (bare, source) = facts::version_split(if f.version.is_empty() { &record_version } else { &f.version });
         c.bare_version = bare;
-        let stamp = store::read_text(&self.paths.game.join("longshot_version.txt"), 16 << 10).unwrap_or_default();
+        let stamp = store::read_text(&self.paths.game.join("relink_version.txt"), 16 << 10).unwrap_or_default();
         let stamp_source = stamp
             .split('\n')
             .find_map(|l| l.strip_prefix("source="))
@@ -230,7 +230,7 @@ impl Shown {
         let place = if f.place.is_empty() { TITLE_AND_INTRO.to_string() } else { f.place.clone() };
         let gpu = f.gpu_sent();
         let mut j =
-            format!("{{\n  \"client\": \"Longshot\",\n  \"version\": \"{version}\",\n  \"release\": {}", card.release);
+            format!("{{\n  \"client\": \"ReLink\",\n  \"version\": \"{version}\",\n  \"release\": {}", card.release);
         for (key, value, limit) in [
             ("os", &os, MAX_OS),
             ("renderer", &f.renderer, MAX_RENDERER),
@@ -265,7 +265,7 @@ impl Shown {
         // it opens)
         let or = |s: &str| if s.is_empty() { "not known".to_string() } else { s.to_string() };
         let mut shown = format!(
-            "Client: Longshot\nVersion: {version}\nRelease build: {}\nOperating system: {os}\nRenderer: {}\nGraphics card: {}\n\
+            "Client: ReLink\nVersion: {version}\nRelease build: {}\nOperating system: {os}\nRenderer: {}\nGraphics card: {}\n\
              CPU and RAM: {}\nMap: {place}\nSettings: {} ({} changed from the defaults)\n\nThe crash:\n",
             if card.release { "Yes" } else { "No (a local or modified build)" },
             or(&f.renderer),
@@ -289,8 +289,8 @@ impl Shown {
     pub fn manual_text(&self, card: &Card, now: i64) -> String {
         let f = &self.log.facts;
         let mut b = format!(
-            "Longshot crash report, made by the window Longshot shows after a crash ({} UTC). Longshot sent nothing: paste \
-             this into the issue form, and attach the game folder's logs/longshot_log.txt if you can.\n\n### What happened\n\n",
+            "ReLink crash report, made by the window ReLink shows after a crash ({} UTC). ReLink sent nothing: paste \
+             this into the issue form, and attach the game folder's logs/relink_log.txt if you can.\n\n### What happened\n\n",
             names::utc(now)
         );
         let message = facts::message(self.verdict, self.stage, self.cause, false);
@@ -334,7 +334,7 @@ impl Shown {
         ));
         b.push_str(&format!("Log: {}\n\n", if self.log.found() { "its end, below" } else { "not found" }));
         b.push_str(&format!(
-            "### Longshot version\n\n{}\nChannel (from the version): {}\n\n",
+            "### ReLink version\n\n{}\nChannel (from the version): {}\n\n",
             card.version,
             channel_of(&card.version)
         ));
@@ -371,7 +371,7 @@ impl Shown {
         }
         if self.log.found() {
             b.push_str(&format!(
-                "### The end of longshot_log.txt\n\nIts last {} lines (the home folder written {}, the user's name <user>):\n\n```\n",
+                "### The end of relink_log.txt\n\nIts last {} lines (the home folder written {}, the user's name <user>):\n\n```\n",
                 self.log.lines.len(),
                 if self.who.windows { "%USERPROFILE%" } else { "~" }
             ));
@@ -382,7 +382,7 @@ impl Shown {
             b.push_str("```\n\n");
         } else {
             b.push_str(
-                "### longshot_log.txt\n\nNot found: the game logged to no file (started from a terminal or by a program that \
+                "### relink_log.txt\n\nNot found: the game logged to no file (started from a terminal or by a program that \
                  reads its output), or its log was moved since.\n\n",
             );
         }
@@ -421,7 +421,7 @@ impl Shown {
         let mut lines: Vec<String> = std::env::vars_os()
             .filter_map(|(k, v)| Some((k.into_string().ok()?, v.to_string_lossy().into_owned())))
             .filter(|(k, _)| {
-                ["RX_", "HOS_", "LONGSHOT_", "EDEN_", "NVN_", "SDL_"].iter().any(|p| k.starts_with(p))
+                ["RX_", "HOS_", "RELINK_", "EDEN_", "NVN_", "SDL_"].iter().any(|p| k.starts_with(p))
                     || [
                         "VK_INSTANCE_LAYERS",
                         "VK_LOADER_LAYERS_ENABLE",
@@ -442,7 +442,7 @@ impl Shown {
             b.push_str("Switches set: none.\n");
         } else {
             b.push_str(
-                "Switches set (the environment and longshot_env.txt; a value only when it is a number or on/off, and never for a \
+                "Switches set (the environment and relink_env.txt; a value only when it is a number or on/off, and never for a \
                  name with TOKEN, KEY, ROOM, SECRET, PASS, SERVER or USER in it):\n",
             );
             for l in lines {

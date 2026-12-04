@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 /// The shared shader cache folder's hint of the SPIR-V store an older builder keyed it by (a folder's own: never
 /// copied into another).
-pub const LEGACY_STORE: &str = "longshot_legacy_shader_store.txt";
+pub const LEGACY_STORE: &str = "relink_legacy_shader_store.txt";
 
 fn opened(path: &Path, magic: &[u8; 4]) -> Option<(File, [u8; 16])> {
     if !path.metadata().ok()?.is_file() {
@@ -19,7 +19,7 @@ fn opened(path: &Path, magic: &[u8; 4]) -> Option<(File, [u8; 16])> {
 }
 
 /// The SPIR-V store the game is given (shaders.rs's `shader_store`, as `configure_store` passes it): the same one when
-/// LONGSHOT_SHADER_STORE is unset, so a direct start and a launcher's (its cache's `shader-store`) read one receipt.
+/// RELINK_SHADER_STORE is unset, so a direct start and a launcher's (its cache's `shader-store`) read one receipt.
 /// None: the store is off.
 fn store_dir(get: &impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
     let selected = super::shader_store(cfg!(windows), |k| get(k).map(std::ffi::OsString::from));
@@ -29,13 +29,13 @@ fn store_dir(get: &impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
 /// The per-user store of builders before the store followed the cache: a place an older preparation may name.
 fn old_store_dir(get: &impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
     if cfg!(windows) {
-        return get("LOCALAPPDATA").filter(|v| !v.is_empty()).map(|p| Path::new(&p).join("Longshot/shaders"));
+        return get("LOCALAPPDATA").filter(|v| !v.is_empty()).map(|p| Path::new(&p).join("ReLink/shaders"));
     }
     get("XDG_CACHE_HOME")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
         .or_else(|| get("HOME").map(PathBuf::from).filter(|p| p.is_absolute()).map(|p| p.join(".cache")))
-        .map(|p| p.join("longshot/shaders"))
+        .map(|p| p.join("relink/shaders"))
 }
 
 /// The store's format, as gpu/vk/spirv_pack.h `kVersion`.
@@ -50,7 +50,7 @@ pub(super) struct StoreBounds {
 /// Minimum lengths and compaction revision a preparation saw. Restoring shorter files
 /// or replacing a pack with compacted offsets must invalidate its receipt.
 pub(super) fn store_bounds(cache: &Path, get: impl Fn(&str) -> Option<String>) -> Option<StoreBounds> {
-    let (programs, head) = opened(&cache.join("longshot_programs.bin"), b"HSP1")?;
+    let (programs, head) = opened(&cache.join("relink_programs.bin"), b"HSP1")?;
     if programs.metadata().ok()?.len() <= 16 {
         return None;
     }
@@ -103,7 +103,7 @@ pub(super) fn store_matches(cache: &Path, get: impl Fn(&str) -> Option<String>) 
 // The provenance file is only a hint. It never supplies a path to open: recompute the
 // old builder's hash for the actual GPU/driver and compare it to the candidate's name.
 fn old_driver(cache: &Path, driver: &str, store: &str) -> Option<String> {
-    let legacy = format!("{driver}LONGSHOT_SHADER_STORE={store}\n");
+    let legacy = format!("{driver}RELINK_SHADER_STORE={store}\n");
     (cache.file_name()?.to_str()? == &build_core::key::sha1_hex(legacy.as_bytes())[..16]).then_some(legacy)
 }
 
@@ -120,12 +120,12 @@ fn recorded_store(cache: &Path) -> Option<String> {
 
 fn legacy_store(cache: &Path, driver: &str, get: &impl Fn(&str) -> Option<String>) -> Option<String> {
     let matches = |s: &String| s != "0" && !s.is_empty() && old_driver(cache, driver, s).is_some();
-    get("LONGSHOT_SHADER_STORE")
+    get("RELINK_SHADER_STORE")
         .filter(matches)
         .or_else(|| recorded_store(cache).filter(matches))
         // Older builders only kept a hash of the original path and driver. Hash candidate
         // locations; never open the old path or accept a matching SPIR-V generation alone.
-        .or_else(|| get("LONGSHOT_PREVIOUS_SHADER_STORE").filter(matches))
+        .or_else(|| get("RELINK_PREVIOUS_SHADER_STORE").filter(matches))
         .or_else(|| old_store_dir(get)?.to_str().map(str::to_owned).filter(matches))
 }
 
@@ -151,9 +151,9 @@ pub fn cache_for(cache: &Path, translator: &str, get: impl Fn(&str) -> Option<St
 fn resolve(cache: &Path, translator: &str, driver: &str, get: &impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
     let canonical = super::cache_dir(cache, translator, driver)?;
     let parent = canonical.parent()?;
-    let legacy = get("LONGSHOT_SHADER_STORE")
+    let legacy = get("RELINK_SHADER_STORE")
         .filter(|s| s != "0")
-        .and_then(|store| super::cache_dir(cache, translator, &format!("{driver}LONGSHOT_SHADER_STORE={store}\n")));
+        .and_then(|store| super::cache_dir(cache, translator, &format!("{driver}RELINK_SHADER_STORE={store}\n")));
     if let Some(old) = &legacy
         && old.symlink_metadata().is_ok_and(|m| m.is_dir())
         && store_matches(old, get)
@@ -175,7 +175,7 @@ fn resolve(cache: &Path, translator: &str, driver: &str, get: &impl Fn(&str) -> 
         }
     }
     // A different, populated store can still be in use by another installation.
-    if canonical.join("longshot_programs.bin").exists() && legacy.is_some() {
+    if canonical.join("relink_programs.bin").exists() && legacy.is_some() {
         return legacy;
     }
     Some(canonical)
@@ -185,14 +185,14 @@ fn resolve(cache: &Path, translator: &str, driver: &str, get: &impl Fn(&str) -> 
 mod tests {
     use super::*;
 
-    /// With LONGSHOT_SHADER_STORE unset, the receipt is looked for in the store the game is given: the cache's
+    /// With RELINK_SHADER_STORE unset, the receipt is looked for in the store the game is given: the cache's
     /// `shader-store`, as the launcher sets it, not the older per-user folder.
     #[test]
     fn the_receipt_s_store_is_the_game_s_when_none_is_named() {
-        let cache = std::env::temp_dir().join("longshot-store-default");
-        let get = |k: &str| (k == "LONGSHOT_CACHE").then(|| cache.display().to_string());
+        let cache = std::env::temp_dir().join("relink-store-default");
+        let get = |k: &str| (k == "RELINK_CACHE").then(|| cache.display().to_string());
         assert_eq!(store_dir(&get), Some(cache.join("shader-store")));
-        let off = |k: &str| (k == "LONGSHOT_SHADER_STORE").then(|| "0".to_string());
+        let off = |k: &str| (k == "RELINK_SHADER_STORE").then(|| "0".to_string());
         assert_eq!(store_dir(&off), None);
     }
 
@@ -229,16 +229,16 @@ mod tests {
         let cache = root.join("builder");
         let original = root.join("original-store");
         let moved = root.join("moved-store");
-        let get = |p: &Path, k: &str| (k == "LONGSHOT_SHADER_STORE").then(|| p.display().to_string());
+        let get = |p: &Path, k: &str| (k == "RELINK_SHADER_STORE").then(|| p.display().to_string());
         let old = super::super::cache_dir(
             &cache,
             "translator",
-            &format!("gpu\nLONGSHOT_SHADER_STORE={}\n", original.display()),
+            &format!("gpu\nRELINK_SHADER_STORE={}\n", original.display()),
         )
         .unwrap();
         let canonical = super::super::cache_dir(&cache, "translator", "gpu\n").unwrap();
         store(&original, 42);
-        file(&old, "longshot_programs.bin", b"HSP1", 42, 1);
+        file(&old, "relink_programs.bin", b"HSP1", 42, 1);
         let env = |k: &str| get(&original, k);
         assert_eq!(resolve(&cache, "translator", "gpu\n", &env), Some(old.clone()));
         remember_legacy(&old, "gpu\n", env);
@@ -263,15 +263,15 @@ mod tests {
         let original = root.join("custom-store");
         let moved = root.join("relocated");
         let driver = "gpu and driver\n";
-        let legacy = format!("{driver}LONGSHOT_SHADER_STORE={}\n", original.display());
+        let legacy = format!("{driver}RELINK_SHADER_STORE={}\n", original.display());
         let old = super::super::cache_dir(&cache, "translator", &legacy).unwrap();
-        let env = |k: &str| (k == "LONGSHOT_SHADER_STORE").then(|| moved.display().to_string());
+        let env = |k: &str| (k == "RELINK_SHADER_STORE").then(|| moved.display().to_string());
         let hint = |k: &str| match k {
-            "LONGSHOT_PREVIOUS_SHADER_STORE" => Some(original.display().to_string()),
+            "RELINK_PREVIOUS_SHADER_STORE" => Some(original.display().to_string()),
             _ => env(k),
         };
         store(&original, 42);
-        file(&old, "longshot_programs.bin", b"HSP1", 42, 1);
+        file(&old, "relink_programs.bin", b"HSP1", 42, 1);
         fs::rename(&original, &moved).unwrap(); // The old builder has never written a marker.
         assert!(!old.join(LEGACY_STORE).exists());
         assert_ne!(resolve(&cache, "translator", driver, &env), Some(old.clone()));
@@ -289,8 +289,8 @@ mod tests {
     fn truncated_or_inconsistent_store_does_not_validate_the_program_cache() {
         let root = crate::scratch("shader-store-bounds");
         let dir = root.join("pack");
-        let get = |k: &str| (k == "LONGSHOT_SHADER_STORE").then(|| dir.display().to_string());
-        file(&root, "longshot_programs.bin", b"HSP1", 7, 0);
+        let get = |k: &str| (k == "RELINK_SHADER_STORE").then(|| dir.display().to_string());
+        file(&root, "relink_programs.bin", b"HSP1", 7, 0);
         for (name, len) in [("spirv.zpack", 16), ("spirv.zidx", 16), ("spirv.zidx", 47), ("spirv.zpack", 40)] {
             store(&dir, 7);
             let current = store_bounds(&root, get).unwrap();
@@ -326,9 +326,9 @@ mod tests {
     #[test]
     fn inline_programs_need_no_external_store() {
         let cache = crate::scratch("shader-cache-inline");
-        file(&cache, "longshot_programs.bin", b"HSP1", 0, 1);
+        file(&cache, "relink_programs.bin", b"HSP1", 0, 1);
         assert!(store_matches(&cache, |_| None));
-        file(&cache, "longshot_programs.bin", b"bad!", 0, 1);
+        file(&cache, "relink_programs.bin", b"bad!", 0, 1);
         assert!(!store_matches(&cache, |_| None));
     }
 }

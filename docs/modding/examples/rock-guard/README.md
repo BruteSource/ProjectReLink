@@ -10,10 +10,10 @@ What it shows:
 - `actors.damaged`'s `sourceType` and `ownerType` (and their keys), filtered to Link's hits with `{ type: "Player" }`.
 
 Its tests ([test/guard.test.ts](test/guard.test.ts)) deal hits with the fake game's `damage({ source, owner })`. Run them
-from the root of a Longshot checkout:
+from the root of a ReLink checkout:
 
 ```sh
-Longshot.exe mod test docs/modding/examples/rock-guard
+ReLink.exe mod test docs/modding/examples/rock-guard
 ```
 
 Which actor a hit names in the game, and who the game says threw it, is read from the game's own links at each hit:

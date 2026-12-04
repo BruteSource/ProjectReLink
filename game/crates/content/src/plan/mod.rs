@@ -1,4 +1,4 @@
-//! The content stage's plan: what a mod's content module declares (`longshot/content`: items, actors, models,
+//! The content stage's plan: what a mod's content module declares (`relink/content`: items, actors, models,
 //! placements, paths, patrols, texts, flags, trees, typed patches, sounds ...), the mod-owned names each gets, and the
 //! files made of them. Ported from `host/mod_content.c` (the pack builder, `host/mod_content_pack.c`, is [`crate::pack`]'s).
 //!
@@ -12,12 +12,12 @@
 //! the category is the first part of the actor it copies, up to its first '_' (Obj, Enemy, Npc, Item...; "Mod" when it
 //! has none), as the game names its own, so code that tells actors apart by that part treats it as what it copies. At
 //! most 63 bytes in all, as the game's longest names. A model's name is `<word>_<id>`; a message file's
-//! `<folder>/<word>_<name>.msbt`. A placement's id is the FNV-1a 64 of "longshot content place", the mod's id, the map's
+//! `<folder>/<word>_<name>.msbt`. A placement's id is the FNV-1a 64 of "relink content place", the mod's id, the map's
 //! file and the id, each with a NUL after it ([`place_hash`]). A flag's name is `<word>.<id>`; a saved bool64 flag's is
 //! the id of the mod's placement of its id ("0x..."), its key. A tree's name is `<word>_<id>.<kind>` (its source's
-//! kind: "action.root"). A path's id is its rail's hash, made as a placement's from "longshot content path"
-//! ([`path_hash`]), and each of its points' from "longshot content path point", the rail's hash and the point's number.
-//! A place a schedule goes to is a placement of the stage's own (an anchor), its id made from "longshot content
+//! kind: "action.root"). A path's id is its rail's hash, made as a placement's from "relink content path"
+//! ([`path_hash`]), and each of its points' from "relink content path point", the rail's hash and the point's number.
+//! A place a schedule goes to is a placement of the stage's own (an anchor), its id made from "relink content
 //! anchor", the mod's id, the map's file, the walker's placement and the anchor's number ([`anchor_hash`]).
 //!
 //! **The outputs** ([`Content::outputs`]), in the stage's folder (`modcache/content/<key>/`):
@@ -475,7 +475,7 @@ impl Content {
         self.decls.iter().any(|d| d.kind == Kind::Item && d.json.get("slot").and_then(|s| s.get("id")).is_some())
     }
 
-    /// The flags bound to something Longshot keeps them set to (`content.flag`'s `bind`, [`BINDS`]): each one's game
+    /// The flags bound to something ReLink keeps them set to (`content.flag`'s `bind`, [`BINDS`]): each one's game
     /// name and what it is bound to, in their order.
     pub fn binds(&self) -> impl Iterator<Item = (&str, &str)> {
         self.decls
@@ -510,7 +510,7 @@ impl Content {
     }
 
     /// The `i`-th declaration's `k`-th scripted component ("mymod.Flee", of its "scripts"), `None` past the last (or
-    /// for a declaration that is no item or actor): longshot/behaviour attaches them to the actor's game name.
+    /// for a declaration that is no item or actor): relink/behaviour attaches them to the actor's game name.
     #[must_use]
     pub fn script(&self, i: usize, k: usize) -> Option<&str> {
         let e = self.decls.get(i).filter(|e| e.kind.is_actor())?;
@@ -536,36 +536,36 @@ pub fn word(mod_id: &str) -> String {
     format!("M{:08x}", fnv32(mod_id.as_bytes()))
 }
 
-/// A placement's id: the FNV-1a 64 of "longshot content place", the mod's id, the map's file and the id, each with a
+/// A placement's id: the FNV-1a 64 of "relink content place", the mod's id, the map's file and the id, each with a
 /// NUL after it.
 #[must_use]
 pub fn place_hash(mod_id: &str, file: &str, id: &str) -> u64 {
-    let h = fnv64_part(0xcbf2_9ce4_8422_2325, b"longshot content place");
+    let h = fnv64_part(0xcbf2_9ce4_8422_2325, b"relink content place");
     fnv64_part(fnv64_part(fnv64_part(h, mod_id.as_bytes()), file.as_bytes()), id.as_bytes())
 }
 
-/// A path's id, its rail's hash: the FNV-1a 64 of "longshot content path", the mod's id, the map's file and the id,
+/// A path's id, its rail's hash: the FNV-1a 64 of "relink content path", the mod's id, the map's file and the id,
 /// each with a NUL after it (never 0, which the game takes for no rail).
 #[must_use]
 pub fn path_hash(mod_id: &str, file: &str, id: &str) -> u64 {
-    let h = fnv64_part(0xcbf2_9ce4_8422_2325, b"longshot content path");
+    let h = fnv64_part(0xcbf2_9ce4_8422_2325, b"relink content path");
     fnv64_part(fnv64_part(fnv64_part(h, mod_id.as_bytes()), file.as_bytes()), id.as_bytes()).max(1)
 }
 
-/// The hash of a path's `index`-th point: the FNV-1a 64 of "longshot content path point", the rail's hash and the
+/// The hash of a path's `index`-th point: the FNV-1a 64 of "relink content path point", the rail's hash and the
 /// index (each 8 bytes, little-endian) with a NUL after each (never 0).
 #[must_use]
 pub fn path_point_hash(rail: u64, index: usize) -> u64 {
-    let h = fnv64_part(0xcbf2_9ce4_8422_2325, b"longshot content path point");
+    let h = fnv64_part(0xcbf2_9ce4_8422_2325, b"relink content path point");
     fnv64_part(fnv64_part(h, &rail.to_le_bytes()), &(index as u64).to_le_bytes()).max(1)
 }
 
 /// The id of the `number`-th place a schedule goes to (from 1), a placement of the stage's own: the FNV-1a 64 of
-/// "longshot content anchor", the mod's id and the map's file (a NUL after each), the walker's placement and the
+/// "relink content anchor", the mod's id and the map's file (a NUL after each), the walker's placement and the
 /// number (each 8 bytes, little-endian, a NUL after each); never 0.
 #[must_use]
 pub fn anchor_hash(mod_id: &str, file: &str, placement: u64, number: usize) -> u64 {
-    let h = fnv64_part(0xcbf2_9ce4_8422_2325, b"longshot content anchor");
+    let h = fnv64_part(0xcbf2_9ce4_8422_2325, b"relink content anchor");
     let h = fnv64_part(fnv64_part(h, mod_id.as_bytes()), file.as_bytes());
     fnv64_part(fnv64_part(h, &placement.to_le_bytes()), &(number as u64).to_le_bytes()).max(1)
 }

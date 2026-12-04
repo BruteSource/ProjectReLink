@@ -1334,7 +1334,7 @@ impl Core {
                 self.reveal(f);
             }
         }
-        // (the present clock, ms: what a style's drift moves by, longshot/time's now(); none where the renderer
+        // (the present clock, ms: what a style's drift moves by, relink/time's now(); none where the renderer
         //  gives none: a drift then stays still, its `since` being on a clock the UI lacks)
         #[allow(clippy::cast_precision_loss, reason = "ns of a run, far under 2^52")]
         let ms = input.now_ns as f64 / 1e6;

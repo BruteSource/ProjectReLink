@@ -205,7 +205,7 @@ std::string write(const Inputs& in) {
                           : -1;
     if (r != 1) {
         std::lock_guard lk(report_mu);
-        report_why = r < 0 ? std::string("the game was not started by Longshot, which writes the report") : std::string(dir);
+        report_why = r < 0 ? std::string("the game was not started by ReLink, which writes the report") : std::string(dir);
         if (report_why.empty()) report_why = "the builder did not write it";
         if (in.log) in.log(("menu: bug report not written: " + report_why).c_str());
         return "";

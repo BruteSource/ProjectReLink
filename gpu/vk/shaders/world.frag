@@ -1,5 +1,5 @@
 #version 450
-// (longshot) The world layer's fragments (gpu/vk/vk_world_layer.cpp): its colour, its texture (none, the font's coverage, a
+// (relink) The world layer's fragments (gpu/vk/vk_world_layer.cpp): its colour, its texture (none, the font's coverage, a
 // mod's image, a World root's label), and the scene's depth under it, as gpu/vk/world_layer.h's bias, behind_scene,
 // occluded_alpha and label_texel, which tests/world_layer_test.cpp checks: keep the two the same.
 layout(set = 0, binding = 1) uniform sampler2D tex;     // (the group's: the font, an image, the labels' atlas, or a white texel)

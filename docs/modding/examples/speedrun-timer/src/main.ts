@@ -3,8 +3,8 @@
 //
 // Time counts only in play: not on the title screen, while loading, paused or in a movie.
 
-import { frame, update, state } from "longshot/game";
-import log from "longshot/log";
+import { frame, update, state } from "relink/game";
+import log from "relink/log";
 
 interface Split {
   area: string;

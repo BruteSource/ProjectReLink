@@ -155,7 +155,7 @@ fn module_line(maps: &[Map], pc: u64, who: &Who, host: &str) -> String {
 #[must_use]
 pub fn crash(seen: &Seen, run: &RunFacts, who: &Who, host: &str) -> String {
     let h = Head::parse(&seen.block);
-    let mut o = Out(vec!["Longshot crash record 1".into()]);
+    let mut o = Out(vec!["ReLink crash record 1".into()]);
     o.put("version", label(&h.version, who, host, 128));
     o.put("run_id", if valid_run_id(&h.run_id) { h.run_id.as_str() } else { "unknown" });
     o.put("when", names::utc(seen.when));
@@ -257,7 +257,7 @@ pub fn unclean(
     who: &Who,
     host: &str,
 ) -> String {
-    let mut o = Out(vec!["Longshot unclean record 1".into()]);
+    let mut o = Out(vec!["ReLink unclean record 1".into()]);
     o.put("version", if head.mapped { label(&head.version, who, host, 128) } else { "unknown".into() });
     o.put("run_id", if valid_run_id(&head.run_id) { head.run_id.as_str() } else { "unknown" });
     o.put("when", names::utc(now));
@@ -318,8 +318,8 @@ mod tests {
             assert_eq!(label(bad, &w, "private-host", 160), "redacted", "{bad:?}");
         }
         for good in [
-            "longshot-game.exe",
-            "longshot.exe",
+            "relink-game.exe",
+            "relink.exe",
             "libc.so.6",
             "nvoglv64.dll",
             "Presentation Thread",
@@ -337,11 +337,11 @@ mod tests {
     #[test]
     fn a_module_is_named_from_its_offset_zero_mapping() {
         let maps = build_core::crash_block::parse_maps(
-            "1000-2000 r--p 00000000 08:01 1 /home/private-user/game/longshot-game\n\
-             3000-5000 r-xp 00001000 08:01 1 /home/private-user/game/longshot-game\n\
+            "1000-2000 r--p 00000000 08:01 1 /home/private-user/game/relink-game\n\
+             3000-5000 r-xp 00001000 08:01 1 /home/private-user/game/relink-game\n\
              9000-a000 r-xp 00000000 08:01 2 /usr/lib/libc.so.6\n",
         );
-        assert_eq!(module_at(&maps, 0x3010), Some(("longshot-game".into(), 0x2010)));
+        assert_eq!(module_at(&maps, 0x3010), Some(("relink-game".into(), 0x2010)));
         assert_eq!(module_at(&maps, 0x9004), Some(("libc.so.6".into(), 4)));
         assert_eq!(module_at(&maps, 0x1500), None, "not code");
         assert_eq!(module_at(&maps, 0), None);
@@ -392,7 +392,7 @@ mod tests {
         Seen {
             block: b,
             maps: build_core::crash_block::parse_maps(
-                "3000-5000 r-xp 00000000 08:01 1 /home/private-user/longshot-game\n",
+                "3000-5000 r-xp 00000000 08:01 1 /home/private-user/relink-game\n",
             ),
             memory: vec![(0x7000, stack), (0x10_0100, guest)],
             frames: None,
@@ -406,7 +406,7 @@ mod tests {
     fn a_crash_record_from_a_canned_block_and_maps() {
         let text = crash(
             &canned(),
-            &RunFacts { pid: 42, started: 1_000_000, log: "longshot_log.txt".into() },
+            &RunFacts { pid: 42, started: 1_000_000, log: "relink_log.txt".into() },
             &who(),
             "private-host",
         );
@@ -418,13 +418,13 @@ mod tests {
             "uptime_s: 100",
             "reason: fatal signal",
             "thread: redacted",
-            "module_offset: longshot-game+0x10",
+            "module_offset: relink-game+0x10",
             "pid: 42",
             "signal: 11",
             "exception: 0xc0000005",
             "fault_address_class: null",
             "stack_source: the game's own copy",
-            "host_backtrace: longshot-game+0x10\nhost_backtrace: longshot-game+0x20",
+            "host_backtrace: relink-game+0x10\nhost_backtrace: relink-game+0x20",
             "guest_register: x0=0x1000",
             "guest_backtrace: 0x80005678\nguest_backtrace: 0x80001234",
             "dump: off\nrecord_complete: yes\n",

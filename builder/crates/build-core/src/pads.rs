@@ -1,6 +1,6 @@
 //! The game's controllers, read by the builder for every start it makes, confined or not (docs/dev/reference/sandbox.md,
 //! "Windows"): a confined game cannot open a pad's device itself, and no pad is read twice, so the builder holds SDL3 and serves the game one session of up to eight gamepads on
-//! the pads connection (type 12; the game's client is game/crates/longshot-game/src/builder_link/pads.rs): a bounded snapshot each poll, and the ordinary
+//! the pads connection (type 12; the game's client is game/crates/relink-game/src/builder_link/pads.rs): a bounded snapshot each poll, and the ordinary
 //! motor and motion-sensor commands. A pad's other outputs go as [`Out`] messages (type 16), each checked against what
 //! that kind of pad takes: a Switch pad's HD rumble packet and a DualSense's effects block (SDL's effect call), an
 //! Xbox pad's trigger motors, a DualSense's Bluetooth haptics reports and a Steam Controller (2026)'s grip reports

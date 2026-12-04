@@ -153,7 +153,7 @@ fn short_name(_: &str) -> Option<String> {
 mod tests {
     use super::*;
 
-    /// (input, home, user, windows, what the game's old C rule, longshot_redact_line, wrote for it: each row's answer was
+    /// (input, home, user, windows, what the game's old C rule, relink_redact_line, wrote for it: each row's answer was
     /// taken from the C, compiled and run on the same input)
     const C_SAID: &[(&str, &str, &str, bool, &str)] = &include!("redact_cases.in");
 
@@ -196,7 +196,7 @@ mod tests {
     fn a_hundred_thousand_lines_a_second_are_cheap() {
         let w = Who { home: "/home/ann".into(), user: "ann".into(), folder: "ann.pc".into(), ..Who::default() };
         let line = b"[mod example] frame 123456: actor 42 at (12.5, 7.25, -3.0), state walking, speed 1.23 - tick ok\n";
-        let home = b"[mod example] loaded /home/ann/.local/share/longshot/mods/example/data.json at 12:00:00\n";
+        let home = b"[mod example] loaded /home/ann/.local/share/relink/mods/example/data.json at 12:00:00\n";
         let t = std::time::Instant::now();
         let mut n = 0;
         for k in 0..100_000 {

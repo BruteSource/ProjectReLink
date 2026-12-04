@@ -1,16 +1,16 @@
-#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+#:schema https://raw.githubusercontent.com/pixl27/ProjectReLink/main/website/public/schemas/mod.schema.json
 id = "system/host-settings"
 name = "Host settings"
 version = "1.0.0"
 description = "The host's hidden settings, each an environment switch before: input, audio, video decode and the host's other tuning."
-author = "Longshot"
+author = "ReLink"
 license = "GPL-3.0-or-later"
 api = "0.1"
 permissions = []
 system = { enabled = "always", required = true }
 
 # (every setting here is hidden: no row in the menu. One is set for a run with its old switch, in the game's environment
-# (the builder resolves longshot_env.txt into it; "switch": gpu/vk/switches.def's SETTING row), or with LONGSHOT_SET=system/host-settings:<key>=<value>)
+# (the builder resolves relink_env.txt into it; "switch": gpu/vk/switches.def's SETTING row), or with RELINK_SET=system/host-settings:<key>=<value>)
 
 [[settings]]
 id = "nvn_rec_shift"

@@ -1,6 +1,6 @@
-//! The pipeline state lists (`gpu/vk/vk_draw.cpp`: `longshot_pipeline_states.bin`, written as the game is played), and
+//! The pipeline state lists (`gpu/vk/vk_draw.cpp`: `relink_pipeline_states.bin`, written as the game is played), and
 //! the one a release ships: the repository's sources in `assets/pipeline_states/` merged into the game folder's
-//! `longshot_pipeline_states_shipped.bin`, whose pipelines the first start's shader preparation builds before the
+//! `relink_pipeline_states_shipped.bin`, whose pipelines the first start's shader preparation builds before the
 //! title (`assets/pipeline_states/README.md`).
 //!
 //! The sources: `tour.bin.xz` (the pipeline tour's), then `contrib/<name>.bin.xz` (one a contributed list) by name,
@@ -47,7 +47,7 @@ pub const SENT_COMPUTE_MOST: usize = 8192;
 /// The bytes of one list someone sent, packed or unpacked.
 pub const SENT_MOST: usize = 256 << 20;
 /// The shipped list, in the game folder.
-pub const SHIPPED: &str = "longshot_pipeline_states_shipped.bin";
+pub const SHIPPED: &str = "relink_pipeline_states_shipped.bin";
 /// `VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST`: what a mesh draw is given.
 const TRIANGLE_LIST: u32 = 3;
 const XZ_MAGIC: &[u8] = b"\xfd7zXZ\x00";
@@ -504,8 +504,8 @@ pub fn ship(dir: &Path, game: &Path, log: &mut dyn FnMut(String)) -> Result<usiz
     Ok(n)
 }
 
-/// The pipelines recorded on the development PC (`longshot_pipelines_seed.bin` in the tools: program keys and draw
-/// states, no game code), as the game folder's list (`cache/longshot_pipelines.bin`, where the game keeps its notes),
+/// The pipelines recorded on the development PC (`relink_pipelines_seed.bin` in the tools: program keys and draw
+/// states, no game code), as the game folder's list (`cache/relink_pipelines.bin`, where the game keeps its notes),
 /// so its first start builds them before the title. The file's first 8 bytes are the stamp of the build that made it:
 /// a list the folder has from the same build is kept (it grows as the player plays). One loose beside the game goes
 /// into `cache/` first, as the game's own start moves it. Whether it was written.
@@ -517,9 +517,9 @@ pub fn seed(seed: &Path, game: &Path) -> Result<bool> {
 /// game folder `game` moved in first when it has one.
 pub fn seed_into(seed: &Path, cache: &Path, game: Option<&Path>) -> Result<bool> {
     let Ok(data) = std::fs::read(seed) else { return Ok(false) };
-    let dst = cache.join("longshot_pipelines.bin");
+    let dst = cache.join("relink_pipelines.bin");
     std::fs::create_dir_all(cache).at(cache)?;
-    let loose = game.map(|g| g.join("longshot_pipelines.bin"));
+    let loose = game.map(|g| g.join("relink_pipelines.bin"));
     if let Some(loose) = loose.filter(|l| l.is_file() && !dst.exists()) {
         let _ = std::fs::rename(&loose, &dst);
     }
@@ -599,10 +599,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         std::fs::write(d.join("seed.bin"), b"STAMP001records").unwrap();
-        std::fs::write(d.join("longshot_pipelines.bin"), b"OLDSTAMPloose").unwrap();
+        std::fs::write(d.join("relink_pipelines.bin"), b"OLDSTAMPloose").unwrap();
         assert!(seed(&d.join("seed.bin"), &d).unwrap(), "a list of another build is replaced");
-        assert!(!d.join("longshot_pipelines.bin").exists(), "the loose one moved first");
-        std::fs::write(d.join("cache/longshot_pipelines.bin"), b"STAMP001records and more").unwrap();
+        assert!(!d.join("relink_pipelines.bin").exists(), "the loose one moved first");
+        std::fs::write(d.join("cache/relink_pipelines.bin"), b"STAMP001records and more").unwrap();
         assert!(!seed(&d.join("seed.bin"), &d).unwrap(), "the same build's, grown: kept");
         assert!(!seed(&d.join("none.bin"), &d).unwrap());
         std::fs::remove_dir_all(&d).unwrap();

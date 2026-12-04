@@ -1,9 +1,9 @@
-#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+#:schema https://raw.githubusercontent.com/pixl27/ProjectReLink/main/website/public/schemas/mod.schema.json
 id = "system/shadows"
 name = "Shadows"
 version = "1.0.0"
 description = "The sun's shadow map size, its nearest shadow map kept steady in the world so thin shadows do not crawl, the shadow maps' depth bias, and the tree shadows smoothed over frames."
-author = "Longshot"
+author = "ReLink"
 license = "GPL-3.0-or-later"
 api = "0.1"
 permissions = ["hooks.unsafe", "gfx.pipeline", "gfx.afterdraw"]
@@ -51,7 +51,7 @@ step = 5
 default = 0
 unit = "%"
 label = "Tree shadow smoothing"
-help = "Evens the tree and grass shadows out over frames, so the thin streaks that flicker over sunlit ground near leaves and blades settle: how much of the last frames is kept (85 % smooths them well). Off by default: with it on, the GPU hung near Hyrule Castle (device lost after about 8 minutes, 2026-11-11), not seen with it off. For a run: LONGSHOT_SET=system/shadows:tree_shadow_smoothing=85."
+help = "Evens the tree and grass shadows out over frames, so the thin streaks that flicker over sunlit ground near leaves and blades settle: how much of the last frames is kept (85 % smooths them well). Off by default: with it on, the GPU hung near Hyrule Castle (device lost after about 8 minutes, 2026-11-11), not seen with it off. For a run: RELINK_SET=system/shadows:tree_shadow_smoothing=85."
 store = "run"
 presetExempt = true
 place = { tab = "graphics", section = "detail", after = "shadow_steady_fit", order = 20 }

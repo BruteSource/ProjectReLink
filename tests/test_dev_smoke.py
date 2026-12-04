@@ -61,7 +61,7 @@ class Plan(unittest.TestCase):
         p = smoke.plan_of(a)
         self.assertEqual(p["runtime"], os.path.abspath("/x/rt-mine"))
         self.assertTrue(p["headless"])
-        self.assertEqual(p["env"]["LONGSHOT_SET"], smoke.SKIP_TITLE)
+        self.assertEqual(p["env"]["RELINK_SET"], smoke.SKIP_TITLE)
         self.assertIn("rt-mine", p["desc"])
         self.assertIn(os.path.join("runs", "smoke"), p["folder"])
 

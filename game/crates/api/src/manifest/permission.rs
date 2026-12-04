@@ -11,7 +11,7 @@ pub const NATIVE: &str = "native";
 /// The template name of the per-origin network permissions.
 pub const NET_ORIGIN: &str = "net:<origin>";
 /// What a manifest or a grant naming [`NATIVE`] is told.
-pub const NATIVE_GONE: &str = "native mods are no longer supported: a mod's own compiled code does not run in Longshot (a mod that needs native speed is a script with data rules or its own hook sites)";
+pub const NATIVE_GONE: &str = "native mods are no longer supported: a mod's own compiled code does not run in ReLink (a mod that needs native speed is a script with data rules or its own hook sites)";
 
 /// The hooks' tiers, lowest first (docs/dev/reference/hooks.md#permissions): each holds the ones before it, so a mod
 /// granted `hooks.unsafe` may do what `hooks.change` and `hooks.observe` allow.
@@ -104,7 +104,7 @@ pub struct Info {
     pub told: &'static str,
     /// How risky it is.
     pub risk: Risk,
-    /// Only Longshot's own system mods may hold it.
+    /// Only ReLink's own system mods may hold it.
     pub system: bool,
     /// It is a way off the PC (spec 12.5): never held together with raw game data.
     pub off_pc: bool,

@@ -1,8 +1,8 @@
 # Texture packs
 
-A texture pack replaces the game's textures with your own images, at any resolution. Longshot swaps them in the renderer
+A texture pack replaces the game's textures with your own images, at any resolution. ReLink swaps them in the renderer
 when the game uploads the texture: the game's files, memory and resource size table are not touched, so a pack cannot cause
-the endless loading screens that oversized RomFS textures do, and your images are decoded by Longshot, never by the game.
+the endless loading screens that oversized RomFS textures do, and your images are decoded by ReLink, never by the game.
 
 > **Where this stands.** Built: the game side reads packs and recipes at the start, and the renderer swaps the images
 > in at upload ([How it works](#how-it-works)). Not yet confirmed in a game run: that every texture is recognised (spike
@@ -51,7 +51,7 @@ in the launcher, and start the game.
 
 **A pack holds your own images only.** Never put the game's textures in it, nor images made from them (an upscale or a
 repaint of the game's texture is made from the game's file). The mod portal refuses those (the Modding API spec's 15.4),
-and Longshot's rule is that nothing from the game leaves the player's PC. An upscale pack is a recipe the launcher runs on each
+and ReLink's rule is that nothing from the game leaves the player's PC. An upscale pack is a recipe the launcher runs on each
 player's own game ([upscale recipes](#upscale-recipes)).
 
 ## Naming the game's textures
@@ -65,7 +65,7 @@ Each image is named for one of the game's textures, in one of two forms:
 
 Names are matched without regard to case. Folders may be nested as deep as the file's path needs.
 
-Every texture file of your game is also in its `textures` list ([`Longshot.exe mod data`](tools.md#data), the launcher's
+Every texture file of your game is also in its `textures` list ([`ReLink.exe mod data`](tools.md#data), the launcher's
 Game data page). The names come from **your own copy of the game**: the texture index, `modcache/texture_index.txt` in the game folder, a
 list of every texture of every `.bntx.zs` file, made from your RomFS (it stays on your PC; never share it). The game makes
 it at the first start with a texture pack on (the log says how long it took: each texture file's header is read, once),
@@ -118,7 +118,7 @@ RomFS mod) changes what the texture is: a pack's image then replaces that mod's 
 
 ## If a texture is not replaced
 
-`logs/longshot_log.txt` says, at the start:
+`logs/relink_log.txt` says, at the start:
 
 - `texture packs: <mod>: <n> images, <m> name a texture of the game` and, for each image not used, why: a name the game
   has not, a name two files have (use the long form), an array or cube texture;
@@ -130,8 +130,8 @@ and while the game runs, `vk: texture packs: texture #... : <file>:<name> from <
 
 The texture is recognised by its bytes, which is checked against the game's file when it is uploaded. That the two are the
 same, byte for byte, for every texture is the part not yet confirmed in a game run (spike S5); a texture whose upload
-differs from its file stays the game's own. For Longshot's developers, the run that settles it: start the game twice in one area with `RX_VK_LOG_TEX_HASH=1`,
-keeping each run's `logs/longshot_texture_hashes.txt` (the hashes go there, never to the log, which crash reports
+differs from its file stays the game's own. For ReLink's developers, the run that settles it: start the game twice in one area with `RX_VK_LOG_TEX_HASH=1`,
+keeping each run's `logs/relink_texture_hashes.txt` (the hashes go there, never to the log, which crash reports
 carry), and compare each upload's size and hash there with the index's textures' (`modcache/texture_hashes.txt` holds
 the numbers of the textures a pack replaces).
 
@@ -217,8 +217,8 @@ The game never runs a model and never fetches anything for a recipe. A recipe is
 
 ## How it works
 
-For Longshot's developers: [the architecture's Texture packs replace at upload](../dev/reference/architecture.md#texture-packs-replace-at-upload)
+For ReLink's developers: [the architecture's Texture packs replace at upload](../dev/reference/architecture.md#texture-packs-replace-at-upload)
 has the renderer's rules and [architecture: render-target recipes](../dev/reference/architecture.md#render-target-recipes)
 the recipes'. The game side's code is `game/crates/content`'s `textures` (the index, the numbers, `recipe.json`, an upscale
-job) and `assets::ktx2`, `game/crates/api`'s `textures` (the start) and `game/crates/longshot-game`'s `textures` (what the
+job) and `assets::ktx2`, `game/crates/api`'s `textures` (the start) and `game/crates/relink-game`'s `textures` (what the
 renderer is given, and the upscale job's thread).

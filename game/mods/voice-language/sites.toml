@@ -5,7 +5,7 @@
 # it back with why.
 #
 # options.voiceWritten is an outcome site (a replace site on a worker thread): no handler may be set
-# there at run time. Its engine callback is this mod's (src/hooks.rs), installed by longshot-game at start beside the
+# there at run time. Its engine callback is this mod's (src/hooks.rs), installed by relink-game at start beside the
 # core's (NATIVE_ENGINE), and it reads the mod's switch, on while the mod runs.
 format = 1
 

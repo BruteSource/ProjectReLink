@@ -126,7 +126,7 @@ static int get_all(HMODULE m, int three) {
     *(FARPROC *)&f.GetClipboardText = GetProcAddress(m, "SDL_GetClipboardText");
     *(FARPROC *)&f.SetTextInputArea = GetProcAddress(m, three ? "SDL_SetTextInputArea" : "SDL_SetTextInputRect");
     *(FARPROC *)&f.SetClipboardText = GetProcAddress(m, "SDL_SetClipboardText");
-    *(FARPROC *)&f.PushEvent = GetProcAddress(m, "SDL_PushEvent");   /* (longshot: the control bridge's keys) */
+    *(FARPROC *)&f.PushEvent = GetProcAddress(m, "SDL_PushEvent");   /* (relink: the control bridge's keys) */
     GET(GetDisplayName,"SDL_GetDisplayName");
     GET(GetCurrentVideoDriver,"SDL_GetCurrentVideoDriver");
     GET(GetWindowPosition,"SDL_GetWindowPosition");
@@ -592,7 +592,7 @@ int hos_sdl_poll_event(HosSdlEvent *e) {
     if (got) read_event(raw, e);
     return got;
 }
-/* (longshot) a key pressed or let go, put on SDL's event queue as the keyboard's own (the control bridge's key command,
+/* (relink) a key pressed or let go, put on SDL's event queue as the keyboard's own (the control bridge's key command,
    from its thread: SDL_PushEvent is safe from any). The event's keycode and modifiers are 0, its window the focused one;
    it is marked as the bridge's (HOS_SDL_BRIDGE_WHICH, HOS_SDL_BRIDGE_PAD2), so read_event sets bridge and the Insert
    menu takes it while the window is not focused (a windowed test run) */

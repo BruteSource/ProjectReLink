@@ -3,11 +3,11 @@
 // arrays (bars, polyline: handed to the game whole), only when a new column comes. The game slides it every present
 // by its drift, so it moves smoothly at any frame rate with no script a frame.
 
-import stats from "longshot/stats";
-import { every } from "longshot/time";
-import { Box, Canvas, mount, useCanvas } from "longshot/ui";
-import type { StatsHistory } from "longshot";
-import type { CanvasHandle } from "longshot/ui";
+import stats from "relink/stats";
+import { every } from "relink/time";
+import { Box, Canvas, mount, useCanvas } from "relink/ui";
+import type { StatsHistory } from "relink";
+import type { CanvasHandle } from "relink/ui";
 
 const W = 256, H = 48, COLS = 64, CW = W / COLS, TOP_MS = 50;
 // (the 64 shown, one sliding out at the left and one waiting past the right edge: drawn a column past each side)

@@ -1,6 +1,6 @@
 # game-ui
 
-The mods' UI in Rust (`longshot/ui`): the ops a mod's reconciler commits, checked whole; its trees and styles; layout by taffy; text shaped by parley and rasterised into an atlas; widgets, focus and input; and each root's draw list, the renderer's contract. The package is `game-ui`.
+The mods' UI in Rust (`relink/ui`): the ops a mod's reconciler commits, checked whole; its trees and styles; layout by taffy; text shaped by parley and rasterised into an atlas; widgets, focus and input; and each root's draw list, the renderer's contract. The package is `game-ui`.
 
 ## Main parts
 
@@ -11,7 +11,7 @@ The mods' UI in Rust (`longshot/ui`): the ops a mod's reconciler commits, checke
 
 ## Used by / uses
 
-Used by `api`, `longshot-game` and `modtool`. Uses no other crate of ours.
+Used by `api`, `relink-game` and `modtool`. Uses no other crate of ours.
 
 ## Tests
 

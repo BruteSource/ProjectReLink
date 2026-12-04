@@ -31,7 +31,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import longshot_bridge  # noqa: E402
+import relink_bridge  # noqa: E402
 
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 # (what ends a session: the bridge's fault lines, and any mod that did not start (game/crates/api/src/loader))
@@ -108,17 +108,17 @@ def run_one(session, s, out):
         args = {k: v for k, v in step.items() if k != "cmd"}
         try:
             session.request(step["cmd"], **args)
-        except longshot_bridge.Failed as e:
+        except relink_bridge.Failed as e:
             return "step %d (%s): %s" % (i + 1, step["cmd"], e)
     for pattern in s["expect_log"]:
         try:
             session.expect_log(pattern, start, timeout=10, regex=True)
-        except longshot_bridge.Failed as e:
+        except relink_bridge.Failed as e:
             return "expect_log %r: %s" % (pattern, e)
     if s.get("shot"):
         try:
             session.request("shot", path=os.path.join(out, s["name"] + ".png"))
-        except longshot_bridge.Failed as e:
+        except relink_bridge.Failed as e:
             return "shot: %s" % e
     return None
 
@@ -127,7 +127,7 @@ def run_group(start, save, scenarios, out, results):
     """One session from save for scenarios, each one's result added to results; start(save) gives the live session"""
     try:
         session = start(save)
-    except longshot_bridge.Failed as e:
+    except relink_bridge.Failed as e:
         for s in scenarios:
             results.append({"name": s["name"], "save": save, "result": "not run", "why": "the game did not start: %s" % e})
         return
@@ -155,7 +155,7 @@ def run_group(start, save, scenarios, out, results):
     finally:
         try:
             session.stop(timeout=30)
-        except longshot_bridge.Failed:
+        except relink_bridge.Failed:
             pass
 
 
@@ -166,7 +166,7 @@ def main(argv=None):
     ap.add_argument("--out", help="the results' folder (new; default a run folder of the development folder's runs/)")
     ap.add_argument("--window", action="store_true", help="windowed (under gamescope's headless backend in a shared job)")
     ap.add_argument("--timeout", type=float, default=900, help="each start's wait for the game to play (s)")
-    ap.add_argument("--wrapper", help="a JSON argv each start goes through, as longshot_ctl.py launch --wrapper")
+    ap.add_argument("--wrapper", help="a JSON argv each start goes through, as relink_ctl.py launch --wrapper")
     a = ap.parse_args(argv)
     try:
         scenarios = [load(p) for p in a.scenarios]
@@ -177,12 +177,12 @@ def main(argv=None):
     if len(set(names)) != len(names):
         print("scenarios: two scenarios share a name", file=sys.stderr)
         return 2
-    out = os.path.abspath(a.out or os.path.join(str(longshot_bridge.runs_root()), "scenarios-%s" % time.strftime("%Y%m%d-%H%M%S")))
+    out = os.path.abspath(a.out or os.path.join(str(relink_bridge.runs_root()), "scenarios-%s" % time.strftime("%Y%m%d-%H%M%S")))
     os.makedirs(out, exist_ok=True)
     wrapper = json.loads(a.wrapper) if a.wrapper else None
 
     def start(save):
-        return longshot_bridge.start_session(a.game_dir, run=os.path.join(out, "run-" + save), repo_save=save,
+        return relink_bridge.start_session(a.game_dir, run=os.path.join(out, "run-" + save), repo_save=save,
                                              profile="test" if not a.window else "default", headless=not a.window,
                                              ready="play", timeout=a.timeout, wrapper=wrapper)
 

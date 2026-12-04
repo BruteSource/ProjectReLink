@@ -1,6 +1,6 @@
 //! `mod run [folder] [-- game arguments]`: the dev loop. The mod is checked as `mod check` checks it (without
 //! `--types`), then the profile is played through the builder's own play path with the mod's folder linked in as a dev
-//! mod: [`PlayRequest::extra_mod_dirs`], which reaches the game as `LONGSHOT_DEV_MODS`. The game reads the folder where
+//! mod: [`PlayRequest::extra_mod_dirs`], which reaches the game as `RELINK_DEV_MODS`. The game reads the folder where
 //! it is (the loader's `find_dev_mods`: in place of a mod of the same id in the profile, on with no list entry), and
 //! its sandbox reads it too. The game starts in dev mode (`--mod-dev`).
 //!
@@ -99,7 +99,7 @@ mod tests {
     #[test]
     fn the_profile_is_played_with_the_folder_linked_in() {
         let s = Scratch::new("run");
-        a_mod(&s, "import log from \"longshot/log\";\nlog.info(\"hi\");\n");
+        a_mod(&s, "import log from \"relink/log\";\nlog.info(\"hi\");\n");
         let mut b = FakeBuilder::new("run");
         b.profile_dir = Some(s.path().join("profile"));
         let dir = s.path().to_string_lossy().into_owned();
@@ -133,7 +133,7 @@ mod tests {
     #[test]
     fn a_mod_that_fails_its_check_is_not_played() {
         let s = Scratch::new("run-bad");
-        a_mod(&s, "import nope from \"longshot/nope\";\nnope(;\n");
+        a_mod(&s, "import nope from \"relink/nope\";\nnope(;\n");
         let b = FakeBuilder::new("run-bad");
         let dir = s.path().to_string_lossy().into_owned();
         let (r, text) = b.run(&["run", &dir]);

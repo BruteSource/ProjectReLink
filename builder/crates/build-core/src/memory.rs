@@ -4,9 +4,9 @@
 //! One compiler per CPU thread runs PCs out of memory (the kernel stops a compiler, or the whole build), and a count low
 //! enough for the biggest files leaves most threads idle. So a job starts when the memory free, less what the jobs
 //! running may still take on top of what they hold now, keeps its own need and a reserve
-//! (`LONGSHOT_MEM_RESERVE_GB`, 1.5 GB) free. Below a floor jobs always run: on Windows up to 4 (half the threads on
+//! (`RELINK_MEM_RESERVE_GB`, 1.5 GB) free. Below a floor jobs always run: on Windows up to 4 (half the threads on
 //! smaller CPUs), as Windows pages rather than fails; on Linux one, as Linux stops what does not fit and the build
-//! compiles it again alone. With `LONGSHOT_MEM_LIMIT_GB` the player chooses: a job starts when the needs of those
+//! compiles it again alone. With `RELINK_MEM_LIMIT_GB` the player chooses: a job starts when the needs of those
 //! running and its own fit in that, whatever is free.
 //!
 //! A build has one gate for all its jobs ([`Gate::from_env`] once), so its limit is one limit. A job beside the step's
@@ -29,7 +29,7 @@ pub fn tree_mb(pid: u32) -> Option<u64> {
     crate::sys::tree_resident(pid).map(|b| b >> 20)
 }
 
-/// `LONGSHOT_MEM_LIMIT_GB` in MB: `None` for unset, not a number, or not above 0 (then the memory free decides).
+/// `RELINK_MEM_LIMIT_GB` in MB: `None` for unset, not a number, or not above 0 (then the memory free decides).
 pub fn limit_from(value: Option<&str>) -> Option<u64> {
     let gb: f64 = value?.trim().parse().ok()?;
     (gb.is_finite() && gb > 0.0).then_some((gb * 1024.0) as u64)
@@ -108,16 +108,16 @@ impl Drop for Ticket<'_> {
 }
 
 impl Gate {
-    /// The gate as the environment sets it (`LONGSHOT_MEM_RESERVE_GB`, `LONGSHOT_MEM_LIMIT_GB`), with this system's
+    /// The gate as the environment sets it (`RELINK_MEM_RESERVE_GB`, `RELINK_MEM_LIMIT_GB`), with this system's
     /// floor.
     pub fn from_env() -> Gate {
-        let reserve = std::env::var("LONGSHOT_MEM_RESERVE_GB")
+        let reserve = std::env::var("RELINK_MEM_RESERVE_GB")
             .ok()
             .and_then(|v| v.trim().parse::<f64>().ok())
             .filter(|g| g.is_finite() && *g >= 0.0)
             .unwrap_or(1.5);
         let floor = if cfg!(windows) { (crate::jobs::cpus() / 2).clamp(1, 4) } else { 1 };
-        Gate::new((reserve * 1024.0) as u64, limit_from(std::env::var("LONGSHOT_MEM_LIMIT_GB").ok().as_deref()), floor)
+        Gate::new((reserve * 1024.0) as u64, limit_from(std::env::var("RELINK_MEM_LIMIT_GB").ok().as_deref()), floor)
     }
 
     /// A gate keeping `reserve` MB free, or holding the jobs' needs under `limit` MB, never below `floor` jobs.

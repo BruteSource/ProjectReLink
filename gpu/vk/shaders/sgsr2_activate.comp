@@ -1,6 +1,6 @@
 #version 320 es
 //
-// (longshot) Qualcomm's sgsr/v2/include/glsl_3_pass_cs/sgsr2_activate.comp, github.com/SnapdragonStudios/snapdragon-gsr at
+// (relink) Qualcomm's sgsr/v2/include/glsl_3_pass_cs/sgsr2_activate.comp, github.com/SnapdragonStudios/snapdragon-gsr at
 // d926f074bcb9 (BSD-3-Clause, sgsr2.LICENSE beside this file), changed: the parameters are push constants; the depth in MotionDepthAlphaBuffer is reversed (1 at the near plane, for
 // its precision in 16-bit floats) and is taken back as it is read; the gather offsets are constants (no
 // shaderImageGatherExtended); invocations past the render size leave at once.

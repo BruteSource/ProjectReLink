@@ -70,7 +70,7 @@ fn manifest_of(st: &ModsState, r: &Row) -> Option<ModManifest> {
 
 /// A row's code and ExeFS against the game folder's last build: `{code, held, needs_build, exefs, modules}`.
 ///
-/// `code` (its own hook sites and, with `exefs`, its ExeFS patches): `none`, `system` (Longshot's own),
+/// `code` (its own hook sites and, with `exefs`, its ExeFS patches): `none`, `system` (ReLink's own),
 /// `asks` (waits for the player to accept its warning), `waits` (accepted, not in the build as it is now), `left`
 /// (the build left it out: `held` says why), `built`. `exefs`: its patch files' counts (`files`, `built`, `waiting`,
 /// `other`, `bad`) and the build's `note`, `null` without an `exefs/` folder. `modules`: its code modules (`file`,
@@ -116,7 +116,7 @@ fn build_json(r: &Row) -> Value {
 /// has any) is what the player accepted, or it has none, or needs no acceptance; `asks`: the game holds it until the
 /// player accepts its warning; `observe_only`: its code is its `sites.toml` alone under `hooks.observe` alone
 /// (`mods_stamp::observe_only`), taken with no acceptance and no warning, never asked again when it changes. A system
-/// mod is Longshot's own: accepted, granted what it lists.
+/// mod is ReLink's own: accepted, granted what it lists.
 fn trust_json(r: &Row, m: Option<&ModManifest>, trust: Option<&Trust>, from: Option<&str>) -> Value {
     let required: Vec<String> = m
         .map(|m| m.permissions.iter().map(ToString::to_string).filter(|p| api::loader::trust::is_unsafe(p)).collect())
@@ -251,7 +251,7 @@ pub(crate) fn installed_document(cx: &BuilderCx<'_>, profile: Option<PathBuf>, e
     let snapshot = st.loader.tab().snapshot(false);
     let trust = trust_of(&st);
     let order = order_ids(&st);
-    // (no game folder for the next start: Longshot's own mods come with its first build)
+    // (no game folder for the next start: ReLink's own mods come with its first build)
     let unbuilt = !st.places.game_dir.is_dir();
     let mut mods = Vec::new();
     for r in st.loader.rows() {
@@ -295,7 +295,7 @@ pub(crate) fn installed_document(cx: &BuilderCx<'_>, profile: Option<PathBuf>, e
 
 /// Why a system mod is `not-built`.
 const NOT_BUILT_WHY: &str =
-    "not built yet: Longshot's own mods come with the game's build, made from your game files at the next Play";
+    "not built yet: ReLink's own mods come with the game's build, made from your game files at the next Play";
 
 /// A system mod's entry of `installed` said `not-built`: the game folder its next start reads is not there, so nothing
 /// of it loads until the game is built.
@@ -336,7 +336,7 @@ fn unbuilt_script_mods(st: &ModsState, entries: &[Value]) -> Vec<Value> {
 /// game reads), `none` (no profile, or no `profile.json` yet: every mod as the game takes it with none), or
 /// `not-a-list` (a `profile.json` the game cannot read as a list: no switch of it is read, emulator mods on and manifest
 /// mods off, as the game takes them).
-/// `old_lists`: the lists from before profiles the game folder still holds (`mods.json`, `longshot_mods.txt`), which
+/// `old_lists`: the lists from before profiles the game folder still holds (`mods.json`, `relink_mods.txt`), which
 /// neither the game nor the build reads.
 fn list_json(st: &ModsState, bad: bool) -> Value {
     let path = st.places.profile.as_deref().map(|p| p.join(profile_mods::FILE));
@@ -346,7 +346,7 @@ fn list_json(st: &ModsState, bad: bool) -> Value {
         _ => "none",
     };
     let old: Vec<&str> =
-        ["mods.json", "longshot_mods.txt"].into_iter().filter(|n| st.places.game_dir.join(n).is_file()).collect();
+        ["mods.json", "relink_mods.txt"].into_iter().filter(|n| st.places.game_dir.join(n).is_file()).collect();
     json!({"state": state, "path": path.map(|p| p.to_string_lossy().into_owned()), "old_lists": old})
 }
 
@@ -464,7 +464,7 @@ pub(crate) fn build_state(cx: &BuilderCx<'_>, out: &mut Out) -> Result<()> {
         return Err(OpError::new(
             "no_game",
             format!(
-                "Longshot isn't set up yet: the profile{profile} names no game files, so nothing is built for it. Set \
+                "ReLink isn't set up yet: the profile{profile} names no game files, so nothing is built for it. Set \
                  it up with your launcher, or play once with --game <your .nup file or dump folder>"
             ),
         )
@@ -571,19 +571,19 @@ pub(crate) fn languages(cx: &BuilderCx<'_>, out: &mut Out) -> Result<()> {
     Ok(())
 }
 
-/// The user folder the game keeps its mods' stores in (`host/hos_main.c`'s `saves_dir`): `%APPDATA%\Longshot` on
-/// Windows, `$XDG_DATA_HOME/longshot` or `~/.local/share/longshot` elsewhere; `None` when the environment names none.
+/// The user folder the game keeps its mods' stores in (`host/hos_main.c`'s `saves_dir`): `%APPDATA%\ReLink` on
+/// Windows, `$XDG_DATA_HOME/relink` or `~/.local/share/relink` elsewhere; `None` when the environment names none.
 /// A portable launcher's games use their profile's `user/` instead.
 fn user_dir(get: impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
     if cfg!(windows) {
-        return get("APPDATA").filter(|a| !a.is_empty()).map(|a| Path::new(&a).join("Longshot"));
+        return get("APPDATA").filter(|a| !a.is_empty()).map(|a| Path::new(&a).join("ReLink"));
     }
     let data = get("XDG_DATA_HOME").filter(|x| x.starts_with('/')).map(PathBuf::from);
     let home = || get("HOME").filter(|h| h.starts_with('/')).map(|h| Path::new(&h).join(".local/share"));
-    data.or_else(home).map(|d| d.join("longshot"))
+    data.or_else(home).map(|d| d.join("relink"))
 }
 
-/// The mods' stores as the game opens them for the profile (`longshot_game::runtime::services_config`):
+/// The mods' stores as the game opens them for the profile (`relink_game::runtime::services_config`):
 /// `<user>/modstore`, the profile's scope named by its `profile.json`'s path, the save stores under its `saves/`.
 fn storage(user: &Path, profile: Option<&Path>, disk: Arc<dyn Disk>) -> Storage {
     Storage::new(StorageConfig {

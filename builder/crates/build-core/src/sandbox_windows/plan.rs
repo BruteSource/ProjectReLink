@@ -20,7 +20,7 @@ pub const PROGRAM_FILES_MAX: usize = 48;
 /// The most dropped paths a plan says (`SBXW_DROPPED_MAX`).
 pub const DROPPED_MAX: usize = 16;
 /// The mods' items journal's name, in the user folder (game/crates/api/src/services/items.rs).
-pub const ITEMS_NAME: &str = "longshot_mod_items.txt";
+pub const ITEMS_NAME: &str = "relink_mod_items.txt";
 /// The most folders [`Input::never`] holds: a plan with more is refused, never cut short.
 pub const NEVER_MAX: usize = 8;
 /// The needs list's longest (`SBXW_NEEDS_MAX`, host/sandbox_win_plan.h: the confined game's buffer).
@@ -41,7 +41,7 @@ pub struct Input {
     /// loader maps them as the container; not the folder they are in, which holds the game's logs, crash records, mods
     /// and a portable user folder too.
     pub program_files: Vec<String>,
-    /// The user folder: `--user`, else the one the game chooses (`%APPDATA%\Longshot`), else the game folder's `user\`.
+    /// The user folder: `--user`, else the one the game chooses (`%APPDATA%\ReLink`), else the game folder's `user\`.
     pub user_dir: Option<String>,
     /// The profile's saves folder (host/save_dir.h): its `save\`, `save-work\` and `modstore\` written.
     pub save_dir: Option<String>,
@@ -53,9 +53,9 @@ pub struct Input {
     pub mods_trust: Option<String>,
     /// The profile's `mods\`, its manual mods.
     pub mods_dir: Option<String>,
-    /// The development mods' folders (`LONGSHOT_DEV_MODS`), read: four at most.
+    /// The development mods' folders (`RELINK_DEV_MODS`), read: four at most.
     pub dev_mods: Vec<String>,
-    /// The builder's mod store's `blobs\` and `versions\` (`LONGSHOT_MOD_STORE`), read: two at most.
+    /// The builder's mod store's `blobs\` and `versions\` (`RELINK_MOD_STORE`), read: two at most.
     pub mod_store: Vec<String>,
     /// `--romfs`, else the game folder's `romfs\`.
     pub romfs: Option<String>,
@@ -67,15 +67,15 @@ pub struct Input {
     pub local_appdata: Option<String>,
     /// The PCI vendor ids of this PC's display adapters: whose cache folders are made (empty: not known, all made).
     pub gpu_vendors: Vec<u32>,
-    /// `LONGSHOT_NFC_DIR`, else `%LOCALAPPDATA%\Longshot\nfc`.
+    /// `RELINK_NFC_DIR`, else `%LOCALAPPDATA%\ReLink\nfc`.
     pub nfc_dir: Option<String>,
-    /// The renderer's shader store (gpu/vk/spirv_pack.h): `LONGSHOT_SHADER_STORE`, else `%LOCALAPPDATA%\Longshot\shaders`.
+    /// The renderer's shader store (gpu/vk/spirv_pack.h): `RELINK_SHADER_STORE`, else `%LOCALAPPDATA%\ReLink\shaders`.
     pub shader_store: Option<String>,
-    /// The builder's shader caches for the game it plays (`LONGSHOT_SHADER_CACHE`, files_rules::SHADER_CACHE).
+    /// The builder's shader caches for the game it plays (`RELINK_SHADER_CACHE`, files_rules::SHADER_CACHE).
     pub shader_cache: Option<String>,
     /// The folders the diagnostic switches name (files_rules::SWITCH_DIRS, and SWITCH_FILES' folders).
     pub switch_dirs: Vec<String>,
-    /// DLSS's runtime: `%LOCALAPPDATA%\Longshot\ngx` and `RX_VK_DLSS_DIR`, read: two at most.
+    /// DLSS's runtime: `%LOCALAPPDATA%\ReLink\ngx` and `RX_VK_DLSS_DIR`, read: two at most.
     pub dlss_dirs: Vec<String>,
     /// Whether the game folder has `ngx\`, where a build places DLSS's runtime.
     pub game_ngx: bool,
@@ -456,7 +456,7 @@ pub fn plan(input: &Input) -> (bool, Grants) {
     let fixed = [
         (i.nfc_dir.as_deref(), "the NFC tags"),
         (i.shader_store.as_deref(), "the renderer's shader store"),
-        (i.shader_cache.as_deref(), "the builder's shader caches (LONGSHOT_SHADER_CACHE)"),
+        (i.shader_cache.as_deref(), "the builder's shader caches (RELINK_SHADER_CACHE)"),
     ];
     let switches = i.switch_dirs.iter().map(|d| (Some(d.as_str()), "a diagnostic switch's folder"));
     for (d, why) in fixed.into_iter().chain(switches) {
@@ -520,23 +520,23 @@ mod tests {
     fn layout() -> Input {
         let s = |p: &str| Some(p.to_owned());
         Input {
-            game_dir: s(r"C:\Games\Longshot"),
-            program_dir: s(r"C:\Games\Longshot"),
+            game_dir: s(r"C:\Games\ReLink"),
+            program_dir: s(r"C:\Games\ReLink"),
             program_files: vec![
-                r"C:\Games\Longshot\longshot-game.exe".into(),
-                r"C:\Games\Longshot\longshot_vk.dll".into(),
-                r"C:\Games\Longshot\SDL3.dll".into(),
+                r"C:\Games\ReLink\relink-game.exe".into(),
+                r"C:\Games\ReLink\relink_vk.dll".into(),
+                r"C:\Games\ReLink\SDL3.dll".into(),
             ],
-            user_dir: s(r"C:\Users\p\AppData\Roaming\Longshot"),
-            settings_dir: s(r"C:\Games\Longshot\settings"),
-            mods_list: s(r"C:\Users\p\AppData\Roaming\Longshot\profile.json"),
-            mods_trust: s(r"C:\Users\p\AppData\Roaming\Longshot\trust.json"),
-            mods_dir: s(r"C:\Games\Longshot\mods"),
-            romfs: s(r"C:\Games\Longshot\romfs"),
+            user_dir: s(r"C:\Users\p\AppData\Roaming\ReLink"),
+            settings_dir: s(r"C:\Games\ReLink\settings"),
+            mods_list: s(r"C:\Users\p\AppData\Roaming\ReLink\profile.json"),
+            mods_trust: s(r"C:\Users\p\AppData\Roaming\ReLink\trust.json"),
+            mods_dir: s(r"C:\Games\ReLink\mods"),
+            romfs: s(r"C:\Games\ReLink\romfs"),
             local_appdata: s(r"C:\Users\p\AppData\Local"),
-            nfc_dir: s(r"C:\Users\p\AppData\Local\Longshot\nfc"),
-            shader_store: s(r"C:\Users\p\AppData\Local\Longshot\shaders"),
-            dlss_dirs: vec![r"C:\Users\p\AppData\Local\Longshot\ngx".into()],
+            nfc_dir: s(r"C:\Users\p\AppData\Local\ReLink\nfc"),
+            shader_store: s(r"C:\Users\p\AppData\Local\ReLink\shaders"),
+            dlss_dirs: vec![r"C:\Users\p\AppData\Local\ReLink\ngx".into()],
             nup: s(r"C:\Users\p\Downloads\game.nup"),
             never: [
                 r"C:\Users\p",
@@ -548,7 +548,7 @@ mod tests {
             ]
             .map(String::from)
             .to_vec(),
-            record_dir: s(r"C:\Users\p\AppData\Local\Longshot\sandbox"),
+            record_dir: s(r"C:\Users\p\AppData\Local\ReLink\sandbox"),
             ..Input::default()
         }
     }
@@ -621,12 +621,12 @@ mod tests {
     #[test]
     fn a_layer_s_library_is_an_ace() {
         let mut i = layout();
-        i.layer_libraries = vec![r"C:\ProgramData\Some\layer64.dll".into(), r"C:\Games\Longshot\evil.dll".into()];
+        i.layer_libraries = vec![r"C:\ProgramData\Some\layer64.dll".into(), r"C:\Games\ReLink\evil.dll".into()];
         let p = made(&i);
         let lib = p.live().find(|g| g.path == r"C:\ProgramData\Some\layer64.dll").expect("granted");
         assert!(!lib.served && lib.access == Access::FileRead && lib.why == LAYER_LIBRARY);
         assert!(
-            !p.live().any(|g| g.path == r"C:\Games\Longshot\evil.dll" && !g.served),
+            !p.live().any(|g| g.path == r"C:\Games\ReLink\evil.dll" && !g.served),
             "under the game folder: no ACE"
         );
     }
@@ -646,52 +646,52 @@ mod tests {
         let i = layout();
         let p = made(&i);
         let first = p.live().next().unwrap();
-        assert!(first.path == r"C:\Games\Longshot" && first.access == Access::Read, "the game folder read, first");
+        assert!(first.path == r"C:\Games\ReLink" && first.access == Access::Read, "the game folder read, first");
         for sub in GAME_SUBDIRS {
-            let g = p.find(&format!(r"C:\Games\Longshot\{sub}")).unwrap_or_else(|| panic!("{sub}"));
+            let g = p.find(&format!(r"C:\Games\ReLink\{sub}")).unwrap_or_else(|| panic!("{sub}"));
             assert!(g.access == Access::Write && g.make, "the game folder's {sub} written, made first");
         }
-        assert!(has(&p, r"C:\Users\p\AppData\Roaming\Longshot", Access::FileRead), "the user folder only listed");
+        assert!(has(&p, r"C:\Users\p\AppData\Roaming\ReLink", Access::FileRead), "the user folder only listed");
         for sub in USER_SUBDIRS {
-            assert!(has(&p, &format!(r"C:\Users\p\AppData\Roaming\Longshot\{sub}"), Access::Write), "{sub}");
+            assert!(has(&p, &format!(r"C:\Users\p\AppData\Roaming\ReLink\{sub}"), Access::Write), "{sub}");
         }
-        assert!(p.find(r"C:\Users\p\AppData\Roaming\Longshot\launcher").is_none(), "no launcher folder");
+        assert!(p.find(r"C:\Users\p\AppData\Roaming\ReLink\launcher").is_none(), "no launcher folder");
         assert!(
-            p.find(r"C:\Games\Longshot\settings").is_none_or(|g| g.access == Access::Read)
-                && p.find(r"C:\Games\Longshot\settings\settings.toml").is_none(),
+            p.find(r"C:\Games\ReLink\settings").is_none_or(|g| g.access == Access::Read)
+                && p.find(r"C:\Games\ReLink\settings\settings.toml").is_none(),
             "the settings' folder read alone (the builder writes its file), never the file in place"
         );
         assert!(
-            has(&p, r"C:\Users\p\AppData\Roaming\Longshot\profile.json", Access::FileRead),
+            has(&p, r"C:\Users\p\AppData\Roaming\ReLink\profile.json", Access::FileRead),
             "the builder writes it"
         );
-        assert!(!has(&p, r"C:\Users\p\AppData\Roaming\Longshot\profile.json", Access::FileWrite));
-        assert!(has(&p, r"C:\Users\p\AppData\Roaming\Longshot\trust.json", Access::FileRead), "trust.json read alone");
-        assert!(has(&p, r"C:\Users\p\AppData\Roaming\Longshot\longshot_mod_items.txt", Access::FileWrite));
-        assert!(has(&p, r"C:\Users\p\AppData\Roaming\Longshot\mouse_sens.txt", Access::FileWrite), "mouse_sens.txt");
-        assert!(p.find(r"C:\Games\Longshot\language.txt").is_none(), "language.txt: the game writes none");
+        assert!(!has(&p, r"C:\Users\p\AppData\Roaming\ReLink\profile.json", Access::FileWrite));
+        assert!(has(&p, r"C:\Users\p\AppData\Roaming\ReLink\trust.json", Access::FileRead), "trust.json read alone");
+        assert!(has(&p, r"C:\Users\p\AppData\Roaming\ReLink\relink_mod_items.txt", Access::FileWrite));
+        assert!(has(&p, r"C:\Users\p\AppData\Roaming\ReLink\mouse_sens.txt", Access::FileWrite), "mouse_sens.txt");
+        assert!(p.find(r"C:\Games\ReLink\language.txt").is_none(), "language.txt: the game writes none");
         assert!(
-            p.find(r"C:\Games\Longshot\mods").is_none() && p.find(r"C:\Games\Longshot\romfs").is_none(),
+            p.find(r"C:\Games\ReLink\mods").is_none() && p.find(r"C:\Games\ReLink\romfs").is_none(),
             "the mods and the RomFS under the game folder: no grant of their own"
         );
         for c in ["NVIDIA\\DXCache", "NVIDIA\\GLCache", "AMD\\VkCache", "Intel\\ShaderCache", "D3DSCache"] {
             assert!(has(&p, &format!(r"C:\Users\p\AppData\Local\{c}"), Access::Write), "{c}");
         }
-        assert!(has(&p, r"C:\Users\p\AppData\Local\Longshot\nfc", Access::Write), "the NFC tags");
-        let store = p.find(r"C:\Users\p\AppData\Local\Longshot\shaders").unwrap();
+        assert!(has(&p, r"C:\Users\p\AppData\Local\ReLink\nfc", Access::Write), "the NFC tags");
+        let store = p.find(r"C:\Users\p\AppData\Local\ReLink\shaders").unwrap();
         assert!(store.access == Access::Write && store.make, "the shader store written, made first");
-        assert!(has(&p, r"C:\Users\p\AppData\Local\Longshot\ngx", Access::Read), "DLSS's runtime read");
+        assert!(has(&p, r"C:\Users\p\AppData\Local\ReLink\ngx", Access::Read), "DLSS's runtime read");
         assert!(
             has(&p, r"C:\Users\p\Downloads\game.nup", Access::FileRead) && p.find(r"C:\Users\p\Downloads").is_none(),
             "the .nup read alone"
         );
-        assert!(p.find(r"C:\Users\p\AppData\Local\Longshot").is_none(), "no grant on Longshot's own %LOCALAPPDATA%");
+        assert!(p.find(r"C:\Users\p\AppData\Local\ReLink").is_none(), "no grant on ReLink's own %LOCALAPPDATA%");
         // (the player's folders are the builder's roots, no ACL; what Windows itself opens as the container keeps one)
         for g in p.live() {
             let local =
-                under(&g.path, r"C:\Users\p\AppData\Local") && !under(&g.path, r"C:\Users\p\AppData\Local\Longshot");
+                under(&g.path, r"C:\Users\p\AppData\Local") && !under(&g.path, r"C:\Users\p\AppData\Local\ReLink");
             let acl = local
-                || same(&g.path, r"C:\Users\p\AppData\Local\Longshot\ngx")
+                || same(&g.path, r"C:\Users\p\AppData\Local\ReLink\ngx")
                 || i.program_files.iter().any(|f| same(&g.path, f));
             assert_eq!(g.served, !acl, "{}", g.path);
         }
@@ -705,17 +705,17 @@ mod tests {
             0x20,
             "a file read's ACE runs it too (FILE_EXECUTE: the loader maps it)"
         );
-        assert!(p.live().all(|g| g.served || !same(&g.path, r"C:\Games\Longshot")), "no ACL on the game folder");
+        assert!(p.live().all(|g| g.served || !same(&g.path, r"C:\Games\ReLink")), "no ACL on the game folder");
         assert!(
             !p.live().any(|g| i.never.iter().any(|n| under(n, &g.path))),
             "nothing at or above the player's folders"
         );
         assert!(p.dropped.is_empty(), "nothing dropped: {:?}", p.dropped);
         assert!(
-            !p.live().any(|g| under(r"C:\Users\p\AppData\Local\Longshot\sandbox", &g.path)),
+            !p.live().any(|g| under(r"C:\Users\p\AppData\Local\ReLink\sandbox", &g.path)),
             "nothing at or above the grants' record's folder"
         );
-        assert!(p.find(r"C:\Games\Longshot\diagnostics\logs").is_none(), "flat: no diagnostics\\");
+        assert!(p.find(r"C:\Games\ReLink\diagnostics\logs").is_none(), "flat: no diagnostics\\");
     }
 
     #[test]
@@ -745,22 +745,22 @@ mod tests {
     /// alone, and nothing else of it.
     #[test]
     fn a_profile_is_granted_what_it_needs_and_no_more() {
-        const P: &str = r"C:\Users\p\AppData\Roaming\LongshotLauncher\profiles\ana";
+        const P: &str = r"C:\Users\p\AppData\Roaming\ReLinkLauncher\profiles\ana";
         let s = |rest: &str| Some(format!("{P}{rest}"));
         let i = Input {
-            game_dir: Some(r"C:\Games\Longshot".into()),
-            user_dir: Some(r"C:\Users\p\AppData\Roaming\Longshot".into()),
+            game_dir: Some(r"C:\Games\ReLink".into()),
+            user_dir: Some(r"C:\Users\p\AppData\Roaming\ReLink".into()),
             settings_dir: s(r"\settings"),
             mods_list: s(r"\profile.json"),
             mods_trust: s(r"\trust.json"),
             mods_dir: s(r"\mods"),
             save_dir: s(r"\saves"),
-            romfs: Some(r"C:\Games\Longshot\romfs".into()),
+            romfs: Some(r"C:\Games\ReLink\romfs".into()),
             local_appdata: Some(r"C:\Users\p\AppData\Local".into()),
             never: [r"C:\Users\p", r"C:\Users\p\AppData\Roaming", r"C:\Users\p\AppData\Local", r"C:\Windows"]
                 .map(String::from)
                 .to_vec(),
-            record_dir: Some(r"C:\Users\p\AppData\Local\Longshot\sandbox".into()),
+            record_dir: Some(r"C:\Users\p\AppData\Local\ReLink\sandbox".into()),
             ..Input::default()
         };
         let p = made(&i);
@@ -791,12 +791,12 @@ mod tests {
         i.organized = true;
         let q = made(&i);
         for d in ["logs", "perf_pending", "perf_sent"] {
-            assert!(has(&q, &format!(r"C:\Games\Longshot\diagnostics\{d}"), Access::Write), "{d}");
+            assert!(has(&q, &format!(r"C:\Games\ReLink\diagnostics\{d}"), Access::Write), "{d}");
         }
-        assert!(q.find(r"C:\Games\Longshot\logs").is_none(), "no logs\\ at the top");
-        assert!(q.find(r"C:\Games\Longshot\diagnostics\bug-reports").is_none(), "bug-reports\\ the builder's");
-        assert!(has(&q, r"C:\Games\Longshot\cache", Access::Write), "cache\\ at the top, as flat");
-        assert!(q.find(r"C:\Games\Longshot\config\language.txt").is_none(), "no config\\language.txt");
+        assert!(q.find(r"C:\Games\ReLink\logs").is_none(), "no logs\\ at the top");
+        assert!(q.find(r"C:\Games\ReLink\diagnostics\bug-reports").is_none(), "bug-reports\\ the builder's");
+        assert!(has(&q, r"C:\Games\ReLink\cache", Access::Write), "cache\\ at the top, as flat");
+        assert!(q.find(r"C:\Games\ReLink\config\language.txt").is_none(), "no config\\language.txt");
     }
 
     /// The builder's shader caches and the diagnostic switches' folders written (files_rules SHADER_CACHE,
@@ -804,10 +804,10 @@ mod tests {
     #[test]
     fn the_shader_caches_and_the_switches_folders_are_written() {
         let mut i = layout();
-        i.shader_cache = Some(r"C:\Users\p\AppData\Local\longshot-builder\shaders\s1\nv".into());
+        i.shader_cache = Some(r"C:\Users\p\AppData\Local\relink-builder\shaders\s1\nv".into());
         i.switch_dirs = vec![r"C:\Users\p\shots".into(), r"C:\Games".into()];
         let (_, p) = plan(&i);
-        assert!(has(&p, r"C:\Users\p\AppData\Local\longshot-builder\shaders\s1\nv", Access::Write), "the caches");
+        assert!(has(&p, r"C:\Users\p\AppData\Local\relink-builder\shaders\s1\nv", Access::Write), "the caches");
         assert!(has(&p, r"C:\Users\p\shots", Access::Write), "a switch's folder");
         assert!(p.find(r"C:\Games").is_none() && !p.dropped.is_empty(), "above the game folder: dropped");
     }
@@ -815,32 +815,32 @@ mod tests {
     #[test]
     fn nothing_at_or_above_the_record() {
         let mut i = layout();
-        i.shader_store = Some(r"C:\Users\p\AppData\Local\Longshot".into());
+        i.shader_store = Some(r"C:\Users\p\AppData\Local\ReLink".into());
         let (_, p) = plan(&i);
-        assert!(p.find(r"C:\Users\p\AppData\Local\Longshot").is_none() && !p.dropped.is_empty());
+        assert!(p.find(r"C:\Users\p\AppData\Local\ReLink").is_none() && !p.dropped.is_empty());
         let mut i = layout();
-        i.nfc_dir = Some(r"C:\Users\p\AppData\Local\Longshot\sandbox".into());
+        i.nfc_dir = Some(r"C:\Users\p\AppData\Local\ReLink\sandbox".into());
         let (_, p) = plan(&i);
-        assert!(p.find(r"C:\Users\p\AppData\Local\Longshot\sandbox").is_none() && !p.dropped.is_empty());
+        assert!(p.find(r"C:\Users\p\AppData\Local\ReLink\sandbox").is_none() && !p.dropped.is_empty());
         // (nor under it: the builder's own crash dumps are written there, sandbox_windows.rs dump)
         let mut i = layout();
-        i.nfc_dir = Some(r"C:\Users\p\AppData\Local\Longshot\sandbox\dumps".into());
-        i.dev_mods = vec![r"C:\Users\p\AppData\Local\Longshot\sandbox\x".into()];
+        i.nfc_dir = Some(r"C:\Users\p\AppData\Local\ReLink\sandbox\dumps".into());
+        i.dev_mods = vec![r"C:\Users\p\AppData\Local\ReLink\sandbox\x".into()];
         let (_, p) = plan(&i);
-        assert!(!p.live().any(|g| under(&g.path, r"C:\Users\p\AppData\Local\Longshot\sandbox")), "under the record");
+        assert!(!p.live().any(|g| under(&g.path, r"C:\Users\p\AppData\Local\ReLink\sandbox")), "under the record");
     }
 
     /// DLSS's runtime as a build places it, in the game folder's `ngx\`: an ACL of its own, read alone, and none when it
     /// is a junction.
     #[test]
     fn the_game_folder_s_dlss_runtime_is_read() {
-        let ngx = r"C:\Games\Longshot\ngx";
+        let ngx = r"C:\Games\ReLink\ngx";
         let mut i = layout();
         assert!(made(&i).find(ngx).is_none(), "none without the folder");
         i.game_ngx = true;
         let mut p = made(&i);
         assert!(p.live().any(|g| !g.served && same(&g.path, ngx) && g.access == Access::Read && !g.make));
-        let acls = p.live().filter(|g| !g.served && under(&g.path, r"C:\Games\Longshot")).count();
+        let acls = p.live().filter(|g| !g.served && under(&g.path, r"C:\Games\ReLink")).count();
         assert_eq!(acls, i.program_files.len() + 1, "the program's files and ngx alone");
         assert!(
             !p.live().any(|g| g.access == Access::Write && (under(&g.path, ngx) || under(ngx, &g.path))),
@@ -865,16 +865,16 @@ mod tests {
     }
 
     /// No ACL at, above or under the game folder or the program's but the program's own, and no written root at or
-    /// above the game folder or in the program's: a shader store, NFC or DLSS folder there (`LONGSHOT_SHADER_STORE=...`
+    /// above the game folder or in the program's: a shader store, NFC or DLSS folder there (`RELINK_SHADER_STORE=...`
     /// made whole by Windows is the game folder) is dropped.
     #[test]
     fn no_acl_at_above_or_under_the_game_folder() {
         for at in [
-            r"C:\Games\Longshot",
+            r"C:\Games\ReLink",
             r"C:\Games",
-            r"C:\Games\Longshot\x",
-            r"C:\Games\Longshot\longshot_vk.dll",
-            r"C:\Games\Longshot\cache",
+            r"C:\Games\ReLink\x",
+            r"C:\Games\ReLink\relink_vk.dll",
+            r"C:\Games\ReLink\cache",
         ] {
             let mut i = layout();
             i.shader_store = Some(at.into());
@@ -885,7 +885,7 @@ mod tests {
             for g in p.live().filter(|g| !g.served) {
                 assert!(
                     i.program_files.iter().any(|f| same(&g.path, f)) && g.access == Access::FileRead
-                        || !(under(&g.path, r"C:\Games\Longshot") || under(r"C:\Games\Longshot", &g.path)),
+                        || !(under(&g.path, r"C:\Games\ReLink") || under(r"C:\Games\ReLink", &g.path)),
                     "{at}: an ACL {} on {}",
                     g.access.name(),
                     g.path
@@ -893,7 +893,7 @@ mod tests {
             }
             for g in p.live().filter(|g| g.served && g.access == Access::Write) {
                 assert!(
-                    !under(r"C:\Games\Longshot", &g.path) && !under(&g.path, r"C:\Games\Longshot\bin"),
+                    !under(r"C:\Games\ReLink", &g.path) && !under(&g.path, r"C:\Games\ReLink\bin"),
                     "{at}: a written root {} at or above the game folder, or in the program's",
                     g.path
                 );
@@ -902,10 +902,10 @@ mod tests {
         }
         // (the program folder is the game folder: no ACL on it, the program's files each their own)
         let mut i = layout();
-        i.shader_store = Some(r"C:\Games\Longshot".into());
+        i.shader_store = Some(r"C:\Games\ReLink".into());
         let (_, p) = plan(&i);
-        assert!(!p.live().any(|g| !g.served && same(&g.path, r"C:\Games\Longshot")), "no ACL on the game folder");
-        let acl: Vec<_> = p.live().filter(|g| !g.served && under(&g.path, r"C:\Games\Longshot")).collect();
+        assert!(!p.live().any(|g| !g.served && same(&g.path, r"C:\Games\ReLink")), "no ACL on the game folder");
+        let acl: Vec<_> = p.live().filter(|g| !g.served && under(&g.path, r"C:\Games\ReLink")).collect();
         assert!(
             acl.len() == i.program_files.len() && acl.iter().all(|g| g.access == Access::FileRead),
             "the program's files read alone: {acl:?}"
@@ -914,14 +914,14 @@ mod tests {
         // the builder's roots, not ACLs)
         let mut i = layout();
         i.organized = true;
-        i.user_dir = Some(r"C:\Games\Longshot\user".into());
-        i.shader_store = Some(r"C:\Games\Longshot".into());
+        i.user_dir = Some(r"C:\Games\ReLink\user".into());
+        i.shader_store = Some(r"C:\Games\ReLink".into());
         let (ok, p) = plan(&i);
         assert!(ok);
         for (d, a) in [
-            (r"C:\Games\Longshot\user\save", Access::Write),
-            (r"C:\Games\Longshot\cache", Access::Write),
-            (r"C:\Games\Longshot\diagnostics\logs", Access::Write),
+            (r"C:\Games\ReLink\user\save", Access::Write),
+            (r"C:\Games\ReLink\cache", Access::Write),
+            (r"C:\Games\ReLink\diagnostics\logs", Access::Write),
         ] {
             let g = p.find(d).unwrap_or_else(|| panic!("{d} kept"));
             assert!(g.access == a && g.served, "{d}");
@@ -959,7 +959,7 @@ mod tests {
         assert!(p.find(r"D:\mods\link").is_none(), "a junction to the home folder");
         assert!(p.find(r"D:\mods\gone").is_none(), "a reparse point in its path");
         assert!(has(&p, r"D:\mods\plain", Access::Read), "a real folder kept");
-        assert!(has(&p, r"C:\Games\Longshot", Access::Read), "the game folder kept");
+        assert!(has(&p, r"C:\Games\ReLink", Access::Read), "the game folder kept");
         assert!(p.find(r"E:\Mods").is_none(), "a root whose real path is the home folder");
         assert!(has(&p, r"D:\Dumps\romfs", Access::Read), "a root moved to another drive kept");
         assert!(p.find(r"C:\Users\p\AppData\Local\NVIDIA\DXCache").is_none(), "an ACL that is a link");
@@ -1017,19 +1017,19 @@ mod tests {
     #[test]
     fn a_user_folder_in_the_game_folder() {
         let mut i = layout();
-        i.user_dir = Some(r"C:\Games\Longshot\user".into());
-        i.settings_dir = Some(r"C:\Games\Longshot\user\settings".into());
-        i.mods_list = Some(r"C:\Games\Longshot\user\mods.json".into());
+        i.user_dir = Some(r"C:\Games\ReLink\user".into());
+        i.settings_dir = Some(r"C:\Games\ReLink\user\settings".into());
+        i.mods_list = Some(r"C:\Games\ReLink\user\mods.json".into());
         let (_, p) = plan(&i);
         // (the user folder in the game folder: never written whole (the launcher's launcher\ in it), read with the game
         // folder, written in its own folders alone)
-        assert!(p.find(r"C:\Games\Longshot\user").is_none(), "neither written whole nor listed apart");
+        assert!(p.find(r"C:\Games\ReLink\user").is_none(), "neither written whole nor listed apart");
         for sub in USER_SUBDIRS {
-            assert!(has(&p, &format!(r"C:\Games\Longshot\user\{sub}"), Access::Write), "{sub}");
+            assert!(has(&p, &format!(r"C:\Games\ReLink\user\{sub}"), Access::Write), "{sub}");
         }
         assert!(
             p.live().all(|g| !matches!(g.access, Access::Write | Access::FileWrite)
-                || !r"C:\Games\Longshot\user\launcher\x".starts_with(g.path.as_str())),
+                || !r"C:\Games\ReLink\user\launcher\x".starts_with(g.path.as_str())),
             "the launcher's folder written by no grant"
         );
     }
@@ -1043,7 +1043,7 @@ mod tests {
         i.user_dir = Some(r"C:\".into());
         let (_, p) = plan(&i);
         assert!(p.find(r"C:\").is_none() && !p.dropped.is_empty(), "a drive's root as the user folder");
-        for game in [r"\\nas\games\Longshot", r"C:\Users\p", r"C:\Users"] {
+        for game in [r"\\nas\games\ReLink", r"C:\Users\p", r"C:\Users"] {
             let mut i = layout();
             i.game_dir = Some(game.into());
             assert!(!plan(&i).0, "{game} as the game folder: no plan");
@@ -1091,7 +1091,7 @@ mod tests {
         assert!(!needs_add(&mut needs, r"D:\a|b") && !needs_add(&mut needs, ""));
         let mut full = "x".repeat(NEEDS_MAX - 4);
         assert!(!needs_add(&mut full, r"D:\Longer\path"), "a full list refused");
-        assert_eq!(items_file(Some(r"C:\U\")).as_deref(), Some(r"C:\U\longshot_mod_items.txt"));
+        assert_eq!(items_file(Some(r"C:\U\")).as_deref(), Some(r"C:\U\relink_mod_items.txt"));
         assert_eq!(items_file(Some("")), None);
     }
 }

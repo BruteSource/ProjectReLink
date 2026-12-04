@@ -22,7 +22,7 @@ pub const USED: &str = ".used";
 /// of tools (a pull request that bumps one).
 pub const CAP: u64 = 8 << 30;
 /// The file in the folder a build holds locked: one build at a time changes it (build-core's WorkLock takes the same).
-pub const LOCK: &str = "longshot-builder.lock";
+pub const LOCK: &str = "relink-builder.lock";
 /// How old what a stopped write left must be to go: another build may be writing it.
 const STALE: std::time::Duration = std::time::Duration::from_secs(86_400);
 /// The folders whose entries go one by one; the rest go whole.
@@ -30,7 +30,7 @@ const EACH: [&str; 4] = ["tools", "archives", "builders", "renhdrum"];
 const WHOLE: [&str; 8] =
     ["target", "store", "cargo", "src", "third-party-work", "third-party-objects", "stacks", "tool-downloads"];
 /// What builders and launchers before this kept beside it in the builder's cache, gone with the first prune: only when it
-/// looks like theirs, as the cache folder may be one of anything (`LONGSHOT_CACHE`).
+/// looks like theirs, as the cache folder may be one of anything (`RELINK_CACHE`).
 fn before(cache: &Path) -> Vec<PathBuf> {
     let named = |p: &Path, f: fn(&str) -> bool| p.file_name().and_then(|n| n.to_str()).is_some_and(f);
     let hex = |n: &str| {

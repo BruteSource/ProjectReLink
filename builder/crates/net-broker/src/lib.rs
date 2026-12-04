@@ -1,5 +1,5 @@
-//! Mods' network engine, in the builder (the game's trusted broker): `longshot/net`'s HTTPS fetches and WebSockets and
-//! `longshot/ipc`'s local endpoints, made for script mods with the rules `host/net_engine.c` keeps, rewritten in Rust
+//! Mods' network engine, in the builder (the game's trusted broker): `relink/net`'s HTTPS fetches and WebSockets and
+//! `relink/ipc`'s local endpoints, made for script mods with the rules `host/net_engine.c` keeps, rewritten in Rust
 //! (docs/dev/reference/net-engine.md).
 //!
 //! The engine holds each mod's grant and checks everything itself, whatever the game asked: origins (exact, `wss:` and
@@ -52,7 +52,7 @@ pub const SEND_SLACK: u64 = 2;
 /// A fetch's or a WebSocket handshake's timeout when the open gives none.
 pub const TIMEOUT_DEFAULT_MS: u32 = 30_000;
 
-/// Local connections (`longshot/ipc`) of one mod open at once, beside the network's.
+/// Local connections (`relink/ipc`) of one mod open at once, beside the network's.
 pub const IPC_CONNECTIONS: usize = 4;
 /// Grants the whole engine keeps, whatever mod numbers the game sends.
 pub const GRANTS_MAX: usize = 256;

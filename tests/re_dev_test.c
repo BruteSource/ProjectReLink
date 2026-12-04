@@ -53,7 +53,7 @@ int main(int argc, char **argv) {
           "a file that cannot be written is said");
 
     /* ---- watch */
-    CHECK(!hos_re_watch(0x1000, 8, NULL, out, sizeof out) && strstr(out, "LONGSHOT_WATCH_STORES=1"),
+    CHECK(!hos_re_watch(0x1000, 8, NULL, out, sizeof out) && strstr(out, "RELINK_WATCH_STORES=1"),
           "a build with no watch says so");
     static uint64_t r1[2], r2[2];
     hos_watch_register(r1);
@@ -74,7 +74,7 @@ int main(int argc, char **argv) {
     n = lines_of(path, lines, 64);
     CHECK(n == 3, "the watch's file: a head and a line a hit");
     if (n == 3) {
-        CHECK(!strcmp(lines[0], "longshot-watch 1 1000 8 2 2\n"), "the watch's head");
+        CHECK(!strcmp(lines[0], "relink-watch 1 1000 8 2 2\n"), "the watch's head");
         CHECK(!strcmp(lines[1], "42 80001000 80001010 2 1004 4 3f800000\n"), "the first hit");
         CHECK(!strcmp(lines[2], "43 80002000 80002000 0 1000 8 7\n"), "the second hit");
     }

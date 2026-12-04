@@ -1,22 +1,22 @@
 // FPS counter, a system mod: the frame rate in a corner of the screen, and as much more as the player chooses (its
-// row's levels: counter.ts). Through the public API alone: the renderer's frame statistics (longshot/stats), one HUD
-// root (ui.hud) and its settings (mod.toml: the keys the renderer's rows saved, kept in longshot_options.ini).
+// row's levels: counter.ts). Through the public API alone: the renderer's frame statistics (relink/stats), one HUD
+// root (ui.hud) and its settings (mod.toml: the keys the renderer's rows saved, kept in relink_options.ini).
 //
 // Cheap: nothing runs while the counter is Off (the renderer then measures nothing). The texts are read and drawn four
 // times a second. From the graph on, its columns are read when a new one comes and drawn into one Canvas (graph.ts,
 // a few bulk commands, redraw: no render), which slides left by its drift: the game moves it every present.
 
-import settings, { changed } from "longshot/settings";
-import stats from "longshot/stats";
-import { every, now } from "longshot/time";
-import { Box, Canvas, createCanvas, mount } from "longshot/ui";
-import type { Mounted, UiElement } from "longshot/ui";
-import type { FrameStats, SettingId, SystemInfo } from "longshot";
+import settings, { changed } from "relink/settings";
+import stats from "relink/stats";
+import { every, now } from "relink/time";
+import { Box, Canvas, createCanvas, mount } from "relink/ui";
+import type { Mounted, UiElement } from "relink/ui";
+import type { FrameStats, SettingId, SystemInfo } from "relink";
 import { BREAKDOWN, DETAIL, DEV, DEV_KEYS, GRAPH, OFF, Steady, bodyKey, drawBody, drawGraphStill, drawHead, graphBox,
   plan } from "./counter.ts";
 import type { Look, Plan } from "./counter.ts";
 import { COLS, KEEP, SLOW, SPAN, drawStrip, hist, merge, resetScale, scale } from "./graph.ts";
-import log from "longshot/log";
+import log from "relink/log";
 
 const REGION = ["top-right", "top-left", "bottom-right", "bottom-left"] as const;
 const num = (id: SettingId): number => {

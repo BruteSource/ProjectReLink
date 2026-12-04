@@ -1,4 +1,4 @@
-# Using the Longshot API
+# Using the ReLink API
 
 The API a script mod uses is a set of modules, all shaped by a few shared ideas: events are values, handles end, the
 game's objects answer `null` once they are gone, parts of the API may be missing from a game build, and everything runs
@@ -8,7 +8,7 @@ those ideas, each with a short example and a link to where it is explained in fu
 [the reference](reference.md).
 
 A mod needs no build: the game compiles its TypeScript itself as it loads it
-([how TypeScript runs](scripting.md#how-typescript-runs)). Its tools are the builder's: `Longshot.exe mod check`,
+([how TypeScript runs](scripting.md#how-typescript-runs)). Its tools are the builder's: `ReLink.exe mod check`,
 `test`, `run` and `pack`, with no Node ([the tools](tools.md)). TypeScript 7, the type checker, is optional: `check
 --types` runs its tsgo when it is installed ([your first mod](getting-started.md#1-what-you-need)).
 
@@ -21,39 +21,39 @@ A mod needs no build: the game compiles its TypeScript itself as it loads it
 
 ## The modules
 
-Every module has named exports and a default export, its namespace object: `import log from "longshot/log"; log.info(...)`
-and `import { info } from "longshot/log"; info(...)` are the same function. There is no global: what a module does not
+Every module has named exports and a default export, its namespace object: `import log from "relink/log"; log.info(...)`
+and `import { info } from "relink/log"; info(...)` are the same function. There is no global: what a module does not
 import, it cannot reach.
 
 | Module | What it is | Guide |
 |---|---|---|
-| `longshot` | The API itself: `version`, `has()`, the error classes, the shared types, and `stopping`, before the player's switch stops the mod | [Features](#features-has-and-notavailableerror), [Errors](#errors), [When the player turns your mod off](scripting.md#when-the-player-turns-your-mod-off) |
-| `longshot/game` | The game: `state()`, its flags, the frame's events (`frame`, `update`), its moments (`mapLoaded`, `saveWriting`, `flagChanged`, `paused`), `pause()` and game-time `after()` | [Scripting](scripting.md#the-api), [The game's moments](game-events.md), [Writes](writes.md) |
-| `longshot/player` | Link: `state()` (position, velocity, life, rupees), `set()`, `setPosition()`, `setAge()` | [Scripting](scripting.md#reading-the-games-state), [Writes](writes.md) |
-| `longshot/log` | The mod's log: `debug`, `info`, `warn`, `error` | [Scripting](scripting.md#logging) |
-| `longshot/storage` | The mod's own data, in three scopes: `global`, `profile`, `save` | [Storage](storage.md) |
-| `longshot/items` | The places Link checks, the items that reach him, and items a mod gives | [Items](items.md) |
-| `longshot/actors` | The game's live actors: a frozen list each frame, handles, their events, writes, actors a mod spawns or attaches to another's bone, and answers to their behaviour's questions | [Actors](actors.md) |
-| `longshot/rules` | Data rules: damage taken and dealt, an actor's life at spawn, what a chest gives, cutscenes skipped | [Rules](rules.md) |
-| `longshot/input` | The controller: the mod's actions, the pad as the game reads it, a filter on it, presses, rumble, the mouse | [Input](input.md) |
-| `longshot/camera` | The camera: its view each frame, and an override | [Camera](camera.md) |
-| `longshot/ui` | The mod's UI in TSX: the HUD, windows, a settings page, labels over the world, slots | [Mods' UI](ui.md) |
-| `longshot/settings` | The settings `mod.toml` declares: `get`, `set`, `changed` | [Settings](settings.md) |
-| `longshot/permissions` | What the player granted, and asking for an optional permission | [Permissions](#permissions-and-optional-permissions) |
-| `longshot/time` | Real-time timers: `after`, `every`, and when the game started (`gameStarted`) | [Dev mode](dev.md#timers) |
-| `longshot/dev` | Values kept across a hot reload, and `reloading` | [Dev mode](dev.md) |
-| `longshot/mods` | Other mods: their exports, events between mods, registries, claims | [Mods together](mods-together.md) |
-| `longshot/net` | WebSockets and HTTPS to the servers `mod.toml` declares and the player grants | [The network](net.md) |
-| `longshot/worker` | Heavy work on a thread of its own, by messages | [Workers](workers.md) |
-| `longshot/gfx` | Screen effects (GLSL shaders) and shapes drawn inside the 3D scene | [Screen effects](gfx.md), [World drawing](world.md) |
-| `longshot/content` | What a mod adds to the game (items, actors, models, placements, texts, flags, behaviour trees), declared once at the start, and the game's data read back (`read`) | [Content](content.md) |
-| `longshot/behaviour` | Scripted components: a behaviour of your own for each actor of a type, with its own state | [Behaviour](behaviour.md) |
-| `longshot/audio` | The mod's own sounds, played as they are or placed in the world | [Audio](audio.md) |
-| `longshot/files` | The mod's own files, read-only: text, bytes, JSON, and the list of them; a JSON file is a module too (`with { type: "json" }`) | [A mod's own files](data-files.md) |
-| `longshot/world` | The maps Link can be taken to (`destinations()`, `travel()`), the world's state by name (`states()`, `state()`, `setState()`), and rays against the game's own collision (`ray()`, `rayAll()`: what each hits by kind, and which actor), answered a frame later | [Writes](writes.md#the-worlds-state), [Reference](reference.md#longshotworld) |
-| `longshot/nav` | The game's navmesh, where its characters can walk: the closest point on it (`closest()`), answered a frame later | [The navmesh](nav.md) |
-| `longshot/memory`, `longshot/romfs`, `longshot/hooks` | The unsafe tier: the game's memory by address, its files, and a mod's own hook sites | [Unsafe mods](unsafe.md) |
-| `longshot/ipc` | Another program's local socket or named pipe, ones `mod.toml` declares (system mods only for now: the Discord status) | [Local IPC](ipc.md) |
+| `relink` | The API itself: `version`, `has()`, the error classes, the shared types, and `stopping`, before the player's switch stops the mod | [Features](#features-has-and-notavailableerror), [Errors](#errors), [When the player turns your mod off](scripting.md#when-the-player-turns-your-mod-off) |
+| `relink/game` | The game: `state()`, its flags, the frame's events (`frame`, `update`), its moments (`mapLoaded`, `saveWriting`, `flagChanged`, `paused`), `pause()` and game-time `after()` | [Scripting](scripting.md#the-api), [The game's moments](game-events.md), [Writes](writes.md) |
+| `relink/player` | Link: `state()` (position, velocity, life, rupees), `set()`, `setPosition()`, `setAge()` | [Scripting](scripting.md#reading-the-games-state), [Writes](writes.md) |
+| `relink/log` | The mod's log: `debug`, `info`, `warn`, `error` | [Scripting](scripting.md#logging) |
+| `relink/storage` | The mod's own data, in three scopes: `global`, `profile`, `save` | [Storage](storage.md) |
+| `relink/items` | The places Link checks, the items that reach him, and items a mod gives | [Items](items.md) |
+| `relink/actors` | The game's live actors: a frozen list each frame, handles, their events, writes, actors a mod spawns or attaches to another's bone, and answers to their behaviour's questions | [Actors](actors.md) |
+| `relink/rules` | Data rules: damage taken and dealt, an actor's life at spawn, what a chest gives, cutscenes skipped | [Rules](rules.md) |
+| `relink/input` | The controller: the mod's actions, the pad as the game reads it, a filter on it, presses, rumble, the mouse | [Input](input.md) |
+| `relink/camera` | The camera: its view each frame, and an override | [Camera](camera.md) |
+| `relink/ui` | The mod's UI in TSX: the HUD, windows, a settings page, labels over the world, slots | [Mods' UI](ui.md) |
+| `relink/settings` | The settings `mod.toml` declares: `get`, `set`, `changed` | [Settings](settings.md) |
+| `relink/permissions` | What the player granted, and asking for an optional permission | [Permissions](#permissions-and-optional-permissions) |
+| `relink/time` | Real-time timers: `after`, `every`, and when the game started (`gameStarted`) | [Dev mode](dev.md#timers) |
+| `relink/dev` | Values kept across a hot reload, and `reloading` | [Dev mode](dev.md) |
+| `relink/mods` | Other mods: their exports, events between mods, registries, claims | [Mods together](mods-together.md) |
+| `relink/net` | WebSockets and HTTPS to the servers `mod.toml` declares and the player grants | [The network](net.md) |
+| `relink/worker` | Heavy work on a thread of its own, by messages | [Workers](workers.md) |
+| `relink/gfx` | Screen effects (GLSL shaders) and shapes drawn inside the 3D scene | [Screen effects](gfx.md), [World drawing](world.md) |
+| `relink/content` | What a mod adds to the game (items, actors, models, placements, texts, flags, behaviour trees), declared once at the start, and the game's data read back (`read`) | [Content](content.md) |
+| `relink/behaviour` | Scripted components: a behaviour of your own for each actor of a type, with its own state | [Behaviour](behaviour.md) |
+| `relink/audio` | The mod's own sounds, played as they are or placed in the world | [Audio](audio.md) |
+| `relink/files` | The mod's own files, read-only: text, bytes, JSON, and the list of them; a JSON file is a module too (`with { type: "json" }`) | [A mod's own files](data-files.md) |
+| `relink/world` | The maps Link can be taken to (`destinations()`, `travel()`), the world's state by name (`states()`, `state()`, `setState()`), and rays against the game's own collision (`ray()`, `rayAll()`: what each hits by kind, and which actor), answered a frame later | [Writes](writes.md#the-worlds-state), [Reference](reference.md#relinkworld) |
+| `relink/nav` | The game's navmesh, where its characters can walk: the closest point on it (`closest()`), answered a frame later | [The navmesh](nav.md) |
+| `relink/memory`, `relink/romfs`, `relink/hooks` | The unsafe tier: the game's memory by address, its files, and a mod's own hook sites | [Unsafe mods](unsafe.md) |
+| `relink/ipc` | Another program's local socket or named pipe, ones `mod.toml` declares (system mods only for now: the Discord status) | [Local IPC](ipc.md) |
 
 The table generated from the API's schema, with every module's exports and permissions, is in
 [the author's guide](scripting.md#the-api).
@@ -64,8 +64,8 @@ An event is an object you subscribe to with `on()`. It returns a **subscription*
 of a `using` block. A mod's subscriptions all end when it stops.
 
 ```ts
-import { update, mapLoaded } from "longshot/game";
-import log from "longshot/log";
+import { update, mapLoaded } from "relink/game";
+import log from "relink/log";
 
 const sub = update.on(({ frame, dt }) => {
   if (frame > 600) sub.off();        // ten seconds at 60 frames, then no more calls
@@ -78,7 +78,7 @@ const sub = update.on(({ frame, dt }) => {
 ```
 
 Some events take a filter as their second argument, and call the listener only for what it names:
-`spawned.on(fn, { type: "Enemy_Octorok" })` of `longshot/actors`. A few tell a listener only what its filter asks for,
+`spawned.on(fn, { type: "Enemy_Octorok" })` of `relink/actors`. A few tell a listener only what its filter asks for,
 and nothing without one, so the game watches only what someone listens to:
 `flagChanged.on(fn, { flag: "PlayerStatus.Life" })`. More: [scripting](scripting.md#stopping-a-subscription),
 [the game's moments](game-events.md).
@@ -91,8 +91,8 @@ which ends them, as does the end of a `using` block or the mod's stop. Releasing
 of a released handle throws `StaleHandleError`, because touching it then is a bug in the mod.
 
 ```ts
-import camera from "longshot/camera";
-import { StaleHandleError } from "longshot";
+import camera from "relink/camera";
+import { StaleHandleError } from "relink";
 
 const view = camera.override();      // the claim "camera", and the view is the mod's
 view.setFov(40);
@@ -116,9 +116,9 @@ two frames. Asking about one that is gone is normal, so it never throws: `info()
 reads `null`. Nothing is a made-up 0.
 
 ```ts
-import type { Actor } from "longshot";
-import { spawned } from "longshot/actors";
-import { update } from "longshot/game";
+import type { Actor } from "relink";
+import { spawned } from "relink/actors";
+import { update } from "relink/game";
 
 const watched = new Map<string, Actor>();
 spawned.on(({ actor, key }) => watched.set(key, actor), { type: "Enemy_Octorok" });
@@ -142,9 +142,9 @@ build: a function whose feature is missing is still there, and throws `NotAvaila
 whose feature is missing reads `null`.
 
 ```ts
-import { has, NotAvailableError } from "longshot";
-import world from "longshot/world";
-import log from "longshot/log";
+import { has, NotAvailableError } from "relink";
+import world from "relink/world";
+import log from "relink/log";
 
 const from = { x: 0, y: 2, z: 0 }, to = { x: 0, y: -10, z: 0 };
 if (has("world.ray")) {
@@ -160,7 +160,7 @@ try {
 ```
 
 A feature the mod cannot do without goes in `mod.toml`'s `requires`: on a build without it the mod stays off and says
-why, and `Longshot.exe mod types` tells TypeScript that its fields are never `null`. `has()` takes any text and answers
+why, and `ReLink.exe mod types` tells TypeScript that its fields are never `null`. `has()` takes any text and answers
 `false` for a name this API does not have, so a mod written for a newer API asks rather than throws. More:
 [supporting several game builds](scripting.md#supporting-several-game-builds).
 
@@ -171,7 +171,7 @@ change its fields and the game uses what is left. Filters of several mods chain 
 cannot be written, no field can be added, and `cancel()` gives the game nothing this time.
 
 ```ts
-import { pad } from "longshot/input";
+import { pad } from "relink/input";
 
 pad.intercept((draft) => {
   if (draft.buttons.l && draft.buttons.r) {     // L+R is ZL
@@ -191,7 +191,7 @@ a chest gives, an actor's life at spawn), a mod sets a **data rule** ahead of ti
 C, at every match. No code of the mod runs then.
 
 ```ts
-import { damageTaken, damageDealt } from "longshot/rules";
+import { damageTaken, damageDealt } from "relink/rules";
 
 damageTaken.add({ scale: 0.5 });                                        // Link takes half
 const cap = damageDealt.add({ max: 8, where: { target: "Enemy_Octorok" } });
@@ -213,7 +213,7 @@ starts:
 claims = ["camera"]
 ```
 
-`claimant(claim)` of `longshot/mods` says which mod holds or declares a claim. More:
+`claimant(claim)` of `relink/mods` says which mod holds or declares a claim. More:
 [mods together](mods-together.md#claims).
 
 ## The frame's order
@@ -256,7 +256,7 @@ says where the time went (the API's calls, the garbage collector, the mod's own 
 from a busy PC:
 
 ```text
-script runtime: local/enemy-names: fault in longshot/game update listener: it ran 6.1 ms of CPU, over the 5 ms a callback may (...)
+script runtime: local/enemy-names: fault in relink/game update listener: it ran 6.1 ms of CPU, over the 5 ms a callback may (...)
 ```
 
 Ask the API for less rather than filtering in script: `actors.list({ typePrefix: "Enemy_", limit: 8 })` makes 8 objects,
@@ -275,8 +275,8 @@ optionalPermissions = ["ui.hud"]
 ```
 
 ```tsx
-import permissions from "longshot/permissions";
-import { mount, Hud, Text } from "longshot/ui";
+import permissions from "relink/permissions";
+import { mount, Hud, Text } from "relink/ui";
 
 async function showBadge() {
   if (!permissions.has("ui.hud") && !(await permissions.request("ui.hud"))) return;   // the player said no
@@ -288,8 +288,8 @@ permissions.changed.on(({ permission, granted }) => { /* taken back in the Mods 
 
 `request()` shows the game's prompt and settles at a later frame with the player's answer; the player can take an
 optional permission back at any time on the mod's Permissions page. Logging, `has`, `version`, the `frame` event,
-settings, `longshot/permissions`, `longshot/dev`, `longshot/time` and `longshot`'s `stopping` need no permission. Ask for as little as you can:
-`Longshot.exe mod check` warns about a permission declared and never used. More: [scripting](scripting.md#permissions),
+settings, `relink/permissions`, `relink/dev`, `relink/time` and `relink`'s `stopping` need no permission. Ask for as little as you can:
+`ReLink.exe mod check` warns about a permission declared and never used. More: [scripting](scripting.md#permissions),
 [the permission table](permissions.md).
 
 ## Multiplayer modes
@@ -303,22 +303,22 @@ settings, `longshot/permissions`, `longshot/dev`, `longshot/time` and `longshot`
 | `"host"` | Only the host | |
 
 A mod with `state.write`, `items.grant`, `content.add` or `actors.spawn` changes the world everyone shares, so it cannot be `"local"`:
-the game refuses such a manifest, and `Longshot.exe mod check` says so first. Co-op itself is not in Longshot yet
-([#68](https://git.magicbean.dev/MagicBeanDev/Longshot/pulls/68)), and how a room compares its players' mods comes with
+the game refuses such a manifest, and `ReLink.exe mod check` says so first. Co-op itself is not in ReLink yet
+([#68](https://github.com/pixl27/ProjectReLink/pulls)), and how a room compares its players' mods comes with
 it. More: [the manifest](manifest.md#every-field).
 
 ## Errors
 
-The API's errors are classes of `longshot`, each extending `LongshotError`, so a mod tells them apart with `instanceof`:
+The API's errors are classes of `relink`, each extending `ReLinkError`, so a mod tells them apart with `instanceof`:
 `ArgumentError` (a wrong argument, never clamped), `PermissionError`, `NotAvailableError`, `UnknownNameError` (a flag or
 a map the build's list does not have), `ClaimError`, `StaleHandleError`, `LimitError`, `QuotaError` and the others in
 [the error table](scripting.md#errors). A refusal that only means "not now" is not an error: `player.set()` outside play
-returns `false`. `HostError` is a bug in Longshot, not in your mod: report it.
+returns `false`. `HostError` is a bug in ReLink, not in your mod: report it.
 
 ## A usable item in Quick Select Items
 
 To try the selector on a build with `items.registerUsable`, create a folder mod with
-`Longshot.exe mod init signal-stone`. In its `mod.toml`, keep the generated script entry, add
+`ReLink.exe mod init signal-stone`. In its `mod.toml`, keep the generated script entry, add
 `content = "src/content.ts"`, set `multiplayer = "all"` and include `content.add`, `state.read`,
 `items.grant`, `items.read` and `input.write` in `permissions`. See [Getting started](getting-started.md).
 
@@ -326,8 +326,8 @@ In `src/content.ts`, give the item its own actor. Clearing the donor's assignabl
 Hookshot keep its native behavior. Require `content.item.independentSlot` in the manifest to use a dedicated slot.
 
 ```ts
-import { item } from "longshot/content";
-import log from "longshot/log";
+import { item } from "relink/content";
+import log from "relink/log";
 
 const pouch = {
   AssignableItem: "None", MaxNumGameData: "DekuNut", PouchGetType: "Small",
@@ -359,9 +359,9 @@ In `src/main.ts`, register the item, give Link one when his inventory is availab
 Inventory ownership controls whether the row appears. The displayed charge count is chosen by the script.
 
 ```ts
-import { state, update } from "longshot/game";
-import { grant, held, isSelected, registerUsable, setUsableCount } from "longshot/items";
-import log from "longshot/log";
+import { state, update } from "relink/game";
+import { grant, held, isSelected, registerUsable, setUsableCount } from "relink/items";
+import log from "relink/log";
 
 const ref = ":SignalStone";
 registerUsable(ref);
@@ -384,7 +384,7 @@ update.on(() => {
 });
 ```
 
-Run `Longshot.exe mod check` from the mod's folder, then `Longshot.exe mod run`. Enable the mod in **F1 → Mods**,
+Run `ReLink.exe mod check` from the mod's folder, then `ReLink.exe mod run`. Enable the mod in **F1 → Mods**,
 allow its requested permissions, and restart with the mod enabled so the content and patches load. On an adult
 save with the Hookshot, open **Quick Select Items** with **L** or **R** (the default controls) and sort by type. Select Signal Stone with A.
 Its icon and **7** should appear on the equipped HUD. Reopen Quick Select Items and press A without moving the stick.

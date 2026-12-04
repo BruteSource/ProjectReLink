@@ -1,5 +1,5 @@
-// (longshot) A texture of the game's BNTX files, level 0, made RGBA8 on the CPU: the input picture of an upscale recipe's job
-// (the game side's textures, game/crates/longshot-game textures.rs, through host/rx_backend.c's hos_texture_decode;
+// (relink) A texture of the game's BNTX files, level 0, made RGBA8 on the CPU: the input picture of an upscale recipe's job
+// (the game side's textures, game/crates/relink-game textures.rs, through host/rx_backend.c's hos_texture_decode;
 // docs/modding/textures.md#upscale-recipes). Looked up by name (mkwvk_texture_decode, gpu/vk/vk_api.h): it needs no
 // Vulkan and no mkwvk_init, and runs on the caller's thread.
 //

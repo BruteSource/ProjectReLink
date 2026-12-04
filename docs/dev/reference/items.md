@@ -1,6 +1,6 @@
 # Items
 
-How `longshot/items` and the item rules of `longshot/rules` work inside the game: where checks and items are seen, how
+How `relink/items` and the item rules of `relink/rules` work inside the game: where checks and items are seen, how
 a mod's grant reaches Link, and where the game reads what a placement, an event, a shop and a bottle give. What a mod
 sees is [Items](../../modding/items.md) and [Rules](../../modding/rules.md) in the
 modding docs. Items and places are named by the game's own names: an item by its actor name (`Item_Bomb`), a place by
@@ -22,7 +22,7 @@ its return (bit 0 of w0: whether the add happened). They run on the game's threa
 per-thread stack, since the add calls itself to grow a wallet or a quiver) and handed over at the next poll on the main
 thread, which fires `items.granted`.
 
-The game's reason numbers map to Longshot's (`REASONS` in `game/crates/game-core/src/items.rs`): 0 `pickedUp`, 1 `used`, 2 `putBack`,
+The game's reason numbers map to ReLink's (`REASONS` in `game/crates/game-core/src/items.rs`): 0 `pickedUp`, 1 `used`, 2 `putBack`,
 3 `broke`, 4 `sold`, 5 `bought`, 6 `borrowed`, 7 `event`, 8 `sequence`, 9 `script`, 10 `museumTrade`, 11
 `museumReturn`; any other number is `unknown`.
 
@@ -50,14 +50,14 @@ loaded, Link in play, no event, nothing loading) and its mod runs. A pouch conte
 
 A grant is queued, then given (the game took it since its last save: a save loaded or the game's next start puts it
 back to queued), then saved (the game saved after it: one with a key is kept so for ever, so the key stays known; one
-without is dropped). The queue is one file in the player's user folder, `longshot_mod_items.txt`, written whole at a
+without is dropped). The queue is one file in the player's user folder, `relink_mod_items.txt`, written whole at a
 frame's end when it changed, one line a grant: `<q|g|s> <count> <mod id> <item> <key>`. It is per mod, not per save
 slot.
 
 ## The rules' tables
 
 Each rule kind is a table the API makes from every running mod's rules and publishes whole; the site's inline C calls a
-host function `longshot-game` exports with the table's pointer, and reads none of its fields itself. While no rule of a
+host function `relink-game` exports with the table's pointer, and reads none of its fields itself. While no rule of a
 kind was ever set its sites cost one load.
 
 ### What a placement gives

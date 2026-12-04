@@ -1,4 +1,4 @@
-//! The game's live actors: which exist, their type, place and life, as host code and the mod API's `longshot/actors`
+//! The game's live actors: which exist, their type, place and life, as host code and the mod API's `relink/actors`
 //! see them; and the mods' writes to them and lit bombs. What is known of the game's actors and how:
 //! docs/dev/reference/actors.md. In short:
 //!
@@ -196,7 +196,7 @@ pub struct ActorRef {
     pub serial: u32,
 }
 
-/// What a liftable actor is doing, in Longshot's own words and order (modapi/schema/types.toml's LiftState).
+/// What a liftable actor is doing, in ReLink's own words and order (modapi/schema/types.toml's LiftState).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Lift {
     /// Free (also every state number the table has not: a component setting up, or not active).
@@ -220,8 +220,8 @@ pub enum Lift {
     PutAway,
 }
 
-/// The liftable component's state numbers, each mapped to Longshot's: keyed by the game's number, listed in
-/// Longshot's order (docs/dev/reference/actors.md#lifting-and-throwing).
+/// The liftable component's state numbers, each mapped to ReLink's: keyed by the game's number, listed in
+/// ReLink's order (docs/dev/reference/actors.md#lifting-and-throwing).
 const LIFTS: [(u32, Lift); 8] = [
     (2, Lift::Lifting),
     (3, Lift::Carried),
@@ -761,7 +761,7 @@ pub(crate) fn on_actors_update(cx: &mut SiteCx<'_, '_>) -> i32 {
     0
 }
 
-/// The site `actors.update` as a fake game reaches it (the feature `fake`: `Longshot.exe mod test`'s game, whose actors
+/// The site `actors.update` as a fake game reaches it (the feature `fake`: `ReLink.exe mod test`'s game, whose actors
 /// no lifted code updates): `actor` about to be updated, recorded while the list is watched, as the site's handler
 /// records it.
 #[cfg(feature = "fake")]

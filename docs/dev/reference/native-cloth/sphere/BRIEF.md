@@ -9,12 +9,12 @@ Write `cloth_sphere.cpp`, the host kernel for one loop of the game's Havok cloth
 16 particles pushed out of a moving sphere, with a friction step on the previous positions of the particles pushed),
 from the specification in this folder. TIME BOX: 60 minutes; at 60 minutes stop and report where you are.
 
-You may read ONLY these files in `C:\Repos\Longshot-work\longshot-dev\cloth-spec\sphere\`: `SPEC.md`, `INTERFACE.md`,
+You may read ONLY these files in `C:\Repos\ReLink-work\relink-dev\cloth-spec\sphere\`: `SPEC.md`, `INTERFACE.md`,
 `HARNESS.md`, `cloth_sphere.h`, `cloth_common.hpp`, `cloth_wlane.hpp`. Do NOT open or search anything else: not
 `check.py`'s source or the other files of this folder (run `check.py`, do not read it), not the `result` folder, not the
-harness folder `longshot-dev\cloth-rewrite-tools`, not any Longshot repository or worktree (`C:\Repos\Longshot*`,
+harness folder `relink-dev\cloth-rewrite-tools`, not any ReLink repository or worktree (`C:\Repos\ReLink*`,
 `G:\Longshot*`) or its git history, not the translated game code (`build-hookshot\...\gen`), not the game image, not other
-folders under `longshot-dev`, `build-native` or `G:\agent-runs`, not notes. Your only feedback is `check.py`'s output
+folders under `relink-dev`, `build-native` or `G:\agent-runs`, not notes. Your only feedback is `check.py`'s output
 (pass or fail, and for a mismatch the case's inputs, where it differed, the expected bytes and yours).
 
 Write one file, `G:\agent-runs\cloth-spec\sphere\cloth_sphere.cpp`, in your own structure and names, implementing
@@ -32,10 +32,10 @@ coordinate, or one particle's four lanes in one vector), with the plain path for
 checks (SPEC.md 6) can be done on whole vectors (an unsigned minimum or maximum of the values' bits) rather than value by
 value. If it stays slower, report which part and why.
 
-Check with (from `C:\Repos\Longshot-work`; the script puts the compiler on PATH itself):
+Check with (from `C:\Repos\ReLink-work`; the script puts the compiler on PATH itself):
 
 ```
-venv\Scripts\python.exe -I longshot-dev\cloth-spec\sphere\check.py G:\agent-runs\cloth-spec\sphere\cloth_sphere.cpp
+venv\Scripts\python.exe -I relink-dev\cloth-spec\sphere\check.py G:\agent-runs\cloth-spec\sphere\cloth_sphere.cpp
 ```
 
 then the same with `--bench --no-exact` for the speed (`--seeds 11 --cases 2000 --builds v3` is a quick exactness run

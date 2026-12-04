@@ -1,22 +1,22 @@
 //! The launcher's side of the performance statistics (`gpu/vk/perf_report.cpp` is the game's): the tick, and sending
-//! what the game left in the game folder's `perf_pending/` (`longshot-builder perf-report`).
+//! what the game left in the game folder's `perf_pending/` (`relink-builder perf-report`).
 //!
-//! - The launcher's "Send performance statistics" tick is `send=1` in the game folder's `longshot_perf.ini`, off by
+//! - The launcher's "Send performance statistics" tick is `send=1` in the game folder's `relink_perf.ini`, off by
 //!   default. The game reads it at its start: off, it measures nothing and writes nothing.
 //! - On, the game writes a summary (JSON, the relay's version 1) every 5 minutes and at exit into `perf_pending/`. The
 //!   launcher sends them at its next start, in a process of its own (`perf-report <folder> --send`, left running), to
 //!   the relay the builder's own tree names (its `assets/addresses.ini`'s `perf_reports`, a release's alone: a
-//!   developer's checkout names none, and nothing is sent; never the game folder's `longshot_version.txt`, which
+//!   developer's checkout names none, and nothing is sent; never the game folder's `relink_version.txt`, which
 //!   anyone who can write the folder can change), oldest first, and deletes each one the relay took or refused; one it
 //!   couldn't reach stays for next time. A file there that is not a summary as the game writes one ([`schema`]) is
 //!   dropped unsent. What is sent is the game's summary as it is, `version` and `release` filled in.
 //! - The sender fills in `version` and `release` (the release flag as the crash report has it: a release's version,
 //!   built from the release's own sources), which the game can't know.
 //! - Each summary the relay took is also kept, as it was sent, in `perf_sent/` (the 48 sent last). The launcher's
-//!   "Keep a copy of what was sent" (`keep_sent=0` in `longshot_perf.ini` when it is off), or
-//!   `LONGSHOT_PERF_KEEP_SENT`, turns that off, and empties `perf_sent/`.
+//!   "Keep a copy of what was sent" (`keep_sent=0` in `relink_perf.ini` when it is off), or
+//!   `RELINK_PERF_KEEP_SENT`, turns that off, and empties `perf_sent/`.
 //! - Turning the tick off deletes what is waiting, and what `perf_sent/` kept: the player said no.
-//! - Polite by default: at most `LONGSHOT_PERF_MAX_SENDS` (5: under the perf route's ingress, 6 a minute with a burst
+//! - Polite by default: at most `RELINK_PERF_MAX_SENDS` (5: under the perf route's ingress, 6 a minute with a burst
 //!   of 6) a start, one sender at a time (`perf_pending/.sending`, a lease its holder renews), and a relay that answers
 //!   busy (429 or 5xx) is left alone until the time it names (`Retry-After`), else an hour, doubled each time it is busy
 //!   again up to a day (`perf_pending/.next`). A status that is not the relay saying the summary will never be taken
@@ -36,12 +36,12 @@ use std::sync::mpsc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// The tick and the copies' choice (the game reads it: `gpu/vk/perf_report.cpp`).
-pub const CHOICE: &str = "longshot_perf.ini";
+pub const CHOICE: &str = "relink_perf.ini";
 /// What waits to be sent.
 pub const PENDING: &str = "perf_pending";
 /// A copy of each summary the relay took, as sent: the newest [`MAX_PENDING`].
 pub const SENT: &str = "perf_sent";
-const VERSION_FILE: &str = "longshot_version.txt";
+const VERSION_FILE: &str = "relink_version.txt";
 /// The newest kept when the launcher hasn't been back for long: older ones go unsent.
 pub const MAX_PENDING: usize = 48;
 /// The relay's limit is 64 KiB: a bigger one is refused there anyway (`gpu/vk/perf_report.h`'s, the same).
@@ -68,7 +68,7 @@ const BUSY_MOST: u64 = 86_400;
 const REFUSED: [u16; 4] = [400, 413, 415, 422];
 /// The game's logs, newest first: in `logs/`, else at the top of folders made before it moved there.
 const LOG_NAMES: [&str; 5] =
-    ["longshot_log.txt", "longshot_log.1.txt", "longshot_log.2.txt", "longshot_log.3.txt", "longshot_log.4.txt"];
+    ["relink_log.txt", "relink_log.1.txt", "relink_log.2.txt", "relink_log.3.txt", "relink_log.4.txt"];
 
 /// Where a run stands (the `perf_report` event).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
@@ -85,7 +85,7 @@ pub struct Status {
     pub sent: usize,
     /// Dropped now (the relay refused them, or they did not read).
     pub refused: usize,
-    /// The game folder's version (`longshot_version.txt`, else the log's first line).
+    /// The game folder's version (`relink_version.txt`, else the log's first line).
     pub version: String,
     /// Whether it is a release's, built from the release's own sources.
     pub release: bool,
@@ -128,10 +128,10 @@ pub fn ticked(folder: &Path) -> bool {
     choices(folder).get("send").map(String::as_str) == Some("1")
 }
 
-/// Whether a copy of each summary sent is kept: `LONGSHOT_PERF_KEEP_SENT`, else the launcher's choice (`keep_sent=0`:
+/// Whether a copy of each summary sent is kept: `RELINK_PERF_KEEP_SENT`, else the launcher's choice (`keep_sent=0`:
 /// off), on by default.
 pub fn keeping_sent(folder: &Path, env: Env<'_>) -> bool {
-    env_switch(env, "LONGSHOT_PERF_KEEP_SENT")
+    env_switch(env, "RELINK_PERF_KEEP_SENT")
         .unwrap_or_else(|| choices(folder).get("keep_sent").map(String::as_str) != Some("0"))
 }
 
@@ -218,7 +218,7 @@ fn release_version(v: &str) -> bool {
     }
 }
 
-/// `(version, release, relay)` of the game in that folder: `longshot_version.txt`'s version and `perf_reports=` (an
+/// `(version, release, relay)` of the game in that folder: `relink_version.txt`'s version and `perf_reports=` (an
 /// https address, else none), and the release flag (a release's version, and the log's source fingerprint the same as
 /// the release's own `source=` line).
 pub fn build_facts(folder: &Path) -> (String, bool, String) {
@@ -251,11 +251,11 @@ pub fn build_facts(folder: &Path) -> (String, bool, String) {
             let n = f.read(&mut head).unwrap_or(0);
             let text = String::from_utf8_lossy(&head[..n]);
             let first = text.lines().next().unwrap_or("");
-            // (the first line's "longshot <version> (source <hex>)")
+            // (the first line's "relink <version> (source <hex>)")
             if let Some(at) =
-                first.find("longshot ").filter(|&at| at == 0 || !first.as_bytes()[at - 1].is_ascii_alphanumeric())
+                first.find("relink ").filter(|&at| at == 0 || !first.as_bytes()[at - 1].is_ascii_alphanumeric())
             {
-                let rest = &first[at + "longshot ".len()..];
+                let rest = &first[at + "relink ".len()..];
                 let mut words = rest.split_whitespace();
                 if let Some(v) = words.next() {
                     if version.is_empty() {
@@ -276,10 +276,10 @@ pub fn build_facts(folder: &Path) -> (String, bool, String) {
     (version, release, relay)
 }
 
-/// Where summaries go: `LONGSHOT_PERF_URL` (https, or http to this PC only, for a local relay), else the folder's
+/// Where summaries go: `RELINK_PERF_URL` (https, or http to this PC only, for a local relay), else the folder's
 /// `perf_reports=`.
 fn endpoint(env: Env<'_>, stamped: &str) -> String {
-    let raw = env("LONGSHOT_PERF_URL").map(|v| v.trim().to_string()).unwrap_or_default();
+    let raw = env("RELINK_PERF_URL").map(|v| v.trim().to_string()).unwrap_or_default();
     if raw.is_empty() {
         return stamped.to_string();
     }
@@ -368,7 +368,7 @@ pub fn post(body: &[u8], url: &str, timeout: u64) -> Answer {
     let mut cmd = build_core::child::command(curl);
     cmd.args(["-q", "--globoff", "-sS", "--proto", proto, "--proto-redir", "=https", "-X", "POST"])
         .args(["--data-binary", "@-"])
-        .args(["-H", "Content-Type: application/json", "-H", "User-Agent: longshot-perf-report", "-H", "Expect:"])
+        .args(["-H", "Content-Type: application/json", "-H", "User-Agent: relink-perf-report", "-H", "Expect:"])
         .args(["--connect-timeout", &timeout.to_string(), "--max-time", &(timeout * 2).to_string()])
         .args(["--noproxy", "127.0.0.1,localhost,::1", "-o", null, "-D", "-", "-w", "\n%{http_code}\n"])
         .arg(url)
@@ -584,7 +584,7 @@ pub fn tree_relay(root: Option<&Path>) -> String {
 }
 
 /// The folder's state, sending nothing (`perf-report <folder>`): the relay the builder's tree names
-/// (`LONGSHOT_ROOT`, the pack it carries, the checkout it is in: [`tree_relay`]).
+/// (`RELINK_ROOT`, the pack it carries, the checkout it is in: [`tree_relay`]).
 pub fn status(folder: &Path, env: Env<'_>) -> Status {
     let root = crate::layout::tree_root(None, env).ok();
     status_with(folder, env, &tree_relay(root.as_deref()))
@@ -608,8 +608,8 @@ pub fn status_with(folder: &Path, env: Env<'_>, stamped: &str) -> Status {
 }
 
 /// Sends what is waiting, when the tick is on (`perf-report <folder> --send`). Stops at the first one the relay
-/// couldn't take now, and after `LONGSHOT_PERF_MAX_SENDS`; nothing while the relay asked to be left alone (unless
-/// `LONGSHOT_PERF_BACKOFF=0`); nothing while another sender holds the lock.
+/// couldn't take now, and after `RELINK_PERF_MAX_SENDS`; nothing while the relay asked to be left alone (unless
+/// `RELINK_PERF_BACKOFF=0`); nothing while another sender holds the lock.
 pub fn send(folder: &Path, env: Env<'_>) -> Status {
     send_with(folder, env, &post, Duration::from_secs(BEAT))
 }
@@ -637,9 +637,9 @@ pub fn send_with(folder: &Path, env: Env<'_>, poster: &dyn Fn(&[u8], &str, u64) 
 }
 
 fn send_unlocked(folder: &Path, env: Env<'_>, poster: &dyn Fn(&[u8], &str, u64) -> Answer, s: &mut Status) {
-    let timeout = env_number(env, "LONGSHOT_PERF_TIMEOUT", 10, 2, 60);
-    let most = env_number(env, "LONGSHOT_PERF_MAX_SENDS", MAX_SENDS as u64, 1, MAX_PENDING as u64) as usize;
-    let backoff = env_switch(env, "LONGSHOT_PERF_BACKOFF") != Some(false);
+    let timeout = env_number(env, "RELINK_PERF_TIMEOUT", 10, 2, 60);
+    let most = env_number(env, "RELINK_PERF_MAX_SENDS", MAX_SENDS as u64, 1, MAX_PENDING as u64) as usize;
+    let backoff = env_switch(env, "RELINK_PERF_BACKOFF") != Some(false);
     let mut names = waiting(folder);
     if names.len() > MAX_PENDING {
         for old in names.drain(..names.len() - MAX_PENDING) {

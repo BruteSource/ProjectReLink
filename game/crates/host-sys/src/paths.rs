@@ -12,7 +12,7 @@ pub enum Dir {
     Saves,
     /// The game folder.
     Game,
-    /// The profile's manual mods: `mods/` in the folder `LONGSHOT_PROFILE` names (none without a profile).
+    /// The profile's manual mods: `mods/` in the folder `RELINK_PROFILE` names (none without a profile).
     Mods,
     /// The game folder's `cache/`.
     Cache,
@@ -36,7 +36,7 @@ pub fn dir(which: Dir) -> Option<PathBuf> {
             Dir::Game => {
                 crate::host_str(unsafe { crate::ffi::hos_game_folder() }).filter(|g| !g.is_empty()).map(PathBuf::from)
             }
-            Dir::Mods => switch("LONGSHOT_PROFILE").filter(|p| !p.is_empty()).map(|p| PathBuf::from(p).join("mods")),
+            Dir::Mods => switch("RELINK_PROFILE").filter(|p| !p.is_empty()).map(|p| PathBuf::from(p).join("mods")),
             Dir::Cache => dir(Dir::Game).map(|g| g.join("cache")),
             Dir::SystemMods => dir(Dir::Game).map(|g| g.join("system_mods")),
         }
@@ -61,7 +61,7 @@ pub fn saves_profile(folder: &std::path::Path) {
     crate::fake::set_dir(Dir::Saves, folder);
 }
 
-/// The player's settings file (a launcher profile's `settings.ini`, `LONGSHOT_PROFILE`, as host/options_path.c chose
+/// The player's settings file (a launcher profile's `settings.ini`, `RELINK_PROFILE`, as host/options_path.c chose
 /// it), `None` when none was chosen.
 #[must_use]
 pub fn options_file() -> Option<PathBuf> {
@@ -72,7 +72,7 @@ pub fn options_file() -> Option<PathBuf> {
     }
     #[cfg(feature = "fake")]
     {
-        crate::fake::switch("LONGSHOT_PROFILE")
+        crate::fake::switch("RELINK_PROFILE")
             .filter(|p| !p.is_empty())
             .map(|p| PathBuf::from(p).join("settings").join("settings.ini"))
     }
@@ -110,7 +110,7 @@ pub fn screen_aspect() -> Option<f32> {
     // SAFETY: a float the host sets once, before the settings are first read, and never after.
     let a = unsafe { core::ptr::read_volatile(&raw const crate::ffi::hos_screen_ratio) };
     #[cfg(feature = "fake")]
-    let a = switch("LONGSHOT_FAKE_ASPECT").and_then(|t| t.parse::<f32>().ok()).unwrap_or(0.0);
+    let a = switch("RELINK_FAKE_ASPECT").and_then(|t| t.parse::<f32>().ok()).unwrap_or(0.0);
     (a > 0.0).then_some(a)
 }
 

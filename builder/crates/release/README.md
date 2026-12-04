@@ -1,6 +1,6 @@
 # release
 
-Longshot's releases as a player's builder installs them: `longshot-builder fetch`. It owns the channels and version order, the signed `SHA256SUMS`, the forge's release list, the manifests, and installing a version by a delta, a chain of deltas or the full file.
+ReLink's releases as a player's builder installs them: `relink-builder fetch`. It owns the channels and version order, the signed `SHA256SUMS`, the forge's release list, the manifests, and installing a version by a delta, a chain of deltas or the full file.
 
 ## Main parts
 
@@ -9,7 +9,7 @@ Longshot's releases as a player's builder installs them: `longshot-builder fetch
 
 ## Used by / uses
 
-Used by `longshot-builder` and `longshot-packager`. Uses `build-core`.
+Used by `relink-builder` and `relink-packager`. Uses `build-core`.
 
 ## Tests
 

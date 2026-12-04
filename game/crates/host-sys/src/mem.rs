@@ -16,7 +16,7 @@ pub fn region(addr: u64, len: u64) -> i32 {
 pub mod region {
     /// The game's image.
     pub const IMAGE: i32 = 1;
-    /// Longshot's own objects.
+    /// ReLink's own objects.
     pub const SYSTEM: i32 = 2;
     /// The heap.
     pub const HEAP: i32 = 3;

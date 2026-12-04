@@ -1275,7 +1275,7 @@ bool load() {
     g_lite_available = dev.props.vendorID == 0x1002 && !g_standin && fsr4_models::hook_installed() &&
                        fsr4_models::has_model(fsr4_models::MODEL_LITE);
     if (g_lite_available)
-        logf("vk: AMD FSR 4: model: Lite is available (the FSR 4 model row, or LONGSHOT_SET=system/graphics:fsr4_model=lite-int8, selects it)");
+        logf("vk: AMD FSR 4: model: Lite is available (the FSR 4 model row, or RELINK_SET=system/graphics:fsr4_model=lite-int8, selects it)");
     else if (g_standin)
         logf("vk: AMD FSR 4: model: INT8 Lite is the only one here; the FSR 4 model row is not shown");
     else if (fsr4_models::has_model(fsr4_models::MODEL_LITE))

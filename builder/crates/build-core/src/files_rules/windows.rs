@@ -312,9 +312,9 @@ mod tests {
 
     #[test]
     fn paths_take_the_services_form() {
-        assert_eq!(norm("c:/Games//Longshot/").as_deref(), Some(r"C:\Games\Longshot"));
+        assert_eq!(norm("c:/Games//ReLink/").as_deref(), Some(r"C:\Games\ReLink"));
         assert_eq!(norm(r"\\?\D:\x\y").as_deref(), Some(r"D:\x\y"));
-        assert_eq!(norm(r"\\nas\games\Longshot\save").as_deref(), Some(r"\\nas\games\Longshot\save"));
+        assert_eq!(norm(r"\\nas\games\ReLink\save").as_deref(), Some(r"\\nas\games\ReLink\save"));
         assert_eq!(norm("//nas/games/").as_deref(), Some(r"\\nas\games"));
         assert_eq!(norm(r"\\?\UNC\nas\games\a").as_deref(), Some(r"\\nas\games\a"));
         for bad in [
@@ -334,7 +334,7 @@ mod tests {
             r"C:\G\cache\nul.txt",
             r"C:\G\com1",
             r"\\.\C:\x",
-            r"\\.\pipe\longshot",
+            r"\\.\pipe\relink",
             r"C:\G\*",
             r"C:\G\a?b",
             r"C:\G\cache\a.bin::$DATA",
@@ -353,7 +353,7 @@ mod tests {
         assert_eq!(norm(r"C:\G\com10").as_deref(), Some(r"C:\G\com10"));
         assert_eq!(norm(r"C:\G\nully.txt").as_deref(), Some(r"C:\G\nully.txt"));
         assert_eq!(norm(r"C:\G\COM").as_deref(), Some(r"C:\G\COM"));
-        assert_eq!(final_form(r"\\?\C:\Games\Longshot\cache\a").as_deref(), Some(r"C:\Games\Longshot\cache\a"));
+        assert_eq!(final_form(r"\\?\C:\Games\ReLink\cache\a").as_deref(), Some(r"C:\Games\ReLink\cache\a"));
         assert_eq!(final_form(r"\\?\UNC\nas\games\a").as_deref(), Some(r"\\nas\games\a"));
         assert!(final_form(r"C:\x").is_none() && final_form(r"\\?\Volume{1234}\x").is_none());
         assert!(
@@ -384,7 +384,7 @@ mod tests {
             r"\\?\UNC\nas\games\x.bin:evil",
             r"\\?\Volume{12345678-1234-1234-1234-123456789abc}\x",
             r"\\?\GLOBALROOT\Device\HarddiskVolume1\x",
-            r"\\?\pipe\longshot",
+            r"\\?\pipe\relink",
         ] {
             assert_eq!(norm(bad), None, "{bad}");
         }
@@ -459,38 +459,38 @@ mod tests {
     #[test]
     fn windows_requests_decided() {
         let rs = roots(&[
-            (r"D:\Games\Longshot", Access::Read),
-            (r"D:\Games\Longshot\cache", Access::Write),
-            (r"C:\Users\p\AppData\Roaming\Longshot", Access::FileRead),
-            (r"C:\Users\p\AppData\Roaming\Longshot\save", Access::Write),
-            (r"D:\Games\Longshot\language.txt", Access::FileWrite),
+            (r"D:\Games\ReLink", Access::Read),
+            (r"D:\Games\ReLink\cache", Access::Write),
+            (r"C:\Users\p\AppData\Roaming\ReLink", Access::FileRead),
+            (r"C:\Users\p\AppData\Roaming\ReLink\save", Access::Write),
+            (r"D:\Games\ReLink\language.txt", Access::FileWrite),
             (r"\\nas\saves\p", Access::Write),
         ]);
         assert!(!Roots::<Windows>::default().add(r"C:\".into(), Access::Read), "a drive's root never a root");
-        assert_eq!(rs.of(br"C:\Users\p\AppData\Roaming\Longshot"), Some(2), "a folder listed");
+        assert_eq!(rs.of(br"C:\Users\p\AppData\Roaming\ReLink"), Some(2), "a folder listed");
         assert_eq!(rs.of(br"\\nas\saves\p\a.sav"), Some(5), "a share's root");
-        assert_eq!(rs.of(br"d:\games\longshot\CACHE\a"), Some(1), "ASCII letters folded");
-        assert!(final_ok(Access::Write, r"E:\Real\Longshot\cache", r"E:\Real\Longshot\cache\a.bin"));
-        assert!(!final_ok(Access::Write, r"E:\Real\Longshot\cache", r"E:\Elsewhere\a.bin"));
-        assert!(!final_ok(Access::Write, r"E:\Real\Longshot\cache", r"D:\Games\Longshot\cache\a.bin"));
-        assert!(final_ok(Access::FileWrite, r"E:\Real\Longshot\language.txt", r"E:\Real\Longshot\language.txt"));
-        assert!(!final_ok(Access::FileWrite, r"E:\Real\Longshot\language.txt", r"E:\Real\Longshot\language.txt2"));
-        assert!(!final_ok(Access::FileWrite, r"E:\Real\Longshot\language.txt", ""));
-        assert!(final_ok(Access::FileWrite, r"E:\Real\Longshot\language.txt", r"E:\Real\Longshot\language.txt.hosnew"));
-        assert!(!final_ok(Access::FileRead, r"E:\Real\Longshot\list.txt", r"E:\Real\Longshot\list.txt.hosnew"));
+        assert_eq!(rs.of(br"d:\games\relink\CACHE\a"), Some(1), "ASCII letters folded");
+        assert!(final_ok(Access::Write, r"E:\Real\ReLink\cache", r"E:\Real\ReLink\cache\a.bin"));
+        assert!(!final_ok(Access::Write, r"E:\Real\ReLink\cache", r"E:\Elsewhere\a.bin"));
+        assert!(!final_ok(Access::Write, r"E:\Real\ReLink\cache", r"D:\Games\ReLink\cache\a.bin"));
+        assert!(final_ok(Access::FileWrite, r"E:\Real\ReLink\language.txt", r"E:\Real\ReLink\language.txt"));
+        assert!(!final_ok(Access::FileWrite, r"E:\Real\ReLink\language.txt", r"E:\Real\ReLink\language.txt2"));
+        assert!(!final_ok(Access::FileWrite, r"E:\Real\ReLink\language.txt", ""));
+        assert!(final_ok(Access::FileWrite, r"E:\Real\ReLink\language.txt", r"E:\Real\ReLink\language.txt.hosnew"));
+        assert!(!final_ok(Access::FileRead, r"E:\Real\ReLink\list.txt", r"E:\Real\ReLink\list.txt.hosnew"));
         assert!(!final_ok(
             Access::FileWrite,
-            r"E:\Real\Longshot\language.txt",
-            r"E:\Real\Longshot\language.txt.hosnex"
+            r"E:\Real\ReLink\language.txt",
+            r"E:\Real\ReLink\language.txt.hosnex"
         ));
 
         let (gr, gw) = (0x8000_0000u32, 0x4000_0000u32);
         let d = |op, access, disp, flags, a: &str, b: &str| decide(&rs, &q(op, access, disp, flags, a, b));
         let (img, cache, lang) =
-            (r"D:\Games\Longshot\image.bin", r"D:\Games\Longshot\cache\p.bin", r"D:\Games\Longshot\language.txt");
+            (r"D:\Games\ReLink\image.bin", r"D:\Games\ReLink\cache\p.bin", r"D:\Games\ReLink\language.txt");
         assert_eq!(d(1, gr, 3, 0, img, "").map(|d| d.access), Ok(0x0012_0089));
         assert_eq!(d(1, gr | gw, 2, 0x80, cache, "").map(|d| (d.root, d.access)), Ok((1, 0x0012_019f)));
-        let new = r"D:\Games\Longshot\new.txt";
+        let new = r"D:\Games\ReLink\new.txt";
         assert_eq!(d(1, gr, 2, 0, new, "").err(), Some(Refused::Policy), "create in the game folder");
         assert_eq!(d(1, gr, 4, 0, new, "").err(), Some(Refused::Policy));
         assert_eq!(d(1, ACCESS_DELETE, 3, 0, img, "").err(), Some(Refused::Policy), "DELETE in the game folder");
@@ -499,7 +499,7 @@ mod tests {
             d(1, gw | ACCESS_DELETE, 1, DELETE_ON_CLOSE | 0x100, cache, "").is_ok(),
             "delete-on-close in the cache"
         );
-        assert_eq!(d(1, ACCESS_DELETE, 3, 0x0200_0000, r"D:\Games\Longshot\cache", "").err(), Some(Refused::Policy));
+        assert_eq!(d(1, ACCESS_DELETE, 3, 0x0200_0000, r"D:\Games\ReLink\cache", "").err(), Some(Refused::Policy));
         assert!(d(1, gr | gw, 4, 0, lang, "").is_ok() && d(1, gw, 5, 0, lang, "").is_ok(), "language.txt in place");
         assert_eq!(d(1, gw | ACCESS_DELETE, 3, 0, lang, "").err(), Some(Refused::Policy));
         assert_eq!(d(4, 0, 0, 0, lang, "").err(), Some(Refused::Policy));
@@ -524,26 +524,26 @@ mod tests {
             "and args no call takes"
         );
         assert_eq!(d(2, 0, 0, 0, r"C:\Users\p\Documents\x", "").err(), Some(Refused::Policy));
-        assert_eq!(d(1, gr, 3, 0, r"D:\Games\Longshot\cache\..\..\..\Windows", "").err(), Some(Refused::Policy));
-        assert_eq!(d(1, gr | gw, 2, 0, r"D:\Games\Longshot\cache\a:s", "").err(), Some(Refused::Policy));
-        assert!(d(2, 0, 0, 0, img, "").is_ok() && d(7, 0, 0, 0, r"D:\Games\Longshot", "").is_ok());
-        assert!(d(7, 0, 0, 0, r"C:\Users\p\AppData\Roaming\Longshot", "").is_ok(), "a folder listed");
-        assert!(d(3, 0, 0, 0, r"D:\Games\Longshot\cache\sub", "").is_ok(), "mkdir in a write root");
-        assert_eq!(d(3, 0, 0, 0, r"D:\Games\Longshot\sub", "").err(), Some(Refused::Policy));
-        assert_eq!(d(3, 0, 0, 0, r"C:\Users\p\AppData\Roaming\Longshot\launcher", "").err(), Some(Refused::Policy));
+        assert_eq!(d(1, gr, 3, 0, r"D:\Games\ReLink\cache\..\..\..\Windows", "").err(), Some(Refused::Policy));
+        assert_eq!(d(1, gr | gw, 2, 0, r"D:\Games\ReLink\cache\a:s", "").err(), Some(Refused::Policy));
+        assert!(d(2, 0, 0, 0, img, "").is_ok() && d(7, 0, 0, 0, r"D:\Games\ReLink", "").is_ok());
+        assert!(d(7, 0, 0, 0, r"C:\Users\p\AppData\Roaming\ReLink", "").is_ok(), "a folder listed");
+        assert!(d(3, 0, 0, 0, r"D:\Games\ReLink\cache\sub", "").is_ok(), "mkdir in a write root");
+        assert_eq!(d(3, 0, 0, 0, r"D:\Games\ReLink\sub", "").err(), Some(Refused::Policy));
+        assert_eq!(d(3, 0, 0, 0, r"C:\Users\p\AppData\Roaming\ReLink\launcher", "").err(), Some(Refused::Policy));
         assert!(d(4, 0, 0, 0, cache, "").is_ok());
-        assert_eq!(d(5, 0, 0, 0, r"D:\Games\Longshot\cache", "").err(), Some(Refused::Policy));
+        assert_eq!(d(5, 0, 0, 0, r"D:\Games\ReLink\cache", "").err(), Some(Refused::Policy));
         assert_eq!(d(4, 0, 0, 0, img, "").err(), Some(Refused::Policy));
-        let ren = d(6, 1, 0, 0, r"D:\Games\Longshot\cache\a.tmp", cache).unwrap();
+        let ren = d(6, 1, 0, 0, r"D:\Games\ReLink\cache\a.tmp", cache).unwrap();
         assert_eq!((ren.root, ren.to), (1, Some((cache.to_owned(), 1))), "rename within write roots");
-        assert!(d(6, 0, 0, 0, cache, r"C:\Users\p\AppData\Roaming\Longshot\save\x").is_ok());
+        assert!(d(6, 0, 0, 0, cache, r"C:\Users\p\AppData\Roaming\ReLink\save\x").is_ok());
         assert!(d(6, 0, 0, 0, r"\\nas\saves\p\a", cache).is_ok(), "from a share's root");
-        for to in [img, r"C:\Windows\x", lang, r"D:\Games\Longshot\cache"] {
+        for to in [img, r"C:\Windows\x", lang, r"D:\Games\ReLink\cache"] {
             assert_eq!(d(6, 1, 0, 0, cache, to).err(), Some(Refused::Policy), "rename onto {to}");
         }
         assert_eq!(d(6, 1, 0, 0, img, cache).err(), Some(Refused::Policy), "rename out of a read root");
         assert_eq!(
-            d(6, 2, 0, 0, r"D:\Games\Longshot\cache\a.tmp", cache).err(),
+            d(6, 2, 0, 0, r"D:\Games\ReLink\cache\a.tmp", cache).err(),
             Some(Refused::Policy),
             "a flag past 1"
         );

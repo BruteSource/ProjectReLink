@@ -35,7 +35,7 @@ fn the_lines_the_game_reads() {
     assert_eq!(
         list_text(&files),
         [
-            "# The mods' ExeFS patch files this game was built with (longshot-builder): mod, file, FNV-1a of its bytes, \
+            "# The mods' ExeFS patch files this game was built with (relink-builder): mod, file, FNV-1a of its bytes, \
              kind, note"
                 .to_string(),
             "01-first\tbuilt.pchtxt\td2bb95a7\tcode\t".to_string(),

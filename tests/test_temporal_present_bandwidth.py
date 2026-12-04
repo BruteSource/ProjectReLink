@@ -32,7 +32,7 @@ RUN_ALL_ARGS = ["--cxx", "{cxx}", "--headers", "{vulkan_headers}", "--glslang", 
 ROOT = Path(__file__).resolve().parents[1]
 VK = ROOT / "gpu" / "vk"
 SHADERS = VK / "shaders"
-ENV_ON_H = str(VK / "compat" / "longshot_env.h")
+ENV_ON_H = str(VK / "compat" / "relink_env.h")
 
 
 def compile_spv(glslang, comp, target, defines, var, out):

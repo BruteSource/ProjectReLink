@@ -7,7 +7,7 @@ W=$WINDOWS_DEPS
 mingw_linux   # (MINGW)
 F=$W/ffmpeg
 rm -rf "$F" && mkdir -p "$F"
-LONGSHOT_MINGW=$MINGW "$TOOLS/windows-x64/dav1d.sh" "$F"
+RELINK_MINGW=$MINGW "$TOOLS/windows-x64/dav1d.sh" "$F"
 fetch "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VER.tar.xz" ffmpeg.tar.xz "$FFMPEG_SHA256"
 rm -rf "$W/src-ffmpeg" && mkdir -p "$W/src-ffmpeg"
 tar -xJf "$DL/ffmpeg.tar.xz" -C "$W/src-ffmpeg" --strip-components=1

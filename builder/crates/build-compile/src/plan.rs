@@ -3,7 +3,7 @@
 //! The game's executable is the lift's output (docs/dev/reference/builder.md, "The gen/ folder": the units `units.txt`
 //! lists, the function table, the import stubs, the boot constants and the lift's runtime in `gen/rt`), the host in
 //! `host/`, and the libraries it uses (libopus, zstd's decoder, Tracy's client in a Tracy build). The renderer,
-//! `longshot_vk.so` / `longshot_vk.dll`, is a module of its own: `gpu/vk` with Eden's shader recompiler, sirit, Dear
+//! `relink_vk.so` / `relink_vk.dll`, is a module of its own: `gpu/vk` with Eden's shader recompiler, sirit, Dear
 //! ReShade's FX compiler and zbic's zstd.
 //!
 //! Nothing is put on a command only to change an object's key: what decides an object without being a flag (a
@@ -287,7 +287,7 @@ pub fn plan(i: &Inputs) -> Result<Plan> {
             p.units.push(u);
         }
     }
-    // (the hot units with hot-cold splitting, the default; LONGSHOT_HOT_SPLIT=0, no flag)
+    // (the hot units with hot-cold splitting, the default; RELINK_HOT_SPLIT=0, no flag)
     for u in p.units.iter_mut().filter(|u| u.kind == Kind::LiftedHotIr) {
         u.flags.extend(crate::hotsplit::flags(st.hot_split));
     }
@@ -350,7 +350,7 @@ pub fn plan(i: &Inputs) -> Result<Plan> {
         let cc = &tc.cc;
         if st.tracy {
             p.notes.push(
-                "the game: with the Tracy profiler's client (LONGSHOT_TRACY: 127.0.0.1 only, a developer's build)"
+                "the game: with the Tracy profiler's client (RELINK_TRACY: 127.0.0.1 only, a developer's build)"
                     .into(),
             );
             let mut f = base.clone();
@@ -415,10 +415,10 @@ pub fn plan(i: &Inputs) -> Result<Plan> {
             return Err(Error::player(
                 "vulkan_headers_missing",
                 format!(
-                    "no headers for {} (missing {}). Set LONGSHOT_HEADERS to tools.lock's headers, or LONGSHOT_VULKAN_HEADERS / \
-                     LONGSHOT_SPIRV_HEADERS / LONGSHOT_VMA_HEADERS (package root or its include/ folder), or install \
+                    "no headers for {} (missing {}). Set RELINK_HEADERS to tools.lock's headers, or RELINK_VULKAN_HEADERS / \
+                     RELINK_SPIRV_HEADERS / RELINK_VMA_HEADERS (package root or its include/ folder), or install \
                      distro packages vulkan-headers + spirv-headers + vulkan-memory-allocator.",
-                    if linux { "longshot_vk.so" } else { "longshot_vk.dll" },
+                    if linux { "relink_vk.so" } else { "relink_vk.dll" },
                     missing.join(", ")
                 ),
             ));
@@ -578,7 +578,7 @@ fn plan_host(
             f.push(zstd_inc.clone());
         }
         if let Some(d) = dav1d.as_ref().filter(|_| matches!(name.as_str(), "nn_video.c" | "dav1d_av1.c")) {
-            f.extend(["-DLONGSHOT_DAV1D".to_string(), inc(&d.join("include"))]);
+            f.extend(["-DRELINK_DAV1D".to_string(), inc(&d.join("include"))]);
         }
         // (RX_GAME_MODULE=1: the guest libc's hooks in the module beside their callers, against the module's own
         // tables: not the runtime's side of rt/a64.h)
@@ -659,7 +659,7 @@ fn plan_renderer(i: &Inputs, p: &mut Plan, tracy_flags: &[String]) -> Result<()>
         "-DMKWVK_BUILDING",
     ]));
     if st.release {
-        vf.push("-DLONGSHOT_RELEASE".into()); // (the shaders prepared before the game)
+        vf.push("-DRELINK_RELEASE".into()); // (the shaders prepared before the game)
     }
     // (Eden's recompiler before suyu's root: suyu has its own shader_recompiler/ headers, and a Shader::Info of the other
     // layout in some objects crashed the descriptor walk. The order is in the key, with the -I flags)
@@ -674,7 +674,7 @@ fn plan_renderer(i: &Inputs, p: &mut Plan, tracy_flags: &[String]) -> Result<()>
     // (the third-party parts: the same, at the third-party CPU level, and without the release's define, which none of
     // them reads, so a set made for players fits a developer's build too)
     let mut tpf = [tc.target.clone(), tc.third_party_cpu.clone()].concat();
-    tpf.extend(vf[head..].iter().filter(|f| *f != "-DLONGSHOT_RELEASE").cloned());
+    tpf.extend(vf[head..].iter().filter(|f| *f != "-DRELINK_RELEASE").cloned());
     let ngx = packages::ngx_sdk(st);
     if let Some(why) = ngx.1 {
         p.notes.push(why);
@@ -683,7 +683,7 @@ fn plan_renderer(i: &Inputs, p: &mut Plan, tracy_flags: &[String]) -> Result<()>
     let ngx_flags: Vec<String> = match &p.ngx {
         Some(sdk) => {
             p.notes.push(format!("the Vulkan back end: with NVIDIA DLSS (NVIDIA's NGX SDK in {})", sdk.display()));
-            vec!["-DLONGSHOT_NGX".into(), inc(&sdk.join("include"))]
+            vec!["-DRELINK_NGX".into(), inc(&sdk.join("include"))]
         }
         None => vec![],
     };
@@ -701,14 +701,14 @@ fn plan_renderer(i: &Inputs, p: &mut Plan, tracy_flags: &[String]) -> Result<()>
     }
     let fsr_flags: Vec<String> = if st.fsr {
         p.notes.push("the Vulkan back end: with AMD FSR 4 (AMD's FSR API headers, third_party/fidelityfx)".into());
-        vec!["-DLONGSHOT_FSR".into(), inc(&l.r("third_party/fidelityfx"))]
+        vec!["-DRELINK_FSR".into(), inc(&l.r("third_party/fidelityfx"))]
     } else {
         vec![]
     };
     // (Intel XeSS in every Windows build: it loads the player's own libxess.dll at run time, never shipped; Intel ships
     // no Linux library, so there the stubs say XeSS is Windows only)
     let xess_flags: Vec<String> =
-        if linux { vec![] } else { vec!["-DLONGSHOT_XESS".into(), inc(&l.r("third_party/xess/inc"))] };
+        if linux { vec![] } else { vec!["-DRELINK_XESS".into(), inc(&l.r("third_party/xess/inc"))] };
     let vu = |name: String, kind, cc: &Path, src: PathBuf, obj: String, flags: Vec<String>, tp: bool| Unit {
         name,
         module: Module::Renderer,
@@ -753,9 +753,9 @@ fn plan_renderer(i: &Inputs, p: &mut Plan, tracy_flags: &[String]) -> Result<()>
     if st.tracy {
         pgo_flags.extend(tracy_flags.iter().cloned());
         pgo_flags.push("-DTRACY_IMPORTS".into());
-        p.notes.push("the Vulkan back end: with the Tracy profiler's zones (LONGSHOT_TRACY)".into());
+        p.notes.push("the Vulkan back end: with the Tracy profiler's zones (RELINK_TRACY)".into());
     }
-    let shader_stamp = format!("-DLONGSHOT_SHADER_STAMP=0x{}ull", i.shader_stamp.clone().unwrap_or_default());
+    let shader_stamp = format!("-DRELINK_SHADER_STAMP=0x{}ull", i.shader_stamp.clone().unwrap_or_default());
     for src in vk_sources(&gpu) {
         let rel = src.strip_prefix(&vk).map(|r| r.to_string_lossy().replace('\\', "/"));
         let (name, lib) = match &rel {
@@ -924,9 +924,9 @@ pub fn lifted_units(gen_dir: &Path) -> Result<Vec<(String, Listed)>> {
 /// has no Streamline.
 pub(crate) const SL_SOURCES: [&str; 2] = ["vk_dlssg.cpp", "vk_dlssg_layer.cpp"];
 
-/// [`SL_SOURCES`]' flags: `-DLONGSHOT_SL` and the SDK's `include/`, with Streamline's SDK; none without.
+/// [`SL_SOURCES`]' flags: `-DRELINK_SL` and the SDK's `include/`, with Streamline's SDK; none without.
 pub(crate) fn sl_flags(sdk: Option<&Path>) -> Vec<String> {
-    sdk.map(|d| vec!["-DLONGSHOT_SL".into(), inc(&d.join("include"))]).unwrap_or_default()
+    sdk.map(|d| vec!["-DRELINK_SL".into(), inc(&d.join("include"))]).unwrap_or_default()
 }
 
 /// The flags of a lifted IR unit: the target's and the CPU's, and the IR level. IR includes nothing and defines
@@ -966,7 +966,7 @@ mod tests {
 
     #[test]
     fn streamline_s_flags_go_to_its_two_files_only() {
-        // (the checkout's own: both are renderer sources, and nothing else of the renderer names LONGSHOT_SL)
+        // (the checkout's own: both are renderer sources, and nothing else of the renderer names RELINK_SL)
         let real = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../gpu");
         let list = vk_sources(&real);
         for f in SL_SOURCES {
@@ -975,14 +975,14 @@ mod tests {
         for src in list.iter().filter(|p| !SL_SOURCES.iter().any(|f| p.ends_with(f))) {
             let text = std::fs::read_to_string(src).unwrap_or_default();
             assert!(
-                !text.contains("LONGSHOT_SL"),
-                "{} reads LONGSHOT_SL, which only {SL_SOURCES:?} get",
+                !text.contains("RELINK_SL"),
+                "{} reads RELINK_SL, which only {SL_SOURCES:?} get",
                 src.display()
             );
         }
         assert!(sl_flags(None).is_empty());
         let f = sl_flags(Some(Path::new("sdk")));
-        assert_eq!(f[0], "-DLONGSHOT_SL");
+        assert_eq!(f[0], "-DRELINK_SL");
         assert_eq!(f[1], inc(&Path::new("sdk").join("include")));
     }
 
@@ -992,7 +992,7 @@ mod tests {
         assert!(matches!(lifted_units(&d), Err(Error::Player { code: "lift_missing", .. })));
         std::fs::write(
             d.join("units.txt"),
-            "# longshot-builder units 1: ...\nlifted_hot_80000010.ll 9 20 k1 s1 1\nlifted_80000000.ll 5 10 k2 s2 3\n",
+            "# relink-builder units 1: ...\nlifted_hot_80000010.ll 9 20 k1 s1 1\nlifted_80000000.ll 5 10 k2 s2 3\n",
         )
         .unwrap();
         let u = lifted_units(&d).unwrap();
@@ -1082,7 +1082,7 @@ mod tests {
         let ffmpeg = ffmpeg.display().to_string();
         o.settings = crate::Settings::from_lookup(|n| match n {
             "RX_GAME_MODULE" => link.map(String::from),
-            "LONGSHOT_FFMPEG" => Some(ffmpeg.clone()),
+            "RELINK_FFMPEG" => Some(ffmpeg.clone()),
             _ => None,
         });
         let tc = Toolchain {

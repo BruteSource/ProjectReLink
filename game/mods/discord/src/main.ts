@@ -1,7 +1,7 @@
-// The Discord status: Longshot's built-in mod that says what the player is doing in their Discord status ("Playing
-// Longshot", the time played, and under it the place Link is and his age over his hearts; the version on the title).
+// The Discord status: ReLink's built-in mod that says what the player is doing in their Discord status ("Playing
+// ReLink", the time played, and under it the place Link is and his age over his hearts; the version on the title).
 // A system mod (docs/modding/system-mods.md#the-discord-status), and the whole of it: the engine has no Discord code.
-// It talks to the Discord client on this PC itself, over longshot/ipc (Discord's local socket, or its pipe on Windows,
+// It talks to the Discord client on this PC itself, over relink/ipc (Discord's local socket, or its pipe on Windows,
 // which the builder opens when the game is confined), in Discord's own protocol (discord.ts).
 //
 // It starts in every game ("always"), so what it does while Discord is not running is kept to a timer: every 15 s it
@@ -10,7 +10,7 @@
 // map with content.read.mapName in the game's language, the map's own name until it is known or when it has none), and
 // sends a change at once, but never sooner than 15 s after the last send (then when those 15 s are up), and the last
 // one again every 60 s (the keep-alive). Its texts are its settings (mod.toml). Its switch is its switch in the Mods
-// tab, the one every mod has (profile.json); the engine's old discord_*= lines of longshot_options.ini are not read.
+// tab, the one every mod has (profile.json); the engine's old discord_*= lines of relink_options.ini are not read.
 //
 // Other mods set the status through its exports, setActivity and clearActivity (mods.ts: a slot each, the highest
 // priority shows), while the player's setting modsMaySet lets them (off until the player turns it on), and only a caller
@@ -18,17 +18,17 @@
 // here, with this mod's permissions: the caller never holds ipc for it. What a caller sets shows on the player's Discord
 // profile, so its pictures are an art asset's key, never a link Discord would fetch (discord.ts imageOk), and a mod with
 // raw game data is refused before its call runs (spec 12.5: this mod holds ipc, a way off the PC).
-import { ArgumentError, ContextError, LimitError, version } from "longshot";
-import type { Age } from "longshot";
-import { read } from "longshot/content";
-import game from "longshot/game";
-import ipc from "longshot/ipc";
-import type { Connection } from "longshot/ipc";
-import log from "longshot/log";
-import { caller, guard, running } from "longshot/mods";
-import player from "longshot/player";
-import settings from "longshot/settings";
-import { after, every, gameStarted } from "longshot/time";
+import { ArgumentError, ContextError, LimitError, version } from "relink";
+import type { Age } from "relink";
+import { read } from "relink/content";
+import game from "relink/game";
+import ipc from "relink/ipc";
+import type { Connection } from "relink/ipc";
+import log from "relink/log";
+import { caller, guard, running } from "relink/mods";
+import player from "relink/player";
+import settings from "relink/settings";
+import { after, every, gameStarted } from "relink/time";
 import { Frames, OP_CLOSE, OP_FRAME, OP_HANDSHAKE, OP_PING, OP_PONG, appIdOk, frame, handshake, imageOk,
   setActivity as setActivityJson } from "./discord.ts";
 import { CALL_WINDOW_S, CALLS_PER_WINDOW, slotOf, winner } from "./mods.ts";
@@ -146,7 +146,7 @@ function changed(): void {
 /**
  * Sets the calling mod's Discord status: its two lines (details over state), a small picture with its text, and the
  * time it counts from. One status a mod: a call replaces the last. Of the mods that set one, the highest priority
- * (0 to 100, 50 when not given) shows, the latest set on a tie; with none, Longshot's own status (the place and the
+ * (0 to 100, 50 when not given) shows, the latest set on a tie; with none, ReLink's own status (the place and the
  * hearts). A line is cut to Discord's 128 bytes and left out under 2. The small picture is an art asset's key of the
  * application, never a link. The large picture and its text and the application stay the player's. Needs the caller's
  * discord.status (PermissionError without it), and shows only while the player lets mods set the status. At most 10
@@ -170,7 +170,7 @@ const guardedSet = guard("discord.status", (activity: unknown): { shown: boolean
   return why ? { shown: false, reason: why } : { shown: true };
 });
 
-/** Clears the calling mod's Discord status: the next slot, or Longshot's own status, shows. Counted as setActivity is */
+/** Clears the calling mod's Discord status: the next slot, or ReLink's own status, shows. Counted as setActivity is */
 export function clearActivity(): { shown: boolean;
   reason?: "discord-not-running" | "off" | "lower-priority" | "disabled-by-player" } {
   return guardedClear();
@@ -222,10 +222,10 @@ function look(): void {
   if (typeof image === "string" && image !== "" && !imageOk(image) && image !== saidImage) {
     // (a link from an older discord_image=: Discord would fetch it off the PC itself, so only an art key is sent)
     log.warn(`Discord: the picture "${image.slice(0, 80)}" is not one of the application's art keys (1 to 32 letters, ` +
-      `digits, _ and -; a link is no longer sent): "longshot" shows`);
+      `digits, _ and -; a link is no longer sent): "relink" shows`);
     saidImage = image;
   }
-  own = activity({ map, place: placeOf(map), inMap, age, ...stats, version: version.longshot,
+  own = activity({ map, place: placeOf(map), inMap, age, ...stats, version: version.relink,
     options: { text: settings.get("text"), image: settings.get("image"), imageText: settings.get("imageText"),
       gameStarted: gameStarted() } });
   compose();

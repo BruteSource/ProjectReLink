@@ -24,9 +24,9 @@ pub const OLD_NAME: &str = "mod.json";
 pub const OLD_FORMAT: &str =
     "This mod uses an older mod format (mod.json): its author needs to republish it for this version.";
 /// The manifest's JSON Schema, as published (`api::manifest::schema::URL` is the same).
-pub const SCHEMA_URL: &str = "https://longshot.magicbean.dev/schemas/mod.schema.json";
+pub const SCHEMA_URL: &str = "https://raw.githubusercontent.com/pixl27/ProjectReLink/main/website/public/schemas/mod.schema.json";
 /// The first line of a `mod.toml` that names the schema for taplo and Even Better TOML.
-pub const SCHEMA_LINE: &str = "#:schema https://longshot.magicbean.dev/schemas/mod.schema.json";
+pub const SCHEMA_LINE: &str = "#:schema https://raw.githubusercontent.com/pixl27/ProjectReLink/main/website/public/schemas/mod.schema.json";
 
 /// Whether `name` is the manifest's file name.
 #[must_use]
@@ -228,7 +228,7 @@ mod tests {
         d
     }
 
-    const TOML_TEXT: &str = r#"#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+    const TOML_TEXT: &str = r#"#:schema https://raw.githubusercontent.com/pixl27/ProjectReLink/main/website/public/schemas/mod.schema.json
 id = "me/twin"
 name = "Twin"
 version = "1.0.0"

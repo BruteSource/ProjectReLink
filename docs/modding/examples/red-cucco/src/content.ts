@@ -3,8 +3,8 @@
 // Forest. Nothing of the game is in the mod: the texture is named, and the player's own copy of the cucco's model is
 // what the red one's is made of, on their PC.
 
-import { actor, place } from "longshot/content";
-import log from "longshot/log";
+import { actor, place } from "relink/content";
+import log from "relink/log";
 
 const red = actor({
   id: "RedCucco",

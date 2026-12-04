@@ -1,4 +1,4 @@
-//! UI's main thread (game/DESIGN.md, "The mods' UI in Rust"): `longshot/ui`'s natives (group `Ui`), each
+//! UI's main thread (game/DESIGN.md, "The mods' UI in Rust"): `relink/ui`'s natives (group `Ui`), each
 //! mod's [`game_ui::shadow::Shadow`] that checks its batches whole, its images through the image decoding
 //! ([`images::ImageSet`]), and the hand-off to the UI thread through the host's [`UiSink`]: the batches kept as
 //! [`Msg`]s, the events back to each mod's `onEvents` at its next frame. With no sink (a host with no UI thread) every
@@ -41,7 +41,7 @@ pub fn is_engine(id: &ModId) -> bool {
     id.as_str().starts_with(ENGINE_PREFIX)
 }
 
-/// Where UI goes (`longshot-game::ui`: the UI thread; `mod test`: a [`game_ui::core::Core`] of its own).
+/// Where UI goes (`relink-game::ui`: the UI thread; `mod test`: a [`game_ui::core::Core`] of its own).
 pub trait UiSink: Send + Sync {
     /// A message for the UI thread.
     fn send(&self, m: Msg);
@@ -216,7 +216,7 @@ impl Services {
 
     fn ui_made(&self, main: &MainThread, id: &ModId) -> ApiResult<()> {
         if self.ui_sink().is_none() {
-            return Err(ApiError::not_available("longshot/ui (this game build has no UI thread)"));
+            return Err(ApiError::not_available("relink/ui (this game build has no UI thread)"));
         }
         let made = {
             let mut g = self.ui.borrow_mut();
@@ -249,7 +249,7 @@ impl Services {
         match self.ui_commit_text(&id, grants, text, blob, &mut |a| self.ui_is_action(cx, &id, a)) {
             Ok(()) => Ok(true),
             Err(why) => {
-                cx.host.fault("longshot/ui commit", &why);
+                cx.host.fault("relink/ui commit", &why);
                 Ok(false)
             }
         }
@@ -652,7 +652,7 @@ impl Services {
                 .collect()
         };
         for (id, cb, list) in calls {
-            scripts.call_kept(main, self, &id, cb, &[Value::List(list)], "longshot/ui events");
+            scripts.call_kept(main, self, &id, cb, &[Value::List(list)], "relink/ui events");
         }
     }
 
@@ -669,9 +669,9 @@ impl Services {
                 (cb, first)
             };
             if first {
-                scripts.call_kept_long(main, self, id, cb, &[], "longshot/ui flush", FIRST_FLUSH_NS);
+                scripts.call_kept_long(main, self, id, cb, &[], "relink/ui flush", FIRST_FLUSH_NS);
             } else {
-                scripts.call_kept(main, self, id, cb, &[], "longshot/ui flush");
+                scripts.call_kept(main, self, id, cb, &[], "relink/ui flush");
             }
             scripts.release_callback(id, cb);
         }

@@ -1,4 +1,4 @@
-//! The controls' inputs as the Insert menu's Controls grid reads and binds them: the game's bindings (`longshot-game`'s
+//! The controls' inputs as the Insert menu's Controls grid reads and binds them: the game's bindings (`relink-game`'s
 //! `binds`, `game.h`'s `game_binding`, `game_rebind_control`, `game_binding_is_default`) and the host's button prompts
 //! face (`host/prompts.c` `hos_prompts_face`). A control is its `bind_<name>` setting (`game/mods/controls/mod.toml`),
 //! its button the host's number for it (`HOS_SW_*`, then `HOS_KEY_*`: [`NAMES`]' order). The names of the inputs are

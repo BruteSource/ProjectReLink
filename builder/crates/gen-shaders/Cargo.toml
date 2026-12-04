@@ -1,6 +1,6 @@
 [package]
 name = "gen-shaders"
-description = "Longshot's own shaders compiled with the pinned glslang: the renderer's SPIR-V headers and the built-in mods' screen effects (gen/shaders)"
+description = "ReLink's own shaders compiled with the pinned glslang: the renderer's SPIR-V headers and the built-in mods' screen effects (gen/shaders)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

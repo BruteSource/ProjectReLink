@@ -1,4 +1,4 @@
-//! The builder's driver (`longshot-builder`): a player's own dump to a game folder.
+//! The builder's driver (`relink-builder`): a player's own dump to a game folder.
 //!
 //! [`build::build`] runs the stages in order, each with its cache ([`build`]'s docs): the read stage
 //! ([`read::ReadStage`], over game-files and image), the lift (lift::whole), the compile (build_compile), the
@@ -9,7 +9,7 @@
 //! - [`options`]: what a build is asked (the game, the folder, the player's choices);
 //! - [`layout`]: the per-user cache, a work folder per game folder, the stores every work folder shares;
 //! - [`folder`]: the game folder's checks, the files swapped in, its own files and its record for `update`;
-//! - [`play`]: the version folder players start Longshot from, a profile's profile.json, the fast check and play;
+//! - [`play`]: the version folder players start ReLink from, a profile's profile.json, the fast check and play;
 //! - [`dev_runtime`]: `dev runtime`, a developer's game folder sharing a base game folder's files and caches;
 //! - [`verify`]: a game folder checked against what the builder put there, and repaired;
 //! - [`sdk`]: the SDK tools' old place in the game folder (`sdk/tools/`), which the finish empties;
@@ -50,7 +50,7 @@ pub mod tools;
 pub mod verify;
 
 pub use build::{Built, Places};
-/// What a compile makes (`longshot-builder compile`'s modes).
+/// What a compile makes (`relink-builder compile`'s modes).
 pub use build_compile::Mode as CompileMode;
 pub use options::{BuildOptions, CompileShaders, GameSource, GuestProfile, Upscaler};
 pub use stages::Stages;
@@ -67,7 +67,7 @@ pub fn set_flag(name: &str, value: &str) {
 /// The file of switches' values the builder takes for itself ([`use_switches_file`]).
 static FILE: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
 
-/// The file of switches (`HOS_ENV_FILE`'s, else the profile's `longshot_env.txt`, else the game folder's) is the
+/// The file of switches (`HOS_ENV_FILE`'s, else the profile's `relink_env.txt`, else the game folder's) is the
 /// builder's as well as the game's: its lines, as [`build_core::game_env::resolve`] takes them for the game (`get` the
 /// real environment, `cwd` the game's working folder, `game` its folder), answer [`env`] for a name the real
 /// environment leaves unset. Its notes are said once, when the game starts (`game_env::apply`), not here.
@@ -131,14 +131,14 @@ mod switches_file_tests {
     fn a_builder_switch_from_the_file_takes_effect() {
         let d = super::scratch("switches-file");
         let file = d.join("switches.txt");
-        std::fs::write(&file, "LONGSHOT_TEST_FROM_FILE=3\nPATH=/nowhere\nHOS_SANDBOX=0\n").unwrap();
+        std::fs::write(&file, "RELINK_TEST_FROM_FILE=3\nPATH=/nowhere\nHOS_SANDBOX=0\n").unwrap();
         let real = |k: &str| match k {
             "HOS_ENV_FILE" => Some(file.clone().into_os_string()),
             _ => std::env::var_os(k),
         };
-        assert_eq!(super::env("LONGSHOT_TEST_FROM_FILE"), None, "nothing before the file is taken");
+        assert_eq!(super::env("RELINK_TEST_FROM_FILE"), None, "nothing before the file is taken");
         super::use_switches_file(&real, &d, None);
-        assert_eq!(super::env("LONGSHOT_TEST_FROM_FILE").as_deref(), Some("3"));
+        assert_eq!(super::env("RELINK_TEST_FROM_FILE").as_deref(), Some("3"));
         assert_eq!(super::env_os("PATH"), std::env::var_os("PATH"), "the environment goes first");
         assert_eq!(super::env("HOS_SANDBOX"), std::env::var("HOS_SANDBOX").ok(), "the sandbox's own: never a file's");
         let _ = std::fs::remove_dir_all(&d);

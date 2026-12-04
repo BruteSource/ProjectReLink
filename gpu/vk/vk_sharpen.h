@@ -1,4 +1,4 @@
-// (longshot) The Sharpness row: AMD's RCAS over the upscaled 3D scene (shaders/sharpen.comp), right after whichever upscaler
+// (relink) The Sharpness row: AMD's RCAS over the upscaled 3D scene (shaders/sharpen.comp), right after whichever upscaler
 // wrote it: before the mods' screen effects, ReShade, the HUD and frame generation, so none of them is sharpened and made
 // frames carry it. Menus, movies and loading screens have no such picture and are never sharpened.
 #pragma once

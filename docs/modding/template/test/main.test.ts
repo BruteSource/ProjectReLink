@@ -1,8 +1,8 @@
-// {{title}}'s tests: `Longshot.exe mod test` runs them headless on the game's own engine over a fake game (no game
-// run); in a Longshot checkout, `python -I scripts/dev.py game-tests <mod folder>` runs them in the game. Map names are
+// {{title}}'s tests: `ReLink.exe mod test` runs them headless on the game's own engine over a fake game (no game
+// run); in a ReLink checkout, `python -I scripts/dev.py game-tests <mod folder>` runs them in the game. Map names are
 // made up: tests hold no game data.
 
-import type { FakeGame, Tests } from "longshot/testing";
+import type { FakeGame, Tests } from "relink/testing";
 
 const hearts = (game: FakeGame): string[] => game.logs.filter((l) => l.text.startsWith("hearts:")).map((l) => l.text);
 

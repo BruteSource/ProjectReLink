@@ -1,4 +1,4 @@
-//! The renderer's frame statistics (`longshot/stats`, permission `stats.read`, and `stats.system` for the hardware's names;
+//! The renderer's frame statistics (`relink/stats`, permission `stats.read`, and `stats.system` for the hardware's names;
 //! #2434): the FPS counter's numbers, which
 //! the system mod fps-counter draws, read from the renderer (`host_sys::settings_link::frame_stats`,
 //! `MkwVkRenderer.frame_stats`, `game/settings_caps.h` `LsFrameStats`). Each read says how much it needs; the renderer
@@ -265,7 +265,7 @@ mod tests {
         put_text(&mut s.framegen_by, "DLSS FG");
         put_text(&mut s.dev[0], "5.2 of 7.8 GB");
         put_text(&mut s.dev[10], "1.5 MB");
-        put_text(&mut s.version, "Longshot v2.0.5");
+        put_text(&mut s.version, "ReLink v2.0.5");
         put_text(&mut s.gpu, "NVIDIA GeForce RTX 3090");
         put_text(&mut s.render[0], "Render 2560x1440");
         s
@@ -283,7 +283,7 @@ mod tests {
         let sys = system_of(&measured(1)).expect("the version and hardware at every level");
         assert_eq!(
             (sys.version.as_str(), sys.gpu.as_str(), sys.cpu.as_str()),
-            ("Longshot v2.0.5", "NVIDIA GeForce RTX 3090", "")
+            ("ReLink v2.0.5", "NVIDIA GeForce RTX 3090", "")
         );
         assert_eq!(system_of(&LsFrameStats::default()), None, "none before the renderer fills it");
         assert!(fps.render_size.is_empty(), "the render lines only when asked");

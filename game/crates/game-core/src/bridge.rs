@@ -2,7 +2,7 @@
 //!
 //! The control bridge (host/control.c, docs/dev/reference/control-bridge.md) is the host's: its socket, its JSON and
 //! its requests stay there. What it asked of the game through its `HosControlGame` table is here, typed, for
-//! `longshot-game`'s `game.h` exports to call. None of it reads guest memory or calls the game: a sample is copied
+//! `relink-game`'s `game.h` exports to call. None of it reads guest memory or calls the game: a sample is copied
 //! JSON the state tap made on Link's update ([`crate::state_tap`]), and the state and the map are what travel last saw
 //! ([`crate::travel`]). So every function here may be called from the bridge's own thread.
 //!
@@ -17,7 +17,7 @@
 //! | `game_poll` (`hos_game_poll`) | [`poll`] |
 //!
 //! The teleports, the age switch and the destinations (`teleport`, `teleport_result`, `teleport_cancel`, `age`,
-//! `destination`) are travel's, and the input recordings' (`record_start` ...) the session's: `longshot-game` calls
+//! `destination`) are travel's, and the input recordings' (`record_start` ...) the session's: `relink-game` calls
 //! those directly.
 
 /// The connections the bridge serves at once, each with a watch of its own (`HOS_CONTROL_GAME_CLIENTS`).

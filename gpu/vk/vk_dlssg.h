@@ -1,7 +1,7 @@
 // NVIDIA DLSS Frame Generation through NVIDIA Streamline (vk_dlssg.cpp). Where it runs, the Insert menu's DLSS FG (Frame
 // generation Fixed, Frame generation by DLSS FG, a temporal Upscaler) is Streamline's DLSS-G plugin with Streamline's
 // Reflex, in place of NGX's DLSS-G called by the renderer (vk_dlss.cpp), and the game's frames go to it at even times
-// (dlssg_pace.h). Built in only with Streamline's SDK (LONGSHOT_SL_SDK at the build, scripts/fetch.py streamline;
+// (dlssg_pace.h). Built in only with Streamline's SDK (RELINK_SL_SDK at the build, scripts/fetch.py streamline;
 // Windows); without it, with RX_VK_DLSSG=0, or when Streamline does not start, these say it is not there and the renderer
 // runs as without it.
 #pragma once
@@ -24,7 +24,7 @@ bool dlssg_loaded();
 /// Upscaler row's engine does not run here (dlssg_before_present). The renderer then runs as without it, over Streamline's
 /// loader
 bool dlssg_active();
-/// Before the instance is made: Longshot's layer under Streamline (vk_dlssg_layer.h) for the instance's layers, its name;
+/// Before the instance is made: ReLink's layer under Streamline (vk_dlssg_layer.h) for the instance's layers, its name;
 /// null without Streamline, with RX_VK_DLSSG_LAYER=0, or when the loader does not list it
 const char* dlssg_instance_layer();
 /// Before the device is made, the GPU chosen: Streamline asked whether DLSS-G runs on it. No: it gives up
@@ -46,7 +46,7 @@ int dlssg_upscaler(int row);
 /// (dlssg_rules.h restart_needed): 1, else 0. 0 until the device is made, the value the rows start with
 int dlssg_restart_needed();
 /// Whether the Upscaler row alone keeps Streamline out (dlssg_rules.h upscaler_keeps_out): not started in this run, it
-/// could (a build with it, its files beside longshot-game.exe, DLSS FG running here as far as NGX knows), the Frame generation
+/// could (a build with it, its files beside relink-game.exe, DLSS FG running here as far as NGX knows), the Frame generation
 /// rows ask DLSS FG, and the Upscaler is a temporal one other than DLSS or DLAA (FSR 3.1, FSR 4, XeSS), so NGX makes DLSS
 /// FG's frames. False until the device is made
 bool dlssg_upscaler_keeps_out();

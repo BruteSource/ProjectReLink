@@ -237,7 +237,7 @@ pub fn parse(text: &str) -> Result<Vec<RuleDef>, String> {
     let root: Table = text.parse().map_err(|e: toml::de::Error| format!("not TOML: {}", e.message()))?;
     match root.get("format").and_then(Value::as_integer) {
         Some(FORMAT) => {}
-        Some(n) => return Err(format!("format = {n}: this Longshot reads format = {FORMAT}")),
+        Some(n) => return Err(format!("format = {n}: this ReLink reads format = {FORMAT}")),
         None => return Err(format!("format = {FORMAT} first")),
     }
     if let Some(k) = root.keys().find(|k| *k != "format" && *k != "rule") {

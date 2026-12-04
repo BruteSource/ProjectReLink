@@ -102,7 +102,7 @@ fn folder(name: &str, summaries: usize) -> PathBuf {
     std::fs::write(f.join(VERSION_FILE), "version=v3.1.0\nsource=abcd1234\nperf_reports=https://relay.example/perf\n")
         .unwrap();
     std::fs::create_dir_all(f.join("logs")).unwrap();
-    std::fs::write(f.join("logs/longshot_log.txt"), "[0.0] longshot v3.1.0 (source abcd1234) starting\n").unwrap();
+    std::fs::write(f.join("logs/relink_log.txt"), "[0.0] relink v3.1.0 (source abcd1234) starting\n").unwrap();
     for n in 0..summaries {
         std::fs::write(
             f.join(PENDING).join(format!("{}-{n}.json", 1_700_000_000 + n)),
@@ -119,7 +119,7 @@ fn env_of(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
 }
 
 fn send_to(f: &Path, relay: &Relay, more: &[(&str, &str)]) -> Status {
-    let mut pairs = vec![("LONGSHOT_PERF_URL", relay.url.as_str())];
+    let mut pairs = vec![("RELINK_PERF_URL", relay.url.as_str())];
     pairs.extend_from_slice(more);
     send(f, &env_of(&pairs))
 }
@@ -133,7 +133,7 @@ fn the_tick_and_what_off_deletes() {
     set_tick(&f, true, false).unwrap();
     assert_eq!(std::fs::read_to_string(f.join(CHOICE)).unwrap(), "send=1\nkeep_sent=0\n");
     assert!(!keeping_sent(&f, &env_of(&[])));
-    assert!(keeping_sent(&f, &env_of(&[("LONGSHOT_PERF_KEEP_SENT", "on")])), "the switch wins over keep_sent=0");
+    assert!(keeping_sent(&f, &env_of(&[("RELINK_PERF_KEEP_SENT", "on")])), "the switch wins over keep_sent=0");
     std::fs::write(f.join(PENDING).join("1-0.json"), "{}").unwrap();
     std::fs::create_dir_all(f.join(SENT)).unwrap();
     std::fs::write(f.join(SENT).join("1-0.json"), "{}").unwrap();
@@ -149,7 +149,7 @@ fn the_tick_and_what_off_deletes() {
 fn the_folder_facts() {
     let f = folder("facts", 0);
     assert_eq!(build_facts(&f), ("v3.1.0".into(), true, "https://relay.example/perf".into()));
-    std::fs::write(f.join("logs/longshot_log.txt"), "longshot v3.1.0 (source ffff0000)\n").unwrap();
+    std::fs::write(f.join("logs/relink_log.txt"), "relink v3.1.0 (source ffff0000)\n").unwrap();
     assert!(!build_facts(&f).1, "built from other sources: not a release");
     std::fs::write(f.join(VERSION_FILE), "version=v3.1.0-4-gabc\nsource=ffff0000\nperf_reports=http://x/\n").unwrap();
     let (v, release, relay) = build_facts(&f);
@@ -167,10 +167,10 @@ fn the_folder_facts() {
     ] {
         assert_eq!(release_version(v), ok, "{v}");
     }
-    let env = env_of(&[("LONGSHOT_PERF_URL", "http://10.0.0.2/perf")]);
+    let env = env_of(&[("RELINK_PERF_URL", "http://10.0.0.2/perf")]);
     assert_eq!(endpoint(&env, "https://a/"), "https://a/", "plain http to another PC: not taken");
     assert_eq!(
-        endpoint(&env_of(&[("LONGSHOT_PERF_URL", "http://127.0.0.1:8080/perf")]), ""),
+        endpoint(&env_of(&[("RELINK_PERF_URL", "http://127.0.0.1:8080/perf")]), ""),
         "http://127.0.0.1:8080/perf"
     );
     let _ = std::fs::remove_dir_all(&f);
@@ -232,7 +232,7 @@ fn busy_refused_and_later() {
     let quiet = Relay::new(&[], &[]);
     let s = send_to(&f, &quiet, &[]);
     assert!(quiet.ns().is_empty() && s.waiting == 2, "while the relay asked to be left alone: nothing asked");
-    let s = send_to(&f, &quiet, &[("LONGSHOT_PERF_BACKOFF", "0")]);
+    let s = send_to(&f, &quiet, &[("RELINK_PERF_BACKOFF", "0")]);
     assert!(s.sent == 2 && !pending(&f, NEXT).exists(), "the wait off: sent, and the note gone once all went");
     // (busy again without a Retry-After: an hour, doubled each time, up to a day)
     note_busy(&f, None);
@@ -244,7 +244,7 @@ fn busy_refused_and_later() {
     let gone = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://127.0.0.1:{}/perf", gone.local_addr().unwrap().port());
     drop(gone);
-    let s = send(&g, &env_of(&[("LONGSHOT_PERF_URL", &url)]));
+    let s = send(&g, &env_of(&[("RELINK_PERF_URL", &url)]));
     assert_eq!((s.sent, s.waiting), (0, 2));
     // (a redirect is not followed: its 3xx is the answer, and the summary stays)
     let h = folder("redirect", 1);
@@ -265,11 +265,11 @@ fn the_caps() {
     let relay = Relay::new(&[], &[]);
     let s = send_to(&f, &relay, &[]);
     assert_eq!((s.sent, s.waiting), (MAX_SENDS, 20 - MAX_SENDS), "at most 5 a start");
-    let s = send_to(&f, &relay, &[("LONGSHOT_PERF_MAX_SENDS", "3")]);
+    let s = send_to(&f, &relay, &[("RELINK_PERF_MAX_SENDS", "3")]);
     assert_eq!(s.sent, 3);
     let g = folder("many", 53);
     let relay = Relay::new(&[], &[]);
-    let s = send_to(&g, &relay, &[("LONGSHOT_PERF_MAX_SENDS", "48")]);
+    let s = send_to(&g, &relay, &[("RELINK_PERF_MAX_SENDS", "48")]);
     assert_eq!((s.sent, relay.ns()[0]), (MAX_PENDING, 5), "at most 48 wait: the oldest go unsent");
     // (too big, or not a summary: dropped without asking)
     let h = folder("big", 0);
@@ -304,7 +304,7 @@ fn one_sender_at_a_time() {
         *posted.lock().unwrap() += 1;
         Answer::Sent
     };
-    let env = env_of(&[("LONGSHOT_PERF_URL", "https://relay.example/perf")]);
+    let env = env_of(&[("RELINK_PERF_URL", "https://relay.example/perf")]);
     // (a running holder with a lease: refused, nothing asked)
     std::fs::write(&lock, format!("{} {}\n", std::process::id(), now() as u64 + LEASE)).unwrap();
     let s = send_with(&f, &env, &poster, Duration::from_millis(20));
@@ -363,7 +363,7 @@ fn the_relay_is_the_builder_s_own_never_the_game_folder_s() {
     let tree = release_tree("relay", "https://ours.example/perf");
     assert_eq!(tree_relay(Some(&tree)), "https://ours.example/perf");
     let root = tree.display().to_string();
-    assert_eq!(status(&f, &env_of(&[("LONGSHOT_ROOT", &root)])).relay, "https://ours.example/perf");
+    assert_eq!(status(&f, &env_of(&[("RELINK_ROOT", &root)])).relay, "https://ours.example/perf");
     for d in [f, checkout, tree] {
         let _ = std::fs::remove_dir_all(d);
     }
@@ -372,7 +372,7 @@ fn the_relay_is_the_builder_s_own_never_the_game_folder_s() {
 #[test]
 fn a_file_that_is_not_a_summary_the_game_writes_is_not_sent() {
     use serde_json::json;
-    let mut good = json!({"v": 2, "client": "Longshot", "fps_cap": 60, "memory": {"ram_used_gb": 3.5},
+    let mut good = json!({"v": 2, "client": "ReLink", "fps_cap": 60, "memory": {"ram_used_gb": 3.5},
         "maps": {"Kokiri": {"new": true, "frame_ms": vec![0; 13], "fine_ms": vec![0; 19], "gpu_ms": vec![0; 11],
             "phases_ms": {"any phase": 1.5}, "shown_ms": {"sum": 1, "count": 2}}},
         "samples": [{"map": "Kokiri", "x": 1, "frames": 3}]});
@@ -412,7 +412,7 @@ fn the_schema_is_the_game_s() {
     for (_, fixed) in schema::FIXED {
         ours.extend(fixed.iter().map(|k| k.to_string()));
     }
-    ours.insert("Longshot".into()); // (the client's value)
+    ours.insert("ReLink".into()); // (the client's value)
     assert_eq!(summary, ours, "summary_json's keys");
     let sample: std::collections::BTreeSet<String> = schema::SAMPLE.iter().map(|k| k.to_string()).collect();
     assert_eq!(keys(&body("inline std::string sample_json")), sample);
@@ -427,7 +427,7 @@ fn the_schema_is_the_game_s() {
 fn the_status() {
     let f = folder("status", 3);
     let tree = release_tree("status", "https://relay.example/perf");
-    let s = status(&f, &env_of(&[("LONGSHOT_ROOT", &tree.display().to_string())]));
+    let s = status(&f, &env_of(&[("RELINK_ROOT", &tree.display().to_string())]));
     assert_eq!(
         s,
         Status {

@@ -1,5 +1,5 @@
 //! The fake game's reader of its data, `content.read` (`api::services::host::ContentReader`, as the game's
-//! `longshot-game::reader` is): the game's data is the test's (`game.contentData(...)`: tables by name, texts by an
+//! `relink-game::reader` is): the game's data is the test's (`game.contentData(...)`: tables by name, texts by an
 //! archive's code, the actors' components, the maps' place folders), with the mods' layers over it as the game serves
 //! them (the content stage's text archives: a mod's own texts read as the game's). What the game's reader decodes from
 //! files is given here as the test wrote it; the answers are made as the game's are (a text plain or with its tags,
@@ -18,7 +18,7 @@ const NAME_FILES: [&str; 3] = ["ActorMsg/PouchContent.msbt", "ActorMsg/Enemy.msb
 const LOCATION_FILE: &str = "LocationMsg/Location.msbt";
 
 /// A map's name without its tails (`_MQ`, `_Alternative`, then `_Child` or `_Adult`): its place name's label, as
-/// `longshot-game::reader::place_stem` takes it (`SunkenPeak_Adult` is labelled `SunkenPeak`).
+/// `relink-game::reader::place_stem` takes it (`SunkenPeak_Adult` is labelled `SunkenPeak`).
 fn place_stem(map: &str) -> &str {
     let strip = |m: &str, tail: &str| -> Option<usize> {
         (m.len() > tail.len() && m.ends_with(tail)).then(|| m.len() - tail.len())

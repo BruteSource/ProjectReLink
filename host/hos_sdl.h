@@ -41,14 +41,14 @@ void hos_sdl_icon(void *window, const char *png);   /* (SDL 3.4's PNG loader: no
    events, an input method's window; SDL2 has it on from the start, SDL3 off), the clipboard's text (UTF-8, NULL when none;
    given back with hos_sdl_free) */
 void hos_sdl_text_input(void *window, int on);
-/* (longshot) the cursor over the game's window shown or hidden (SDL3's SDL_ShowCursor and SDL_HideCursor, SDL2's
+/* (relink) the cursor over the game's window shown or hidden (SDL3's SDL_ShowCursor and SDL_HideCursor, SDL2's
    SDL_ShowCursor(1 or 0); nothing in an SDL without them). Main thread */
 void hos_sdl_cursor(int shown);
-/* (longshot) the cursor's shape over the game's window: a gpu/vk/ui_draw.h MKW_UI_CURSOR_* (0 the arrow), one of SDL's system
+/* (relink) the cursor's shape over the game's window: a gpu/vk/ui_draw.h MKW_UI_CURSOR_* (0 the arrow), one of SDL's system
    cursors, each made once; nothing in an SDL without them. Main thread, only when the shape changes */
 void hos_sdl_cursor_shape(int shape);
 char *hos_sdl_clipboard(void);
-/* (longshot) the input method's windows placed by a field's caret (left, top, right, bottom as fractions of the window), and
+/* (relink) the input method's windows placed by a field's caret (left, top, right, bottom as fractions of the window), and
    the clipboard's text set (UTF-8); nothing on an SDL without them */
 void hos_sdl_text_area(void *window, const float frac[4]);
 void hos_sdl_set_clipboard(const char *utf8);
@@ -75,9 +75,9 @@ typedef struct {
 } HosSdlEvent;
 int hos_sdl_wait_event(HosSdlEvent *e, int timeout_ms);   /* 1 when there was one */
 int hos_sdl_poll_event(HosSdlEvent *e);
-int hos_sdl_push_key(int scancode, int down);   /* (longshot: the control bridge's key command) 1 when queued; its
+int hos_sdl_push_key(int scancode, int down);   /* (relink: the control bridge's key command) 1 when queued; its
                                                   key down reads back with bridge set */
-/* (longshot) the mark hos_sdl_push_key puts on its key events: SDL3's keyboard id ("which", at 20), SDL2's last
+/* (relink) the mark hos_sdl_push_key puts on its key events: SDL3's keyboard id ("which", at 20), SDL2's last
    padding byte (at 15); no keyboard SDL knows has it */
 #define HOS_SDL_BRIDGE_WHICH 0x4C53484Bu   /* ("LSHK") */
 #define HOS_SDL_BRIDGE_PAD2 0xB7u

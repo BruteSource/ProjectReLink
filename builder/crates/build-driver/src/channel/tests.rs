@@ -378,7 +378,7 @@ fn restart_is_noted_with_or_without_a_build() {
     std::fs::remove_dir_all(d).unwrap();
 }
 
-/// `longshot-builder game` (any game's hello) builds nothing: a `restart` asking a build is taken as a start again
+/// `relink-builder game` (any game's hello) builds nothing: a `restart` asking a build is taken as a start again
 /// as it is, its answer saying so (`build: false`).
 #[test]
 fn the_game_command_serves_restart_without_a_build() {
@@ -448,13 +448,13 @@ fn too_many_pending_requests_are_busy_and_cancel_stops_one_by_its_id() {
 }
 
 /// The game of [`a_game_process_says_hello_over_the_end_it_inherits`]: this test program again, started with
-/// `LONGSHOT_TEST_GAME` set, whose end is the socket [`build_core::channel::ENV`] names. Says hello and a request that
-/// is not allowed, and writes both answers to the file `LONGSHOT_TEST_GAME` names.
+/// `RELINK_TEST_GAME` set, whose end is the socket [`build_core::channel::ENV`] names. Says hello and a request that
+/// is not allowed, and writes both answers to the file `RELINK_TEST_GAME` names.
 #[cfg(unix)]
 #[test]
 fn as_a_game_process() {
     use std::os::fd::FromRawFd as _;
-    let (Ok(out), Ok(fd)) = (std::env::var("LONGSHOT_TEST_GAME"), std::env::var(build_core::channel::ENV)) else {
+    let (Ok(out), Ok(fd)) = (std::env::var("RELINK_TEST_GAME"), std::env::var(build_core::channel::ENV)) else {
         return;
     };
     let fd: i32 = fd.parse().unwrap();
@@ -477,7 +477,7 @@ fn a_game_process_says_hello_over_the_end_it_inherits() {
     let (server, child) = build_core::channel::open().unwrap();
     let out = d.join("heard.txt");
     let mut game = Command::new(std::env::current_exe().unwrap());
-    game.args(["--exact", "channel::tests::as_a_game_process", "--test-threads=1"]).env("LONGSHOT_TEST_GAME", &out);
+    game.args(["--exact", "channel::tests::as_a_game_process", "--test-threads=1"]).env("RELINK_TEST_GAME", &out);
     child.prepare(&mut game);
     let mut running = game.spawn().unwrap();
     drop(child);

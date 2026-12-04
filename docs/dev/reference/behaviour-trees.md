@@ -1,6 +1,6 @@
 # Behaviour trees
 
-How a mod's behaviour tree (`content.tree`) is made: the game's AINB format as Longshot reads it, how a copy of one of
+How a mod's behaviour tree (`content.tree`) is made: the game's AINB format as ReLink reads it, how a copy of one of
 the game's trees is changed and given new nodes, and how a tree reaches a mod's script. What a mod sees is
 [Behaviour](../../modding/behaviour.md#trees) in the modding docs. A tree is made at the content stage,
 on the player's PC, from the player's own game files: the repository holds no tree of the game's.
@@ -63,7 +63,7 @@ Each new node is checked against **the schema** of the player's game, made at th
 tree adds nodes, into the game folder's `modcache/ainb-schema.txt`: one line a fact, sorted, from each category's
 NodeDefinition files and every tree of the RomFS (each class's parameters, inputs and outputs by name and type, its
 flags, child slots and the values its uses have; a parameter's default is the value its uses have most).
-`longshot-mod types --game` writes the same file, which the fake game checks a mod's tree against.
+`relink-mod types --game` writes the same file, which the fake game checks a mod's tree against.
 
 A new node may be a built-in (a sequence, simultaneous, a bool, int or random selector) or a class of the game's code
 that the category's trees use, with one shape in all of them, no attachments, flags 0, no pointer parameter or input,
@@ -80,7 +80,7 @@ The game has no node that calls something by name, so a tree reaches a mod's scr
 (`content.flag`), and no script ever runs on the game's threads:
 
 - `call(flag, fn)`: a tree's node that sets the flag (`OneShotSetNonStructGameDataBool` or `...Int`) is heard by
-  `longshot/game`'s flag change at the next frame's serial point; `fn(value)` runs then, and the flag is set back to 0
+  `relink/game`'s flag change at the next frame's serial point; `fn(value)` runs then, and the flag is set back to 0
   so the next set is heard too. A frame's sets are one call, and no actor is passed.
 - `query(flag, fn)`: once a frame (`game.update`) `fn()` answers, and the answer is written to the flag when it holds
   another; a tree's query of a game flag (`QueryGetNonStructGameDataBool` or `...Int`) pointed at it reads it, a frame

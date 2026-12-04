@@ -1,4 +1,4 @@
-//! `vendor/longshot-vendor.json`: what `mod vendor` put in `vendor/`. It ships with the mod (a reviewer and a player
+//! `vendor/relink-vendor.json`: what `mod vendor` put in `vendor/`. It ships with the mod (a reviewer and a player
 //! see each package's name, version, licence and hash), and the next `mod vendor` reads it to know which folders of
 //! `vendor/` are its own (it never touches another) and which npm specifier each rewritten import was.
 
@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::{Error, Result};
 
 /// The record's path in the mod.
-pub(crate) const RECORD: &str = "vendor/longshot-vendor.json";
+pub(crate) const RECORD: &str = "vendor/relink-vendor.json";
 
 /// The record's format.
 const FORMAT: u32 = 1;
@@ -94,7 +94,7 @@ pub(crate) fn read(mod_dir: &Path) -> Result<Record> {
     let record: Record = serde_json::from_str(&text)
         .map_err(|e| Error::Failed(format!("{RECORD}: not a record mod vendor reads: {e}")))?;
     if record.v != FORMAT {
-        return Err(Error::Failed(format!("{RECORD}: format {} (this Longshot reads {FORMAT})", record.v)));
+        return Err(Error::Failed(format!("{RECORD}: format {} (this ReLink reads {FORMAT})", record.v)));
     }
     for p in &record.packages {
         if !name_ok(&p.name) || !version_ok(&p.version) {

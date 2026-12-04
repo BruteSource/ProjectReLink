@@ -1,11 +1,11 @@
-// longshot/mods, longshot/net, longshot/ipc and longshot/worker: the modules through which a mod works with other mods, the network
+// relink/mods, relink/net, relink/ipc and relink/worker: the modules through which a mod works with other mods, the network
 // and its own workers (Modding API spec 7.4, 9.4, 9.8), in JavaScript, run inside each mod's own runtime. It is the source
 // of truth for both places it runs:
 //
 //   - the game: modapi/generate.py turns this file into host/modapi/together_js.h (a C string), and
 //     host/modapi/ui_module.c evaluates it in the mod's (or the worker's) QuickJS context the first time it imports one of
 //     these modules;
-//   - the fake game (`Longshot.exe mod test`): the same file, run on the game's own engine over a fake game
+//   - the fake game (`ReLink.exe mod test`): the same file, run on the game's own engine over a fake game
 //     (game/crates/modtool/src/testing_game/).
 //
 // It is one function expression (no `;` after it), called once a runtime with:
@@ -13,16 +13,16 @@
 //   native  the host's part (host/modapi/together.c modtogether_js_define; docs/modding/mods-together.md#for-contributors
 //           lists every member): plain functions over values, ids and promises. Every check is the host's: what is
 //           refused here is refused again there
-//   api     { longshot }: the runtime's own (frozen) object of the module "longshot" (the error classes)
+//   api     { relink }: the runtime's own (frozen) object of the module "relink" (the error classes)
 //
-// and returns { "longshot/mods": ..., "longshot/net": ..., "longshot/ipc": ..., "longshot/worker": ... }: the modules' objects by specifier,
+// and returns { "relink/mods": ..., "relink/net": ..., "relink/ipc": ..., "relink/worker": ... }: the modules' objects by specifier,
 // frozen, whose own members are their exports (and the object itself their default).
 //
 // The host delivers what arrives (another mod's event, a registry's change, a socket's message, a worker's message) by
 // calling the function given to native.onDeliver, at a serial phase of the frame (a worker: at its own turn), with a kind
 // and its values. Values cross between runtimes as copies (the API's structured values): no function, no object of
 // another runtime, ever reaches this one. Nothing here comes from the game.
-(function longshotTogether(native, api) {
+(function relinkTogether(native, api) {
   "use strict";
   // (the built-ins it uses, taken once: the mod's own code runs later and may put its own names on its global)
   const ObjectC = Object, ArrayC = Array, MapC = Map, SetC = Set, StringC = String, SymbolC = Symbol, JSONC = JSON,
@@ -31,7 +31,7 @@
     define = ObjectC.defineProperty, isInteger = NumberC.isInteger, parse = JSONC.parse;
   const rejected = (e) => PromiseC.reject(e);
   const DISPOSE = typeof SymbolC.dispose === "symbol" ? SymbolC.dispose : null;
-  const L = api.longshot;
+  const L = api.relink;
   const inWorker = native.context === "worker";
 
   function argError(what, message) {
@@ -204,7 +204,7 @@
     }
   });
 
-  // ---- longshot/mods (spec 9.8) ----
+  // ---- relink/mods (spec 9.8) ----
 
   const LOCAL = /^[a-z][A-Za-z0-9]{0,63}$/;
   const BUILT_IN_REGISTRIES = ["keybinds", "hud", "markers", "commands", "items", "locations", "actors"];
@@ -229,15 +229,15 @@
     const colon = name.lastIndexOf(":");
     if (colon > 0 && name.indexOf("/") > 0 && LOCAL.test(name.slice(colon + 1)))
       return name;
-    throw argError(what, "\"" + name + "\" is not a registry's name: one of Longshot's (" + BUILT_IN_REGISTRIES.join(", ")
+    throw argError(what, "\"" + name + "\" is not a registry's name: one of ReLink's (" + BUILT_IN_REGISTRIES.join(", ")
       + "), this mod's own (\"targets\") or another mod's (\"owner/name:targets\")");
   }
 
   const modEvents = new MapC();   // full name -> the event object handed out (one per name)
   function event(name) {
     if (inWorker)
-      throw contextError("longshot/mods event()", "a worker has no mods API");
-    const full = eventName("longshot/mods event()", name);
+      throw contextError("relink/mods event()", "a worker has no mods API");
+    const full = eventName("relink/mods event()", name);
     let ev = modEvents.get(full);
     if (ev)
       return ev;
@@ -262,9 +262,9 @@
   }
 
   function emit(name, data) {
-    text("longshot/mods emit()", name, "the event's name");
+    text("relink/mods emit()", name, "the event's name");
     if (!LOCAL.test(name))
-      throw argError("longshot/mods emit()", "a mod emits its own events, by their short name (\"changed\"); \"" + name
+      throw argError("relink/mods emit()", "a mod emits its own events, by their short name (\"changed\"); \"" + name
         + "\" is not one");
     event(name).emit(data);
   }
@@ -272,8 +272,8 @@
   const registries = new MapC();
   function registry(name) {
     if (inWorker)
-      throw contextError("longshot/mods registry()", "a worker has no mods API");
-    const full = registryName("longshot/mods registry()", name);
+      throw contextError("relink/mods registry()", "a worker has no mods API");
+    const full = registryName("relink/mods registry()", name);
     let reg = registries.get(full);
     if (reg)
       return reg;
@@ -316,16 +316,16 @@
   const commandRuns = new MapC();   // command id -> its function
   function command(entry, run) {
     if (inWorker)
-      throw contextError("longshot/mods command()", "a worker has no mods API");
+      throw contextError("relink/mods command()", "a worker has no mods API");
     if (entry === null || typeof entry !== "object" || isArray(entry))
-      throw argError("longshot/mods command()", "its first argument is the command: { id, label, help?, args? }");
+      throw argError("relink/mods command()", "its first argument is the command: { id, label, help?, args? }");
     if (typeof run !== "function")
-      throw argError("longshot/mods command()", "needs the function the command runs as its second argument");
-    const id = text("longshot/mods command()", entry.id, "the command's id");
+      throw argError("relink/mods command()", "needs the function the command runs as its second argument");
+    const id = text("relink/mods command()", entry.id, "the command's id");
     if (!LOCAL.test(id))
-      throw argError("longshot/mods command()", "\"" + id + "\" is not a command's id (a letter, then letters and digits)");
+      throw argError("relink/mods command()", "\"" + id + "\" is not a command's id (a letter, then letters and digits)");
     if (commandRuns.has(id))
-      throw argError("longshot/mods command()", "this mod has a command \"" + id + "\" already");
+      throw argError("relink/mods command()", "this mod has a command \"" + id + "\" already");
     const handle = registry("commands").add(entry);
     commandRuns.set(id, run);
     let done = false;
@@ -352,9 +352,9 @@
 
   function load(id) {
     if (inWorker)
-      return rejected(contextError("longshot/mods load()", "a worker has no mods API"));
+      return rejected(contextError("relink/mods load()", "a worker has no mods API"));
     try {
-      text("longshot/mods load()", id, "the mod's id");
+      text("relink/mods load()", id, "the mod's id");
       return native.load(id).then((names) => (names === null ? null : imports(id, names)));
     } catch (e) {
       return rejected(e);
@@ -362,9 +362,9 @@
   }
 
   function guard(permission, fn) {
-    text("longshot/mods guard()", permission, "the permission");
+    text("relink/mods guard()", permission, "the permission");
     if (typeof fn !== "function")
-      throw argError("longshot/mods guard()", "needs the function it guards as its second argument");
+      throw argError("relink/mods guard()", "needs the function it guards as its second argument");
     native.checkPermission(permission);   // (a permission this API has, or ArgumentError)
     const guarded = function (...args) {
       const caller = native.caller();
@@ -378,7 +378,7 @@
 
   function inMod(what) {
     if (inWorker)
-      throw contextError("longshot/mods " + what, "a worker has no mods API");
+      throw contextError("relink/mods " + what, "a worker has no mods API");
   }
 
   // ---- (system mods only: mods.inspect and mods.control, docs/modding/system-mods.md) ----
@@ -401,7 +401,7 @@
     return v;
   }
   function modId(what, id) {
-    return text("longshot/mods " + what, id, "the mod's id");
+    return text("relink/mods " + what, id, "the mod's id");
   }
 
   const mods = {
@@ -412,11 +412,11 @@
     setEnabled(id, on) {
       inMod("setEnabled()");
       if (typeof on !== "boolean")
-        throw argError("longshot/mods setEnabled()", "its second argument is true (on) or false (off)");
+        throw argError("relink/mods setEnabled()", "its second argument is true (on) or false (off)");
       return native.setEnabled(modId("setEnabled()", id), on);
     },
     reload(id) { inMod("reload()"); return native.reload(modId("reload()", id)); },
-    running(id) { inMod("running()"); return native.running(text("longshot/mods running()", id, "the mod's id")); },
+    running(id) { inMod("running()"); return native.running(text("relink/mods running()", id, "the mod's id")); },
     caller() { inMod("caller()"); return native.caller(); },
     load,
     guard,
@@ -424,11 +424,11 @@
     emit,
     registry,
     command,
-    claimant(claim) { inMod("claimant()"); return native.claimant(text("longshot/mods claimant()", claim, "the claim")); },
+    claimant(claim) { inMod("claimant()"); return native.claimant(text("relink/mods claimant()", claim, "the claim")); },
     claims() { inMod("claims()"); return freezeOne(native.claims()); },
   };
 
-  // ---- longshot/net (spec 9.4) ----
+  // ---- relink/net (spec 9.4) ----
 
   const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
 
@@ -462,18 +462,18 @@
   function connect(url, options) {
     try {
       if (inWorker)
-        throw contextError("longshot/net connect()", "a worker has no network; its mod has");
-      text("longshot/net connect()", url, "the URL");
+        throw contextError("relink/net connect()", "a worker has no network; its mod has");
+      text("relink/net connect()", url, "the URL");
       let protocols = [];
       if (options !== undefined) {
         if (options === null || typeof options !== "object")
-          throw argError("longshot/net connect()", "its options are an object (ConnectOptions)");
+          throw argError("relink/net connect()", "its options are an object (ConnectOptions)");
         for (const k of keysOf(options))
           if (k !== "protocols")
-            throw argError("longshot/net connect()", "its options have no field \"" + k + "\"");
+            throw argError("relink/net connect()", "its options have no field \"" + k + "\"");
         if (options.protocols !== undefined) {
           if (!isArray(options.protocols) || options.protocols.some((p) => typeof p !== "string"))
-            throw argError("longshot/net connect()", "protocols is a list of strings");
+            throw argError("relink/net connect()", "protocols is a list of strings");
           protocols = options.protocols.slice();
         }
       }
@@ -503,34 +503,34 @@
   function fetch(url, options) {
     try {
       if (inWorker)
-        throw contextError("longshot/net fetch()", "a worker has no network; its mod has");
-      text("longshot/net fetch()", url, "the URL");
+        throw contextError("relink/net fetch()", "a worker has no network; its mod has");
+      text("relink/net fetch()", url, "the URL");
       let method = "GET", headers = create(null), body = null, timeout = 30;
       if (options !== undefined) {
         if (options === null || typeof options !== "object")
-          throw argError("longshot/net fetch()", "its options are an object (FetchOptions)");
+          throw argError("relink/net fetch()", "its options are an object (FetchOptions)");
         for (const k of keysOf(options))
           if (k !== "method" && k !== "headers" && k !== "body" && k !== "timeout")
-            throw argError("longshot/net fetch()", "its options have no field \"" + k + "\"");
+            throw argError("relink/net fetch()", "its options have no field \"" + k + "\"");
         if (options.method !== undefined) {
           if (METHODS.indexOf(options.method) < 0)
-            throw argError("longshot/net fetch()", "method is one of " + METHODS.join(", "));
+            throw argError("relink/net fetch()", "method is one of " + METHODS.join(", "));
           method = options.method;
         }
         if (options.headers !== undefined) {
           if (options.headers === null || typeof options.headers !== "object")
-            throw argError("longshot/net fetch()", "headers is an object of strings");
+            throw argError("relink/net fetch()", "headers is an object of strings");
           for (const k of keysOf(options.headers))
-            headers[k] = text("longshot/net fetch()", options.headers[k], "the header " + k);
+            headers[k] = text("relink/net fetch()", options.headers[k], "the header " + k);
         }
         if (options.body !== undefined && options.body !== null) {
           if (typeof options.body !== "string" && !(options.body instanceof Uint8ArrayC))
-            throw argError("longshot/net fetch()", "body is a string or a Uint8Array");
+            throw argError("relink/net fetch()", "body is a string or a Uint8Array");
           body = options.body;
         }
         if (options.timeout !== undefined) {
           if (typeof options.timeout !== "number" || !(options.timeout > 0 && options.timeout <= 120))
-            throw argError("longshot/net fetch()", "timeout is in seconds, more than 0 and at most 120");
+            throw argError("relink/net fetch()", "timeout is in seconds, more than 0 and at most 120");
           timeout = options.timeout;
         }
       }
@@ -542,7 +542,7 @@
 
   const net = { connect, fetch, limits: freezeOne(native.netLimits()) };
 
-  // ---- longshot/ipc (spec 9.4.1) ----
+  // ---- relink/ipc (spec 9.4.1) ----
 
   // A Connection: a mod's resource (the spec's handle grammar, 9.2.1): close() is its release ([Symbol.dispose] too),
   // after which its other members throw StaleHandleError and nothing more is heard of it
@@ -589,19 +589,19 @@
 
   function ipcConnect(endpoint) {
     if (inWorker)
-      throw contextError("longshot/ipc connect()", "a worker has no IPC; its mod has");
-    text("longshot/ipc connect()", endpoint, "the endpoint");
+      throw contextError("relink/ipc connect()", "a worker has no IPC; its mod has");
+    text("relink/ipc connect()", endpoint, "the endpoint");
     return connectionOf(native.ipcConnect(endpoint), endpoint);
   }
 
   const ipc = { connect: ipcConnect, limits: freezeOne(native.ipcLimits()), pid: native.ipcPid() };
 
-  // ---- longshot/worker (spec 7.4) ----
+  // ---- relink/worker (spec 7.4) ----
 
   function start(path) {
     if (inWorker)
-      throw contextError("longshot/worker start()", "a worker starts no workers of its own");
-    text("longshot/worker start()", path, "the module's path");
+      throw contextError("relink/worker start()", "a worker starts no workers of its own");
+    text("relink/worker start()", path, "the module's path");
     const id = native.workerStart(path);
     const w = { running: true, message: emitter("worker message"), error: emitter("worker error") };
     workers.set(id, w);
@@ -627,12 +627,12 @@
   const parentObject = freezeOne({
     post(value) {
       if (!inWorker)
-        throw contextError("longshot/worker parent.post()", "only a worker has a parent; a mod posts to its worker");
+        throw contextError("relink/worker parent.post()", "only a worker has a parent; a mod posts to its worker");
       native.parentPost(value === undefined ? null : value);
     },
     message: inWorker ? parent.event : freezeOne({
       on() {
-        throw contextError("longshot/worker parent.message.on()", "only a worker has a parent");
+        throw contextError("relink/worker parent.message.on()", "only a worker has a parent");
       },
     }),
   });
@@ -640,9 +640,9 @@
   const worker = { start, parent: parentObject, limits: freezeOne(native.workerLimits()) };
 
   return {
-    "longshot/mods": freezeOne(mods),
-    "longshot/net": freezeOne(net),
-    "longshot/ipc": freezeOne(ipc),
-    "longshot/worker": freezeOne(worker),
+    "relink/mods": freezeOne(mods),
+    "relink/net": freezeOne(net),
+    "relink/ipc": freezeOne(ipc),
+    "relink/worker": freezeOne(worker),
   };
 })

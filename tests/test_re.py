@@ -1,5 +1,5 @@
 """scripts/re.py, the reverse-engineering tools (docs/dev/reference/reverse-engineering.md), over synthetic facts and
-fake windows (no game, no builder): the index loaded from `longshot-builder dev facts`' files and each query over it,
+fake windows (no game, no builder): the index loaded from `relink-builder dev facts`' files and each query over it,
 the trace's raw counts read with a profile map and two windows diffed, and a write-watch's hits named down to their
 store instruction.
 
@@ -142,14 +142,14 @@ class Trace(unittest.TestCase):
             staged.write_text("unit u\n", encoding="utf-8")
             with mock.patch.dict(os.environ, {"XDG_CACHE_HOME": str(Path(tmp) / "cache")}):
                 dest = re_tools.take({"game_path": str(staged)}, "x", "trace")
-                self.assertEqual(dest, Path(tmp) / "cache" / "longshot-dev" / "re" / "runs" / "x.trace")
+                self.assertEqual(dest, Path(tmp) / "cache" / "relink-dev" / "re" / "runs" / "x.trace")
                 self.assertEqual(re_tools.run_file("x", "trace"), dest)
             self.assertFalse(staged.exists())
 
 
 class Watch(unittest.TestCase):
     def test_the_hits_grouped_by_writer(self):
-        text = ("longshot-watch 1 10000 8 3 3\n"
+        text = ("relink-watch 1 10000 8 3 3\n"
                 f"40 {C:x} {C:x} 1 10000 8 2a\n41 {C:x} {C:x} 1 10000 8 2b\n45 {B:x} {B:x} 0 10004 4 3f800000\n")
         info, hits = re_tools.parse_watch(text)
         self.assertEqual((info["addr"], info["size"], info["hits"]), (0x10000, 8, 3))

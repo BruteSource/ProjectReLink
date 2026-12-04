@@ -4,11 +4,11 @@
 > game's save slots rests on what the game does with its save files ([what a game run must
 > confirm](#what-a-game-run-must-confirm)). While the API is 0.x, a new minor version may change anything here.
 
-A script mod keeps its own data through the module `"longshot/storage"`: a key-value store with string keys and
+A script mod keeps its own data through the module `"relink/storage"`: a key-value store with string keys and
 structured values, in three scopes, `global`, `profile` and `save`. Each scope is a **`Store`**: the same eight
 functions, written once. There are no paths: a mod reaches only its own data, and nothing it stores ever lands in the
 game's own save files, which stay as the unmodded game writes them. It needs the `storage` permission ("Can keep its
-own data on this PC", low risk). The members are listed in [the reference](reference.md#longshotstorage) and the
+own data on this PC", low risk). The members are listed in [the reference](reference.md#relinkstorage) and the
 `Store` once in [its own entry](reference.md#store-interface); this page says how they behave.
 
 **Contents:** [The three scopes](#the-three-scopes) · [Values and keys](#values-and-keys) · [Quotas](#quotas) ·
@@ -29,7 +29,7 @@ and `setDataVersion(n)`. `save` also has `slot()`, the slot its data belongs to,
 a slot's data becomes current ([below](#save-and-the-games-saves)).
 
 ```js
-import { global, profile, save } from "longshot/storage";   // or: import storage from "longshot/storage"
+import { global, profile, save } from "relink/storage";   // or: import storage from "relink/storage"
 
 const seen = save.get("seen") ?? {};                  // null when the key has none
 seen[mapName] = true;
@@ -41,7 +41,7 @@ if (global.has("oldCache")) global.remove("oldCache");
 save.keys();                                          // ["seen"], in byte order
 ```
 
-In TypeScript a value is `Value` (`import type { Value, Store } from "longshot"`); `get` returns a `Value`, so give it
+In TypeScript a value is `Value` (`import type { Value, Store } from "relink"`); `get` returns a `Value`, so give it
 your shape with a check or an `as`. The functions are plain: `const { get } = save` works, and a function written
 against a `Store` takes any of the three.
 
@@ -51,7 +51,7 @@ starts, so `storage.global.get(k)` reads the same in Lua as in JavaScript (faili
 `storage["global"]`). Each scope is a table there, its functions called with `.`, no `self`.
 
 A **profile** is the launcher's: each launcher profile has its own list of mods (its `profile.json`), so `profile`
-data is one profile's. A game started without a profile (no `LONGSHOT_PROFILE`) shares the profile "default".
+data is one profile's. A game started without a profile (no `RELINK_PROFILE`) shares the profile "default".
 
 Every call answers at once: reads come from memory, and writes go to the disk in the background. `global` and `profile`
 are written about a second after their last change, and when the game closes; `save` is written when the game saves
@@ -121,7 +121,7 @@ can migrate or re-read the data and that frame's `update` already sees the resul
 keeps the data as it is. The data is current from the start of that frame: a read in `frame` sees it too.
 
 ```js
-import { save } from "longshot/storage";
+import { save } from "relink/storage";
 let cache = save.get("seen") ?? {};
 save.loaded.on(() => { cache = save.get("seen") ?? {}; });   // another slot: drop what was kept
 ```
@@ -153,7 +153,7 @@ default = 3
 ```
 
 ```js
-import { save } from "longshot/storage";
+import { save } from "relink/storage";
 if (!save.flags.get("metSaria")) save.flags.set("metSaria", 1);
 save.flags.set("kills", Math.min(999, save.flags.get("kills") + 1));
 ```
@@ -196,7 +196,7 @@ player's own. (The API's names, `saves.profile()` and `SaveProfile`, are older t
 launcher's.)
 
 ```js
-import { saves } from "longshot/storage";
+import { saves } from "relink/storage";
 
 const p = saves.current();       // { id, separate, vanillaCompatible, name }
 if (!saves.profile(`seed-${seed}`)) ui.toast("Restart the game to play this seed");
@@ -225,7 +225,7 @@ Each scope carries a **data version**, a number of yours: 0 until you set one. W
 versions, give the new shape a new number and migrate data that has an older one:
 
 ```ts
-import { save } from "longshot/storage";
+import { save } from "relink/storage";
 
 const DATA_VERSION = 2;
 function migrateSave() {
@@ -250,7 +250,7 @@ does. A function that migrates one `Store` can take any of the three.
 Data written by a **newer version of your mod** than the one running (a player went back a version) is never handed to
 the older one: every call on that scope throws `NewerDataError`, whose `scope` and `version` say which scope and which
 version wrote it (its message names both versions), and the file is kept exactly as it is, for the newer version to find
-again. The same holds for data from a newer Longshot (its `version` is the mod version in the file, or `unknown`).
+again. The same holds for data from a newer ReLink (its `version` is the mod version in the file, or `unknown`).
 Catch it if your mod can work without that scope. For `save`, the file stays in the slot it was read from: when the game
 saves that playthrough to another slot, that slot keeps none of your mod's data.
 
@@ -289,8 +289,8 @@ profile's `saves/` when there is one, else the user folder):
                                                      save, of slot NN of a save profile (below)
 ```
 
-The user folder is the one the game keeps its saves in (`~/.local/share/longshot` on Linux, `%APPDATA%\Longshot`
-with the launcher on Windows: [where Longshot keeps saves](../user/saves.md#where-longshot-keeps-them)). Each file is
+The user folder is the one the game keeps its saves in (`~/.local/share/relink` on Linux, `%APPDATA%\ReLink`
+with the launcher on Windows: [where ReLink keeps saves](../user/saves.md#where-relink-keeps-them)). Each file is
 one mod's scope, as JSON:
 
 ```json
@@ -299,7 +299,7 @@ one mod's scope, as JSON:
 }}
 ```
 
-`format` is Longshot's (1); `modVersion` the version of the mod that wrote it; `dataVersion` the mod's own number; `data`
+`format` is ReLink's (1); `modVersion` the version of the mod that wrote it; `dataVersion` the mod's own number; `data`
 the keys, in byte order, one a line (the empty key `""`, first, is the [save flags](#save-flags)'). A profile's file also names its list (`"profile"`). A file is written whole or
 not at all (written beside itself as `.hosnew`, flushed, then moved over the old one). One that cannot be read as such
 a file is kept aside as `<file>.bad` and the scope starts empty, with a warning in the game's log.
@@ -342,7 +342,7 @@ profile whose `vanillaCompatible` is false.
 
 The mods' save data of a profile's slots is not in that folder: it is in the one store above, slot NN's
 `modstore/save/<user id>/slot_NN/.profiles/<profile>/`, so copying or deleting a slot's `slot_NN/` takes the profiles'
-data of that slot with it. An older Longshot kept it in `<profile>/modstore/save/`; the start that plays that profile
+data of that slot with it. An older ReLink kept it in `<profile>/modstore/save/`; the start that plays that profile
 moves it once: each file is written into the store, then deleted. A file the store already has is left where it was,
 never overwritten, and the folders emptied are removed. The profile's game saves stay where they are.
 

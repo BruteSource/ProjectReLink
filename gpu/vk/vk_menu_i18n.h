@@ -1,5 +1,5 @@
 // The Insert menu's languages (vk_menu_i18n.cpp): the Menu language row's list, the game's language, and the language's code
-// the menu system mod looks its translations up in (game/mods/menu/strings/, longshot/i18n). The renderer's own texts are
+// the menu system mod looks its translations up in (game/mods/menu/strings/, relink/i18n). The renderer's own texts are
 // English.
 #pragma once
 
@@ -24,7 +24,7 @@ const std::string& game_language();
 /// The host's answer to that (MkwVkHost.game_language, set at the renderer's start; null: the rule above, read here)
 extern const char* (*played_language)();
 
-/// The game's languages, as longshot-builder LANGUAGES lists them (game_language='s codes), each by its own name
+/// The game's languages, as relink-builder LANGUAGES lists them (game_language='s codes), each by its own name
 int game_lang_count();
 const char* game_lang_code(int index);
 const char* game_lang_name(int index);

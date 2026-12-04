@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// (longshot) The Lens of Truth's eye at the picture's own shape. With the Lens on, the effect's fragment program draws the purple
+// (relink) The Lens of Truth's eye at the picture's own shape. With the Lens on, the effect's fragment program draws the purple
 // eye over the whole picture from each pixel's place on the screen, x and y from -1 to 1: inside the eye where
 // |y| < 0.9 (1 - (1.26984131 x)^2). The 1.26984131 is 16:9 over the eye's half width, 1.4 half heights
 // (GlassTruthControllerParam's RadiusX): the eye 1.4 half heights wide on a 16:9 picture, as the reveal is, which the game

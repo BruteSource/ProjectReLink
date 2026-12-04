@@ -24,11 +24,11 @@ None of its own. The Button prompts row is the Controls mod's (`button_prompts`)
 ## API and permissions
 
 A Rust system mod with no site and no permission: the host's events reach it through `game.h`
-(`longshot-game/src/sysmods.rs`).
+(`relink-game/src/sysmods.rs`).
 
 ## Testing
 
 ```sh
 cargo test -p sysmod-prompts
-Longshot.exe mod check game/mods/prompts
+ReLink.exe mod check game/mods/prompts
 ```

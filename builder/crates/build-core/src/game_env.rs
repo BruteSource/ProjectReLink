@@ -1,7 +1,7 @@
 //! The game's environment, finished by the builder before it starts the game ([`apply`]): the game reads no file of
 //! switches itself. On top of the real environment (the builder's own and what the command sets), the file of
 //! switches' lines: `HOS_ENV_FILE`'s file (a scripted or A/B run's own switches, any name but the sandbox's own), else
-//! the profile's `longshot_env.txt`, else the game folder's (`config/` first): a player's file, which players pass
+//! the profile's `relink_env.txt`, else the game folder's (`config/` first): a player's file, which players pass
 //! around, gives the game's switches alone and no path ([`crate::env_line::line_allowed`]). The environment goes first:
 //! a switch set for one launch beats the same name in the file; the file's later lines replace its earlier ones.
 //! `HOS_START_SLOT` is the profile's `profile.json` `start_slot` alone (one the environment or the file brought is
@@ -23,7 +23,7 @@ pub mod switches {
     /// A switch's value's type, as its row says.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub enum Type {
-        /// Off for unset, empty, `0`, `false`, `off` or `no`; on for anything else (gpu/vk/compat/longshot_env.h).
+        /// Off for unset, empty, `0`, `false`, `off` or `no`; on for anything else (gpu/vk/compat/relink_env.h).
         Bool,
         /// A number (`strtol`'s, base 0: `12`, `-3`, `0x1f`), anything after it ignored.
         Int,
@@ -78,7 +78,7 @@ pub mod switches {
     }
 
     /// Whether an `RX_` or `HOS_` name, which the game answers for (switches.h's `ours`): one that is no row is said.
-    /// A `LONGSHOT_` name that is none is passed over (the launcher and the builder have their own).
+    /// A `RELINK_` name that is none is passed over (the launcher and the builder have their own).
     #[must_use]
     pub fn ours(name: &str) -> bool {
         (name.len() > 3 && name.starts_with("RX_")) || (name.len() > 4 && name.starts_with("HOS_"))
@@ -99,7 +99,7 @@ pub mod switches {
         })
     }
 
-    /// Whether `value` is a value of type `ty`, as the game reads one (gpu/vk/compat/longshot_env.h `env_int`, the
+    /// Whether `value` is a value of type `ty`, as the game reads one (gpu/vk/compat/relink_env.h `env_int`, the
     /// renderer's `strtof`): a number for `Int` and `Float` (anything after it ignored), anything for the rest.
     #[must_use]
     pub fn parses(ty: Type, value: &str) -> bool {
@@ -155,7 +155,7 @@ impl Env {
 }
 
 /// The file of switches the game is started with: `HOS_ENV_FILE`'s (any name but the sandbox's own: `true`; relative,
-/// to `cwd`), else the profile's `longshot_env.txt`, else the game folder's `config/longshot_env.txt` or its own (the
+/// to `cwd`), else the profile's `relink_env.txt`, else the game folder's `config/relink_env.txt` or its own (the
 /// game's switches alone: `false`). `None` when there is none.
 #[must_use]
 pub fn file_of(get: &dyn Fn(&str) -> Option<OsString>, cwd: &Path, game: Option<&Path>) -> Option<(PathBuf, bool)> {
@@ -163,8 +163,8 @@ pub fn file_of(get: &dyn Fn(&str) -> Option<OsString>, cwd: &Path, game: Option<
     if let Some(f) = get("HOS_ENV_FILE") {
         return Some((cwd.join(f), true));
     }
-    let in_profile = get(launcher_profile::SWITCH).map(|p| PathBuf::from(p).join("longshot_env.txt"));
-    let in_game = game.into_iter().flat_map(|g| [g.join("config/longshot_env.txt"), g.join("longshot_env.txt")]);
+    let in_profile = get(launcher_profile::SWITCH).map(|p| PathBuf::from(p).join("relink_env.txt"));
+    let in_game = game.into_iter().flat_map(|g| [g.join("config/relink_env.txt"), g.join("relink_env.txt")]);
     in_profile.into_iter().chain(in_game).find(|p| p.is_file()).map(|p| (p, false))
 }
 
@@ -190,7 +190,7 @@ pub fn lines(text: &str) -> Vec<(&str, &str)> {
 /// Why a line of the file is not given to the game, `None` when it is: from `HOS_ENV_FILE`'s file (`any`) every name
 /// but the sandbox's own, from a player's only the game's switches and no path ([`crate::env_line::line_allowed`]), and
 /// `HOS_CONTROL` as a bare name (the builder listens there, [`crate::control`]). From neither: the dynamic loader's
-/// names (`LD_*`: a preload runs before the game's seccomp filter) and `LONGSHOT_GAME_MODULE` (code the game loads), and
+/// names (`LD_*`: a preload runs before the game's seccomp filter) and `RELINK_GAME_MODULE` (code the game loads), and
 /// on Windows a name not in capitals (its names are case-blind: `hos_sandbox` is `HOS_SANDBOX`).
 #[must_use]
 pub fn refused(name: &str, value: &str, any: bool) -> Option<&'static str> {
@@ -201,7 +201,7 @@ fn refused_on(name: &str, value: &str, any: bool, case_blind: bool) -> Option<&'
     if case_blind && name.bytes().any(|c| c.is_ascii_lowercase()) {
         return Some("Windows' names are case-blind: a file gives them in capitals");
     }
-    if name.starts_with("LD_") || name == "LONGSHOT_GAME_MODULE" {
+    if name.starts_with("LD_") || name == "RELINK_GAME_MODULE" {
         return Some("it loads code into the game: from the real environment only");
     }
     if crate::env_own::own_on(name, case_blind) {
@@ -220,7 +220,7 @@ fn refused_on(name: &str, value: &str, any: bool, case_blind: bool) -> Option<&'
 pub fn resolve_text(get: &dyn Fn(&str) -> Option<OsString>, text: Option<(&str, bool)>, profile: Option<&Path>) -> Env {
     let mut env = Env::default();
     if let Some((text, any)) = text {
-        let what = if any { "HOS_ENV_FILE" } else { "longshot_env.txt" };
+        let what = if any { "HOS_ENV_FILE" } else { "relink_env.txt" };
         for (name, value) in lines(text) {
             if let Some(why) = refused(name, value, any) {
                 env.notes.push(format!("env: {what}: {name} left out ({why})"));

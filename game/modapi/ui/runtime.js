@@ -1,9 +1,9 @@
-// longshot/ui and longshot/ui/jsx-runtime: Longshot's own reconciler for mods' UI (Modding API spec 11), in JavaScript,
+// relink/ui and relink/ui/jsx-runtime: ReLink's own reconciler for mods' UI (Modding API spec 11), in JavaScript,
 // run inside each mod's own runtime. It is the source of truth for both places it runs:
 //
 //   - the game: the script engine (game/crates/script, modules.rs) evaluates it in the mod's QuickJS context the first
-//     time the mod imports "longshot/ui" or its jsx-runtime;
-//   - the fake game (`Longshot.exe mod test`): the same file, run on the game's own engine over a fake game
+//     time the mod imports "relink/ui" or its jsx-runtime;
+//   - the fake game (`ReLink.exe mod test`): the same file, run on the game's own engine over a fake game
 //     (game/crates/modtool/src/testing_game/).
 //
 // It is one function expression (no `;` after it), called once a mod with:
@@ -12,15 +12,15 @@
 //           frameCpuMs() (the mod's script CPU this frame so far, the render slice's; null: the wall clock),
 //           sliceFibers() (the fake game's slice in components, 0 in the game), requestFlush(fn) (fn called once at the
 //           end of this frame's update round), settings ({get(id), set(id, value), onChange(fn), spec(id)}:
-//           longshot/settings' get and set, fn subscribed to its changed event, called with its payload { id, by }, and
+//           relink/settings' get and set, fn subscribed to its changed event, called with its payload { id, by }, and
 //           a declared setting's description as JSON text for <SettingRow>, "null" for an id its manifest does not
 //           declare), measure(text, style, def), hideGameHud(), project(x, y, z) -> { x, y, visible, depth } or null
 //           (ui.project's: the host's projection of this frame's view) and actorRef(v) -> [id, generation] or null (an
 //           Actor handle's, for a World's at)
-//   api     { game, longshot, permissions }: the mod's own (frozen) objects of the modules "longshot/game", "longshot"
-//           and "longshot/permissions" (its has(): a surface's permission is asked before a root is mounted)
+//   api     { game, relink, permissions }: the mod's own (frozen) objects of the modules "relink/game", "relink"
+//           and "relink/permissions" (its has(): a surface's permission is asked before a root is mounted)
 //
-// and returns { "longshot/ui": ..., "longshot/ui/jsx-runtime": ... }: the modules' objects by specifier, frozen, whose
+// and returns { "relink/ui": ..., "relink/ui/jsx-runtime": ... }: the modules' objects by specifier, frozen, whose
 // own members are their exports (and the object itself their default).
 //
 // Its elements are UI's primitives (Box, Text, Pressable, List ...; game/DESIGN.md, "The mods' UI in Rust"), its nodes
@@ -29,7 +29,7 @@
 // Handlers never cross to the host: a node's "onPress" is sent as true, the function stays here. The host checks every
 // batch whole (game/crates/ui's ops and shadow; the wire format is game/DESIGN.md's).
 // Nothing here comes from the game.
-(function longshotUi(native, api) {
+(function relinkUi(native, api) {
   "use strict";
   // (the built-ins it uses, taken once: the mod's own code runs later and may put its own names on its global)
   const ObjectC = Object, ArrayC = Array, ErrorC = Error, TypeErrorC = TypeError, JSONC = JSON, MapC = Map, SetC = Set,
@@ -40,8 +40,8 @@
     OBJECT_PROTO = ObjectC.prototype;
   const DISPOSE = typeof SymbolC.dispose === "symbol" ? SymbolC.dispose : null;
   const symbolFor = SymbolC.for, stringifyJSON = JSONC.stringify;
-  const LABEL = "longshot/ui";
-  const game = api.game, L = api.longshot, P = api.permissions;
+  const LABEL = "relink/ui";
+  const game = api.game, L = api.relink, P = api.permissions;
   // (each surface's permission, spec 11.6: the host refuses a mount without it, so it is asked here first and the mod gets
   //  a PermissionError naming it; a slot is drawn in another mod's surface, and takes any of the three)
   // (World is drawn in the scene by the world layer, tested against its depth: gfx.world's, docs/modding/ui.md "World";
@@ -65,17 +65,17 @@
   // ---- elements ----
 
   // (one marker for both instances, old and next: an element TSX made through either jsx-runtime is an element of both)
-  const ELEMENT = symbolFor("longshot/ui element");
-  const FRAGMENT = symbolFor("longshot/ui fragment");
-  const DRAW = SymbolC("longshot/ui draw");   // (a Canvas's draw list, made when it renders: sent as the "draw" op)
-  const CANVAS = SymbolC("longshot/ui canvas");   // (a Canvas's handle, useCanvas's: never sent)
+  const ELEMENT = symbolFor("relink/ui element");
+  const FRAGMENT = symbolFor("relink/ui fragment");
+  const DRAW = SymbolC("relink/ui draw");   // (a Canvas's draw list, made when it renders: sent as the "draw" op)
+  const CANVAS = SymbolC("relink/ui canvas");   // (a Canvas's handle, useCanvas's: never sent)
   const HOST = new MapC();    // the element components -> the host's element name
 
   function element(type, props, key) {
     if (typeof type !== "function")
-      throw new TypeErrorC("longshot/ui: an element's type is a component (a function), such as Text or your own; "
+      throw new TypeErrorC("relink/ui: an element's type is a component (a function), such as Text or your own; "
         + "it was " + (type === null ? "null" : typeof type) + (typeof type === "string" ? " \"" + type + "\" (there "
-        + "are no tag names: import the element, such as Row, from \"longshot/ui\")" : ""));
+        + "are no tag names: import the element, such as Row, from \"relink/ui\")" : ""));
     const el = { type, props: props === null || props === undefined ? {} : props, key: key === undefined ? null : key };
     el[ELEMENT] = true;
     return el;
@@ -579,7 +579,7 @@
 
   function newId() {
     if (nextId > MAX_ID)
-      throw new ErrorC("longshot/ui: the mod has made " + MAX_ID + " nodes; ids are not used twice");
+      throw new ErrorC("relink/ui: the mod has made " + MAX_ID + " nodes; ids are not used twice");
     return nextId++;
   }
 
@@ -1375,12 +1375,12 @@
       throw failed[0];
   }
 
-  /** event.on(fn) for the component's life (an Event of the API, such as update from "longshot/game"); the newest fn
+  /** event.on(fn) for the component's life (an Event of the API, such as update from "relink/game"); the newest fn
    *  is called, without subscribing again */
   function useEvent(event, fn) {
     const [hk] = hook("useEvent", "useEvent");
     if (event === null || typeof event !== "object" || typeof event.on !== "function")
-      throw new TypeErrorC("useEvent takes an event of the API (such as update from \"longshot/game\") and a function");
+      throw new TypeErrorC("useEvent takes an event of the API (such as update from \"relink/game\") and a function");
     if (typeof fn !== "function")
       throw new TypeErrorC("useEvent takes a function after the event");
     hk.fn = fn;
@@ -1484,7 +1484,7 @@
     const list = ArrayC.isArray(events) ? events : [events];
     for (const e of list)
       if (e === null || typeof e !== "object" || typeof e.on !== "function")
-        throw new TypeErrorC("useHost takes after its function an event of the API (such as changed from \"longshot/settings-host\"), or a list of them");
+        throw new TypeErrorC("useHost takes after its function an event of the API (such as changed from \"relink/settings-host\"), or a list of them");
     hk.read = read;
     if (first) {
       hk.value = read();
@@ -1624,7 +1624,7 @@
       return;
     const need = PERMISSION_OF[surface];
     if (need ? !P.has(need) : !UI_PERMISSIONS.some((p) => P.has(p)))
-      throw new L.PermissionError("longshot/ui: " + (need ? "a " + host + " needs the permission \"" + need + "\""
+      throw new L.PermissionError("relink/ui: " + (need ? "a " + host + " needs the permission \"" + need + "\""
         : "filling a slot needs ui.hud, ui.window or ui.settings") + ": its manifest's (mod.toml) \"permissions\" must ask for it, "
         + "and the player must grant it", { permission: need || "ui.hud" });
   }
@@ -1986,7 +1986,7 @@
           break;
         }
         if (pass >= RENDER_PASSES) {
-          errors.push(new ErrorC("longshot/ui: the UI rendered " + RENDER_PASSES + " times in one frame (a component "
+          errors.push(new ErrorC("relink/ui: the UI rendered " + RENDER_PASSES + " times in one frame (a component "
             + "sets state every time it renders?): the rest waits for the next frame"));
           break;
         }
@@ -2671,7 +2671,7 @@
    *  when there is no gameplay view (the title screen, a load). Needs state.read */
   function project(position) {
     if (P && typeof P.has === "function" && !P.has("state.read"))
-      throw new L.PermissionError("longshot/ui project(): needs the permission \"state.read\": its manifest's (mod.toml) "
+      throw new L.PermissionError("relink/ui project(): needs the permission \"state.read\": its manifest's (mod.toml) "
         + "\"permissions\" must ask for it, and the player must grant it", { permission: "state.read" });
     const v = vec3(position, "project()'s position");
     const r = native.project(v.x, v.y, v.z);
@@ -2694,7 +2694,7 @@
   }
   const jsxRuntime = { jsx, jsxs: jsx, jsxDEV: jsx, Fragment };
 
-  // (UI's: docs/modding/ui.md; its kit is longshot/ui/kit, TypeScript over these)
+  // (UI's: docs/modding/ui.md; its kit is relink/ui/kit, TypeScript over these)
   const ui = {
     h, Fragment, mount, memo, share: shareValue, styles, measure, settingSpec,
     useState, useReducer, useRef, useMemo, useEffect, useGame, useSetting, useEvent, useHost, useSyncExternalStore, useFrame,
@@ -2705,5 +2705,5 @@
   };
   for (const k of keysOf(ui))
     freeze(ui[k]);
-  return { "longshot/ui": freeze(ui), "longshot/ui/jsx-runtime": freeze(jsxRuntime) };
+  return { "relink/ui": freeze(ui), "relink/ui/jsx-runtime": freeze(jsxRuntime) };
 })

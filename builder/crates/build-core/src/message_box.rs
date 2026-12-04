@@ -5,7 +5,7 @@
 /// hostile one cannot bury the desktop in them.
 pub const MAX: u32 = 3;
 
-/// A game's message box as the builder shows it: its title always the game's (`Longshot: ...`), its text at most
+/// A game's message box as the builder shows it: its title always the game's (`ReLink: ...`), its text at most
 /// 4 KiB, neither with a NUL or another control character but a line's end. `None` refused.
 #[must_use]
 pub fn text(title: &str, text: &str) -> Option<(String, String)> {
@@ -14,8 +14,8 @@ pub fn text(title: &str, text: &str) -> Option<(String, String)> {
     if title.len() > 128 || text.is_empty() || text.len() > 4096 || bad(title, false) || bad(text, true) {
         return None;
     }
-    let title = title.strip_prefix("Longshot").map_or(title, |t| t.trim_start_matches([':', ' ']));
-    let title = if title.is_empty() { "Longshot".to_owned() } else { format!("Longshot: {title}") };
+    let title = title.strip_prefix("ReLink").map_or(title, |t| t.trim_start_matches([':', ' ']));
+    let title = if title.is_empty() { "ReLink".to_owned() } else { format!("ReLink: {title}") };
     Some((title, text.to_owned()))
 }
 
@@ -31,9 +31,9 @@ mod tests {
 
     #[test]
     fn a_game_s_message_box_is_always_the_game_s() {
-        assert_eq!(text("graphics card", "a\nb").unwrap().0, "Longshot: graphics card");
-        assert_eq!(text("Longshot", "t").unwrap().0, "Longshot");
-        assert_eq!(text("Longshot: out of memory", "t").unwrap().0, "Longshot: out of memory");
+        assert_eq!(text("graphics card", "a\nb").unwrap().0, "ReLink: graphics card");
+        assert_eq!(text("ReLink", "t").unwrap().0, "ReLink");
+        assert_eq!(text("ReLink: out of memory", "t").unwrap().0, "ReLink: out of memory");
         assert!(text("t", "").is_none() && text("t", &"x".repeat(4097)).is_none());
         assert!(text("a\nb", "t").is_none() && text("t", "a\u{1b}[2J").is_none());
         assert!(text(&"t".repeat(129), "t").is_none());

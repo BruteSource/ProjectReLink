@@ -1,5 +1,5 @@
 //! One fake game: the mod under test in the real script engine over the real services, the game under them faked
-//! ([`World`], the stand-in host, UI's headless core), and the game's own test runner (`longshot/testing`, runner.js in
+//! ([`World`], the stand-in host, UI's headless core), and the game's own test runner (`relink/testing`, runner.js in
 //! its fake mode) running one of the mod's tests in it. A game is made for each test and let go after it.
 //!
 //! A frame here is the game's: the world's frame (the clock, Link's update), the permissions' switches, the services'
@@ -28,7 +28,7 @@ use super::disk::TestDisk;
 use super::hooks::FakeHooks;
 use super::world::{FRAME_NS, World};
 
-/// The pid longshot/ipc gives the mods (`ipc.pid`) until a test sets `game.ipc.pid`.
+/// The pid relink/ipc gives the mods (`ipc.pid`) until a test sets `game.ipc.pid`.
 pub const FAKE_PID: u32 = 4242;
 
 /// [`Session::start_mod`]'s answer for a mod whose switch is off: not started, not a failure.
@@ -127,8 +127,8 @@ pub struct Game {
     pub notes_waiting: Vec<api::storage::Note>,
     /// The system mods the mod depends on, run beside it as the game runs the ones its build ships.
     pub systems: Vec<SystemMod>,
-    /// The mod is one of Longshot's system mods (`system/...`, from this checkout's folder): it runs as the game runs
-    /// its own, with every permission it lists and `longshot/mods`' inspect and control.
+    /// The mod is one of ReLink's system mods (`system/...`, from this checkout's folder): it runs as the game runs
+    /// its own, with every permission it lists and `relink/mods`' inspect and control.
     pub system: bool,
     /// The mods the test added from their folders (`game.addMod`), in the order added.
     pub added: Vec<super::beside::AddedMod>,
@@ -136,7 +136,7 @@ pub struct Game {
     pub stand_ins: Vec<super::beside::StandIn>,
     /// The numbers the test gave for mods (`game.modStats`).
     pub stats: Vec<super::beside::GivenStats>,
-    /// What a system mod's `longshot/mods` control calls asked, in order (`game.controls`).
+    /// What a system mod's `relink/mods` control calls asked, in order (`game.controls`).
     pub controls: Vec<serde_json::Value>,
     /// The stand-ins' answers to calls of their exports, not yet handed over: (the call's key, the stand-in, the
     /// export, its value or what it threw).
@@ -245,7 +245,7 @@ impl Session {
         game_sites::modsite::fake_reset();
         let disk = Arc::new(TestDisk::new());
         let main = MainThread::for_tests();
-        // (longshot_options.ini, as a test sets and reads its lines: game.setOptionsLine, game.optionsLine)
+        // (relink_options.ini, as a test sets and reads its lines: game.setOptionsLine, game.optionsLine)
         let options = Arc::new(api::settings::options::MemOptions::default());
         super::hooks::OPTIONS.with(|o| *o.borrow_mut() = Arc::clone(&options));
         let config = |disk: &Arc<TestDisk>, options: Arc<dyn api::settings::OptionsFile>| ServicesConfig {
@@ -259,7 +259,7 @@ impl Session {
             setting_switch: Box::new(|_, _| None),
         };
         let mut services = Services::new(config(&disk, Arc::clone(&options) as Arc<dyn api::settings::OptionsFile>));
-        // (the game's pid, as longshot/ipc gives it: the fake game's, until a test sets game.ipc.pid)
+        // (the game's pid, as relink/ipc gives it: the fake game's, until a test sets game.ipc.pid)
         Services::set_fake_ipc_pid(std::num::NonZeroU32::new(FAKE_PID));
         let rings = LogRings::new(true);
         services.set_log_rings(rings.clone());
@@ -280,7 +280,7 @@ impl Session {
             decode: Some(Arc::new(api::services::ogg::Ogg)),
             streams: Some(Arc::new(api::services::ogg::Ogg)),
             reader: Some(Arc::clone(&reader) as Arc<dyn api::services::host::ContentReader>),
-            // (the menu's Mods tab, for longshot/mods-host: a test gives it, game.modsTab)
+            // (the menu's Mods tab, for relink/mods-host: a test gives it, game.modsTab)
             mods_tab: Some(Arc::new(super::menu::FakeModsTab) as Arc<dyn api::services::host::ModsTabHost>),
             // (the settings a restart applies, as a test gives them: game.menu.status({ restart }))
             at_start: Some(Arc::new(super::menu::FakeAtStart) as Arc<dyn api::services::host::SettingsAtStart>),

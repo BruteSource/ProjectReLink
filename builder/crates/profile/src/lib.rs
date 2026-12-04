@@ -10,7 +10,7 @@
 //! The text, one record a line (hex addresses and hashes, decimal counts):
 //!
 //! ```text
-//! longshot-guest-profile 1 build <main module's build id>
+//! relink-guest-profile 1 build <main module's build id>
 //! f <entry> <code hash> <entry count>
 //! b <block pc> <count>          (the blocks of the f above it)
 //! t <block pc> <taken>          (its conditional branch, taken this often)
@@ -24,7 +24,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 /// The first word of a profile's first line.
-pub const MAGIC: &str = "longshot-guest-profile";
+pub const MAGIC: &str = "relink-guest-profile";
 /// The format this crate writes and reads.
 pub const FORMAT: u32 = 1;
 

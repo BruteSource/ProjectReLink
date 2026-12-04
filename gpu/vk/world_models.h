@@ -1,4 +1,4 @@
-// (longshot) The mods' world layer's models as the game side lists them (game/game.h game_world_models: each a mod's glTF
+// (relink) The mods' world layer's models as the game side lists them (game/game.h game_world_models: each a mod's glTF
 // mesh at a transform, tinted) made the renderer's own: each mesh copied once by its id, checked (every index below its
 // vertices, every part's triangles inside its indices, every texture's pixels its size: nothing the GPU reads is out of
 // range, whatever the list says), and kept in the Store while a list names it; each model an Instance naming its mesh.

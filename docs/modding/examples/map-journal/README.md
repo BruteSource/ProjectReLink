@@ -27,11 +27,11 @@ Its tests ([test/journal.test.ts](test/journal.test.ts)) script a load with `set
 `enterMap`, a map change with no load, the title screen, saves with `saveGame`, flags with `setFlag`, the pause menu with `setGamePaused`, and texts with
 `showText` (after `allowTextShown()`, as the game cannot run `textShown` yet).
 
-Run them with `Longshot.exe mod test` in this folder, or from the root of a Longshot checkout (they run headless on the
+Run them with `ReLink.exe mod test` in this folder, or from the root of a ReLink checkout (they run headless on the
 game's own engine over a fake game, no game needed):
 
 ```sh
-Longshot.exe mod test docs/modding/examples/map-journal
+ReLink.exe mod test docs/modding/examples/map-journal
 ```
 
 It is TypeScript, laid out as [the guide](../../scripting.md#getting-started) says:

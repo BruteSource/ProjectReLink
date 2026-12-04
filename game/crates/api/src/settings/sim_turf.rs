@@ -1,6 +1,6 @@
 //! The simulated turf around Link's preset (#2772; main's `gpu/vk/menu/sim_turf.cpp` and `gpu/vk/sim_turf_population.h`,
 //! the game's since #2434): the rows the Turf preset sets (`game/mods/graphics/mod.toml`, on the Simulated turf page),
-//! each preset's values, and the rules (`longshot-game` `settings_now` `rules_after`, [`after`]): choosing a preset puts
+//! each preset's values, and the rules (`relink-game` `settings_now` `rules_after`, [`after`]): choosing a preset puts
 //! its values in (Off only Density, to zero), a row moved by hand makes the preset the one the rows now match, else
 //! Custom, which is shown but never picked. `settings_host` shows the preset row from the rows ([`preset_of`]), so a file
 //! from before it had a line still shows the right one.

@@ -143,7 +143,7 @@ impl ActorList {
 /// The site `actors.light`'s answer (`hos_actor_lights`, the inline C's call): `slot` is the query node's address
 /// plus its answer's offset, `state` the game's answer; the answer to store. Lit for an actor in the table that is
 /// still the one lit (its components where they were), the game's own for every other. Bounded reads: any thread.
-/// (`longshot-game` exports `hos_actor_lights` around this, with the table the lifted code hands it.)
+/// (`relink-game` exports `hos_actor_lights` around this, with the table the lifted code hands it.)
 #[must_use]
 pub fn site_lights(table: &LightTable, slot: u64, state: u32) -> u32 {
     let entries = table.entries();

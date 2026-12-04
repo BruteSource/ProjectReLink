@@ -4,7 +4,7 @@
 //! the mod's texts change).
 //!
 //! The languages mods add for this run are set once at the start, after the mods are found and before the game asks
-//! its language ([`publish`], longshot-game's `game_init`): the host (`host/nn_applet.c`), the Game language row
+//! its language ([`publish`], relink-game's `game_init`): the host (`host/nn_applet.c`), the Game language row
 //! (`settings_host`'s `gameLanguages`, `options_store`'s `Codec::Language`) and the merged-file step read them.
 
 use std::sync::RwLock;

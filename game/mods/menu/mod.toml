@@ -1,7 +1,7 @@
-#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+#:schema https://raw.githubusercontent.com/pixl27/ProjectReLink/main/website/public/schemas/mod.schema.json
 id = "system/menu"
 name = "Menu"
-author = "Longshot"
+author = "ReLink"
 version = "1.0.0"
 license = "GPL-3.0-or-later"
 api = "0.1"

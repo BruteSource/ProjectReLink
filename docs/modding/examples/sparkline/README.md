@@ -11,5 +11,5 @@ the game moves every present, while the script draws only when a new column come
 - A box with `overflow: "clip"` and rounded corners cuts the line to the graph.
 
 ```sh
-Longshot.exe mod test docs/modding/examples/sparkline
+ReLink.exe mod test docs/modding/examples/sparkline
 ```

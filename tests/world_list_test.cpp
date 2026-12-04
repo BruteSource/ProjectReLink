@@ -20,7 +20,7 @@
 static_assert(sizeof(GameWorldDraw) == 128 && offsetof(GameWorldDraw, a) == 16 && offsetof(GameWorldDraw, color) == 60 &&
                   offsetof(GameWorldDraw, pixels) == 92 && offsetof(GameWorldDraw, text) == 96 &&
                   offsetof(GameWorldDraw, image_id) == 120 && sizeof(GameWorldList) == 24,
-              "GameWorldDraw as game/crates/longshot-game/src/world.rs lays it out");
+              "GameWorldDraw as game/crates/relink-game/src/world.rs lays it out");
 #endif
 
 static int failed = 0;

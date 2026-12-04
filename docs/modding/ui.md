@@ -1,21 +1,21 @@
 # Mods' UI
 
-`longshot/ui` is the mods' UI: components, hooks and a reconciler in the mod's own script, over a small set of
+`relink/ui` is the mods' UI: components, hooks and a reconciler in the mod's own script, over a small set of
 **primitives** whose layout (taffy), text (parley: complex scripts, bidirectional text, emoji), focus and drawing the
 game does in Rust, styled by **interned styles** with **states** and the player's **theme tokens**, with a **kit** of
-ready controls written in TypeScript over them. Its modules are `longshot/ui`, `longshot/ui/jsx-runtime` and
-`longshot/ui/kit`. How it works inside, and its wire format, are [game/DESIGN.md](../../game/DESIGN.md)'s "The mods' UI
+ready controls written in TypeScript over them. Its modules are `relink/ui`, `relink/ui/jsx-runtime` and
+`relink/ui/kit`. How it works inside, and its wire format, are [game/DESIGN.md](../../game/DESIGN.md)'s "The mods' UI
 in Rust"; the renderer's side is [docs/dev/reference/ui-draw-list.md](../dev/reference/ui-draw-list.md).
 
 ## A first HUD and window
 
-`tsconfig.json` as [the guide's](scripting.md#typescript-settings), with `"jsxImportSource": "longshot/ui"` (the
+`tsconfig.json` as [the guide's](scripting.md#typescript-settings), with `"jsxImportSource": "relink/ui"` (the
 game compiles every `.tsx` the same way whatever it says; the line is for the type checker):
 
 ```tsx
-import { Box, Text, Window, mount, styles, useGame } from "longshot/ui";
-import { Button, Card, Row, Progress } from "longshot/ui/kit";
-import player from "longshot/player";
+import { Box, Text, Window, mount, styles, useGame } from "relink/ui";
+import { Button, Card, Row, Progress } from "relink/ui/kit";
+import player from "relink/player";
 
 const s = styles({
   hud: { padding: "$space.3", gap: "$space.2", background: "$shade", borderRadius: "$radius" },
@@ -47,7 +47,7 @@ A HUD root, the settings page and any root that is not a `Window` or a `World` s
 [debug page](#a-debug-page)), and a `World` goes on the world. A HUD root's options: `region`, `id` and `title`
 (its name and label in the Mods tab's HUD layout, where the player may move it to another region or hide it), `anchor`
 and `margin`, `hideWithGame`. A slot's: `mod` and `name` (the slot's owner and its name). Permissions are
-`longshot/ui`'s: `ui.hud`, `ui.window`, `ui.settings`, and `gfx.world` for a `World`.
+`relink/ui`'s: `ui.hud`, `ui.window`, `ui.settings`, and `gfx.world` for a `World`.
 
 ## The primitives
 
@@ -173,8 +173,8 @@ The kit's `BuiltinTheme` is such a box on an opaque ground of its own (a themed 
 as well). The Mods tab draws its permission prompt, a mod's permissions and a code warning with it:
 
 ```tsx
-import { Text } from "longshot/ui";
-import { BuiltinTheme, Button, Note } from "longshot/ui/kit";
+import { Text } from "relink/ui";
+import { BuiltinTheme, Button, Note } from "relink/ui/kit";
 
 function Wipe({ onYes }: { onYes: () => void }) {
   return (
@@ -219,11 +219,11 @@ mount(<Box style={s.toast}><Text>Saved</Text></Box>, { surface: "hud", region: "
   a tree shown). An exit is a mounted root's (a HUD root's or a window's): `unmount()`, `close()` or its time running
   out takes it from the mod's tree at once, and the player sees it leave; a mod turned off goes at once.
 - **`drift`**: `{ x, y, since, repeat: { every } }`, a move at a constant speed (`x`, `y` virtual px a second)
-  since `since` (ms on the present clock: `longshot/time`'s `now()`), added to `translate` by the game at every
+  since `since` (ms on the present clock: `relink/time`'s `now()`), added to `translate` by the game at every
   present, so it is smooth at any frame rate, frame generation's too, with no script a frame; with `repeat`, it starts
   again each `every` ms. Give a new `since` (or speed) to take it over: the node jumps to the new move at once. A
   scrolling graph slides this way: drawn when a column arrives, its `since` the column's slot's start
-  ([`longshot/stats` `history`](#a-graph-that-slides)).
+  ([`relink/stats` `history`](#a-graph-that-slides)).
 - **Easing**: CSS's names: `"linear"`, `"ease"` (the default), `"ease-in"`, `"ease-out"`, `"ease-in-out"`,
   `"step-start"`, `"step-end"`, `"cubic-bezier(x1, y1, x2, y2)"`, `"steps(n)"` or `"steps(n, start)"`.
 - **`mount(element, { for: seconds })`** shows a root for that long, then unmounts it, its exit playing: its handle's
@@ -242,7 +242,7 @@ graph that scrolls by real time is a clipped box holding a Canvas that slides by
 new data comes, the game moves it every present.
 
 ```tsx
-import stats from "longshot/stats";
+import stats from "relink/stats";
 const h = stats.history(since, false);            // the new columns, stamped with their slot's start (ms)
 // ...draw the complete columns into a Canvas (useCanvas, redraw) a column wider than the box on each side, the
 // newest complete one just past its right edge...
@@ -256,12 +256,12 @@ slot behind the present). A moved node's children stay cut to the box it is in, 
 `stats.history(since, raw)` reads the frames since `since` in one call as bytes for typed arrays (`new
 Float64Array(h.at)`, `new Float32Array(h.ms)`, ...), `next` what to pass next time: by default the renderer's 62.5 ms
 columns of the last 4 s, each with its slowest frame; with `raw` every frame presented (the last 4 s, 4096 at most),
-read only while a mod asks. `longshot/time`'s `now()` is the present clock both are stamped on. The example
+read only while a mod asks. `relink/time`'s `now()` is the present clock both are stamped on. The example
 [sparkline](examples/sparkline) draws one.
 
 ## The kit
 
-`longshot/ui/kit` is the one place a mod takes its controls from. It is TypeScript Longshot ships, each control a
+`relink/ui/kit` is the one place a mod takes its controls from. It is TypeScript ReLink ships, each control a
 composition of the primitives and `styles()` a mod could write itself, its look all theme tokens; the engine's part
 of a control is its behaviour alone. [ui-gallery](examples/ui-gallery) shows every one of them, to try with the mouse,
 the keys and the controller in each theme: `BuiltinTheme` ([above](#the-built-in-theme)), `Row`, `Column`, `Stack` (its first child in the flow, the rest over it), `Grid` (`columns`),
@@ -295,8 +295,8 @@ checkbox, a countable one a slider (set as a drag ends; Left and Right step it),
 Both work with the mouse, the keys and the controller.
 
 ```tsx
-import { useState } from "longshot/ui";
-import { Checklist, Link, PickList, SubPage } from "longshot/ui/kit";
+import { useState } from "relink/ui";
+import { Checklist, Link, PickList, SubPage } from "relink/ui/kit";
 
 const HOURS = [6, 12, 18, 0].map((h) => ({ value: h, label: `${String(h).padStart(2, "0")}:00` }));
 
@@ -336,8 +336,8 @@ control, so it keeps the focus and the typing as the results come. Show the resu
 picks `autoFocus` where it is; a `Section` with `reveal` opens if shut.
 
 ```tsx
-import { useState } from "longshot/ui";
-import { Link, Note, SearchField, searchItems } from "longshot/ui/kit";
+import { useState } from "relink/ui";
+import { Link, Note, SearchField, searchItems } from "relink/ui/kit";
 
 const PLACES = [{ label: "Kakariko Village", keywords: "kak" }, { label: "Zora's Domain", help: "Behind the waterfall." }];
 
@@ -361,8 +361,8 @@ A page of settings, as the Insert menu's own pages are, is the kit's parts over 
 ([settings-page](examples/settings-page) is one whole, with its tests):
 
 ```tsx
-import { mount, useState } from "longshot/ui";
-import { Checkbox, Choice, Field, Link, Page, PageBody, Section, Slider } from "longshot/ui/kit";
+import { mount, useState } from "relink/ui";
+import { Checkbox, Choice, Field, Link, Page, PageBody, Section, Slider } from "relink/ui/kit";
 
 function Look({ onOpen }: { onOpen: () => void }) {
   const [colour, setColour] = useState(0);
@@ -554,7 +554,7 @@ break the order, which is the layout's.
 
 ## Testing it: game.ui
 
-`Longshot.exe mod test` runs UI headless with the game's own layout and text, so a test reads real sizes:
+`ReLink.exe mod test` runs UI headless with the game's own layout and text, so a test reads real sizes:
 
 | `game.ui.` | Does |
 |---|---|
@@ -600,7 +600,7 @@ the mod never sees its pixels; tinted only when `tint` is given; it counts among
 
 `Compare` puts its two children over each other, each shown on its side of a divider the player drags (the mouse, or
 Left and Right while it has the focus): `value` 0 (all after) to 1 (all before), `onChange` the player's. For an
-output effect of `longshot/gfx`, its value drives the effect's split too (`effect.setSplit`,
+output effect of `relink/gfx`, its value drives the effect's split too (`effect.setSplit`,
 [gfx.md](gfx.md#output-effects)).
 
 ## Free drawing: Canvas
@@ -757,8 +757,8 @@ order every time.
 
 ## Settings store
 
-`longshot/settings-host/store` (TypeScript Longshot ships, for a mod holding `settings.host`, such as the Insert menu)
-keeps what `longshot/settings-host` gives, one store a mod, fed by what the game pushes: each row the mod read is
+`relink/settings-host/store` (TypeScript ReLink ships, for a mod holding `settings.host`, such as the Insert menu)
+keeps what `relink/settings-host` gives, one store a mod, fed by what the game pushes: each row the mod read is
 given again by `rowsChanged` when it changes, and `changed` gives the declarations' generation, whether the menu is
 open and the status. A new generation forgets the declarations and rows kept (the game forgets what the mod watched).
 

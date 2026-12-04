@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 /// Lines logged for texts served, at most (the first few opens; the game opens each archive once).
 const LOG_LINES: u32 = 4;
 
-/// Whether a switch's value turns it off, by the switches' one rule (`env_value_off` of `gpu/vk/compat/longshot_env.h`):
+/// Whether a switch's value turns it off, by the switches' one rule (`env_value_off` of `gpu/vk/compat/relink_env.h`):
 /// after trimming spaces and tabs (and line ends at its end), empty, or `0`, `false`, `off` or `no` in any case.
 #[must_use]
 pub fn switch_value_off(v: &str) -> bool {
@@ -89,7 +89,7 @@ mod tests {
     #[test]
     fn serves_the_reworded_archive() {
         host_sys::fake::reset();
-        let dir = std::env::temp_dir().join(format!("longshot-texts-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("relink-texts-test-{}", std::process::id()));
         let texts_dir = dir.join("texts");
         std::fs::create_dir_all(&texts_dir).unwrap();
         std::fs::write(texts_dir.join("usen.product.1.sarc.zs"), b"x").unwrap();

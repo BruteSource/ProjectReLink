@@ -3,7 +3,7 @@ place in each supported build, its builds.<id> entry) as the site tests read the
 sites (docs/dev/reference/hooks.md) make of them, game-free.
 Standard library only. The builder's own reader and its every rule of the format are game/crates/site-table; here a site
 is only what a check needs of it: its name, form and place. Its hook as the lifted code runs it is tests/sitehooks.py's
-(the real lowering, through longshot-builder dev site-hooks).
+(the real lowering, through relink-builder dev site-hooks).
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))   # (python -I leaves the check's own folder off the path)
     from sitecheck import site

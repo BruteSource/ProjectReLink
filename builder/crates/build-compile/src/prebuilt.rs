@@ -127,7 +127,7 @@ pub fn write(
     Ok(objects)
 }
 
-/// The set a build uses: `LONGSHOT_THIRD_PARTY_OBJECTS`'s folder, else the tools' own (`<root>/third_party_objects`);
+/// The set a build uses: `RELINK_THIRD_PARTY_OBJECTS`'s folder, else the tools' own (`<root>/third_party_objects`);
 /// `None` when it is turned off.
 pub fn folder(setting: &Option<Option<PathBuf>>, root: &Path) -> Option<PathBuf> {
     match setting {

@@ -1,4 +1,4 @@
-//! The hot units' hot-cold splitting (on by default; `LONGSHOT_HOT_SPLIT=0` turns it off): the compile's half, and the
+//! The hot units' hot-cold splitting (on by default; `RELINK_HOT_SPLIT=0` turns it off): the compile's half, and the
 //! one reading of the switch ([`on`]) the lift's half takes too.
 //!
 //! With the switch on, the lift writes each hot unit with every branch the guest profile saw run but never taken
@@ -9,7 +9,7 @@
 //! (in Market about 12,000 code pages run every 50-100 ms, and a little over a third of the hot units' guest
 //! instructions are in blocks that ran).
 
-/// Whether the switch `LONGSHOT_HOT_SPLIT` (`value`, as set) has the hot units made for hot-cold splitting: unset on,
+/// Whether the switch `RELINK_HOT_SPLIT` (`value`, as set) has the hot units made for hot-cold splitting: unset on,
 /// off when [`build_core::switch`] reads it off (`0`, `off`, `no`, `false`, empty), and on for any other value. The
 /// lift (build_driver::stages::hot_split) and the compile ([`crate::Settings::hot_split`]) both read it here, so that
 /// the two halves cannot disagree on the default.

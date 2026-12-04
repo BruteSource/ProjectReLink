@@ -1,19 +1,19 @@
-"""Game-free: a launcher profile's folder (LONGSHOT_PROFILE=<p>, docs/dev/reference/profiles.md) is granted to the confined
+"""Game-free: a launcher profile's folder (RELINK_PROFILE=<p>, docs/dev/reference/profiles.md) is granted to the confined
 game as the profile needs it and no more: its mods/ read, its saves/ save tree written (save/, save-work/, modstore/, the
 folder itself listed), its settings/ folder read alone (the builder writes its file, the channel's settings_write), its
 profile.json read alone (the builder writes it: set_mods), its trust.json read alone (the builder
 writes it), and nothing else of <p>.
 
-The game's loader reads the profile's profile.json, trust.json and mods/ from LONGSHOT_PROFILE alone
+The game's loader reads the profile's profile.json, trust.json and mods/ from RELINK_PROFILE alone
 (game/crates/api/src/loader), and so does the sandbox (builder/crates/build-core/src/sandbox_linux.rs, and
-sandbox_windows/gather.rs: profile_part, as host/longshot_profile.h), with each development mod's folder
-(LONGSHOT_DEV_MODS) read; the builder chooses the settings file (build_core::settings_folder) and says it in its hello
-(host/options_path.c takes it), the host the save folder from LONGSHOT_PROFILE (host/nn_fs.c), which the builder's plan
+sandbox_windows/gather.rs: profile_part, as host/relink_profile.h), with each development mod's folder
+(RELINK_DEV_MODS) read; the builder chooses the settings file (build_core::settings_folder) and says it in its hello
+(host/options_path.c takes it), the host the save folder from RELINK_PROFILE (host/nn_fs.c), which the builder's plan
 takes too. This checks both halves:
 
 - the sources: the profile's names (launcher-profile's, profile-mods', the loader's trust file) are the ones the sandbox
   grants; both sandboxes take the list, the trust file and mods/ from the profile and read the development mods; the
-  settings file's and the save folder's choices take the profile's settings.ini and saves/ from longshot_profile.h, and
+  settings file's and the save folder's choices take the profile's settings.ini and saves/ from relink_profile.h, and
   both come before the sandbox, which grants what they chose (hos_options_file, hos_save_dir_chosen);
 - the plans: one table of the profile's roots for both systems, held by the builder's unit tests (cargo test -p
   build-core), which this reads: Linux's the_input_for_a_played_game (build_core::sandbox_linux served_roots, and no rule
@@ -48,13 +48,13 @@ def test_sources():
     rust = (ROOT / "builder/crates/build-core/src/sandbox_linux.rs").read_text(encoding="utf-8")
     for part in ("profile.json", "trust.json", "mods"):
         check('part("%s")' % part in rust, "the builder's Linux confinement no longer takes the profile's %s" % part)
-    check('"LONGSHOT_DEV_MODS"' in rust and '"HOS_SYSTEM_MODS_DIR"' in rust,
+    check('"RELINK_DEV_MODS"' in rust and '"HOS_SYSTEM_MODS_DIR"' in rust,
           "the builder's Linux confinement no longer reads the development mods' or the system mods' folders")
     # (Windows: the builder's plan, build_core::sandbox_windows gather.rs, as the game would find each)
     win = (ROOT / "builder/crates/build-core/src/sandbox_windows/gather.rs").read_text(encoding="utf-8")
     for part in ("profile.json", "trust.json", "mods"):
         check('profile_part(&env, "%s", &cwd)' % part in win, "the builder's Windows plan no longer takes the profile's %s" % part)
-    check('let dev_list = env.get("LONGSHOT_DEV_MODS");' in win and "dev_mods," in win, "the builder's Windows plan no longer reads the development mods' folders")
+    check('let dev_list = env.get("RELINK_DEV_MODS");' in win and "dev_mods," in win, "the builder's Windows plan no longer reads the development mods' folders")
     check("settings.and_then(settings_folder_of)" in win and "crate::settings_folder::choose(" not in win,
           "the builder's Windows plan no longer grants the settings' own folder of the file the builder chose once "
           "(crate::channel::Start's, crate::settings_folder::for_command)")
@@ -62,7 +62,7 @@ def test_sources():
           "the builder's Windows plan no longer grants the profile's saves folder")
     check("HOS_MODS" not in win and "-trust.json" not in win, "the Windows plan reads a list or trust file of before profiles")
     check('game_builder_said("settings"' in (ROOT / "host/options_path.c").read_text(encoding="utf-8") and
-          "Start::of(cmd)" in (ROOT / "builder/crates/longshot-builder/src/play.rs").read_text(encoding="utf-8"),
+          "Start::of(cmd)" in (ROOT / "builder/crates/relink-builder/src/play.rs").read_text(encoding="utf-8"),
           "host/options_path.c no longer takes the settings file the builder chose (its hello's, build_core::settings_folder)")
     check('game_builder_said("saves"' in (ROOT / "host/nn_fs.c").read_text(encoding="utf-8") and
           "crate::user_folder::saves_of(" in (ROOT / "builder/crates/build-core/src/channel.rs").read_text(encoding="utf-8"),

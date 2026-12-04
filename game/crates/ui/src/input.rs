@@ -182,9 +182,9 @@ pub struct InputC {
     pub taken: u64,
     /// `host_surface` 1: the Insert menu's unit (pixels per point of a 720-line window, at its Menu size).
     pub menu_unit: f32,
-    /// And the edge it keeps clear, pixels (the menu's frame is drawn by them: `longshot-game` `screens`).
+    /// And the edge it keeps clear, pixels (the menu's frame is drawn by them: `relink-game` `screens`).
     pub menu_safe: f32,
-    /// This present's time on the host's clock (`hos_now_ns`, longshot/time's `now()`), ns; 0 none.
+    /// This present's time on the host's clock (`hos_now_ns`, relink/time's `now()`), ns; 0 none.
     pub now_ns: i64,
     /// (version 11) `host_surface` 1: the Menu size's share of Medium (1 at Medium: vk_ui_theme.h `unit`); the
     /// hosted page's rows are drawn at it, as the frame at `menu_unit`.

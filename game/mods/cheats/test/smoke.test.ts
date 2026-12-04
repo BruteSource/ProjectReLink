@@ -1,7 +1,7 @@
-// Cheats' smoke test, on the fake game (Longshot.exe mod test game/mods/cheats): it starts with no fault, its rows are
+// Cheats' smoke test, on the fake game (ReLink.exe mod test game/mods/cheats): it starts with no fault, its rows are
 // on the Debug tab's Cheats page, and its settings read back as set. Its tools themselves are the Rust crate's tests.
 
-import type { Tests } from "longshot/testing";
+import type { Tests } from "relink/testing";
 
 export default {
   "it starts, its rows are the Cheats page's, and its settings read back": async (game, assert) => {

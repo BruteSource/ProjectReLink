@@ -1,12 +1,12 @@
 //! The build tools a build compiles with: tools.lock's compiler, sysroot and libraries, which the builder carries in its
-//! bundle, each unpacked at its line's dest (`<root>/tools/<name>`: `longshot-builder dev tools install`,
-//! `longshot-packager tools install` for a release's bundle), and the stamps a launcher keys shader caches by
-//! (`longshot-builder stamps`). The lock, its archives and their installer are the build-tools crate's; here are
-//! Longshot's store ([`store`]) and the command line over all of it ([`cli`]).
+//! bundle, each unpacked at its line's dest (`<root>/tools/<name>`: `relink-builder dev tools install`,
+//! `relink-packager tools install` for a release's bundle), and the stamps a launcher keys shader caches by
+//! (`relink-builder stamps`). The lock, its archives and their installer are the build-tools crate's; here are
+//! ReLink's store ([`store`]) and the command line over all of it ([`cli`]).
 //!
 //! The compile reads them as the variables of the table below ([`TOOLS`]), set to the bundle's folders: a player's PC's
-//! own `LONGSHOT_HEADERS`, `LONGSHOT_MINGW`, ... never stand in for the builder's tools. A developer chooses their own
-//! with `LONGSHOT_OWN_TOOLS=1` (the variables, `EMSDK` and the PATH, as before: docs/dev/reference/build.md, "The build
+//! own `RELINK_HEADERS`, `RELINK_MINGW`, ... never stand in for the builder's tools. A developer chooses their own
+//! with `RELINK_OWN_TOOLS=1` (the variables, `EMSDK` and the PATH, as before: docs/dev/reference/build.md, "The build
 //! tools"); a checkout without them installed (`mise run tools`) takes the variables too.
 
 pub mod cli;
@@ -22,15 +22,15 @@ use std::path::{Path, PathBuf};
 /// Each tool's system, name, and the variable that names its folder to the compile (build-compile's options.rs): the
 /// one table of them.
 pub const TOOLS: [(&str, &str, &str); 9] = [
-    ("linux-x64", "llvm", "LONGSHOT_LLVM"),
-    ("linux-x64", "sysroot", "LONGSHOT_SYSROOT"),
-    ("linux-x64", "headers", "LONGSHOT_HEADERS"),
-    ("linux-x64", "ffmpeg", "LONGSHOT_FFMPEG"),
-    ("linux-x64", "sdl", "LONGSHOT_SDL2"),
-    ("windows-x64", "llvm-mingw", "LONGSHOT_MINGW"),
-    ("windows-x64", "headers", "LONGSHOT_HEADERS"),
-    ("windows-x64", "ffmpeg", "LONGSHOT_FFMPEG"),
-    ("windows-x64", "sdl", "LONGSHOT_SDL_DIR"),
+    ("linux-x64", "llvm", "RELINK_LLVM"),
+    ("linux-x64", "sysroot", "RELINK_SYSROOT"),
+    ("linux-x64", "headers", "RELINK_HEADERS"),
+    ("linux-x64", "ffmpeg", "RELINK_FFMPEG"),
+    ("linux-x64", "sdl", "RELINK_SDL2"),
+    ("windows-x64", "llvm-mingw", "RELINK_MINGW"),
+    ("windows-x64", "headers", "RELINK_HEADERS"),
+    ("windows-x64", "ffmpeg", "RELINK_FFMPEG"),
+    ("windows-x64", "sdl", "RELINK_SDL_DIR"),
 ];
 
 /// The tools whose archives the compiler stamp is of, as the stamp names them: what compiles the renderer and its
@@ -70,7 +70,7 @@ pub fn target_system(get: impl Fn(&str) -> Option<String>) -> &'static str {
 pub struct ToolVars {
     /// The bundle's folders.
     pub folders: BTreeMap<String, PathBuf>,
-    /// `LONGSHOT_OWN_TOOLS=1`: the environment's variables alone.
+    /// `RELINK_OWN_TOOLS=1`: the environment's variables alone.
     pub own: bool,
 }
 
@@ -78,7 +78,7 @@ impl ToolVars {
     /// The tools the tree at `root` carries for the build's system, at `<root>/tools/<name>`. A compiler for another
     /// PC (llvm-mingw's Windows programs, for a Windows game built on Linux) is not taken.
     pub fn of_tree(root: &Path) -> ToolVars {
-        let own = build_compile::options::on(env("LONGSHOT_OWN_TOOLS").as_deref());
+        let own = build_compile::options::on(env("RELINK_OWN_TOOLS").as_deref());
         let system = target_system(env);
         let mut folders = BTreeMap::new();
         for (sys, name, var) in TOOLS {
@@ -105,7 +105,7 @@ impl ToolVars {
     /// What the build log says of them.
     pub fn describe(&self) -> String {
         if self.own {
-            return "the build tools: the developer's own (LONGSHOT_OWN_TOOLS)".into();
+            return "the build tools: the developer's own (RELINK_OWN_TOOLS)".into();
         }
         if self.folders.is_empty() {
             return "the build tools: none in the tree (tools/), the environment's variables and the PATH".into();
@@ -127,8 +127,8 @@ pub fn compiler_stamp(tools: &[lock::Tool], system: &str) -> Option<String> {
     Some(format!("{:x}", sha2::Sha256::digest(text.as_bytes())))
 }
 
-/// The two stamps of the tree at `root` (`longshot-builder stamps`): the compiler's ([`compiler_stamp`], of
-/// `<root>/tools.lock`) and the shader translator's (the renderer's `LONGSHOT_SHADER_STAMP`, of `gpu/vk`'s sources).
+/// The two stamps of the tree at `root` (`relink-builder stamps`): the compiler's ([`compiler_stamp`], of
+/// `<root>/tools.lock`) and the shader translator's (the renderer's `RELINK_SHADER_STAMP`, of `gpu/vk`'s sources).
 pub fn stamps(root: &Path) -> Result<(String, String)> {
     let path = root.join("tools.lock");
     let lock = lock::load(&path).map_err(|e| Error::player("tools_incomplete", e))?;
@@ -232,13 +232,13 @@ mod tests {
     #[test]
     fn the_bundle_s_tools_win_over_the_pc_s_variables() {
         let v = ToolVars {
-            folders: [("LONGSHOT_HEADERS".to_string(), PathBuf::from("/b/tools/headers"))].into(),
+            folders: [("RELINK_HEADERS".to_string(), PathBuf::from("/b/tools/headers"))].into(),
             own: false,
         };
-        assert_eq!(v.var("LONGSHOT_HEADERS").as_deref(), Some("/b/tools/headers"));
+        assert_eq!(v.var("RELINK_HEADERS").as_deref(), Some("/b/tools/headers"));
         assert_eq!(v.settings().headers, Some(PathBuf::from("/b/tools/headers")));
         let own = ToolVars { own: true, ..v };
-        assert_ne!(own.var("LONGSHOT_HEADERS").as_deref(), Some("/b/tools/headers"));
+        assert_ne!(own.var("RELINK_HEADERS").as_deref(), Some("/b/tools/headers"));
     }
 
     #[test]
@@ -249,9 +249,9 @@ mod tests {
         }
         let v = ToolVars::of_tree(&d);
         if target_system(env) == "linux-x64" {
-            assert_eq!(v.folders.get("LONGSHOT_LLVM"), Some(&d.join("tools/llvm")));
-            assert_eq!(v.folders.get("LONGSHOT_HEADERS"), Some(&d.join("tools/headers")));
-            assert!(!v.folders.contains_key("LONGSHOT_SDL_DIR"), "a Windows tool for a Linux build");
+            assert_eq!(v.folders.get("RELINK_LLVM"), Some(&d.join("tools/llvm")));
+            assert_eq!(v.folders.get("RELINK_HEADERS"), Some(&d.join("tools/headers")));
+            assert!(!v.folders.contains_key("RELINK_SDL_DIR"), "a Windows tool for a Linux build");
         }
         let _ = std::fs::remove_dir_all(&d);
     }

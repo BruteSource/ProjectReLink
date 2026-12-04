@@ -5,27 +5,27 @@ function and instruction a [hook site](hooks.md) goes on, then to the site's sig
 
 | Tool | What it answers | Where |
 |---|---|---|
-| The **code index** | who calls what, what refers to an address, a string, a constant or a float, the vtables a function is in, the call paths between two functions, a function's instructions and lifted IR | `scripts/re.py` over `longshot-builder dev facts` (the lift's own discovery) |
+| The **code index** | who calls what, what refers to an address, a string, a constant or a float, the vtables a function is in, the call paths between two functions, a function's instructions and lifted IR | `scripts/re.py` over `relink-builder dev facts` (the lift's own discovery) |
 | The **function-hit trace** | which functions ran in a window of play, and which ran in one window but not in another | the guest profile's counters (`--guest-profile generate`), windows marked through the [control bridge](control-bridge.md)'s `trace` |
-| The **write-watch** | which functions, at which instructions, wrote an address, with which values and at which frames | `LONGSHOT_WATCH_STORES=1`'s lift, the bridge's `watch` |
+| The **write-watch** | which functions, at which instructions, wrote an address, with which values and at which frames | `RELINK_WATCH_STORES=1`'s lift, the bridge's `watch` |
 
 **Nothing they make leaves the PC.** The index, the traces, the watches and everything `re.py` prints are made from the
-game: they live under `~/.cache/longshot-dev/re` (the index by build, `runs/` for the windows) and never go into a
+game: they live under `~/.cache/relink-dev/re` (the index by build, `runs/` for the windows) and never go into a
 commit, an issue, a pull request or the chat. The [site table](hooks.md#what-a-table-may-hold) gets only what a site
 needs: a function's name, offsets and a few masked words.
 
 ## The code index
 
 ```sh
-cargo build -p longshot-builder                     # (or any longshot-builder of this checkout)
-python -I scripts/re.py --builder <longshot-builder> index --image <work>/image --work <work>
+cargo build -p relink-builder                     # (or any relink-builder of this checkout)
+python -I scripts/re.py --builder <relink-builder> index --image <work>/image --work <work>
 ```
 
 `<work>` is a work folder with a game read into it: your runtime's (`work/<checkout>-<hash>` in the [development
-folder](build.md#where-dev-data-lives), `python -I scripts/dev.py paths`). `index` runs `longshot-builder dev facts`
+folder](build.md#where-dev-data-lives), `python -I scripts/dev.py paths`). `index` runs `relink-builder dev facts`
 (discovery as the lift runs it: about 40 s in a debug build, then a minute to load) and writes
-`~/.cache/longshot-dev/re/<build id>/index.sqlite` (about 300 MB for the game), which the other commands use from then
-on (`--db` names another). Index again only for another game build: the facts are the game's code, not Longshot's.
+`~/.cache/relink-dev/re/<build id>/index.sqlite` (about 300 MB for the game), which the other commands use from then
+on (`--db` names another). Index again only for another game build: the facts are the game's code, not ReLink's.
 
 | Command | What it prints |
 |---|---|
@@ -40,14 +40,14 @@ on (`--db` names another). Index again only for another game build: the facts ar
 | `vcalls SLOT` | the virtual calls through that slot |
 | `path A B [--depth N]` | the shortest call paths from A to B |
 | `dis F` | F's instructions, each branch's target named, each string's address with its text |
-| `ir F` | F's lifted IR from the work folder's gen/ (written only by `LONGSHOT_KEEP_IR=1` or `longshot-builder dev lift`) |
+| `ir F` | F's lifted IR from the work folder's gen/ (written only by `RELINK_KEEP_IR=1` or `relink-builder dev lift`) |
 
 F is `f_80123450`, `0x80123450`, `80123450` or an export's name; addresses and slots are hex, with or without `0x`;
 `const` takes decimal or `0x` hex. Every command takes `--json`: one JSON document, for scripts and agents.
 
-Under it are two builder commands, usable on their own: `longshot-builder dev facts --image <dir> --out <dir>` writes the
+Under it are two builder commands, usable on their own: `relink-builder dev facts --image <dir> --out <dir>` writes the
 facts as tab-separated files (`functions`, `calls`, `refs`, `consts`, `strings`, `pointers`, `symbols`, `stores`: each
-file's columns are in `builder/crates/longshot-builder/src/dev/facts.rs`), and `longshot-builder dev disasm --image
+file's columns are in `builder/crates/relink-builder/src/dev/facts.rs`), and `relink-builder dev disasm --image
 <dir> <from>-<to> | <from>:<count> ...` prints a range's instructions, each branch with its target (`dis` runs it).
 
 The facts are what the lift itself found: its functions (the units' `f_<entry>`), its calls followed past PLT stubs,
@@ -64,22 +64,22 @@ block's count) and `weight` (all its blocks').
 
 ```sh
 python -I scripts/dev.py rt --re          # build-linux/rt-<checkout>-re: the trace and the write-watch, its own work folder
-CTL="python -I scripts/longshot_ctl.py"
-$CTL --json launch build-linux/rt-<checkout>-re --profile test --run ~/.cache/longshot-dev/re/run1 --ready play \
+CTL="python -I scripts/relink_ctl.py"
+$CTL --json launch build-linux/rt-<checkout>-re --profile test --run ~/.cache/relink-dev/re/run1 --ready play \
      --env HOS_CONTROL_MEM=ro
-python -I scripts/re.py trace start --run ~/.cache/longshot-dev/re/run1
+python -I scripts/re.py trace start --run ~/.cache/relink-dev/re/run1
 # ... the behaviour: press, replay a recording, wait ...
-python -I scripts/re.py trace stop with_x --run ~/.cache/longshot-dev/re/run1
-python -I scripts/re.py trace start --run ~/.cache/longshot-dev/re/run1
+python -I scripts/re.py trace stop with_x --run ~/.cache/relink-dev/re/run1
+python -I scripts/re.py trace start --run ~/.cache/relink-dev/re/run1
 # ... the same, without the behaviour ...
-python -I scripts/re.py trace stop without_x --run ~/.cache/longshot-dev/re/run1
+python -I scripts/re.py trace stop without_x --run ~/.cache/relink-dev/re/run1
 python -I scripts/re.py trace diff with_x without_x --top 30
 ```
 
 `trace diff A B` lists the functions that ran in A and never in B (most entered first), then those that ran in both,
 by how many times more they ran in A. `trace hits A` lists one window's. `start` clears the counters; `stop NAME`
 writes them (the game stages the file in its user folder's `temp/`, `re.py` moves it to
-`~/.cache/longshot-dev/re/runs/NAME.trace`). The map from counters to functions is the runtime's work folder's
+`~/.cache/relink-dev/re/runs/NAME.trace`). The map from counters to functions is the runtime's work folder's
 `gen/profile_map.txt` (`--map` names another; index with `--work <the -re work folder>` and it is found).
 
 Two windows compare best when the game does the same in both but the behaviour: [replay a
@@ -92,7 +92,7 @@ commands](control-bridge.md#commands)), which `re.py` sends for you; any bridge 
 
 ## The write-watch
 
-A lift with `LONGSHOT_WATCH_STORES=1` (`dev.py rt --re` sets it; `longshot-builder dev lift --watch-stores`) gives each
+A lift with `RELINK_WATCH_STORES=1` (`dev.py rt --re` sets it; `relink-builder dev lift --watch-stores`) gives each
 unit a watched range and tests each store to guest memory it lifts against it: two loads, two compares and a branch the
 CPU predicts per store while nothing is watched; a store that overlaps the range calls the host, which keeps the first
 65536 hits of a window (its function, its guest block and its place among the block's stores, the address, size, value
@@ -132,7 +132,7 @@ guest stack; a release store `stlr` through SP is seen), exclusive and atomic st
    (`vcalls`). `path` from a known function (a frame's update, a site of the core's) says whether a candidate is on the
    path you expect.
 5. **Confirm**: a site on the candidate, with a callback that changes the outcome, run once ([adding a
-   site](hooks.md#adding-a-site): `longshot-builder dev sites` places it without a lift), or a `watch` showing the
+   site](hooks.md#adding-a-site): `relink-builder dev sites` places it without a lift), or a `watch` showing the
    value it writes is the one you saw.
 6. **Write the site**: the function with a short [signature](hooks.md#signatures) (a few words with branch targets and
    `adrp` pages masked: `dis` shows the words), its point with an `offset` or an [anchor](hooks.md#anchors) (`call`,
@@ -169,9 +169,9 @@ call another site already finds.
 
 | What | Where |
 |---|---|
-| The facts | `builder/crates/longshot-builder/src/dev/facts.rs` (`dev facts`, `dev disasm`; tests over a synthetic image) |
+| The facts | `builder/crates/relink-builder/src/dev/facts.rs` (`dev facts`, `dev disasm`; tests over a synthetic image) |
 | The index and the commands | `scripts/re.py`; `tests/test_re.py` |
 | The trace's window | `host/guest_profile.c` (`hos_re_trace`) |
 | The write-watch | `builder/crates/llvm` (`Options::watch_stores`), `host/re_watch.c` (`hos_re_watch`, `hos_watch_hit`); `tests/test_re_dev.py`, `tests/re_dev_test.c` |
 | The bridge's `trace` and `watch` | `host/control.c`; `tests/control_test.c` |
-| The build | `python -I scripts/dev.py rt --re` (`--guest-profile generate`, `LONGSHOT_WATCH_STORES=1`, its own work folder) |
+| The build | `python -I scripts/dev.py rt --re` (`--guest-profile generate`, `RELINK_WATCH_STORES=1`, its own work folder) |

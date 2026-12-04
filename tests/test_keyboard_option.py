@@ -19,7 +19,7 @@ from pathlib import Path
 
 RUN_ALL_ARGS = ["--cc", "gcc"]
 ROOT = Path(__file__).resolve().parents[1]
-ENV_ON_H = str(ROOT / "gpu" / "vk" / "compat" / "longshot_env.h")
+ENV_ON_H = str(ROOT / "gpu" / "vk" / "compat" / "relink_env.h")
 
 # (name, menu open, the row's value, a controller is connected, the key is down, a mouse button, expected)
 CASES = (

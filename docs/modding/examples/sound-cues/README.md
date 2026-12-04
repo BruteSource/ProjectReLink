@@ -1,13 +1,13 @@
 # Sound Cues
 
-An example of `longshot/audio` ([the audio guide](../../audio.md)): a chime where an enemy dies, placed on
+An example of `relink/audio` ([the audio guide](../../audio.md)): a chime where an enemy dies, placed on
 its actor (`playOn`: heard from the camera, to the left or the right and quieter far away, following it while it falls),
 and a ping on the keybind setting `ping` (F7 until the player changes it). Both files are in its own folder
 (`sounds/chime.ogg`, Ogg Vorbis; `sounds/ping.wav`, 16-bit PCM), loaded at the start and decoded off the game's thread; a
 voice played before its sound is ready waits for it. The game adds a Sound volume row to its page in the Mods tab.
 
 ```sh
-Longshot.exe mod test docs/modding/examples/sound-cues
+ReLink.exe mod test docs/modding/examples/sound-cues
 ```
 
 It is TypeScript, laid out as [the guide](../../scripting.md#getting-started) says:

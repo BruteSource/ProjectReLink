@@ -1,4 +1,4 @@
-// (longshot) Snapdragon GSR 2 on the temporal chain; see vk_sgsr2.h. Three dispatches over the chain's inputs:
+// (relink) Snapdragon GSR 2 on the temporal chain; see vk_sgsr2.h. Three dispatches over the chain's inputs:
 //  - convert, at the render size: the colour tone mapped and packed as YCoCg, and the motion and depth of the nearest of
 //    each 3x3 pixels;
 //  - activate, at the render size: what of the history is disoccluded, and how the luma has moved over the frames;

@@ -1,6 +1,6 @@
 # Actors
 
-How `longshot/actors` and the actor parts of `longshot/rules` work inside the game: how Longshot sees the game's
+How `relink/actors` and the actor parts of `relink/rules` work inside the game: how ReLink sees the game's
 actors, what it reads of them, how a mod's writes, lit bombs, answers, attachments and spawns reach the game, and
 where the damage, life and scale rules apply. What a mod sees is in the modding docs:
 [Actors](../../modding/actors.md) and [Rules](../../modding/rules.md). Everything here was
@@ -68,7 +68,7 @@ down).
 
 ### Lifting and throwing
 
-The liftable component's state numbers are mapped to Longshot's: 2 lifting, 3 carried, 6 thrown, 7 fell, 4 putting
+The liftable component's state numbers are mapped to ReLink's: 2 lifting, 3 carried, 6 thrown, 7 fell, 4 putting
 down, 5 put down, 8 putting away, 9 put away; any other number is free. A change between polls is the `lifted`,
 `thrown` and `dropped` events. A bomb put back in the bag is not deleted: the game hides it (`shown` false, put away)
 and keeps it to use again.
@@ -130,7 +130,7 @@ beyond the one bind below):
   +0xf8, f_83b3dea0) resolves the bone by name once and gives the child's transform as the bone's world matrix times
   the offset;
 - the action builds a request on its stack and hands it to the bind's set, which clears any old bind first;
-- the bind types (the request's +0x38) map to Longshot's modes: the bone's position and rotation; position and the turn
+- the bind types (the request's +0x38) map to ReLink's modes: the bone's position and rotation; position and the turn
   about up only; position only; position and the parent model's rotation; position, rotation and scale; position and
   scale.
 
@@ -282,7 +282,7 @@ Runs (2026-12-01, `dev.py game-tests` of a probe mod, headless from `kokiri-star
 ## Spawning
 
 `actors.spawn`, `actors.remove` and `actors.despawn` use the spawner taken from
-[#68](https://git.magicbean.dev/MagicBeanDev/Longshot/pulls/68) (co-op, whose two-game runs proved the calls): the same
+[#68](https://github.com/pixl27/ProjectReLink/pulls) (co-op, whose two-game runs proved the calls): the same
 routines in the same order with the same arguments.
 
 - The create request: the game loads `Pack/Actor/<name>.pack` and makes the actor over the next frames. The request's

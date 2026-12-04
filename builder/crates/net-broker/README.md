@@ -1,7 +1,7 @@
 # net-broker
 
-Mods' network engine, run in the builder (the game's broker): `longshot/net`'s HTTPS fetches and WebSockets and
-`longshot/ipc`'s local endpoints, with each mod's grant, the address rule, redirects checked hop by hop and the limits
+Mods' network engine, run in the builder (the game's broker): `relink/net`'s HTTPS fetches and WebSockets and
+`relink/ipc`'s local endpoints, with each mod's grant, the address rule, redirects checked hop by hop and the limits
 per mod and for the whole engine (docs/dev/reference/net-engine.md). It owns the engine's messages and their framing,
 the policy and the connections' threads; TLS is rustls with the system's certificates.
 
@@ -11,7 +11,7 @@ the policy and the connections' threads; TLS is rustls with the system's certifi
   frames), `Config`, `GrantBounds` (a grant held to the mod's manifest), `Resolve` and `SystemResolver`.
 - `wire`: `GameMsg`, `EngineMsg`, `Grant`, `Open`, `Kind`, `NetResult` and their bytes.
 - `policy`: origins, the address rule, methods, headers, rates and redirects.
-- `ipc`: the endpoint patterns of `longshot/ipc` and where an endpoint is on this system.
+- `ipc`: the endpoint patterns of `relink/ipc` and where an endpoint is on this system.
 - `fetch.rs`, `ws.rs`, `ipc_conn.rs`, `net.rs`, `sock.rs`: one connection's thread each kind, TLS and sockets.
 - `lib.rs`: the limits (`CONNECTIONS`, `MESSAGE_MAX`, `RATE`, `REDIRECTS`, ...).
 

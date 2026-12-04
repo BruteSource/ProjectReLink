@@ -14,7 +14,7 @@ use serde_json::{Value as J, json};
 use super::session::Game;
 
 thread_local! {
-    /// The game's `longshot_options.ini` this test's game has: its lines in memory.
+    /// The game's `relink_options.ini` this test's game has: its lines in memory.
     pub(super) static OPTIONS: RefCell<Arc<api::settings::options::MemOptions>> = RefCell::default();
 }
 use super::world::{ActorSpec, FlagValue, Mode, World};
@@ -185,7 +185,7 @@ fn saves(g: &mut Game, s: &Services, main: &MainThread, op: &str, a: &J) -> Resu
             g.world.copy_slot(from, to);
             s.storage.borrow().wait_written(5_000_000_000);
             // (a slot copied takes its mods' data along: the launcher copies modstore/save/<uid>/slot_NN with the
-            // slot, LongshotLauncher's "a slot copied or moved to another profile takes its mods' data")
+            // slot, ReLinkLauncher's "a slot copied or moved to another profile takes its mods' data")
             copy_store(g, i64::from(from), i64::from(to));
         }
     }
@@ -346,9 +346,9 @@ fn call(g: &mut Game, services: Option<&Services>, main: Option<&MainThread>, op
             Ok(J::Null)
         }
         "setVersion" => {
-            let longshot = a["longshot"].as_str().map_or_else(host_sys::info::version, str::to_owned);
+            let relink = a["relink"].as_str().map_or_else(host_sys::info::version, str::to_owned);
             let build = a["gameBuild"].as_str().map_or_else(host_sys::info::build_id, str::to_owned);
-            host_sys::fake::set_build(&longshot, &build);
+            host_sys::fake::set_build(&relink, &build);
             Ok(J::Null)
         }
         "toTitle" => {
@@ -651,7 +651,7 @@ fn call(g: &mut Game, services: Option<&Services>, main: Option<&MainThread>, op
         }
         "actorWrites" => Ok(J::Array(g.world.actor_writes.clone())),
         "hostLogs" => {
-            // (the game's own log, the host's: what Longshot says of the mods, as the player's log file has it)
+            // (the game's own log, the host's: what ReLink says of the mods, as the player's log file has it)
             let lines = host_sys::fake::log_lines().into_iter().map(|(level, text)| {
                 let level = match level {
                     host_sys::log::Level::Error => "error",
@@ -1300,6 +1300,6 @@ fn call(g: &mut Game, services: Option<&Services>, main: Option<&MainThread>, op
             g.ui.call("tick", &json!(dt))
         }
         _ if op.starts_with("ui.") => g.ui.call(op.strip_prefix("ui.").unwrap_or(""), a),
-        _ => Err(format!("game.{op}: not in the fake game yet (Longshot.exe mod test)")),
+        _ => Err(format!("game.{op}: not in the fake game yet (ReLink.exe mod test)")),
     }
 }

@@ -1,5 +1,5 @@
 //! What the shader caches are good for: a stamp of the shader translator's sources,
-//! compiled into the renderer (`LONGSHOT_SHADER_STAMP`). The program cache, the prepare record and the pipeline caches
+//! compiled into the renderer (`RELINK_SHADER_STAMP`). The program cache, the prepare record and the pipeline caches
 //! are dropped whole when it changes, and every player translates every program again, so it holds the sources that can
 //! change a translated program and nothing else:
 //!
@@ -228,7 +228,7 @@ pub fn files(vk: &Path) -> Vec<PathBuf> {
     found
 }
 
-/// `LONGSHOT_SHADER_STAMP`'s 16 hex digits for the translator below `vk`.
+/// `RELINK_SHADER_STAMP`'s 16 hex digits for the translator below `vk`.
 pub fn stamp(vk: &Path) -> Result<String> {
     let mut h = sha1_smol::Sha1::new();
     for f in files(vk) {

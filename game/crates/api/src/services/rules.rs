@@ -1,4 +1,4 @@
-//! `longshot/rules` (rules.c): data rules (spec 8.2). A rule is a value the mod gives once; the service keeps every
+//! `relink/rules` (rules.c): data rules (spec 8.2). A rule is a value the mod gives once; the service keeps every
 //! running mod's rules and, at the frame's rules point after `update`, makes each changed kind into one table game-core
 //! publishes, which the game applies on its own threads. No script runs where a rule applies.
 //!

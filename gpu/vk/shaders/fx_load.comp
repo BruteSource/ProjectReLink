@@ -1,5 +1,5 @@
 #version 450
-// (longshot) The picture at a screen effect's point into the effects' own RGBA16F image (gpu/vk/vk_effects.cpp), as linear
+// (relink) The picture at a screen effect's point into the effects' own RGBA16F image (gpu/vk/vk_effects.cpp), as linear
 // colour, the template's (docs/modding/gfx.md): the gameplay upscale's input is the square root of the scene's colour
 // (kSquare on: squared back), its output linear already.
 layout(local_size_x = 8, local_size_y = 8) in;

@@ -15,8 +15,8 @@
 /// Whether this build has the stand-in host (the feature `fake`): every call answered in memory, no host's C reached.
 /// Cargo turns a feature on for every crate of one invocation, so a check of the whole workspace (`cargo clippy
 /// --workspace`, `cargo test --workspace`) builds the game's crates with it, through `modtool`. A binary that links the
-/// game must never have it on: `longshot-game`'s `game_init` refuses to start with it. Build the game (`cargo build -p
-/// longshot-rs`) and the builder in separate cargo invocations, never together.
+/// game must never have it on: `relink-game`'s `game_init` refuses to start with it. Build the game (`cargo build -p
+/// relink-rs`) and the builder in separate cargo invocations, never together.
 pub const FAKE: bool = cfg!(feature = "fake");
 
 pub mod bindings;
@@ -78,7 +78,7 @@ pub mod start {
     }
 }
 
-/// The game's log (`longshot_log.txt`).
+/// The game's log (`relink_log.txt`).
 pub mod log;
 
 mod os_clock;
@@ -111,7 +111,7 @@ pub mod paths;
 /// The control bridge (host/control.c): the developer's and the tests' commands and watches.
 pub mod control;
 
-/// The game's channel to the builder that started it (host/builder_channel.h, `LONGSHOT_BUILDER_CHANNEL`).
+/// The game's channel to the builder that started it (host/builder_channel.h, `RELINK_BUILDER_CHANNEL`).
 pub mod builder;
 
 /// Waits on a word another thread changes (WaitOnAddress, a futex).

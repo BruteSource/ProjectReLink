@@ -1,4 +1,4 @@
-//! `longshot/net` and `longshot/ipc` (Modding API spec 9.4, 9.4.1; `docs/modding/net.md`, `ipc.md`): the game's
+//! `relink/net` and `relink/ipc` (Modding API spec 9.4, 9.4.1; `docs/modding/net.md`, `ipc.md`): the game's
 //! side of mods' WebSockets, HTTPS requests and the system mods' local IPC, over the host's network engine
 //! (`host_sys::net`: `host/net_link.c` over `host/net_engine.c`).
 //!
@@ -140,7 +140,7 @@ impl NetService {
 /// What a `NetError` of an engine's result says.
 fn net_error(what: &str, url: &str, result: NetResult, reason: Option<&str>) -> ApiError {
     let tail = reason.filter(|r| !r.is_empty()).map_or(String::new(), |r| format!(": {r}"));
-    ApiError::net(url, result.name(), format!("longshot/net {what} {url}: {}{tail}", result.name()))
+    ApiError::net(url, result.name(), format!("relink/net {what} {url}: {}{tail}", result.name()))
 }
 
 /// A response's headers (`"name: value\n"` lines, names lower case) as a record; a header twice joined with ", ".
@@ -164,7 +164,7 @@ fn bytes_of(v: &Value, what: &str) -> ApiResult<(Vec<u8>, bool)> {
     match v {
         Value::String(s) => Ok((s.as_bytes().to_vec(), false)),
         Value::Bytes(b) => Ok((b.to_vec(), true)),
-        _ => Err(ApiError::argument(format!("longshot/net {what}: a string or a Uint8Array"))),
+        _ => Err(ApiError::argument(format!("relink/net {what}: a string or a Uint8Array"))),
     }
 }
 
@@ -176,7 +176,7 @@ fn net_in_mod(cx: &CallCx<'_>, what: &str) -> ApiResult<()> {
     if cx.context == Context::Mod {
         Ok(())
     } else {
-        Err(ApiError::new(ErrorClass::Context, format!("longshot/net {what}: a worker has no network; its mod has")))
+        Err(ApiError::new(ErrorClass::Context, format!("relink/net {what}: a worker has no network; its mod has")))
     }
 }
 
@@ -184,7 +184,7 @@ fn ipc_in_mod(cx: &CallCx<'_>, what: &str) -> ApiResult<()> {
     if cx.context == Context::Mod {
         Ok(())
     } else {
-        Err(ApiError::new(ErrorClass::Context, format!("longshot/ipc {what}: a worker has no IPC; its mod has")))
+        Err(ApiError::new(ErrorClass::Context, format!("relink/ipc {what}: a worker has no IPC; its mod has")))
     }
 }
 
@@ -263,11 +263,11 @@ impl Services {
         let Some((origin, _)) = origin else {
             let shown: String = url.chars().take(200).collect();
             return Err(ApiError::argument(format!(
-                "longshot/net {what}: \"{shown}\" is not a {scheme} URL (only wss: and https: are reached, spec 9.4)"
+                "relink/net {what}: \"{shown}\" is not a {scheme} URL (only wss: and https: are reached, spec 9.4)"
             )));
         };
         if url.len() > URL_MAX {
-            return Err(ApiError::argument(format!("longshot/net {what}: the URL is longer than {URL_MAX} bytes")));
+            return Err(ApiError::argument(format!("relink/net {what}: the URL is longer than {URL_MAX} bytes")));
         }
         let perm = format!("net:{origin}");
         if self.holds(id, &perm) {
@@ -276,7 +276,7 @@ impl Services {
         Err(ApiError::new(
             ErrorClass::Permission,
             format!(
-                "longshot/net {what}: {id} is not granted {perm} (its manifest's \"net\" declares the origins; the player \
+                "relink/net {what}: {id} is not granted {perm} (its manifest's \"net\" declares the origins; the player \
                  grants each)"
             ),
         )
@@ -294,7 +294,7 @@ impl Services {
         }
         if m.sent + bytes > RATE {
             return Err(ApiError::limit(format!(
-                "longshot/net {what}: more than {RATE} bytes a second sent (wait for the next frames)"
+                "relink/net {what}: more than {RATE} bytes a second sent (wait for the next frames)"
             )));
         }
         m.sent += bytes;
@@ -305,7 +305,7 @@ impl Services {
     fn net_open(&self, cx: &mut CallCx<'_>, kind: Kind, mut open: Open, what: &str) -> ApiResult<Value> {
         let id = cx.mod_id.clone();
         if self.net.borrow().count(&id, false) >= CONNECTIONS {
-            return Err(ApiError::limit(format!("longshot/net: a mod has {CONNECTIONS} sockets and requests at once")));
+            return Err(ApiError::limit(format!("relink/net: a mod has {CONNECTIONS} sockets and requests at once")));
         }
         let promise = cx.host.promise().id();
         let conn = self.net.borrow_mut().new_conn(&id, kind, &open.url, promise);
@@ -316,7 +316,7 @@ impl Services {
             return Err(ApiError::net(
                 &open.url,
                 NetResult::Unavailable.name(),
-                format!("longshot/net {what}({}): the network is not available here", open.url),
+                format!("relink/net {what}({}): the network is not available here", open.url),
             ));
         }
         Ok(Value::Null)
@@ -333,9 +333,9 @@ impl Services {
                 serde_json::Value::Array(a) => {
                     a.into_iter().map(|p| p.as_str().map(str::to_owned).unwrap_or_default()).collect()
                 }
-                _ => return Err(ApiError::argument("longshot/net connect(): protocols is a list of strings")),
+                _ => return Err(ApiError::argument("relink/net connect(): protocols is a list of strings")),
             },
-            _ => return Err(ApiError::argument("longshot/net connect(): protocols is a list of strings")),
+            _ => return Err(ApiError::argument("relink/net connect(): protocols is a list of strings")),
         };
         let token = |p: &str| {
             !p.is_empty()
@@ -344,7 +344,7 @@ impl Services {
         };
         if list.len() > PROTOCOLS || !list.iter().all(|p| token(p)) {
             return Err(ApiError::argument(format!(
-                "longshot/net connect(): a protocol is a token of at most 63 characters, {PROTOCOLS} of them"
+                "relink/net connect(): a protocol is a token of at most 63 characters, {PROTOCOLS} of them"
             )));
         }
         self.may_reach(cx.mod_id, url, "wss://", "connect()")?;
@@ -373,7 +373,7 @@ impl Services {
     ) -> ApiResult<Value> {
         net_in_mod(cx, "fetch()")?;
         let mut lines = String::new();
-        let bad = |why: &str| ApiError::argument(format!("longshot/net fetch(): its headers: {why}"));
+        let bad = |why: &str| ApiError::argument(format!("relink/net fetch(): its headers: {why}"));
         match headers {
             Value::Null => {}
             Value::Json(j) => {
@@ -399,12 +399,12 @@ impl Services {
         let timeout = if timeout_s > 0.0 && timeout_s <= TIMEOUT_MAX_S { timeout_s } else { TIMEOUT_S };
         if !permission::method_ok(method, body.is_some()) {
             return Err(ApiError::argument(format!(
-                "longshot/net fetch(): method {method} (GET and HEAD send no body)"
+                "relink/net fetch(): method {method} (GET and HEAD send no body)"
             )));
         }
         let body = body.unwrap_or_default();
         if body.len() > MESSAGE_MAX {
-            return Err(ApiError::limit(format!("longshot/net fetch(): a body is at most {MESSAGE_MAX} bytes")));
+            return Err(ApiError::limit(format!("relink/net fetch(): a body is at most {MESSAGE_MAX} bytes")));
         }
         self.may_reach(cx.mod_id, url, "https://", "fetch()")?;
         self.rate_ok(cx.mod_id, body.len(), "fetch()")?;
@@ -455,7 +455,7 @@ impl Services {
         Ok(Value::Null)
     }
 
-    /// `netLimits()` (any context: a worker's `longshot/net` object reads it too).
+    /// `netLimits()` (any context: a worker's `relink/net` object reads it too).
     #[must_use]
     pub fn net_limits() -> Value {
         let n = |v: usize| Value::Int(i64::try_from(v).unwrap_or(i64::MAX));
@@ -475,7 +475,7 @@ impl Services {
         if !self.holds_p(&id, Permission::Ipc) || patterns.is_empty() {
             return Err(ApiError::new(
                 ErrorClass::Permission,
-                "longshot/ipc connect() needs the permission \"ipc\" and the endpoints in mod.toml's \"ipc\" (Longshot's \
+                "relink/ipc connect() needs the permission \"ipc\" and the endpoints in mod.toml's \"ipc\" (ReLink's \
                  own built-in mods only, for now)",
             )
             .with_field(0, "ipc"));
@@ -483,7 +483,7 @@ impl Services {
         let shown: String = endpoint.chars().take(200).collect();
         if permission::ipc_endpoint_check(endpoint).is_err() {
             return Err(ApiError::argument(format!(
-                "longshot/ipc connect(): \"{shown}\" is not an endpoint (\"unix:<path>\" or \"pipe:<name>\", a number in \
+                "relink/ipc connect(): \"{shown}\" is not an endpoint (\"unix:<path>\" or \"pipe:<name>\", a number in \
                  place of each range)"
             )));
         }
@@ -491,7 +491,7 @@ impl Services {
             return Err(ApiError::new(
                 ErrorClass::Permission,
                 format!(
-                    "longshot/ipc connect(): {id} does not declare \"{shown}\" (its mod.toml's \"ipc\" names the endpoints \
+                    "relink/ipc connect(): {id} does not declare \"{shown}\" (its mod.toml's \"ipc\" names the endpoints \
                      it may reach)"
                 ),
             )
@@ -499,7 +499,7 @@ impl Services {
         }
         if self.net.borrow().count(&id, true) >= IPC_CONNECTIONS {
             return Err(ApiError::limit(format!(
-                "longshot/ipc connect(): a mod has {IPC_CONNECTIONS} connections at once"
+                "relink/ipc connect(): a mod has {IPC_CONNECTIONS} connections at once"
             )));
         }
         let now_ms = host_sys::time::now_ns() / 1_000_000;
@@ -508,7 +508,7 @@ impl Services {
             let m = n.netmod(&id);
             if m.tries.len() >= IPC_CONNECTS && m.tries.front().is_some_and(|t| now_ms - t < IPC_CONNECTS_WINDOW_MS) {
                 return Err(ApiError::limit(format!(
-                    "longshot/ipc connect(): more than {IPC_CONNECTS} attempts in {} s",
+                    "relink/ipc connect(): more than {IPC_CONNECTS} attempts in {} s",
                     IPC_CONNECTS_WINDOW_MS / 1000
                 )));
             }
@@ -617,7 +617,7 @@ impl Services {
         Value::Int(i64::from(if fake == 0 { std::process::id() } else { fake }))
     }
 
-    /// The pid `ipcPid()` gives from now (a realm reads it when its longshot/ipc is made), as the fake game sets it;
+    /// The pid `ipcPid()` gives from now (a realm reads it when its relink/ipc is made), as the fake game sets it;
     /// `None`: this process's own.
     pub fn set_fake_ipc_pid(pid: Option<std::num::NonZeroU32>) {
         FAKE_PID.store(pid.map_or(0, std::num::NonZeroU32::get), std::sync::atomic::Ordering::Relaxed);

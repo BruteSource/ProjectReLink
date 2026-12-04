@@ -1171,7 +1171,7 @@ mod tests {
 
     #[test]
     fn unpacks_once_into_the_cache_and_sweeps() {
-        let base = std::env::temp_dir().join(format!("longshot-archive-test-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("relink-archive-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
         fs::create_dir_all(&base).unwrap();
         let a = open(zip(&[file("mod.toml", b""), file("romfs/a/b.txt", b"bee")], b"")).unwrap();

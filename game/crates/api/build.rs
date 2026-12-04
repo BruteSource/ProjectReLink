@@ -1,13 +1,13 @@
 //! Makes the API's bindings from the schema (`game/modapi/schema/*.toml`): `$OUT_DIR/bindings.rs`, included by
 //! `src/bindings.rs` (and `$OUT_DIR/permissions.rs`, their permissions alone, without the feature `runtime`), and the table of the system mods' folders (`game/mods`): `$OUT_DIR/system_mods.rs`, included by
-//! `src/system.rs`; and the API's TypeScript declarations, `$OUT_DIR/longshot.d.ts`, which `src/bindings.rs` holds as
+//! `src/system.rs`; and the API's TypeScript declarations, `$OUT_DIR/relink.d.ts`, which `src/bindings.rs` holds as
 //! `DTS` for the mod tools (a mod's `types/`). The schema crate reads and checks both and writes them.
 //!
-//! The system mods' table covers their compiled screen effects (`gen/shaders/mods`), so this first makes Longshot's
+//! The system mods' table covers their compiled screen effects (`gen/shaders/mods`), so this first makes ReLink's
 //! compiled shaders current with the pinned glslang (the `gen-shaders` crate: nothing written when its STAMP says
 //! they are), and a plain `cargo build` after `mise install` just works. With no pinned glslang, a tools or
 //! tests build leaves the system mods whose effects are not compiled out of the table (the game trusts none of that
-//! name) and says so in one warning; a game build (`--profile game`, or `LONGSHOT_REQUIRE_SHADERS=1`) needs them and
+//! name) and says so in one warning; a game build (`--profile game`, or `RELINK_REQUIRE_SHADERS=1`) needs them and
 //! stops.
 
 use std::path::{Path, PathBuf};
@@ -25,10 +25,10 @@ fn main() {
     for rel in ["tools.lock", "gpu/vk/shaders", "gpu/vk/host_shaders", "gen/shaders/STAMP"] {
         println!("cargo::rerun-if-changed={}", root.join(rel).display());
     }
-    println!("cargo::rerun-if-env-changed=LONGSHOT_GLSLANG");
-    println!("cargo::rerun-if-env-changed=LONGSHOT_REQUIRE_SHADERS");
+    println!("cargo::rerun-if-env-changed=RELINK_GLSLANG");
+    println!("cargo::rerun-if-env-changed=RELINK_REQUIRE_SHADERS");
     let out = PathBuf::from(std::env::var("OUT_DIR").expect("cargo sets OUT_DIR"));
-    let game = std::env::var("LONGSHOT_REQUIRE_SHADERS").is_ok_and(|v| v == "1")
+    let game = std::env::var("RELINK_REQUIRE_SHADERS").is_ok_and(|v| v == "1")
         || schema::system_mods::game_profile(&out.to_string_lossy());
     let compiled = compile_shaders(&root);
     let schema = match schema::Schema::load(&root) {
@@ -84,7 +84,7 @@ fn main() {
         Ok(t) => t,
         Err(e) => panic!("the API's declarations: {e}"),
     };
-    std::fs::write(out.join("longshot.d.ts"), dts).expect("longshot.d.ts is written");
+    std::fs::write(out.join("relink.d.ts"), dts).expect("relink.d.ts is written");
 }
 
 /// Each TypeScript module of the table's script system mods (`.ts`, `.tsx`, `.mts`; not a `.d.ts`) compiled by the
@@ -136,13 +136,13 @@ fn precompile_system_mods(schema: &schema::Schema, leave_uncompiled: bool, out: 
     Ok(o)
 }
 
-/// Longshot's compiled shaders made current: `true` when they were (or already were), `false` when there is no pinned
+/// ReLink's compiled shaders made current: `true` when they were (or already were), `false` when there is no pinned
 /// glslang. A shader that does not compile stops the build. Two profiles' build scripts may both be here: one compiles at
 /// a time (`gen_shaders::make`).
 fn compile_shaders(root: &Path) -> bool {
     let Some(glslang) = gen_shaders::pinned(root) else { return false };
     if let Err(e) = gen_shaders::make(root, &glslang, &gen_shaders::Set::ALL) {
-        panic!("Longshot's shaders do not compile: {e}");
+        panic!("ReLink's shaders do not compile: {e}");
     }
     true
 }

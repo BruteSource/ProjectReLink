@@ -1,5 +1,5 @@
 #!/bin/bash
-# CI's generated shaders: Longshot's own shaders compiled into gen/shaders/ with tools.lock's glslang, installed into the
+# CI's generated shaders: ReLink's own shaders compiled into gen/shaders/ with tools.lock's glslang, installed into the
 # checkout's toolchain/ with the mods' shader compiler (shaderc) its builder links, before anything builds the renderer,
 # the game's Rust (the system mods' trust hash covers their compiled effects) or a release's pack. Nothing compiled is
 # checked in: builder/crates/gen-shaders. Linux x86_64 runners only (the Windows builds run there too). A runner without

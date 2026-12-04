@@ -1,5 +1,5 @@
-#ifndef LONGSHOT_GPU_VK_PART_ADAPTIVE_FAST_H
-#define LONGSHOT_GPU_VK_PART_ADAPTIVE_FAST_H
+#ifndef RELINK_GPU_VK_PART_ADAPTIVE_FAST_H
+#define RELINK_GPU_VK_PART_ADAPTIVE_FAST_H
 // Wave 18A: Adaptive Exponential Part Ramp + Lazy Upload CB (RX_VK_PART_ADAPTIVE).
 // Pure C++20 header with standard library includes only so it can be unit-tested standalone.
 
@@ -134,4 +134,4 @@ inline bool verify_upload_submit(bool upload_begun, bool uploads_recorded,
 
 } // namespace mkwvk::part_adaptive_fast
 
-#endif // LONGSHOT_GPU_VK_PART_ADAPTIVE_FAST_H
+#endif // RELINK_GPU_VK_PART_ADAPTIVE_FAST_H

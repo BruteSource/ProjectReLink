@@ -8,7 +8,7 @@ use crate::redact::Who;
 const RUN: &str = "0123456789abcdef0123456789abcdef";
 
 fn head() -> Vec<String> {
-    vec!["[hos host] longshot v3.1.0 (source 1234abcd)".into(), format!("[hos host] run_id: {RUN}")]
+    vec!["[hos host] relink v3.1.0 (source 1234abcd)".into(), format!("[hos host] run_id: {RUN}")]
 }
 
 fn facts(lines: &[&str]) -> LogFacts {
@@ -19,7 +19,7 @@ fn facts(lines: &[&str]) -> LogFacts {
 
 fn record(kind: &str, values: &[(&str, &str)]) -> Record {
     let mut lines = vec![
-        format!("Longshot {kind} record 1"),
+        format!("ReLink {kind} record 1"),
         "version: v3.1.0".into(),
         format!("run_id: {RUN}"),
         "when: 20261114T101112Z".into(),
@@ -113,7 +113,7 @@ fn report_automatically_addresses_offers_and_answers() {
     {
         assert_eq!(
             names::answer(201, body),
-            (true, "Sent. Thank you: the Longshot team has it. Only the team can read it.".into(), false)
+            (true, "Sent. Thank you: the ReLink team has it. Only the team can read it.".into(), false)
         );
     }
     assert!(names::answer(429, "{}").1.starts_with("Not sent: the crash server is busy") && names::answer(429, "").2);
@@ -146,8 +146,8 @@ fn the_crash_lines_as_the_relay_reads_them() {
             Some("CRASH: exception 0xc0000005 (read 0x8) at unknown+0x10"),
         ),
         (
-            "CRASH: host backtrace: C:\\G\\longshot-game.exe+0x1a ntdll.dll+0x33",
-            Some("CRASH: host backtrace: C:\\G\\longshot-game.exe+0x1a ntdll.dll+0x33"),
+            "CRASH: host backtrace: C:\\G\\relink-game.exe+0x1a ntdll.dll+0x33",
+            Some("CRASH: host backtrace: C:\\G\\relink-game.exe+0x1a ntdll.dll+0x33"),
         ),
         ("[x] CRASH:   x0 0000000000000001", None),
         ("[x] CRASH: [x19+0x10] 00 11 22", None),
@@ -226,7 +226,7 @@ fn settings_and_the_release_flag() {
         (Some("HOS_SECRET_TOKEN"), "1", false),
         (Some("HOS_DISCORD_KEY"), "on", false),
         (Some("HOS_CONTROL"), "/x/sock", false),
-        (Some("LONGSHOT_USER_DIR"), "1", false),
+        (Some("RELINK_USER_DIR"), "1", false),
     ] {
         assert_eq!(value_shown(name, value), want, "{name:?} {value}");
     }
@@ -250,7 +250,7 @@ fn the_log_says_the_stage_the_failures_and_the_gpu() {
         "[hos host] report: cpu Ryzen 7 (16 threads), 15 GB",
         "[hos host] report: renderer Vulkan",
         "[hos host] vk: start-up: shaders 1 of 2",
-        "[hos host] CRASH: exception 0xc0000005 (write 0x10, guest 0xfff) at ~/Games/Longshot/longshot-game+0x1a5b9928",
+        "[hos host] CRASH: exception 0xc0000005 (write 0x10, guest 0xfff) at ~/Games/ReLink/relink-game+0x1a5b9928",
         "[hos host] CRASH: exception 0xc0000005 (read 0x0) at other+0x1",
     ]);
     assert_eq!(
@@ -260,7 +260,7 @@ fn the_log_says_the_stage_the_failures_and_the_gpu() {
             "Ryzen 7 (16 threads), 15 GB",
             "Vulkan",
             "Preparing shaders",
-            "0xc0000005 (write) at longshot-game+0x1a5b9928"
+            "0xc0000005 (write) at relink-game+0x1a5b9928"
         )
     );
     let f = facts(&["[hos host] vk: start-up: shaders 1 of 2", "[hos host] vk: start-up: the shaders took 4.7 s"]);
@@ -299,7 +299,7 @@ fn the_log_says_the_stage_the_failures_and_the_gpu() {
             "files",
             &[
                 "cannot open /g/image.bin",
-                "usage: ./longshot-game [image.bin] [--romfs <dir>]",
+                "usage: ./relink-game [image.bin] [--romfs <dir>]",
                 "/g/image.bin: 1 bytes, the lifted code expects 0x5f00000: lift and image do not match",
                 "[hos host] rx: mkwvk_init version mismatch (3 vs 4): WebGPU",
             ],
@@ -307,7 +307,7 @@ fn the_log_says_the_stage_the_failures_and_the_gpu() {
         (
             "vulkan",
             &[
-                "[hos host] rx: RX_BACKEND=vulkan, but /g/bin/longshot_vk.so did not load (x): nothing is drawn",
+                "[hos host] rx: RX_BACKEND=vulkan, but /g/bin/relink_vk.so did not load (x): nothing is drawn",
                 "[hos host] vk: load_global failed (x)",
                 "[hos host] vk: vkCreateInstance failed",
                 "[hos host] vk: no Vulkan 1.3 GPU",
@@ -342,7 +342,7 @@ fn the_log_says_the_stage_the_failures_and_the_gpu() {
         "[hos host] vk: pipeline cache cannot open the file",
         "[hos host] mods: cannot open mods/x",
         "[hos host] display: windowed",
-        "[hos host] rx: renderer: Vulkan (longshot_vk.dll)",
+        "[hos host] rx: renderer: Vulkan (relink_vk.dll)",
     ] {
         assert!(!facts(&[line]).start_failed(), "{line}");
     }
@@ -371,22 +371,22 @@ fn crash_unclean_quit_clean_and_failed_starts() {
         &[
             ("reason", "unhandled exception"),
             ("exception", "0xc0000005"),
-            ("module_offset", "longshot-game.exe+0x1234"),
+            ("module_offset", "relink-game.exe+0x1234"),
         ],
     );
     assert_eq!(v(&crash, &plain, None), (Verdict::Crash, Cause::Unknown));
     let m = message(Verdict::Crash, Stage::Start, Cause::Unknown, false);
-    assert!(m.starts_with("Longshot closed unexpectedly during the start.") && m.contains("An unexpected error."));
-    assert!(m.contains("Report manually copies") && m.contains("Longshot itself sends nothing"));
+    assert!(m.starts_with("ReLink closed unexpectedly during the start.") && m.contains("An unexpected error."));
+    assert!(m.contains("Report manually copies") && m.contains("ReLink itself sends nothing"));
     let m = message(Verdict::Crash, Stage::Start, Cause::Unknown, true);
     assert!(
         m.contains("Report automatically shows you what would go") && m.contains("sends it only when you press Send")
     );
-    assert!(m.contains("Report manually itself sends nothing") && !m.contains("Longshot itself sends nothing"));
+    assert!(m.contains("Report manually itself sends nothing") && !m.contains("ReLink itself sends nothing"));
     assert!(message(Verdict::Crash, Stage::Play, Cause::Unknown, false).contains("while you were playing"));
     assert!(message(Verdict::Crash, Stage::Preparing, Cause::Unknown, false).contains("while it prepared the shaders"));
     assert!(
-        message(Verdict::Crash, Stage::Unknown, Cause::Unknown, false).starts_with("Longshot closed unexpectedly.\n"),
+        message(Verdict::Crash, Stage::Unknown, Cause::Unknown, false).starts_with("ReLink closed unexpectedly.\n"),
         "no log: nothing about when"
     );
     assert_eq!(v(&crash, &plain, Some(0)).0, Verdict::Crash, "a crash record shows whatever the exit code");
@@ -414,9 +414,9 @@ fn crash_unclean_quit_clean_and_failed_starts() {
     assert_eq!(v(&none, &LogFacts::default(), None).0, Verdict::Quiet, "a clean end with no log");
     assert_eq!(v(&none, &plain, Some(2)).0, Verdict::Quiet, "an exit code alone is no window");
     let no_vulkan =
-        facts(&["[hos host] rx: RX_BACKEND=vulkan, but /g/bin/longshot_vk.so did not load (x): nothing is drawn"]);
+        facts(&["[hos host] rx: RX_BACKEND=vulkan, but /g/bin/relink_vk.so did not load (x): nothing is drawn"]);
     assert_eq!(v(&none, &no_vulkan, None), (Verdict::Start, Cause::Vulkan));
-    assert_eq!(title(Verdict::Start), "Longshot couldn't start");
+    assert_eq!(title(Verdict::Start), "ReLink couldn't start");
     assert!(Cause::Vulkan.text().contains("Vulkan 1.3"));
     assert_eq!(v(&quit, &no_vulkan, None).0, Verdict::Start, "a black window closed: still a start that failed");
     assert_eq!(v(&none, &facts(&["cannot open /g/image.bin"]), None), (Verdict::Start, Cause::Files));
@@ -471,11 +471,11 @@ fn a_normal_exit_is_no_crash() {
 #[test]
 fn the_issue_link_fits() {
     let url = names::issue_url(&IssueFields {
-        title: "Game: Longshot closed unexpectedly during the start",
+        title: "Game: ReLink closed unexpectedly during the start",
         version: "v3.1.0 (source 1234abcd)",
         gpu: "NVIDIA GeForce RTX 3090, NVIDIA 580.95.05",
         system: "Ryzen 7 7700 (16 threads), 32 GB, Windows 11 (build 26100)",
-        what: "Longshot closed unexpectedly during the start. An unexpected error.",
+        what: "ReLink closed unexpectedly during the start. An unexpected error.",
         ..IssueFields::default()
     });
     assert!(url.starts_with(&format!("{}&", names::ISSUE_FORM)) && url.len() <= 2000);

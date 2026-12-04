@@ -6,7 +6,7 @@
 //! state 4, the explicit recenter of state 2, the authored overrides, the pitch and the collision all stay.
 //!
 //! It is an outcome site, so no handler may be set there at run time: its engine callback
-//! ([`on_camera_follow_yaw`], in [`ENGINE_CALLBACKS`]) is installed by `longshot-game` at start, beside the core's,
+//! ([`on_camera_follow_yaw`], in [`ENGINE_CALLBACKS`]) is installed by `relink-game` at start, beside the core's,
 //! and reads [`DISABLED`], which the mod sets from its setting while it runs.
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -20,7 +20,7 @@ use crate::layout;
 /// Set on the main thread; the site reads it with one relaxed load at each hit.
 pub static DISABLED: AtomicBool = AtomicBool::new(false);
 
-/// The mod's engine callbacks, by site: installed by `longshot-game` at start (an outcome site takes no handler at
+/// The mod's engine callbacks, by site: installed by `relink-game` at start (an outcome site takes no handler at
 /// run time), whether the mod runs or not; [`DISABLED`] says whether it does anything.
 pub const ENGINE_CALLBACKS: &[(&str, SiteFn)] = &[("camera.followYaw", on_camera_follow_yaw)];
 

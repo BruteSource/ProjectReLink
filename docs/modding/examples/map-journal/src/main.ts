@@ -13,10 +13,10 @@
 // TypeScript, compiled by the game as it loads it. The flags are the game's own names, as the host's source
 // has them.
 
-import { has, UnknownNameError } from "longshot";
-import { flagChanged, frame, mapLoaded, mapLoading, paused, saveWriting, textShown } from "longshot/game";
-import log from "longshot/log";
-import permissions from "longshot/permissions";
+import { has, UnknownNameError } from "relink";
+import { flagChanged, frame, mapLoaded, mapLoading, paused, saveWriting, textShown } from "relink/game";
+import log from "relink/log";
+import permissions from "relink/permissions";
 import watch from "../data/watch.json" with { type: "json" };   // (typed from the file: tsconfig's resolveJsonModule)
 
 let time = 0;

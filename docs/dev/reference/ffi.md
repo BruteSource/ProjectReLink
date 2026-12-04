@@ -6,7 +6,7 @@ cannot disagree on its signature ([architecture](architecture.md#the-game-side) 
 
 | File | What it is | Made from | By |
 |---|---|---|---|
-| [`game/game.h`](../../../game/game.h) | What the game gives the host and the renderer | `game/crates/longshot-game`'s exports | cbindgen, in `ffi-gen` |
+| [`game/game.h`](../../../game/game.h) | What the game gives the host and the renderer | `game/crates/relink-game`'s exports | cbindgen, in `ffi-gen` |
 | [`game/crates/host-sys/src/ffi.rs`](../../../game/crates/host-sys/src/ffi.rs) | What the host gives the game, as Rust | [`host/game_host.h`](../../../host/game_host.h)'s declarations below its "ffi-gen" line | `ffi-gen` |
 
 Both are checked in, so neither a player's build nor the game's build runs the generator: it is a developer's tool,
@@ -22,7 +22,7 @@ request whose generated files are stale fails.
 
 ## game.h, from the Rust
 
-cbindgen reads `longshot-game`'s source (no compiler, no libclang) and writes, in the crate's module order:
+cbindgen reads `relink-game`'s source (no compiler, no libclang) and writes, in the crate's module order:
 
 - every `#[unsafe(no_mangle)] extern "C"` function, with its Rust doc comment;
 - the `#[repr(C)]` types those functions name (`GamePass`, `GameSettingRow`, ...), field for field;

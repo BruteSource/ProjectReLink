@@ -1,5 +1,5 @@
-/* (longshot) The write-watch of a development build (docs/dev/reference/reverse-engineering.md). A lift with
-   LONGSHOT_WATCH_STORES=1 (builder/crates/llvm `Options::watch_stores`) gives each unit a watched range, `[first byte,
+/* (relink) The write-watch of a development build (docs/dev/reference/reverse-engineering.md). A lift with
+   RELINK_WATCH_STORES=1 (builder/crates/llvm `Options::watch_stores`) gives each unit a watched range, `[first byte,
    end)`, registered here from the unit's constructor (hos_watch_register), and tests every guest store it lifts (not
    one through SP) against it: one that overlaps calls hos_watch_hit with its function's entry, its guest block's
    address, its place among that block's stores, its address, size and value. The control bridge's `watch` command
@@ -73,10 +73,10 @@ static void rw_set(uint64_t lo, uint64_t hi) {
 /* The bridge's `watch` (host/control.c): stop_path NULL starts a watch of [addr, addr + size), dropping the hits kept
    so far; else the watch stops and its hits are written to stop_path, a line each:
    "<frame> <fn> <block> <nth> <addr> <bytes> <value>" (the frame decimal, the rest hex) after a
-   "longshot-watch 1 <addr> <size> <hits> <kept>" line. 1: done, the reply's fields in out; 0: not, why in out. */
+   "relink-watch 1 <addr> <size> <hits> <kept>" line. 1: done, the reply's fields in out; 0: not, why in out. */
 int hos_re_watch(uint64_t addr, uint64_t size, const char *stop_path, char *out, size_t cap) {
     if (!rw_units_now()) {
-        snprintf(out, cap, "this build has no write-watch: build it with LONGSHOT_WATCH_STORES=1");
+        snprintf(out, cap, "this build has no write-watch: build it with RELINK_WATCH_STORES=1");
         return 0;
     }
     if (!stop_path) {
@@ -118,7 +118,7 @@ int hos_re_watch(uint64_t addr, uint64_t size, const char *stop_path, char *out,
         snprintf(out, cap, "watch: %s cannot be written", stop_path);
         return 0;
     }
-    fprintf(f, "longshot-watch 1 %llx %llx %llu %llu\n", (unsigned long long)lo, (unsigned long long)(hi - lo),
+    fprintf(f, "relink-watch 1 %llx %llx %llu %llu\n", (unsigned long long)lo, (unsigned long long)(hi - lo),
             (unsigned long long)n, (unsigned long long)kept);
     uint64_t written = 0;
     for (uint64_t i = 0; rw_hits && i < kept; i++) {

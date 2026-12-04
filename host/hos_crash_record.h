@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 /* The crash record is the builder's (builder/crates/crash/src/record.rs, docs/dev/reference/crash-window.md). At its start
-   the builder hands the game a small shared block (LONGSHOT_CRASH_BLOCK: Linux a memory file's descriptor; Windows a
+   the builder hands the game a small shared block (RELINK_CRASH_BLOCK: Linux a memory file's descriptor; Windows a
    mapping and two events, build_core::crash_block); a crashing thread writes numbers into it and nothing else (no file,
    no formatting, no allocation), then waits for the builder to read it:
    - Linux: it stops the whole process (raise(SIGSTOP)). The builder's wait sees the stop, reads /proc/<pid>/maps and the
@@ -42,7 +42,7 @@ typedef struct HosCrashBlock {
     uint64_t guest_size;           /*   88 */
     uint64_t guest[32];            /*   96: x0..x31 (x31 the guest's sp) */
     char run_id[40];               /*  352: the log's run_id line, written at the start */
-    char version[128];             /*  392: LONGSHOT_VERSION, written at the start */
+    char version[128];             /*  392: RELINK_VERSION, written at the start */
     char thread[48];               /*  520: the thread's name */
     uint32_t stack_bytes;          /*  568: how much of the host stack is copied at HOS_CRASH_STACK_AT */
     uint32_t guest_stack_bytes;    /*  572: and of the guest stack at HOS_CRASH_GUEST_AT */

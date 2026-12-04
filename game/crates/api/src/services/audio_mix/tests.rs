@@ -1,5 +1,5 @@
 //! The mixer with its decoding thread: WAV sounds made here, streams from a fake decoder of constant samples (the
-//! Ogg decoder is `longshot-game`'s, tested there over its own fixtures).
+//! Ogg decoder is `relink-game`'s, tested there over its own fixtures).
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};

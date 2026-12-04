@@ -17,7 +17,7 @@
 //!
 //! Modes 0, 2, 3 and 4 are bc7enc's no more than they are here, and the three-subset tables with them.
 //!
-//! bc7enc is under the MIT licence or the Unlicense, whichever one prefers; Longshot takes it under the MIT licence:
+//! bc7enc is under the MIT licence or the Unlicense, whichever one prefers; ReLink takes it under the MIT licence:
 //!
 //! > Copyright(c) 2020 Richard Geldreich, Jr.
 //! >

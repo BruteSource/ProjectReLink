@@ -10,7 +10,7 @@ layer built with a builder that refuses everything, every native open refused as
 - a DLL that could not be loaded is said for each of LoadLibraryW, LoadLibraryExW, LoadLibraryA and LoadLibraryExA (here
   a folder by a DLL's name, which Windows answers with ERROR_ACCESS_DENIED); one that is not there is not.
 
-    python -I -B tests/test_sandbox_refusals_windows.py [--cc clang]     (llvm-mingw's clang, as Longshot builds with)
+    python -I -B tests/test_sandbox_refusals_windows.py [--cc clang]     (llvm-mingw's clang, as ReLink builds with)
 """
 import argparse
 import os

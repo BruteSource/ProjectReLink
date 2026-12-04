@@ -1,4 +1,4 @@
-// (longshot) The mods' program hooks in the renderer (game/game.h's game_program_hooks, MkwVkHost version 72; the game side's
+// (relink) The mods' program hooks in the renderer (game/game.h's game_program_hooks, MkwVkHost version 72; the game side's
 // gfx.programs): the current table (program_hooks.h's, taken once a present when the list's generation moved), the watched
 // programs' draws marked and reported, and what the draw path asks of it. Nothing is asked of a draw while no mod has a hook:
 // program_hooks_now() is one relaxed load. The rules: docs/dev/reference/architecture.md#program-hooks

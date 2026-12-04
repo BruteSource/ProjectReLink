@@ -1,6 +1,6 @@
 # Hot reload and dev mode
 
-A script mod that is a **folder** in the profile's `mods` folder (or a development mod of `Longshot.exe mod run`) reloads by itself when its files change, for every player
+A script mod that is a **folder** in the profile's `mods` folder (or a development mod of `ReLink.exe mod run`) reloads by itself when its files change, for every player
 and with no setting: edit, save, and the game compiles and runs the new code a moment later (no build step), without a
 restart and without leaving the place you were testing. The same watch picks up what the launcher does while the game
 runs (a mod added, updated or removed, a switch changed in the profile's `profile.json`). The example is
@@ -12,19 +12,19 @@ pressed by it, so the inspector does not open. Your
 mod's `log.debug` lines are always in the game's log (`mod runtime: <id>: debug: ...`); the inspector's Log tab filters
 them by level.
 
-**Dev mode** is the game started by `Longshot.exe mod run`, or a [test run](testing.md). All it changes is `dev.enabled()`,
+**Dev mode** is the game started by `ReLink.exe mod run`, or a [test run](testing.md). All it changes is `dev.enabled()`,
 which is true in it: a mod's permissions, budgets, limits, reloads and log are the same.
 
 `HOS_MODS_WATCH=0` turns the watching off (for an A/B: a change then waits for the next start, the inspector's
 Reload or Shift+F8); `HOS_MODS_WATCH=poll` makes the game walk the folders itself every 2 s
 instead of being told by the builder.
 
-## Dev runs: `Longshot.exe mod run`
+## Dev runs: `ReLink.exe mod run`
 
-`Longshot.exe mod run [folder]` ([run](tools.md#run)) checks the mod, then plays the launcher profile through the
+`ReLink.exe mod run [folder]` ([run](tools.md#run)) checks the mod, then plays the launcher profile through the
 builder with the mod's folder **linked in, not copied**: the game reads the folder where it is, in place of a mod of the
 same id in the profile. The game starts in dev mode (`--mod-dev`). The game reloads the mod when a file changes: a
-folder outside the profile's `mods/` is walked every 2 s. The command ends when the game does. `Longshot.exe mod reload`,
+folder outside the profile's `mods/` is walked every 2 s. The command ends when the game does. `ReLink.exe mod reload`,
 `restart`, `log`, `status`, `eval` and `test --live` reach the running game ([the running game](tools.md#the-running-game)).
 
 ## What a reload does
@@ -32,7 +32,7 @@ folder outside the profile's `mods/` is walked every 2 s. The command ends when 
 The builder watches the profile's `mods` folder and its `profile.json` for the game, which it runs in a sandbox: it
 walks the folder every second and tells the game what changed (the channel's `mods_changed` events), so the game does
 nothing while nothing changes. The game asks the system for no change notices of its own: with no builder that watches
-(or with `HOS_MODS_WATCH=poll`) it walks the folder and the list every 2 s instead. The development mods `Longshot.exe mod run` gives it (`LONGSHOT_DEV_MODS`) are outside that folder: they
+(or with `HOS_MODS_WATCH=poll`) it walks the folder and the list every 2 s instead. The development mods `ReLink.exe mod run` gives it (`RELINK_DEV_MODS`) are outside that folder: they
 are walked every 2 s. Mods the launcher installed from the portal (source mods, kept in the builder's cache) never
 change in place and are not watched: an install or an update reaches the game through `profile.json`. A change to a folder
 mod's files, once the folder has been still for 0.3 s (an editor or a copy still writing changes them each walk), is
@@ -101,7 +101,7 @@ the [ReShade presets](reshade.md#changes-while-the-game-runs) again and compiles
 
 ## Files, content and patches
 
-> **Not in this Longshot yet.** A new version of a mod that is already there (a package replaced in place, a pin moved
+> **Not in this ReLink yet.** A new version of a mod that is already there (a package replaced in place, a pin moved
 > to another version) while the game runs applies at the next start. `profile.json` is read again when it
 > changes: a switch it changed is applied while the game runs. A change of a mod's `mod.toml`, `exefs/`, `native/`,
 > `sites.toml` or `cheats/` checks the mods' code against the build again, and the Mods tab offers **Restart** to
@@ -135,7 +135,7 @@ mods: 1 changed path is loaded in this map (Model/Made_Up.bfres.zs): the Mods ta
 Its Enter takes Link back into the same map through the game's own map change (as [`world.travel`](world.md) does: the
 same queue, so a travel waiting is replaced) and, once the map has loaded again and he is in play, puts him back where he
 stood, facing as he faced. The game loads the map's files again, the changed ones from their new bytes. In dev mode
-(`Longshot.exe mod run`) the reload is made by itself. What it does not do:
+(`ReLink.exe mod run`) the reload is made by itself. What it does not do:
 
 - a map that is in no destination of [`world.destinations()`](world.md) is not reloaded (the line says so): the change
   shows when you next enter it;
@@ -153,7 +153,7 @@ What it does not do while the game runs, each said in the log and on the Mods ta
   which makes the table again. Changing a value without growing the file (a number, a name of the same length) applies
   on next load; adding keys, rows or text does not until the restart.
 - **A move, or a switch, in the Mods tab since the start**: the layers are the start's, so changes wait for the next
-  start until the list is as it was (this Longshot does not rebuild the layers for a switch or a move yet).
+  start until the list is as it was (this ReLink does not rebuild the layers for a switch or a move yet).
 - A packed mod (`.lsmod`), a mod's `mod.toml`, and the texture packs (`gfx.textures`) are as at the start.
 
 ## Source maps
@@ -163,7 +163,7 @@ of each module it compiles, so its stack lines name your file, line and column: 
 `log.warn(err)` or `log.error(err)` with the error's stack, and the [mod inspector](system-mods.md)'s logs.
 
 ```text
-script runtime: mooki/tracker: fault in longshot/game update listener: TypeError: cannot read property 'life' of null (at tick (src/main.ts:12:5))
+script runtime: mooki/tracker: fault in relink/game update listener: TypeError: cannot read property 'life' of null (at tick (src/main.ts:12:5))
 ```
 
 - A TypeScript module needs nothing of you: its map is made with it, kept with it in the cache (`modcache/js/`), and
@@ -177,13 +177,13 @@ script runtime: mooki/tracker: fault in longshot/game update listener: TypeError
   `sections`). A map that cannot be read is said once in the log (`the source map of lib/bundle.js is left out: ...`)
   and the lines keep the module's own places.
 - `info` and `debug` lines are not looked at: log the error with `warn` or `error` to get its places mapped.
-- The fake game (`Longshot.exe mod test`) runs the same engine and compiler, and maps a fault's stack and a warning
+- The fake game (`ReLink.exe mod test`) runs the same engine and compiler, and maps a fault's stack and a warning
   the same way.
 
 ## Keeping state across a reload
 
 ```ts
-import dev from "longshot/dev";
+import dev from "relink/dev";
 
 const state = dev.keep("state", () => ({ told: false, alarms: 0 }));
 state.alarms += 1;   // the same object for the rest of this instance
@@ -213,9 +213,9 @@ Timers are there with or without dev mode, and end with the instance like every 
 
 | Call | Counts | Fires |
 |---|---|---|
-| `after(seconds, fn)` of `longshot/time` | real time | once, at the first acquire phase after `seconds` |
-| `every(seconds, fn)` of `longshot/time` | real time | each `seconds` (a late frame does not make it fire twice) |
-| `after(seconds, fn)` of `longshot/game` | game time: only in play, not while paused, in menus, loading or movies | once (needs `state.read`) |
+| `after(seconds, fn)` of `relink/time` | real time | once, at the first acquire phase after `seconds` |
+| `every(seconds, fn)` of `relink/time` | real time | each `seconds` (a late frame does not make it fire twice) |
+| `after(seconds, fn)` of `relink/game` | game time: only in play, not while paused, in menus, loading or movies | once (needs `state.read`) |
 
 Each returns a `Subscription` (`off()`, or `using`), counts among the mod's 1024 subscriptions, and is called in the
 acquire phase after `frame` and `storage.save.loaded`, before `update`, in the order they were made; a timer made by

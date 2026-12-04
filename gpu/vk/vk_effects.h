@@ -1,4 +1,4 @@
-// (longshot) Script mods' screen effects in the renderer (longshot/gfx's gfx.effect; the Modding API spec's 10.3): each
+// (relink) Script mods' screen effects in the renderer (relink/gfx's gfx.effect; the Modding API spec's 10.3): each
 // effect a mod made is its own GLSL fragment shader, compiled by its author with the pinned glslang
 // (docs/modding/gfx.md), checked against the template by the game side and again here (fx_spirv.h), and drawn as a full-screen pass over
 // the picture at its point of the gameplay upscale. The game side lists them as GAME_PASS_SHADER passes of game_post_passes

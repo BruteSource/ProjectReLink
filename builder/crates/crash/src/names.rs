@@ -4,9 +4,9 @@
 
 /// The game-problem form, as the Insert menu's Bug report links it (gpu/vk/vk_bug_report.cpp kForm).
 pub const ISSUE_FORM: &str =
-    "https://git.magicbean.dev/MagicBeanDev/Longshot/issues/new?template=.forgejo/ISSUE_TEMPLATE/1-game-problem.yml";
+    "https://github.com/pixl27/ProjectReLink/issues/new/choose";
 /// The issue chooser.
-pub const ISSUES: &str = "https://git.magicbean.dev/MagicBeanDev/Longshot/issues/new/choose";
+pub const ISSUES: &str = "https://github.com/pixl27/ProjectReLink/issues/new/choose";
 /// The longest link the sign-in page's redirect keeps.
 pub const LINK_MAX: usize = 2000;
 
@@ -87,7 +87,7 @@ pub fn show_at_start(name: &str, shown: &str, now: i64, oom: bool) -> bool {
     t <= now + 300 && now - t <= 86_400
 }
 
-/// A key's https:// address in longshot_version.txt (`crash_reports=`, which longshot-builder writes from
+/// A key's https:// address in relink_version.txt (`crash_reports=`, which relink-builder writes from
 /// assets/addresses.ini); None when the stamp has none, or it is not one https:// address on one line.
 pub fn stamp_address(stamp: &str, key: &str) -> Option<String> {
     let line = stamp.split('\n').find_map(|l| l.strip_prefix(key).and_then(|r| r.strip_prefix('=')))?;
@@ -101,7 +101,7 @@ pub fn send_offered(record_name: Option<&str>, have_address: bool, sent_already:
     record_name.is_some_and(|n| self::record_name(n).is_some_and(|(k, _)| k == 1)) && have_address && !sent_already
 }
 
-/// Whether the player chose to send crash reports with no window: a line `send=1` in longshot_crash.ini (blanks
+/// Whether the player chose to send crash reports with no window: a line `send=1` in relink_crash.ini (blanks
 /// around it allowed).
 pub fn auto_send(ini: &str) -> bool {
     ini.split('\n').any(|l| {
@@ -115,7 +115,7 @@ pub fn auto_send(ini: &str) -> bool {
 /// what the page says, and whether trying again could help.
 pub fn answer(status: u16, body: &str) -> (bool, String, bool) {
     match status {
-        200..=299 => (true, "Sent. Thank you: the Longshot team has it. Only the team can read it.".into(), false),
+        200..=299 => (true, "Sent. Thank you: the ReLink team has it. Only the team can read it.".into(), false),
         429 => (false, "Not sent: the crash server is busy. Nothing was sent: try again in a minute.".into(), true),
         400..=499 => {
             let said = json_field(body, "error").unwrap_or_default();
@@ -183,7 +183,7 @@ pub fn url_part(s: &str) -> String {
 pub struct IssueFields<'a> {
     /// The issue's title.
     pub title: &'a str,
-    /// Longshot's version.
+    /// ReLink's version.
     pub version: &'a str,
     /// The graphics card.
     pub gpu: &'a str,
@@ -248,9 +248,9 @@ pub fn ready_text(copied: Copied, opened: bool, saved: Option<&str>) -> String {
         (Copied::No, None) => "The report could not be put on the clipboard, nor saved. ",
     });
     if opened {
-        s.push_str("In the issue form that opened in your browser, paste it into the longshot_log.txt box, say what you were doing, and fill in the rest.");
+        s.push_str("In the issue form that opened in your browser, paste it into the relink_log.txt box, say what you were doing, and fill in the rest.");
     } else {
-        s.push_str(&format!("Open {ISSUES}, choose Game problem, and paste it into the longshot_log.txt box."));
+        s.push_str(&format!("Open {ISSUES}, choose Game problem, and paste it into the relink_log.txt box."));
     }
     if let Some(path) = saved {
         s.push_str(&format!("\n\nIt is saved as {path}."));

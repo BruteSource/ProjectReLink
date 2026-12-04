@@ -15,7 +15,7 @@ struct FxTechnique {
 using FxPresetSection = std::map<std::string, std::string, std::less<>>;
 struct FxPreset {
     bool linear_hdr = false;
-    bool any_space = false;   // (LongshotColorSpace=Any: its shaders grade an SDR picture and a linear HDR one)
+    bool any_space = false;   // (ReLinkColorSpace=Any: its shaders grade an SDR picture and a linear HDR one)
     std::vector<FxTechnique> techniques;
     FxDefinitions definitions;
     std::map<std::string, FxPresetSection, std::less<>> shader_options;

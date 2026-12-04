@@ -10,10 +10,10 @@ particle's new position from its position, its previous position, the force gath
 single precision), from the specification in this folder. TIME BOX: 45 minutes; at 45 minutes stop and report where
 you are.
 
-You may read ONLY these files in `C:\Repos\Longshot-work\longshot-dev\cloth-spec\verlet\`: `SPEC.md`, `INTERFACE.md`,
+You may read ONLY these files in `C:\Repos\ReLink-work\relink-dev\cloth-spec\verlet\`: `SPEC.md`, `INTERFACE.md`,
 `HARNESS.md`, `cloth_verlet.h`, `cloth_wlane.hpp`, `cloth_common.hpp`. Do NOT open or search anything else: not
 `check.py`'s source (run it, do not read it), not the work folders it builds in, not the harness folder
-`longshot-dev\cloth-rewrite-tools`, not any other folder of this repository, not any Longshot repository or worktree
+`relink-dev\cloth-rewrite-tools`, not any other folder of this repository, not any ReLink repository or worktree
 (`C:\Repos\Longshot*`, `G:\Longshot*`) or its git history, not the translated game code (`build-hookshot\...\gen`), not
 the game image, not notes. Your only feedback is `check.py`'s output (pass or fail, and for a mismatch the case's inputs,
 the expected bytes and yours).
@@ -31,10 +31,10 @@ one (also with the cloth far out, forces small or large, and mixed magnitudes). 
 says when host arithmetic gives the Arm's bits) and the lane-by-lane rules only where they are needed. If it stays
 slower, report which part and why.
 
-Check with (from `C:\Repos\Longshot-work`; the script puts the compiler on PATH itself):
+Check with (from `C:\Repos\ReLink-work`; the script puts the compiler on PATH itself):
 
 ```
-venv\Scripts\python.exe -I longshot-dev\cloth-spec\verlet\check.py G:\agent-runs\cloth-spec\verlet\cloth_verlet.cpp --work G:\agent-runs\cloth-spec\verlet\work
+venv\Scripts\python.exe -I relink-dev\cloth-spec\verlet\check.py G:\agent-runs\cloth-spec\verlet\cloth_verlet.cpp --work G:\agent-runs\cloth-spec\verlet\work
 ```
 
 then the same with `--bench --no-exact` for the speed (`--cases 2000 --seeds 11` is a quick exactness run while you

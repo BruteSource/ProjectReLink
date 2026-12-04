@@ -4,7 +4,7 @@ CPUs and memory, and a timed run is only worth its numbers when nothing else run
 
     dev.py queue run NAME [--mode MODE] [--set MOD:KEY=VALUE]... [--settings FILE.toml]... -- CMD...
                                                     CMD when the queue lets it; exits with CMD's status. --set and
-                                                    --settings: the game's settings for the job's runs (LONGSHOT_SET)
+                                                    --settings: the game's settings for the job's runs (RELINK_SET)
     dev.py queue status                             who plays, what runs, what waits and why, memory and disk
     dev.py queue history                            the last 20 jobs: waited, ran, status, a timed run's noise
     dev.py queue cancel ID|NAME                     stop a job and every process it started (Windows: by its job object)
@@ -247,14 +247,14 @@ def user_playing(s):
 
 
 def one_game(s):
-    return s["LONGSHOT_QUEUE_ONE_GAME"] not in ("", "0")
+    return s["RELINK_QUEUE_ONE_GAME"] not in ("", "0")
 
 
 def foreign_game(s, qdir):
-    """A game runs that no running job started: yours, or one left by a job that ended (its LONGSHOT_JOB names no running
+    """A game runs that no running job started: yours, or one left by a job that ended (its RELINK_JOB names no running
     ticket). A job's own is counted by its ticket; a shader preparation, or one whose environment can't be read (a
     sandboxed game's inner process), by neither"""
-    fake = os.environ.get("LONGSHOT_QUEUE_PLAYING_FILE")
+    fake = os.environ.get("RELINK_QUEUE_PLAYING_FILE")
     if fake:
         return os.path.exists(fake)
 
@@ -321,7 +321,7 @@ def _signal(found, sig):
 def scope_unit(t):
     """The systemd scope a job's command runs in (run(), Linux), by its ticket: its name, its process and when it was
     queued (two jobs of one process, one name: the first's scope can outlive it, an sccache server it started in it)"""
-    return "longshot-job-%s-%d-%d" % (safe(t.get("name") or ""), t["pid"], int((t.get("t") or 0) * 1000) % 10**9)
+    return "relink-job-%s-%d-%d" % (safe(t.get("name") or ""), t["pid"], int((t.get("t") or 0) * 1000) % 10**9)
 
 
 def _scope(t, sig):
@@ -762,10 +762,10 @@ def writable(environ=None):
         return False
 
 
-# (every variable a version of the PC's queue has marked its job's processes with: LONGSHOT_JOB, _NAME and _MODE (every
+# (every variable a version of the PC's queue has marked its job's processes with: RELINK_JOB, _NAME and _MODE (every
 # dev.py's, main's as well as later ones, and scripts/job_queue.py's before it), GAME_STATUS_LOCK (the GPU lock that queue
 # still counted). Any one of them left set is a job)
-JOB_MARKERS = ("LONGSHOT_JOB", "LONGSHOT_JOB_NAME", "LONGSHOT_JOB_MODE", "GAME_STATUS_LOCK")
+JOB_MARKERS = ("RELINK_JOB", "RELINK_JOB_NAME", "RELINK_JOB_MODE", "GAME_STATUS_LOCK")
 # (job_above's answer when this process's parents can't be read while a job runs: inside one, for all it can tell)
 UNSURE = {"name": "a job (this process's parents can't be read)"}
 
@@ -817,7 +817,7 @@ def job_here(environ=None, s=None):
         return None
     if t is UNSURE:
         return t["name"], {}
-    return t["name"], {"LONGSHOT_JOB": str(t["pid"]), "LONGSHOT_JOB_NAME": t["name"], "LONGSHOT_JOB_MODE": t.get("mode", "")}
+    return t["name"], {"RELINK_JOB": str(t["pid"]), "RELINK_JOB_NAME": t["name"], "RELINK_JOB_MODE": t.get("mode", "")}
 
 
 def without_queue_vars(environ):
@@ -1101,7 +1101,7 @@ def add_commands(sub):
     r.add_argument("--noise", metavar="FILE", help="a timed run: append the queue's samples of how busy the PC was, every 2 s, "
                    "to FILE as JSON lines (dev.py ab judges its measured stretch by them)")
     r.add_argument("--set", action="append", default=[], metavar="MOD:KEY=VALUE",
-                   help="a game setting for the job's runs (LONGSHOT_SET, after the environment's: it wins), repeatable")
+                   help="a game setting for the job's runs (RELINK_SET, after the environment's: it wins), repeatable")
     r.add_argument("--settings", action="append", default=[], metavar="FILE.toml",
                    help="a settings file of the game's form (settings.toml) for the job's runs, as --set for each of its "
                    "settings, repeatable")

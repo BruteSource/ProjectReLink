@@ -1,7 +1,7 @@
 //! (Linux) Out of memory. The kernel's OOM killer ends the game with SIGKILL: no handler runs, so the end is unclean,
 //! and systemd then stops the game's whole scope (DefaultOOMPolicy=stop), the builder with it unless it left that
 //! scope. So [`Watch::start`], once the game has started: the game's cgroup's `memory.events` `oom_kill` count read,
-//! then the builder moved into a scope of its own (`longshot-crash-<pid>.scope`, through the user manager's
+//! then the builder moved into a scope of its own (`relink-crash-<pid>.scope`, through the user manager's
 //! StartTransientUnit, as busctl asks it; not possible in a Flatpak). [`Watch::oom`] at the end: whether the count grew.
 
 use std::path::PathBuf;
@@ -51,7 +51,7 @@ impl Watch {
 
 fn own_scope() {
     let pid = std::process::id().to_string();
-    let unit = format!("longshot-crash-{pid}.scope");
+    let unit = format!("relink-crash-{pid}.scope");
     let args = [
         "--user",
         "--quiet",

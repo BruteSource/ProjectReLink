@@ -1,5 +1,5 @@
 #version 450
-// (longshot) A screen effect's full-screen pass (gpu/vk/vk_effects.cpp): one triangle over the picture, and the effect
+// (relink) A screen effect's full-screen pass (gpu/vk/vk_effects.cpp): one triangle over the picture, and the effect
 // template's uv (docs/modding/gfx.md): 0 to 1 across the picture, 0 at its top left.
 layout(location = 0) out vec2 uv;
 void main() {

@@ -17,7 +17,7 @@ void hos_input_clear_toggles(void);
 #include <string.h>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#include <imm.h>   /* (longshot: UI's text fields, the input method's composition; imm32.dll loaded when first needed) */
+#include <imm.h>   /* (relink: UI's text fields, the input method's composition; imm32.dll loaded when first needed) */
 #include "hos_paths.h"   /* (hos_game_title: the game's own name, from its folder) */
 #include "../gpu/render/rx.h"
 void rx_close_asked(void);   /* host/rx_backend.c */
@@ -43,7 +43,7 @@ volatile LONG64 hos_present_count;   /* (nvn_native.c: the game's presents) */
 static HWND hwnd;
 static int renderer;   /* the renderer presents into the window */
 
-/* (longshot) Pause in background (host/background_pause.c): the window minimised holds the game, and its focus changes
+/* (relink) Pause in background (host/background_pause.c): the window minimised holds the game, and its focus changes
    wake a held game to look again */
 #include "background_pause.h"
 int hos_window_minimized(void) {
@@ -453,7 +453,7 @@ static void gm_cursor_off(HWND w) {
     if (GetCursorPos(&p) && ScreenToClient(w, &p) && GetClientRect(w, &rc) && PtInRect(&rc, p)) SetCursor(NULL);
 }
 
-/* (longshot, MkwVkHost.cursor, version 88) the cursor's shape UI asks for over what is under the pointer (gpu/vk/ui_draw.h's
+/* (relink, MkwVkHost.cursor, version 88) the cursor's shape UI asks for over what is under the pointer (gpu/vk/ui_draw.h's
    MKW_UI_CURSOR_*: the arrow, a hand over what a click works, an I-beam over a text field...): kept here, set by
    WM_SETCURSOR over the client area while the cursor shows; a change is set at once by WM_APP + 16. The system's cursors,
    each loaded once. The presenting thread asks, only when the shape changed; the window's thread sets it */
@@ -614,7 +614,7 @@ static void menu_press(HWND w, LPARAM lp, LONG bit) {   /* (a click while the me
     SetCapture(w);   /* a drag past the window edge still reaches it */
     pointer_publish_at(w, at, (uint32_t)bit, 0);
 }
-/* (longshot) the clipboard's first line into the Insert menu's text field that has the keyboard (Ctrl+V, Shift+Insert, or the
+/* (relink) the clipboard's first line into the Insert menu's text field that has the keyboard (Ctrl+V, Shift+Insert, or the
    menu's own Paste: WM_APP + 12), as typed: its characters as code points, a pair of UTF-16 halves as one */
 void hos_text_paste(uint32_t c);   /* rx_backend.c: clipboard provenance survives Keyboard Auto/Off */
 static void paste_clipboard(HWND w) {
@@ -632,7 +632,7 @@ static void paste_clipboard(HWND w) {
 void hos_display_paste(void) {
     if (hwnd) PostMessageA(hwnd, WM_APP + 12, 0, 0);
 }
-/* (longshot, UI's text fields: rx_backend.c's version 66) the input method's composition read as the player types it
+/* (relink, UI's text fields: rx_backend.c's version 66) the input method's composition read as the player types it
    (shown in the field, not in the input method's own window), what it gives typed (as code points: the window is an ANSI
    one, whose WM_CHAR drops a double-byte character), its windows placed by the field's caret, and the clipboard written */
 void hos_text_compose(const char *utf8, int caret_chars);
@@ -962,7 +962,7 @@ static LRESULT CALLBACK wndproc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         }
         return 0;
     }
-    case WM_CHAR: {   /* (longshot) a character typed, for the Insert menu's text fields (TranslateMessage, by the keyboard's
+    case WM_CHAR: {   /* (relink) a character typed, for the Insert menu's text fields (TranslateMessage, by the keyboard's
                          layout). The window is an ANSI one: a byte of the code page, ASCII as itself, which is what a field
                          takes; a double-byte character's two (a lead byte, then its trail) are left out together */
         static int trail;
@@ -990,19 +990,19 @@ static LRESULT CALLBACK wndproc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         refresh_monitors();
         set_fullscreen(w, (int)wp);
         return 0;
-    case WM_APP + 12:   /* (longshot: the Insert menu's Paste, MkwVkHost.take_text) */
+    case WM_APP + 12:   /* (relink: the Insert menu's Paste, MkwVkHost.take_text) */
         paste_clipboard(w);
         return 0;
-    case WM_APP + 14:   /* (longshot: UI's field's caret moved, MkwVkHost.text_area) */
+    case WM_APP + 14:   /* (relink: UI's field's caret moved, MkwVkHost.text_area) */
         ime_place(w);
         return 0;
-    case WM_APP + 15:   /* (longshot: UI's copy, MkwVkHost.clipboard_put) */
+    case WM_APP + 15:   /* (relink: UI's copy, MkwVkHost.clipboard_put) */
         clipboard_write(w);
         return 0;
-    case WM_APP + 16:   /* (longshot: UI's cursor's shape changed, MkwVkHost.cursor) */
+    case WM_APP + 16:   /* (relink: UI's cursor's shape changed, MkwVkHost.cursor) */
         cursor_shape_now(w);
         return 0;
-    case WM_IME_SETCONTEXT:   /* (longshot: a field shows the composition itself, so the input method's own window is not drawn) */
+    case WM_IME_SETCONTEXT:   /* (relink: a field shows the composition itself, so the input method's own window is not drawn) */
         if (hos_text_focus()) lp &= ~(LPARAM)ISC_SHOWUICOMPOSITIONWINDOW;
         break;
     case WM_IME_COMPOSITION:
@@ -1107,7 +1107,7 @@ static DWORD WINAPI display_main(void *p) {
     (void)p;
     {   /* (nothing is typed here. Windows' text services, set up under DefWindowProc as the window was sized, ended the process: a
            fail-fast in CoreMessaging, called from textinputframework) */
-        HMODULE imm = LoadLibraryExA("imm32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);   /* (longshot: System32's only) */
+        HMODULE imm = LoadLibraryExA("imm32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);   /* (relink: System32's only) */
         BOOL (WINAPI *ime_off)(DWORD) = imm ? (BOOL (WINAPI *)(DWORD))GetProcAddress(imm, "ImmDisableIME") : NULL;
         if (ime_off) ime_off((DWORD)-1);
     }
@@ -1155,7 +1155,7 @@ static DWORD WINAPI display_main(void *p) {
     RegisterRawInputDevices(&rid, 1, sizeof rid);
     pointer_update(hwnd, 0, 0);
     renderer = rx_start(hwnd);
-    if (!renderer) {   /* (longshot) the game ends at once, as on Linux (host/posix/display_sdl.c renderer_main): behind a black
+    if (!renderer) {   /* (relink) the game ends at once, as on Linux (host/posix/display_sdl.c renderer_main): behind a black
                           window it played on until the player closed it. The window after it reads this line */
         hos_log("display: the renderer did not start: the game ends, and the window after it says why");
         hos_log_flush();
@@ -1173,7 +1173,7 @@ static DWORD WINAPI display_main(void *p) {
     return 0;
 }
 
-/* (longshot) The game's first work for the GPU waits for the renderer. It ran beside the renderer's start, and what it submitted while the
+/* (relink) The game's first work for the GPU waits for the renderer. It ran beside the renderer's start, and what it submitted while the
    shaders were being prepared (80 s on a first start) was lost: that run had no ambient light, black foliage and dark characters. The
    game itself goes on starting as it did: held at the start instead, it left holes in the ground */
 void hos_renderer_wait(void) {

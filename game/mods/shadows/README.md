@@ -14,9 +14,9 @@ shadows from the next frame: nothing is left written.
 - `shadow_steady_fit` (choice: Off, With Highest, Always; With Highest): where the steady fit of the nearest cascade
   runs.
 
-Both are kept in `longshot_options.ini`. No keys.
+Both are kept in `relink_options.ini`. No keys.
 
-Four more, for the run alone (`"store": "run"`, set with `LONGSHOT_SET=system/shadows:<key>=<value>`), on the renderer
+Four more, for the run alone (`"store": "run"`, set with `RELINK_SET=system/shadows:<key>=<value>`), on the renderer
 through `gfx.programs` (`src/draw.rs`; they were the renderer's switches `RX_VK_SHADOW_BIAS`, `RX_VK_CASCADE_BIAS`,
 `RX_VK_MASK_BLEND` and `RX_VK_MASK_RADIUS`):
 
@@ -47,7 +47,7 @@ Its own sites (`sites.toml`): `shadow.cascadeSize` (the map's size), `shadow.fit
 
 ```sh
 cargo test -p sysmod-shadows
-Longshot.exe mod check game/mods/shadows
+ReLink.exe mod check game/mods/shadows
 ```
 
 ## Why it is built in

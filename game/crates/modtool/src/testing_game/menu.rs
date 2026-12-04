@@ -1,7 +1,7 @@
 //! The fake game's Insert menu, for the tests of the system mods that draw it (`game/mods/menu`, `game/mods/mods-tab`):
 //! the settings a test declares (a native mod's of their own, [`TEST_MOD`], in the settings service that
-//! `longshot/settings-host` reads), and a Mods tab a test gives (the host part `ModsTabHost`, under
-//! `longshot/mods-host`), with what the mod asked of each.
+//! `relink/settings-host` reads), and a Mods tab a test gives (the host part `ModsTabHost`, under
+//! `relink/mods-host`), with what the mod asked of each.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -462,7 +462,7 @@ fn with_lang(
     st
 }
 
-/// `game.menu.setLang(code)`: the menu's language, as the renderer's status gives it (`longshot/i18n` reads it there).
+/// `game.menu.setLang(code)`: the menu's language, as the renderer's status gives it (`relink/i18n` reads it there).
 pub fn set_lang(a: &J) -> Result<J, String> {
     bump();
     let code = a.as_str().ok_or("setLang(code): a language code")?.to_owned();
@@ -812,7 +812,7 @@ pub fn edits() -> J {
     json!(with(|t| std::mem::take(&mut t.edits)))
 }
 
-/// `game.frameStats(s)`: the renderer's frame statistics as longshot/stats reads them (null: none, no renderer). `s` as
+/// `game.frameStats(s)`: the renderer's frame statistics as relink/stats reads them (null: none, no renderer). `s` as
 /// `FrameStats` names its fields (`detail` a level's name, "fps" to "dev"; `parts` and `renderThread` lists in their
 /// records' order; a column `{ ms, id?, parts?, renderThread?, marked? }`; `dev` the eleven counters' texts in
 /// `DevStats`' order with `vramOver` beside them, `nr` DLSS 5's two while it runs; `slotAt` the newest column's slot's

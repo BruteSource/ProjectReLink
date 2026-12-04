@@ -3,7 +3,7 @@
 //! (docs/dev/reference/hooks.md#inline-data-rules). Each is the C era's template (nx2/hooks.py's `LIFE_RULES`,
 //! `TABLE_CALL` and `TABLE_ANSWER`) as statements: one relaxed load of the table's pointer while no table is
 //! published; while one is, the table's reader count around a call of the game side's function for it
-//! (game/crates/longshot-game's tables.rs), handed the context, the table and the rule's registers.
+//! (game/crates/relink-game's tables.rs), handed the context, the table and the rule's registers.
 //!
 //! The count is entered and left as `hos_table_enter` and `hos_table_leave` do (game-sites' `rules`): a sequentially
 //! consistent add of 1, then a sequentially consistent load of the pointer; after the call, a release add of -1.

@@ -1,7 +1,7 @@
-// Seven Rupee's tests, run with `Longshot.exe mod test` on the game's engine over a fake game: the content stage's names and files, then the
+// Seven Rupee's tests, run with `ReLink.exe mod test` on the game's engine over a fake game: the content stage's names and files, then the
 // grant by the item's id. The fake RomFS is the test's own (names only).
 
-import type { ContentPatch, FakeContent, FakeGame, Tests } from "longshot/testing";
+import type { ContentPatch, FakeContent, FakeGame, Tests } from "relink/testing";
 
 const WORD = "M37444242";   // (the FNV-1a 32 of "local/seven-rupee")
 const RUPEE = `Obj_${WORD}_Rupee7`;
@@ -32,7 +32,7 @@ export default {
 
   "the rupee is a copy of the blue one, worth seven, in the purple frame": async (game, assert) => {
     await game.start();
-    assert.equal(content(game).outputs[`packs/${RUPEE}.txt`], `longshot content pack 1\nname ${RUPEE}\nfrom Obj_Rupee_Blue\n`
+    assert.equal(content(game).outputs[`packs/${RUPEE}.txt`], `relink content pack 1\nname ${RUPEE}\nfrom Obj_Rupee_Blue\n`
       + `component PouchContentRef packs/${RUPEE}/PouchContentRef.json\ncomponent ModelInfoRef packs/${RUPEE}/ModelInfoRef.json\n`);
     assert.deepEqual(patch(game, `packs/${RUPEE}/PouchContentRef.json`).ops,
       [{ op: "set", path: "BundleActorNum", value: 7 }]);

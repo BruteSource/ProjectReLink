@@ -2,10 +2,10 @@
 set -eu
 # Native Linux objects/CPU tests only: no renderer linking, game or GPU runtime.
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-out=${LONGSHOT_CHECK_OUT:-"$root/build/dlss5-linux-check"}
-: "${LONGSHOT_VULKAN_HEADERS:?Set LONGSHOT_VULKAN_HEADERS to the Vulkan-Headers root (with include/vulkan)}"
-vulkan=$LONGSHOT_VULKAN_HEADERS
-ngx=${LONGSHOT_NGX_SDK:-"$root/build/ngx-sdk"}
+out=${RELINK_CHECK_OUT:-"$root/build/dlss5-linux-check"}
+: "${RELINK_VULKAN_HEADERS:?Set RELINK_VULKAN_HEADERS to the Vulkan-Headers root (with include/vulkan)}"
+vulkan=$RELINK_VULKAN_HEADERS
+ngx=${RELINK_NGX_SDK:-"$root/build/ngx-sdk"}
 cxx=${CXX:-g++}
 mkdir -p "$out"
 "$cxx" --version
@@ -21,7 +21,7 @@ do
     "$cxx" "$@" -c "$root/gpu/vk/$source.cpp" -o "$out/$source.o"
     printf 'PASS Linux object: %s\n' "$source"
 done
-"$cxx" "$@" -DLONGSHOT_NGX "-I$ngx/include" -c "$root/gpu/vk/vk_dlss.cpp" -o "$out/vk_dlss.o"
+"$cxx" "$@" -DRELINK_NGX "-I$ngx/include" -c "$root/gpu/vk/vk_dlss.cpp" -o "$out/vk_dlss.o"
 "$cxx" "$@" -c "$root/gpu/vk/vk_dlss.cpp" -o "$out/vk_dlss_nongx.o"
 for test in dlss_nr_support dlss_nr_settings menu_hit
 do

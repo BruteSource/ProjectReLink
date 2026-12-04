@@ -44,7 +44,7 @@ std::shared_ptr<const Packs> take(uint64_t generation, const Packs* before) {
                 const GameReshadeFile& file = list->packs[p].files[f];
                 files.emplace(file.path, std::string(reinterpret_cast<const char*>(file.data), file.size));
             }
-            std::filesystem::path path("longshot-pack" + std::to_string(++made));
+            std::filesystem::path path("relink-pack" + std::to_string(++made));
             ls::reshade::add_memory_root(path, std::move(files));
             kept = std::make_shared<const PackRoot>(std::move(path), hash);
         }

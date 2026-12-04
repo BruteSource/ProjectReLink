@@ -1,9 +1,9 @@
-#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+#:schema https://raw.githubusercontent.com/pixl27/ProjectReLink/main/website/public/schemas/mod.schema.json
 id = "system/graphics"
 name = "Graphics"
 version = "1.0.0"
 description = "The renderer's picture settings: the Quality preset, output and upscaling, the screen, detail, post-processing, frame generation and latency, and the GPU."
-author = "Longshot"
+author = "ReLink"
 license = "GPL-3.0-or-later"
 api = "0.1"
 permissions = []
@@ -795,7 +795,7 @@ id = "dlss5"
 hideWhen = "dlss < 1 || dlss > 5"
 type = "toggle"
 label = "DLSS 5"
-help = "[EXPERIMENTAL] NVIDIA's DLSS 5 model adds detail to faces, skin and surfaces after the upscaler, before the HUD. Costs a lot of GPU time. Needs NVIDIA's nvngx_dlssnr.dll in the game's ngx folder (RTX 50), or the community FP16 one in its fp16 folder (RTX 20, 30, 40 and 50): Longshot does not include or download them. Applies at once."
+help = "[EXPERIMENTAL] NVIDIA's DLSS 5 model adds detail to faces, skin and surfaces after the upscaler, before the HUD. Costs a lot of GPU time. Needs NVIDIA's nvngx_dlssnr.dll in the game's ngx folder (RTX 50), or the community FP16 one in its fp16 folder (RTX 20, 30, 40 and 50): ReLink does not include or download them. Applies at once."
 store = "options"
 presetExempt = true
 needs = "dlss5"
@@ -1071,10 +1071,10 @@ place = { tab = "dlss5_settings", order = 120 }
 [[settings]]
 id = "sim_turf_actor_renderer"
 type = "choice"
-options = ["Game's", "Longshot"]
+options = ["Game's", "ReLink"]
 default = 0
 label = "Turf renderer"
-help = "Game's uses the original simulated turf. Longshot adds adjustable density, reach and fade. Changes apply live. The first switch may need to prepare shaders."
+help = "Game's uses the original simulated turf. ReLink adds adjustable density, reach and fade. Changes apply live. The first switch may need to prepare shaders."
 store = "options"
 presetExempt = true
 needs = "simTurf"
@@ -1150,7 +1150,7 @@ shownIf = "sim_turf_actor_renderer"
 abi = ["renderer"]
 place = { tab = "sim_turf_settings", order = 4 }
 
-# (the renderer's texture and memory rules over this PC's defaults, each a switch before: hidden, set for a run with LONGSHOT_SET)
+# (the renderer's texture and memory rules over this PC's defaults, each a switch before: hidden, set for a run with RELINK_SET)
 [[settings]]
 id = "dead_target_sweep_presents"
 switch = "RX_VK_DEAD_EVERY"

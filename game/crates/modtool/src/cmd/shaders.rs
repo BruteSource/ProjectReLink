@@ -46,7 +46,7 @@ pub(crate) fn run(args: &[OsString], _cx: &BuilderCx<'_>, out: &mut Out) -> Resu
         };
         if check {
             if std::fs::read(&spv_path).ok().as_deref() != Some(&bytes[..]) {
-                out.line(format!("{rel}: its .spv is not what it compiles to now: run Longshot.exe mod shaders"));
+                out.line(format!("{rel}: its .spv is not what it compiles to now: run ReLink.exe mod shaders"));
                 failed.push(rel.clone());
                 continue;
             }

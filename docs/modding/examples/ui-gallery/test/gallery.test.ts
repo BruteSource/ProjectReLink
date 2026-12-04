@@ -1,7 +1,7 @@
 // The gallery through the fake game's UI: each control reached by the keys and the pad, changed by them and by the
 // pointer, and drawn in each Menu theme.
 
-import type { FakeGame, Tests } from "longshot/testing";
+import type { FakeGame, Tests } from "relink/testing";
 
 /** The window given the focus, as the player's click on it gives it (on its first button) */
 const focusWindow = async (game: FakeGame) => {

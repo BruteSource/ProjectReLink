@@ -1,10 +1,10 @@
-// The mod inspector's tests, run with `Longshot.exe mod test game/mods/mod-inspector` over the fake game, which lays the
+// The mod inspector's tests, run with `ReLink.exe mod test game/mods/mod-inspector` over the fake game, which lays the
 // mod's UI out as the game does (game.ui). The fake game times nothing: a test sets the numbers inspect() gives
 // (game.modStats, a stand-in's log lines too), and reads what the mod's mods.control calls asked (game.controls). It
 // trusts this mod as a system mod by its folder, game/mods/. The UI shows from the end of a frame; what the player does
 // reaches the mod at its next frame. TypeScript, compiled on the fly by `mod test`, as src/ is.
 
-import type { FakeGame, Tests, UiDraw, UiTreeNode, UiQuery } from "longshot/testing";
+import type { FakeGame, Tests, UiDraw, UiTreeNode, UiQuery } from "relink/testing";
 
 const TITLE = "Mod inspector";
 

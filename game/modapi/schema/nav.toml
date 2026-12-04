@@ -1,4 +1,4 @@
-# The module "longshot/nav": the game's navmesh, where its characters can walk (api::services::nav over game_core::nav).
+# The module "relink/nav": the game's navmesh, where its characters can walk (api::services::nav over game_core::nav).
 # A query is asked at the serial point, made on the navmesh manager's update job's own thread at its return (never from
 # the main thread: the update holds the manager's lock while it may wait on jobs the main thread runs), and answered at
 # the next serial point. docs/dev/reference/nav.md has what was read of the game and what a run showed.

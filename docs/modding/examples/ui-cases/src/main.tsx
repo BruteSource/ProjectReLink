@@ -1,15 +1,15 @@
-// UI cases: a test mod for longshot/ui's reconciler, never to be published. Each case is a small tree, chosen by the
+// UI cases: a test mod for relink/ui's reconciler, never to be published. Each case is a small tree, chosen by the
 // setting "case" (a test sets it before the mod starts), that its tests in test/ drive through the fake game: keys,
 // effects, a component that throws, hooks out of order, useFrame, useGame and its equality, settings and their rows, slots,
 // a refused batch. Most cases are a Window; the settings cases are the mod's settings page.
 // TSX, compiled by the game as it loads it.
 
 import { Canvas, Icon, Image, List, Slot, Text, Window, memo, mount, project, styles, useEffect, useFrame, useGame,
- useRef, useSetting, useState } from "longshot/ui";
-import type { Component, Projected as ProjectedPoint, UiNode } from "longshot/ui";
-import { Badge, Button, Checkbox, Column, Row, SettingRow, TextInput } from "longshot/ui/kit";
-import player from "longshot/player";
-import log from "longshot/log";
+ useRef, useSetting, useState } from "relink/ui";
+import type { Component, Projected as ProjectedPoint, UiNode } from "relink/ui";
+import { Badge, Button, Checkbox, Column, Row, SettingRow, TextInput } from "relink/ui/kit";
+import player from "relink/player";
+import log from "relink/log";
 
 const s = styles({
   list: { size: { width: 300, height: 200 } },

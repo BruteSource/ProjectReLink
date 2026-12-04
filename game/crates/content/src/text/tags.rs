@@ -4,7 +4,7 @@
 //!
 //! **A text with tags** is UTF-8 where `{{` is a `{` and `}}` a `}`, and `{...}` is a tag:
 //!
-//! - `{color:<word>}` `{/color}` `{icon:<word>}` `{pause:<0..65535>}` `{name}` `{page}`: named tags (Longshot's own
+//! - `{color:<word>}` `{/color}` `{icon:<word>}` `{pause:<0..65535>}` `{name}` `{page}`: named tags (ReLink's own
 //!   names), each looked up in a [`Tags`] table;
 //! - `{tag:<group>.<type>}` `{tag:<group>.<type>:<hex>}` `{/tag:<group>.<type>}`: a tag by its numbers, as the file
 //!   has it, which needs no table.
@@ -113,7 +113,7 @@ pub enum TagError {
     },
     /// A name that is no named tag.
     #[error(
-        "the tag {{{tag}}} is not one Longshot knows (color, /color, icon, pause, name, page, or tag:<group>.<type>; \
+        "the tag {{{tag}}} is not one ReLink knows (color, /color, icon, pause, name, page, or tag:<group>.<type>; \
          {{{{ and }}}} for braces)"
     )]
     Unknown {
@@ -218,7 +218,7 @@ enum Arg {
     Number,
 }
 
-/// The named tags Longshot knows, and what each takes.
+/// The named tags ReLink knows, and what each takes.
 const NAMED: [(&str, Arg); 6] = [
     ("color", Arg::Word),
     ("/color", Arg::None),
@@ -601,7 +601,7 @@ mod tests {
         assert_eq!(e("{}"), "a '{' that starts no tag ({{ is a '{'; a tag is {<name>})");
         assert_eq!(
             e("{bold}"),
-            "the tag {bold} is not one Longshot knows (color, /color, icon, pause, name, page, or tag:<group>.<type>; {{ and }} for braces)"
+            "the tag {bold} is not one ReLink knows (color, /color, icon, pause, name, page, or tag:<group>.<type>; {{ and }} for braces)"
         );
         assert_eq!(e("{page:1}"), "the tag {page:1}: {page} takes nothing after it");
         assert_eq!(e("{color:}"), "the tag {color:}: {color:<name>} takes a name, 1 to 24 letters, digits and _");

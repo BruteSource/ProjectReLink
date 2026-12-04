@@ -1,7 +1,7 @@
 //! What placements, events, shops and bottles give, on the game's side: the mods' rules.rewards, rules.prices and
 //! rules.bottles, each a table published whole for an inline data rule of the lifted code (the Modding API spec's 8.2:
 //! a data rule, never a script call on a game thread). The site's inline C, while its table is published, calls the
-//! host function `longshot-game` exports ([`drop`], [`gift`], [`gift_count`], [`price`], [`bottle`] here). The lifted C
+//! host function `relink-game` exports ([`drop`], [`gift`], [`gift_count`], [`price`], [`bottle`] here). The lifted C
 //! reads none of a table's fields: only its pointer, which it hands on.
 //!
 //! **What a placement gives** (rewards.drop, rewards.dropOther; for randomizers: a chest's item, by the chest's

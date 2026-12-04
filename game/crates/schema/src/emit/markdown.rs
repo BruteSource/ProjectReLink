@@ -111,12 +111,12 @@ pub fn reference(s: &Schema) -> String {
           whole number within ±2^53, `T?` is \"T or nothing\" (`null` in JavaScript), `...name: value` is any number of\n\
           values.\n\n";
     o += "The API is reached only by import: there is no global. Each module has named exports and a default export, its\n\
-          frozen namespace object, so `import { info } from \"longshot/log\"` and `import log from \"longshot/log\"` both work.\n\
+          frozen namespace object, so `import { info } from \"relink/log\"` and `import log from \"relink/log\"` both work.\n\
           A module's exports are the same on every game build: a member whose feature a build lacks is there, and throws\n\
-          `NotAvailableError` when called. (Lua, after 1.0, gets the same tables: `require(\"longshot.game\")`.)\n\n";
+          `NotAvailableError` when called. (Lua, after 1.0, gets the same tables: `require(\"relink.game\")`.)\n\n";
     o += "Every function also throws `ContextError` when called where it may not be, and `ArgumentError` for a wrong\n\
-          argument; one with a permission throws `PermissionError`, and one outside the module `longshot` `NotAvailableError`\n\
-          on a build without its feature. Any call can throw `HostError`, which is a bug in Longshot. A `number` is always\n\
+          argument; one with a permission throws `PermissionError`, and one outside the module `relink` `NotAvailableError`\n\
+          on a build without its feature. Any call can throw `HostError`, which is a bug in ReLink. A `number` is always\n\
           finite: NaN and the infinities are refused as arguments and never returned (and `-0` may come back as `0`).\n\n";
     o += "## Contents\n\n";
     for m in &s.modules {
@@ -138,8 +138,8 @@ pub fn reference(s: &Schema) -> String {
             o += &squash(&m.doc);
             o += "\n\n";
             o += &format!(
-                "JavaScript Longshot ships (`{js}`), not schema functions: its exports and their rules are in\n[{guide}]({guide}), \
-                 and their types in `{types}`, included in the API's `longshot.d.ts`.\n\n"
+                "JavaScript ReLink ships (`{js}`), not schema functions: its exports and their rules are in\n[{guide}]({guide}), \
+                 and their types in `{types}`, included in the API's `relink.d.ts`.\n\n"
             );
             if !m.permissions.is_empty() {
                 o +=
@@ -155,7 +155,7 @@ pub fn reference(s: &Schema) -> String {
         o += &format!("## {}\n\n", m.name);
         o += &format!(
             "```js\nimport {} from {};\n```\n\n",
-            if m.name == ROOT_MODULE { "* as longshot" } else { top.member.as_str() },
+            if m.name == ROOT_MODULE { "* as relink" } else { top.member.as_str() },
             q(&m.name)
         );
         o += &format!("{} Since {}.\n\n", squash(&top.doc), top.since);
@@ -397,7 +397,7 @@ pub fn reference(s: &Schema) -> String {
         o += &format!("| `{}` | {field} | {bound} | {} | {} |\n", r.flag, r.since, squash(&r.doc));
     }
     o += "\n";
-    o += "## Types\n\nExported by the module `longshot` as TypeScript types.\n\n";
+    o += "## Types\n\nExported by the module `relink` as TypeScript types.\n\n";
     o += &format!(
         "### Event\n\nAn event's object: `on(listener, options?)` calls `listener` with the payload each time the event fires,\n\
          from the next time on, and returns a [Subscription](#subscription). Listeners run in the mods' load order, then in\n\
@@ -413,7 +413,7 @@ pub fn reference(s: &Schema) -> String {
     o += "### Subscription\n\nWhat `on()` returns, and a function that takes a callback (a timer): `off()` ends the\n\
           subscription, and so does leaving a `using` block (its `[Symbol.dispose]` is the same function). Ending it twice does\n\
           nothing; stopping a mod ends all of its own.\n\n";
-    o += "### Callbacks\n\nA `callback` parameter is a function of the mod's that Longshot calls later (a timer's) or at once\n\
+    o += "### Callbacks\n\nA `callback` parameter is a function of the mod's that ReLink calls later (a timer's) or at once\n\
           (`dev.keep`'s `init`), with no argument, one callback at a time and under the callback budget, as a listener is. A\n\
           function that returns a [Subscription](#subscription) keeps its callback until the subscription ends; any other lets\n\
           it go when it returns. Callbacks count among the mod's subscriptions (at most 1,024 at once).\n\n";
@@ -587,7 +587,7 @@ pub fn reference(s: &Schema) -> String {
         );
     }
     o += &format!(
-        "## Errors\n\nClasses of the module `longshot`, each made in the mod's own interpreter, so `instanceof` works within a\n\
+        "## Errors\n\nClasses of the module `relink`, each made in the mod's own interpreter, so `instanceof` works within a\n\
          mod; an error's `name` is its class's. Every one extends `{}`, which extends `Error`.\n\n",
         s.error_base().name
     );
@@ -616,14 +616,14 @@ pub fn reference(s: &Schema) -> String {
         );
     }
     o += "\n## Features\n\nWhat `has()` and a manifest's `requires` name: a closed list, so `has()` refuses any other name with\n\
-          `ArgumentError`. A build lacking one says false; the module `longshot`'s own members always exist and have none.\n\
+          `ArgumentError`. A build lacking one says false; the module `relink`'s own members always exist and have none.\n\
           A field's feature is the path of the function returning its record, then the field's name.\n\n\
           | Feature | Kind |\n|---|---|\n";
     for f in &s.features {
         o += &format!("| `{}` | {} |\n", f.name, f.kind.name());
     }
     o += "\n## Reserved modules\n\nNames kept for later versions: importing one is refused with that reason, and nothing else under\n\
-          `longshot` resolves.\n\n| Module | For |\n|---|---|\n";
+          `relink` resolves.\n\n| Module | For |\n|---|---|\n";
     for m in &s.modules {
         if m.reserved {
             o += &format!("| `{}` | {} |\n", m.name, squash(&m.doc));

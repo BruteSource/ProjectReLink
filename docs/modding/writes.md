@@ -1,13 +1,13 @@
 # Writes: changing the game from a script
 
-A script mod with the permission `state.write` can change the game's flags (`flags.set` of `longshot/game`), two of
-Link's values, his life and his rupees (`player.set` of `longshot/player`), and where he stands (`player.setPosition`).
+A script mod with the permission `state.write` can change the game's flags (`flags.set` of `relink/game`), two of
+Link's values, his life and his rupees (`player.set` of `relink/player`), and where he stands (`player.setPosition`).
 This page says what is allowed, why some flags are refused, and what a write means for the player's save.
 The tables themselves are in [the reference's Writes](reference.md#writes), generated from the same schema the game
 and the fake game apply, so the three never disagree. The design is the
-[Modding API Spec](https://git.magicbean.dev/MagicBeanDev/Longshot/wiki/Modding-API-Spec)'s 9.3 ("Writes check type
+[Modding API Spec](https://github.com/pixl27/ProjectReLink/wiki/Modding-API-Spec)'s 9.3 ("Writes check type
 and range, and a short deny list covers flags a mod must not write blind") and 12.4, milestone M7's first piece in the
-[Plan](https://git.magicbean.dev/MagicBeanDev/Longshot/wiki/Modding-API-Plan).
+[Plan](https://github.com/pixl27/ProjectReLink/wiki/Modding-API-Plan).
 
 > **Status:** written and tested without the game (the fake game, and the runtime with a scripted game); **not yet run
 > in the game.** What a game run has to confirm is listed [at the end](#not-yet-checked-in-the-game).
@@ -16,19 +16,19 @@ and range, and a short deny list covers flags a mod must not write blind") and 1
 
 | Function | Writes | Values |
 |---|---|---|
-| `flags.set(name, value)` (`longshot/game`) | any flag that is a switch or a counter, by its name, except the [deny list](#flags-no-mod-writes) | a switch 0 or 1; a counter a 32-bit whole number; a flag with a [range](#ranges) within it |
-| `player.set({ life?, rupees? })` (`longshot/player`) | Link's health (`PlayerStatus.Life`, quarter hearts) and the rupees he carries (`PlayerStatus.CurrentRupee`): the fields given, all of them or none | life 0 to his heart containers (`player.state().maxLife`); rupees 0 to 999 |
-| `player.setPosition(position)` (`longshot/player`) | where Link stands in his map: his character controller is asked to go there at his next update, as the Debug tab's Mark and Return move him | metres, finite, within 1,000 km of the origin |
-| `world.travel(map)` (`longshot/world`), `player.setAge(age)` (`longshot/player`) | the map Link is in, or his age (the game's own `Sequence_IsChildhood`, then the map loaded again for that age): through the game's own map change, the event request an entrance sends, as the Debug tab's Teleport and Switch age do. [`world.destinations()`](reference.md) lists the maps | a destination's map; `"child"` or `"adult"` |
+| `flags.set(name, value)` (`relink/game`) | any flag that is a switch or a counter, by its name, except the [deny list](#flags-no-mod-writes) | a switch 0 or 1; a counter a 32-bit whole number; a flag with a [range](#ranges) within it |
+| `player.set({ life?, rupees? })` (`relink/player`) | Link's health (`PlayerStatus.Life`, quarter hearts) and the rupees he carries (`PlayerStatus.CurrentRupee`): the fields given, all of them or none | life 0 to his heart containers (`player.state().maxLife`); rupees 0 to 999 |
+| `player.setPosition(position)` (`relink/player`) | where Link stands in his map: his character controller is asked to go there at his next update, as the Debug tab's Mark and Return move him | metres, finite, within 1,000 km of the origin |
+| `world.travel(map)` (`relink/world`), `player.setAge(age)` (`relink/player`) | the map Link is in, or his age (the game's own `Sequence_IsChildhood`, then the map loaded again for that age): through the game's own map change, the event request an entrance sends, as the Debug tab's Teleport and Switch age do. [`world.destinations()`](reference.md) lists the maps | a destination's map; `"child"` or `"adult"` |
 
 The first three return a boolean: **`true`** when the write is taken, **`false`** when the game is not in play now and nothing was
 written (see [When](#when-a-write-lands)). A rule a write breaks whenever it is asked (the deny list, a kind no mod
 writes, a value out of range) throws instead.
 
 ```js
-import { flags } from "longshot/game";
-import player from "longshot/player";
-import log from "longshot/log";
+import { flags } from "relink/game";
+import player from "relink/player";
+import log from "relink/log";
 
 if (!player.set({ life: 12, rupees: 50 })) log.debug("not in play: try again later");
 flags.set("example.switch", 1);
@@ -91,17 +91,17 @@ Clamp it yourself (`Math.min(p.rupees + 5, 999)`). The error's message says whic
 
 ## Flags no mod writes
 
-The deny list is short on purpose: it is the flags that Longshot itself drives or relies on, and flags whose change the
+The deny list is short on purpose: it is the flags that ReLink itself drives or relies on, and flags whose change the
 game cannot recover from. The host compares a flag's hash, not its spelling, so a name that happens to hash the same
 is refused too. The full text is in [the reference](reference.md#flags-no-mod-writes).
 
 | Flag | Why |
 |---|---|
-| `Sequence_IsChildhood` | Link's age. The game changes it only together with a map change that loads the other age's Link and map; written alone it leaves the wrong Link in the map, and a save that loads him there. Longshot's own Debug tab writes it only with that map change |
-| `Sequence_IsLoadingBanc` | Whether a map is loading. The game's loader owns it, and Longshot's teleport and `game.state()` read it to keep out of a load |
+| `Sequence_IsChildhood` | Link's age. The game changes it only together with a map change that loads the other age's Link and map; written alone it leaves the wrong Link in the map, and a save that loads him there. ReLink's own Debug tab writes it only with that map change |
+| `Sequence_IsLoadingBanc` | Whether a map is loading. The game's loader owns it, and ReLink's teleport and `game.state()` read it to keep out of a load |
 | `MapIconDeactivateByAreaActor` | A saved switch that hides the minimap in certain areas. Set anywhere else, the minimap stays hidden in that save for good (the bug the Debug tab's teleport works around) |
 | `PlayerStatus.MaxLife` | Link's heart containers. Hearts are progress: the game gives one with a Heart Container or a fourth Piece of Heart, with the pieces held beside them, and a heart written alone leaves the two out of step for the rest of the save. No mod gives hearts yet ([items](items.md) leaves them out) |
-| `OptionData.VoiceLanguage` | The Voice Language option, which Longshot follows to load the matching voices: a mod would change it under the player's choice |
+| `OptionData.VoiceLanguage` | The Voice Language option, which ReLink follows to load the matching voices: a mod would change it under the player's choice |
 
 Every other switch and counter can be written. That includes progress (a song learned, a chest opened, a boss
 beaten): a mod can change a playthrough in ways the player did not plan, which is why `state.write` says "what gets
@@ -167,7 +167,7 @@ mod wants.
 
 ## The world's state
 
-`world.setState(name, value)` (`longshot/world`) turns a part of the game's story state on or off by name, for a
+`world.setState(name, value)` (`relink/world`) turns a part of the game's story state on or off by name, for a
 randomizer's settings: each name is a few of the game's saved switches, written through the game's setter, in play
 only. `world.states()` lists the names, `world.state(name)` reads one (null with no save loaded).
 
@@ -224,7 +224,7 @@ These need a run in the game before the writes leave preview:
   `done: false`, and `setAge("adult")` on a new file's first frame in play (after the opening) reloads the Kokiri Forest
   as the Market's Temple of Time for the adult (the age switch's fallback destination), with the save keeping his age.
 
-## For people working on Longshot
+## For people working on ReLink
 
 The rules are `[[writable]]`, `[[deny]]` and `[[range]]` in
 [`game/modapi/schema/game.flags.toml`](../../game/modapi/schema/game.flags.toml), each entry with its reason. The

@@ -5,7 +5,7 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-/// A path's bytes, at most (`longshot/files`' and a JSON module's).
+/// A path's bytes, at most (`relink/files`' and a JSON module's).
 pub const PATH_MAX_BYTES: usize = 511;
 /// Bytes of a JSON module, at most (`MODRT_FILES_MAX`).
 pub const FILES_MAX: usize = 4 << 20;

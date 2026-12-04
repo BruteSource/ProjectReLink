@@ -1338,7 +1338,7 @@ static void sleep_away(int64_t ns, int guest) {
     HOS_CHAIN(HOS_CHAIN_AWAKE, (uint64_t)ns);
 }
 void hos_sleep_ns(int64_t ns) { sleep_away(ns, 0); }
-/* (longshot) A thread's high-resolution sleep timer. It is created on the thread's first sleep that needs one; a worker
+/* (relink) A thread's high-resolution sleep timer. It is created on the thread's first sleep that needs one; a worker
    thread that ends must close it, or its handle (and on POSIX the timer object behind it) outlives the thread. */
 static _Thread_local HANDLE sleep_timer_handle;
 static _Thread_local int sleep_timer_tried;
@@ -1771,7 +1771,7 @@ void hos_guest_wake32(uint64_t a, int all) {
     if (w) wake_word(w, all);
 }
 
-/* (longshot) present.pollSleep (before the bl SleepThread of the game's present poll, f_805902c0: `while
+/* (relink) present.pollSleep (before the bl SleepThread of the game's present poll, f_805902c0: `while
    (nvnEventGetValue(e) != 1) SleepThread(ConvertToTimeSpan(frequency / 1000))`, ~1.6 ms a step): the sleep this thread
    makes next is the present poll's, counted apart for the Breakdown. HOS_SLEEP_LOG=1 (a diagnostic) logs its first three:
    the poll's function, its event and the step. */

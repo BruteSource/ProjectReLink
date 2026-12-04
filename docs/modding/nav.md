@@ -1,15 +1,15 @@
 # The navmesh
 
-`longshot/nav` asks the game's navmesh: the surfaces its characters can walk on, as its own AI sees them. The navmesh
+`relink/nav` asks the game's navmesh: the surfaces its characters can walk on, as its own AI sees them. The navmesh
 is the game's, baked for each map (and the moving ones some actors carry), with the cuts the game makes in it while it
-runs (a door shut, a platform moved). The reference has each call's signature ([reference](reference.md#longshotnav));
+runs (a door shut, a platform moved). The reference has each call's signature ([reference](reference.md#relinknav));
 how it is made in the game is [docs/dev/reference/nav.md](../dev/reference/nav.md).
 
 ## The closest point
 
 ```ts
-import nav from "longshot/nav";
-import player from "longshot/player";
+import nav from "relink/nav";
+import player from "relink/player";
 
 const here = player.state()!.position;
 const p = await nav.closest(here);                          // within 2 m

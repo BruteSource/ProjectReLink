@@ -5,7 +5,7 @@ damage a hit does, and what a placement (a chest) gives. A rule is a value, set 
 matches, and no code of your mod runs then. This is how a mod changes a hot path: never a callback per hit.
 
 ```ts
-import { damageTaken, damageDealt } from "longshot/rules";
+import { damageTaken, damageDealt } from "relink/rules";
 
 damageTaken.add({ scale: 0.5 });                                                // Link takes half
 damageDealt.add({ scale: 2, where: { sourceKind: "player" } });                 // and deals double
@@ -35,7 +35,7 @@ false when it was already removed), and so does the end of a `using` block. A mo
 | `scale` | 0 to 1000 | multiplies the hit (0.5 halves it, 0 makes it nothing) |
 | `add` | -1000 to 1000 quarter hearts | added after the scales (negative takes off) |
 | `min`, `max` | 0 to 1000 quarter hearts | the hit is at least `min` and at most `max` |
-| `where.target` | an actor's type | only hits on that type (`Enemy_Octorok`; the types `longshot/actors` shows). Link is `Player`. Its type, not its `file`: a rule is applied where the game writes a life, which has the actor's life component and not the actor, so actors that share life parameters (`NpcCommon`) are told apart by none |
+| `where.target` | an actor's type | only hits on that type (`Enemy_Octorok`; the types `relink/actors` shows). Link is `Player`. Its type, not its `file`: a rule is applied where the game writes a life, which has the actor's life component and not the actor, so actors that share life parameters (`NpcCommon`) are told apart by none |
 | `where.sourceKind` | `"player"` or `"other"` | only hits Link deals, or only the others (read from the game's code, **not confirmed by a run yet**: [docs/dev/reference/actors.md](../dev/reference/actors.md)) |
 | `where.source` | `{ type?, owner? }` | only hits from that source, by type: `type` what hit (a projectile, or the attacker itself for a blow), `owner` who threw or shot it ([below](#who-dealt-a-hit-wheresource)) |
 | `where.damage` | `{ min?, max? }` | only hits of that size, the game's own, before any rule changed them |
@@ -48,7 +48,7 @@ nothing in a rule is called.
 ## Who dealt a hit: `where.source`
 
 ```ts
-import { damageDealt, damageTaken } from "longshot/rules";
+import { damageDealt, damageTaken } from "relink/rules";
 
 damageTaken.add({ scale: 0.5, where: { source: { owner: "Enemy_Octorok" } } });   // whatever an Octorok hits Link with
 damageDealt.add({ scale: 2, where: { source: { type: "Player" } } });              // Link's own blows, not his arrows
@@ -115,10 +115,10 @@ when it sets it up (as it is created, and when the game resets its health); its 
 health starts at the new maximum, and one its placement gives less keeps it (held to the new maximum). The rules
 combine as the damage rules do ([How rules combine](#how-rules-combine)), the result at least 1. Link is never changed
 (his health is his save's). A rule applies to actors made after it reaches the game: re-enter the map for the ones
-there now, or set theirs with `setLife` of [longshot/actors](actors.md#writes).
+there now, or set theirs with `setLife` of [relink/actors](actors.md#writes).
 
 ```js
-import { actorLife } from "longshot/rules";
+import { actorLife } from "relink/rules";
 actorLife.add({ scale: 2, where: { target: "Enemy_Octorok" } });   // Octoroks with twice the health
 actorLife.add({ scale: 3, where: { placement: "00a1b2c3d4e5f607" } });   // one actor, by its placement
 actorLife.add({ add: 8, where: { map: "HyruleField_Child" } });          // two hearts more, in one map
@@ -141,7 +141,7 @@ it, and how sure that is: [docs/dev/reference/actors.md](../dev/reference/actors
 place).
 
 ```ts
-import { rewards } from "longshot/rules";
+import { rewards } from "relink/rules";
 
 rewards.add({ where: { location: "KokiriForest/00a1b2c3d4e5f607" }, give: { item: "Item_Bomb" } });
 ```
@@ -187,7 +187,7 @@ how sure each part is: [docs/dev/reference/items.md](../dev/reference/items.md#w
 `rules.prices` says what a shop asks for an offer, by the item offered, the map and the shopkeeper's placement:
 
 ```ts
-import { prices } from "longshot/rules";
+import { prices } from "relink/rules";
 
 prices.add({ where: { item: "Item_Shield_Deku" }, price: 1 });                          // a Deku Shield for 1 rupee
 prices.add({ where: { map: "KokiriForest" }, price: 0 });                               // everything free in one map
@@ -211,7 +211,7 @@ Three amounts the game works out on its own threads are multiplied by a mod's `s
 does, and how many rupees a gain adds.
 
 ```ts
-import { falls, heals, rupees } from "longshot/rules";
+import { falls, heals, rupees } from "relink/rules";
 
 heals.add({ scale: 2 });                                     // recovery hearts and magic jars restore twice as much
 falls.add({ scale: 0 });                                     // falls do no damage
@@ -238,7 +238,7 @@ and [items.md](../dev/reference/items.md#rupee-gains).
 bottle (an item given is a reward's, [above](#rewards)).
 
 ```ts
-import { bottles } from "longshot/rules";
+import { bottles } from "relink/rules";
 
 bottles.add({ where: { gives: "Item_Bottle_Milk" }, give: { item: "Item_Bottle_RedPotion" } });   // milk swapped
 ```
@@ -255,7 +255,7 @@ not confirmed by a run yet. In the fake game, `game.bottleFor(content)` is what 
 opening (its two events, `Opening_Introduction` and `Opening_LoadingKokiriForest`), for randomizers and speedrun mods:
 
 ```ts
-import { skips } from "longshot/rules";
+import { skips } from "relink/rules";
 
 skips.add({ event: "Opening_Introduction" });
 ```
@@ -294,13 +294,13 @@ by    = "snapshot.fov"
 ```
 
 ```ts
-import { publish } from "longshot/hooks";
+import { publish } from "relink/hooks";
 publish({ fov: 1.2 });          // every hit from now on, on any thread
 ```
 
 A rule needs the tier of what it reaches: `hooks.observe` to capture a site's arguments (read with
 `hooks.captures(name)` at the next frame), `hooks.change` to change them, `hooks.unsafe` for a field through a pointer, a
-string, or a site of your own. `Longshot.exe mod check` checks each rule against its site and your snapshot. The format
+string, or a site of your own. `ReLink.exe mod check` checks each rule against its site and your snapshot. The format
 in full: [hooks.md](../dev/reference/hooks.md#rules).
 
 ## Not yet

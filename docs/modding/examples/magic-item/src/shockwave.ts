@@ -2,9 +2,9 @@
 // within RANGE metres of it is thrown back, away from the stone (actors.write's setVelocity). Each stone counts its own
 // uses in its state.
 
-import { list } from "longshot/actors";
-import { component } from "longshot/behaviour";
-import log from "longshot/log";
+import { list } from "relink/actors";
+import { component } from "relink/behaviour";
+import log from "relink/log";
 
 const RANGE = 8;     // metres
 const PUSH = 12;     // metres a second

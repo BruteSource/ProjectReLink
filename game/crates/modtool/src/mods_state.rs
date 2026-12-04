@@ -11,10 +11,10 @@
 //!   `mod_sites.txt`, `exefs_patches.txt` and `exefs_modules.txt` are what the last build of that folder left;
 //! - the profile (`--profile`): its `profile.json`, `mods/` and `trust.json`, and its `settings/settings.toml` (the
 //!   player's settings file, which a setting kept in the options store is a line of);
-//! - this Longshot's built-in mods: the Rust ones ([`crate::native`]) and the build's table of the script ones.
+//! - this ReLink's built-in mods: the Rust ones ([`crate::native`]) and the build's table of the script ones.
 //!
 //! What the game knows only when it runs is not decided here: the API features its build has (`requires` is not
-//! checked), its game build (`game.builds` is not), and a release it does not know (`longshot_version.txt` missing:
+//! checked), its game build (`game.builds` is not), and a release it does not know (`relink_version.txt` missing:
 //! a mod's need of a release is not checked).
 
 use std::cell::RefCell;
@@ -53,7 +53,7 @@ pub(crate) struct Places {
     /// `settings.toml`).
     pub(crate) options: PathBuf,
     /// The older file the game reads once when [`Places::options`] is not there yet (the profile's
-    /// `settings/settings.ini`, else the game folder's `longshot_options.ini`).
+    /// `settings/settings.ini`, else the game folder's `relink_options.ini`).
     pub(crate) options_old: PathBuf,
 }
 
@@ -71,7 +71,7 @@ impl Places {
         };
         let (options, options_old) = match &profile {
             Some(p) => (profile_mods::Layout::new(p).settings(), profile_mods::Layout::new(p).settings_old()),
-            None => (game_dir.join("settings.toml"), game_dir.join("longshot_options.ini")),
+            None => (game_dir.join("settings.toml"), game_dir.join("relink_options.ini")),
         };
         let game_named = profile.as_deref().is_none_or(names_game);
         Places {
@@ -134,7 +134,7 @@ thread_local! {
     static SWITCHES: RefCell<Vec<(String, String)>> = const { RefCell::new(Vec::new()) };
 }
 
-/// The loader's switches: the mod store's folder alone (`LONGSHOT_MOD_STORE`, as the builder starts the game with
+/// The loader's switches: the mod store's folder alone (`RELINK_MOD_STORE`, as the builder starts the game with
 /// it); every other switch is not set.
 fn switch(name: &str) -> Option<String> {
     SWITCHES.with(|s| s.borrow().iter().find(|(k, _)| k == name).map(|(_, v)| v.clone()))
@@ -219,7 +219,7 @@ fn read_dev(
     }
     let disk: Arc<dyn Disk> = Arc::new(ReadOnly(base));
     let kept = Arc::clone(&disk);
-    let release = places.version_dir.as_deref().and_then(crate::handle::resolve::longshot_release);
+    let release = places.version_dir.as_deref().and_then(crate::handle::resolve::relink_release);
     let cfg = LoaderConfig {
         disk,
         packages: Arc::new(api::loader::ArchivePackages),
@@ -228,7 +228,7 @@ fn read_dev(
         dev_mods: dev,
         cache_dir: places.game_dir.join("modcache"),
         // (not known: the highest, so no mod's need of a release refuses it)
-        longshot: Some(release.unwrap_or_else(|| Version::new(65_535, 65_535, 65_535))),
+        relink: Some(release.unwrap_or_else(|| Version::new(65_535, 65_535, 65_535))),
         api: crate::handle::resolve::api_version(),
         game_build: None,
         features: Vec::new(),
@@ -416,21 +416,21 @@ impl Disk for ReadOnly {
     }
 }
 
-/// The table of the lines no mod declares (longshot-game's `settings_file::LINES`).
+/// The table of the lines no mod declares (relink-game's `settings_file::LINES`).
 const LINES: &str = "lines";
 
-/// The player's settings file as the game writes it (`settings.toml`: one table per mod id, longshot-game's
+/// The player's settings file as the game writes it (`settings.toml`: one table per mod id, relink-game's
 /// `settings_file`), read and written by line: a key's text, from whichever table holds it. A line set goes in the table
 /// that held it, else its mod's (`owned_by`), else `[lines]`; the game, at its next start, reads each by its setting and
 /// writes the file again in its own form (a value at its default left out). With no `settings.toml` yet, the older
-/// file the game would read once (`old`: `settings.ini`, `longshot_options.ini`) gives the lines, under `[lines]`.
+/// file the game would read once (`old`: `settings.ini`, `relink_options.ini`) gives the lines, under `[lines]`.
 #[derive(Debug)]
 pub(crate) struct TomlFile {
     path: PathBuf,
     tables: Mutex<toml::Table>,
     owners: Mutex<std::collections::BTreeMap<String, String>>,
     /// The built-in mods' settings kept in the file, by line: their mod and declaration, the game's form of each
-    /// (a toggle `true` or `false`, a choice by its name: longshot-game's `settings_file::encode`).
+    /// (a toggle `true` or `false`, a choice by its name: relink-game's `settings_file::encode`).
     native: std::collections::BTreeMap<String, (String, api::settings::SettingDecl)>,
     /// The file is there but is not TOML: it is never written over.
     broken: bool,
@@ -532,7 +532,7 @@ fn atoi(text: &str) -> i64 {
     t[..end].parse().unwrap_or(0)
 }
 
-/// A built-in setting's line as the game's file writes it (longshot-game `settings_file::encode`): a toggle as `true` or
+/// A built-in setting's line as the game's file writes it (relink-game `settings_file::encode`): a toggle as `true` or
 /// `false`, a choice by its name, a choice or a slider as a number; `None` for a line written as one no mod declares
 /// (the game's language: its code).
 fn encode(d: &api::settings::SettingDecl, text: &str) -> Option<toml::Value> {

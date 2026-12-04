@@ -1,4 +1,4 @@
-// (longshot) NVIDIA DLSS Frame Generation through NVIDIA Streamline (vk_dlssg.cpp): when a game frame's present goes to
+// (relink) NVIDIA DLSS Frame Generation through NVIDIA Streamline (vk_dlssg.cpp): when a game frame's present goes to
 // Streamline. The DLSS-G plugin shows its made frame and then the game's at times that follow the present's call, so the
 // frames reach the screen as evenly as the calls come. Three parts, each a switch (gpu/vk/switches.def):
 //
@@ -8,7 +8,7 @@
 //  - the grid (RX_VK_DLSSG_HOLD_GRID): the game's own presents jitter about their line by a fraction of a millisecond.
 //    The hold counts from the line through the game's last presents while this present is near it, not from the present;
 //  - the toggle (RX_VK_DLSSG_TOGGLE): NVIDIA's driver meters DLSS-G's presents by one of two laws, one of which shows
-//    them unevenly, and a screen left a little over 20 ms without a new image changes the law. When Longshot's layer under
+//    them unevenly, and a screen left a little over 20 ms without a new image changes the law. When ReLink's layer under
 //    Streamline reads the uneven law (dlssg_law.h), one present is held that long: by default a little longer than the
 //    longest frame the screen's VRR holds, read from its EDID (toggle_for_floor), else 22 ms.
 //

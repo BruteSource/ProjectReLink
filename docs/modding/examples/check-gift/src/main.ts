@@ -2,8 +2,8 @@
 // player found. The place's name is the grant's key, so a place checked again (or the same grant asked twice, as a
 // client does after a reconnect) gives nothing more, in this session or a later one. TypeScript, compiled by the game as it loads it.
 
-import { checked, grant, granted, pending } from "longshot/items";
-import log from "longshot/log";
+import { checked, grant, granted, pending } from "relink/items";
+import log from "relink/log";
 
 const ME = "local/check-gift";   // (this mod's id, from mod.toml: a granted event names the mod whose grant it was)
 

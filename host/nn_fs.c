@@ -9,7 +9,7 @@
 #include "romfs.h"
 #include "romfs_index.h"
 #include "save_dir.h"   /* (hos_saves_root: the profile's saves/, else the user folder) */
-#include "longshot_profile.h"   /* (LONGSHOT_PROFILE: the profile's saves/) */
+#include "relink_profile.h"   /* (RELINK_PROFILE: the profile's saves/) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -98,7 +98,7 @@ static BOOL fs_FindNextFile(HANDLE h, WIN32_FIND_DATAA *fd) {
 
 const char *hos_romfs_dir, *hos_user_dir;
 
-/* (longshot) The run's save folder: the builder's choice, said in its hello (build_core::user_folder saves_of: the
+/* (relink) The run's save folder: the builder's choice, said in its hello (build_core::user_folder saves_of: the
    profile's saves/, made and tried; "saves_refused" why it cannot be used). Taken once, at the start (hos_main.c) */
 static char save_dir_chosen[SAVE_DIR_MAX];
 static int save_dir_state;   /* (0 not taken yet, 1 taken: save_dir_chosen the folder, or empty for the user folder's; -1 refused) */
@@ -122,7 +122,7 @@ const char *hos_save_dir_chosen(void) {
     return save_dir_state > 0 && save_dir_chosen[0] ? save_dir_chosen : NULL;
 }
 const char *hos_save_dir_source(void) { return hos_save_dir_chosen() ? save_dir_from : NULL; }
-/* (longshot) A mod's save profile for the run (hos_saves_profile, below): set once by game_init, before the guest's first
+/* (relink) A mod's save profile for the run (hos_saves_profile, below): set once by game_init, before the guest's first
    instruction; empty for the player's own saves */
 static char profile_dir[SAVE_DIR_MAX];
 const char *hos_saves_root(void) {
@@ -130,13 +130,13 @@ const char *hos_saves_root(void) {
     const char *c = hos_save_dir_chosen();
     return c ? c : hos_user_dir;
 }
-/* (longshot) The RomFS is read through romfs.h, whichever place it is in: the player's .nup through the builder's index
+/* (relink) The RomFS is read through romfs.h, whichever place it is in: the player's .nup through the builder's index
    (hos_main.c opens it when the game folder has one and no romfs folder), or a romfs folder. Paths under hos_romfs_dir
    are read there after the mods, the overlay and the stand-ins had their say: a file gets a handle that reads it
    through romfs.h (Handle.rom; h is no host handle), a folder is listed from it. */
 HosRomfsIndex *hos_romfs_index;
 
-/* (longshot) path's part under hos_romfs_dir (the RomFS's), when path is in it; NULL otherwise */
+/* (relink) path's part under hos_romfs_dir (the RomFS's), when path is in it; NULL otherwise */
 static const char *romfs_rel(const char *path) {
     if (!hos_romfs_dir) return NULL;
     size_t i = 0;
@@ -148,7 +148,7 @@ static const char *romfs_rel(const char *path) {
     return path + i;
 }
 
-/* (longshot) path's part under the RomFS (game-core's fixes/damaged_files.rs: then read it with romfs.h); NULL otherwise */
+/* (relink) path's part under the RomFS (game-core's fixes/damaged_files.rs: then read it with romfs.h); NULL otherwise */
 const char *hos_fs_romfs_rel(const char *path) { return romfs_rel(path); }
 
 
@@ -347,7 +347,7 @@ typedef struct {
     HANDLE h; int writable; HANDLE find; WIN32_FIND_DATAA fd; int find_done, is_dir; char path[HOS_FS_PATH];
     ExtraEntry *extras; int nextras, extra_pos;
     Save *save; char relative[HOS_FS_PATH]; int written;
-    HosRomfsFile *rom;   /* (longshot: a file of the RomFS, read through romfs.h; h is none) */
+    HosRomfsFile *rom;   /* (relink: a file of the RomFS, read through romfs.h; h is none) */
 } Handle;
 static Handle *handles[4096];
 static SRWLOCK handle_lock = SRWLOCK_INIT;
@@ -389,7 +389,7 @@ void hos_fs_wait_writes(void) {
     while (fs_writing() && hos_now_ns() - t0 < 3000000000LL) waited = 1, hos_sleep_ns(10000000);
     if (waited) hos_log("stop: the game was writing a file: waited %.0f ms for it", (double)(hos_now_ns() - t0) / 1e6);
 }
-/* (longshot) Then a save being committed (hos_relaunch.c hos_close_finish, after hos_fs_wait_writes): a Commit holds
+/* (relink) Then a save being committed (hos_relaunch.c hos_close_finish, after hos_fs_wait_writes): a Commit holds
    save_lock from its start to its end, so taking it waits for one running now, up to 3 s, and keeping it until the
    process exits lets none start after. A Commit cut between its staging and its journal loses that save and leaves
    its staged file behind */
@@ -997,7 +997,7 @@ int hos_fs_save_root(char *out, size_t cap) {
 }
 void hos_fs_save_end(void) { ReleaseSRWLockShared(&save_lock); }
 
-/* (longshot, game_host.h) A mod's save profile (game/crates/api's profiles: a mod with "saves": "separate", or one that
+/* (relink, game_host.h) A mod's save profile (game/crates/api's profiles: a mod with "saves": "separate", or one that
    adds flags to the game's save): its folder, <saves>/save/.profiles/<name> (inside the save folder the sandbox already
    gives the game, a dotted folder no save tool takes for a user's), keeps the run's save/ and save-work/ from now on (the
    mods' per-save data stays in the one store, <saves>/modstore, its slots flagged with the profile), checked and made as a launcher profile's saves/ is. game_init calls it before the guest's first instruction, so the game
@@ -1322,7 +1322,7 @@ HLE(_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci) {
         RET(R_PATH_NOT_FOUND); return;
     }
     const char *in_romfs = !want_write && !save ? romfs_rel(path) : NULL;
-    HosRomfsFile *rom = in_romfs ? hos_romfs_open(in_romfs) : NULL;   /* (longshot) the RomFS: romfs.h */
+    HosRomfsFile *rom = in_romfs ? hos_romfs_open(in_romfs) : NULL;   /* (relink) the RomFS: romfs.h */
     if (in_romfs && !rom) {
         if (away) hos_vcore_back();
         if (hos_trace || fs_trace()) hos_log("fs: OpenFile(%s): not found", g);
@@ -1436,7 +1436,7 @@ static uint64_t read_at(Ctx *c, uint64_t id, int64_t off, uint64_t buf, uint64_t
         *oom = 1;
         return 0;
     }
-    if (fh->rom) {   /* (longshot) from the RomFS (romfs.h), at the file's offset: a positional read, no lock */
+    if (fh->rom) {   /* (relink) from the RomFS (romfs.h), at the file's offset: a positional read, no lock */
         const int64_t got = hos_romfs_file_read(fh->rom, (uint64_t)off, GP(buf), size);
         done = got > 0 ? (uint64_t)got : 0;
     }
@@ -1768,7 +1768,7 @@ HLE(_ZN2nn2fs13OpenDirectoryEPNS0_15DirectoryHandleEPKci) {
     dh->is_dir = (int)ARG(2);   /* mode: 1 directories, 2 files, 3 both */
     snprintf(dh->path, sizeof dh->path, "%s", pat);   /* (for GetDirectoryEntryCount) */
     const char *in_romfs = romfs_rel(path);
-    if (in_romfs) {   /* (longshot) a folder of the RomFS: its listing from romfs.h, then the mods' own entries */
+    if (in_romfs) {   /* (relink) a folder of the RomFS: its listing from romfs.h, then the mods' own entries */
         dh->find = INVALID_HANDLE_VALUE, dh->find_done = 1, dh->path[0] = 0;
         if (hos_romfs_list(in_romfs, add_extra, dh) >= 0) dh->find = NULL;
     } else {

@@ -4,11 +4,11 @@
 // script only publishes the two settings' numbers (the snapshot of mod.toml). The rules' parity with the native mod
 // it replaced, on written hits, is game-sites' test of this rules.toml.
 //
-// Its settings keep the Insert menu's keys, text_speed and text_size ("store": "options": longshot_options.ini), and
+// Its settings keep the Insert menu's keys, text_speed and text_size ("store": "options": relink_options.ini), and
 // their rows' places. Turning the mod off takes its rules away, and each pane's text scale is given its game's value back.
 
-import { publish } from "longshot/hooks";
-import settings, { changed } from "longshot/settings";
+import { publish } from "relink/hooks";
+import settings, { changed } from "relink/settings";
 import { sizeScale, speedScale } from "./text.ts";
 
 function update() {

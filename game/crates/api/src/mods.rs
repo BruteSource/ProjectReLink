@@ -1,6 +1,6 @@
 //! Native mods: the [`Mod`] trait a system mod written in Rust implements, and the [`ModCx`] it is given.
 //!
-//! A native mod is registered at compile time ([`NativeMod`]: `longshot-game`'s build makes the list from
+//! A native mod is registered at compile time ([`NativeMod`]: `relink-game`'s build makes the list from
 //! `game/mods/*`, each folder with a `Cargo.toml` one, its entry point [`native_mod!`](crate::native_mod)'s) and uses
 //! the API exactly as a script mod does: every call goes through the same typed service methods, checked against the
 //! permissions its manifest declares. What it changes is recorded in the undo journal, so turning it off undoes it.
@@ -131,7 +131,7 @@ impl Mod for Declarations {
 #[cfg(feature = "runtime")]
 pub type ModCtor = fn() -> Box<dyn Mod>;
 
-/// A built-in Rust mod, as the native mods' registry lists it. `longshot-game`'s build makes the list from
+/// A built-in Rust mod, as the native mods' registry lists it. `relink-game`'s build makes the list from
 /// `game/mods/*`: each folder with a `Cargo.toml` is one, its manifest (`mod.toml`) checked there by [`native::parse`]
 /// (`crate::manifest::native`), so a bad one fails the build.
 ///
@@ -172,7 +172,7 @@ impl NativeMod {
 #[macro_export]
 macro_rules! native_mod {
     (@with $make:expr, $file:literal $(, keys: [$($key:expr),*])?) => {
-        /// The mod, not started: the native mods' registry's constructor (`longshot-game`), which the loader calls
+        /// The mod, not started: the native mods' registry's constructor (`relink-game`), which the loader calls
         /// when it starts the mod.
         #[must_use]
         pub fn new() -> impl $crate::mods::Mod {

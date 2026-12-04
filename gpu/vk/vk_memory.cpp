@@ -4733,7 +4733,7 @@ double st_sparse_bind_ms = 0;
 VkSemaphore sparse_tl = VK_NULL_HANDLE;
 std::atomic<uint64_t> sparse_tl_value{0};   // (the latest value a bind signals; written under dev.present_mu)
 std::deque<std::pair<uint64_t, std::vector<VmaAllocation>>> sparse_frees;   // (unbound memory, freed once the count passes)
-// (longshot, #1622) The sparse mirrors' block, the largest sparse_fill has seen (alignments are powers of two: every
+// (relink, #1622) The sparse mirrors' block, the largest sparse_fill has seen (alignments are powers of two: every
 // mirror's block divides it): sparse_bind_infos cuts RADV's unbinds on its edges
 VkDeviceSize sparse_unbind_block = 0;
 uint64_t sparse_tl_done() {
@@ -4748,7 +4748,7 @@ bool sparse_bind_infos(std::vector<VkSparseBufferMemoryBindInfo> infos, uint64_t
     const auto t0 = std::chrono::steady_clock::now();
     // The driver accepts a contiguous range in one VkDeviceMemory. Keep the original
     // per-block lists for the caller's rollback and eventual independent unbinds.
-    // (longshot, #1622) On RADV an unbind goes in ranges of at most `most`. RADV over the kernel's GEM_VA2 (SteamOS 3.10's
+    // (relink, #1622) On RADV an unbind goes in ranges of at most `most`. RADV over the kernel's GEM_VA2 (SteamOS 3.10's
     // Mesa 26.2.0-devel) maps a sparse-resident buffer's unbound blocks from its 8 MiB zeroed buffer in chunks, each
     // chunk's mapping as long as the whole unbind, and the kernel refuses one past that buffer's end (EINVAL): the device
     // was lost at the first mirror given back, a run of 20 MB. RADV also joins an info's consecutive binds that meet
@@ -5440,7 +5440,7 @@ uint64_t wb_cap() {
     }();
     return v;
 }
-// (longshot) pages ever followed by wb_table (below 512 GB), read lock-free before taking wb_learn_mu
+// (relink) pages ever followed by wb_table (below 512 GB), read lock-free before taking wb_learn_mu
 PageMarks<kPages, kChunkPages> wb_followed_ever;
 // (a written binding [lo, hi): false, write it all back; true, only the guest ranges in keep, the parts the CPU has touched)
 bool wb_leave_out(uint64_t lo, uint64_t hi, std::vector<std::pair<uint64_t, uint64_t>>& keep) {

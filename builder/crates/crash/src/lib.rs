@@ -1,5 +1,5 @@
 //! After the game: whether it crashed, the crash window's decisions and its reports. The builder starts the game and
-//! waits for it (`longshot-builder play`), so this runs in the builder, not in a helper of the game's
+//! waits for it (`relink-builder play`), so this runs in the builder, not in a helper of the game's
 //! (docs/dev/reference/crash-window.md). The records are the builder's too ([`record`]): a crashing game fills the
 //! crash block the builder gave it with numbers and waits while the builder reads it from outside
 //! (build_core::crash_block, host/hos_crash_record.c).
@@ -53,7 +53,7 @@ pub struct Run {
 }
 
 fn address(paths: &Paths) -> Option<String> {
-    store::read_text(&paths.game.join("longshot_version.txt"), 16 << 10)
+    store::read_text(&paths.game.join("relink_version.txt"), 16 << 10)
         .and_then(|s| names::stamp_address(&s, "crash_reports"))
 }
 

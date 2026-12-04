@@ -1,5 +1,5 @@
 //! The tools the compile runs and what it builds for: clang and
-//! clang++ (llvm-mingw's for a Windows game when `LONGSHOT_MINGW` names it; else `LONGSHOT_LLVM`'s, the builder's
+//! clang++ (llvm-mingw's for a Windows game when `RELINK_MINGW` names it; else `RELINK_LLVM`'s, the builder's
 //! tools/llvm; else an emsdk checkout's, `EMSDK`; else the PATH's), the target and the link's flags, the Linux sysroot,
 //! and the CPU the game is built for. A player's build gets the compiler, the sysroot and the libraries from the
 //! builder's own tools (build-driver's tools/mod.rs), never from the PC's variables.
@@ -77,7 +77,7 @@ pub fn which(tool: &str) -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
-/// Where a tool is: llvm-mingw's for a Windows game, `LONGSHOT_LLVM`'s `bin`, `EMSDK`'s `upstream/bin`, the PATH's;
+/// Where a tool is: llvm-mingw's for a Windows game, `RELINK_LLVM`'s `bin`, `EMSDK`'s `upstream/bin`, the PATH's;
 /// else where the first named of those would be (a path that is not there, for the message).
 pub fn find(tool: &str, s: &Settings) -> PathBuf {
     let exe = if cfg!(windows) { ".exe" } else { "" };
@@ -114,7 +114,7 @@ pub fn need(path: PathBuf, s: &Settings) -> Result<PathBuf> {
     Err(Error::player(
         "compiler_missing",
         format!(
-            "{} not found: the builder's tools are incomplete (its tools/ folder), or a developer's LONGSHOT_LLVM names \
+            "{} not found: the builder's tools are incomplete (its tools/ folder), or a developer's RELINK_LLVM names \
              an LLVM release's folder (now {}), EMSDK an emsdk checkout (now {}), or {name} is on PATH",
             path.display(),
             s.llvm.as_deref().map_or("unset".into(), |p| p.display().to_string()),
@@ -190,8 +190,8 @@ fn cpu_too_old(missing: &[&str]) -> Error {
     Error::player(
         "cpu_too_old",
         format!(
-            "this PC's CPU lacks {}: this version of Longshot is prebuilt for x86-64-v3 CPUs ({}; Intel Haswell (4th \
-             generation Core, 2013) or AMD Excavator or Ryzen, and newer). The Longshot Launcher's build-from-source \
+            "this PC's CPU lacks {}: this version of ReLink is prebuilt for x86-64-v3 CPUs ({}; Intel Haswell (4th \
+             generation Core, 2013) or AMD Excavator or Ryzen, and newer). The ReLink Launcher's build-from-source \
              versions (main, or a pull request) are built for this CPU and work on it: choose one there (the first \
              build takes longer, and they are not tested releases). To check a CPU: on Linux `lscpu | grep avx2` \
              prints a line when it has AVX2; on Windows, CPU-Z lists AVX2 under Instructions, or look up the CPU's \
@@ -215,7 +215,7 @@ pub enum Build {
     ThirdPartySet,
 }
 
-/// The file at a tree's root that says where its tools come from: `release` (`longshot-packager release sources`, a
+/// The file at a tree's root that says where its tools come from: `release` (`relink-packager release sources`, a
 /// stable's or a nightly's) or `source` (`from-source`). A checkout has none: a build from source.
 pub const ORIGIN_FILE: &str = "BUILD_ORIGIN";
 
@@ -395,7 +395,7 @@ fn place_lld_link(lld: &Path, dir: &Path) -> Result<()> {
 }
 
 /// The CPU flags, the game's and the third-party code's. The game is built for this PC's own CPU (`-march=native`, its
-/// name in `LONGSHOT_NATIVE_CPU`, which the crash window shows and the key holds) and the third-party code for
+/// name in `RELINK_NATIVE_CPU`, which the crash window shows and the key holds) and the third-party code for
 /// x86-64-v3, so the release's prebuilt set fits. A CPU without v3's features: a release's build is refused
 /// (`cpu_too_old`); a build from source builds the third-party code for this CPU too, its name in the flags (so in the
 /// keys) as the game's, and the prebuilt set is not taken ([`Toolchain::takes_prebuilt`]). Where clang cannot name the
@@ -456,7 +456,7 @@ fn choose(
     }
     let named = |n: &str| {
         let mut c = with("native");
-        c.push(format!("-DLONGSHOT_NATIVE_CPU={n}"));
+        c.push(format!("-DRELINK_NATIVE_CPU={n}"));
         c
     };
     let cpu = match &probed {
@@ -523,7 +523,7 @@ mod tests {
     #[test]
     fn a_build_from_source_on_a_cpu_without_v3_is_native_and_named_and_takes_no_prebuilt_set() {
         let (game, third, name) = choose_for(Build::Source, cpu(NOT_V3), &[]).unwrap();
-        let named = ["-march=native", "-DLONGSHOT_NATIVE_CPU=ivybridge_ivybridge_0123456789"];
+        let named = ["-march=native", "-DRELINK_NATIVE_CPU=ivybridge_ivybridge_0123456789"];
         for f in named {
             assert!(game.iter().any(|g| g == f) && third.iter().any(|t| t == f), "{f}: {game:?} {third:?}");
         }
@@ -544,7 +544,7 @@ mod tests {
         for b in [Build::Release, Build::Source] {
             let (game, third, _) = choose_for(b, cpu(&[]), &[]).unwrap();
             assert!(
-                game.iter().any(|f| f == "-march=native") && game.iter().any(|f| f.starts_with("-DLONGSHOT_NATIVE"))
+                game.iter().any(|f| f == "-march=native") && game.iter().any(|f| f.starts_with("-DRELINK_NATIVE"))
             );
             assert_eq!(third, ["-march=x86-64-v3", "-ffp-contract=off"]);
         }
@@ -593,11 +593,11 @@ mod tests {
 
     /// A Windows image linked twice from the same object, a second apart: the same bytes with [`reproducible`], other
     /// bytes (the link's time) without. With the PC's clang and lld, as tests/compile_link.rs (none: passed over only
-    /// with LONGSHOT_NO_CLANG=1).
+    /// with RELINK_NO_CLANG=1).
     #[test]
     fn a_windows_link_of_the_same_inputs_makes_the_same_bytes() {
         let Some(cc) = which("clang") else {
-            assert_eq!(std::env::var("LONGSHOT_NO_CLANG").as_deref(), Ok("1"), "no clang to link with");
+            assert_eq!(std::env::var("RELINK_NO_CLANG").as_deref(), Ok("1"), "no clang to link with");
             return;
         };
         let d = crate::testdir("toolchain-brepro");
@@ -640,7 +640,7 @@ mod tests {
     #[test]
     fn a_windows_object_of_the_same_source_is_the_same_bytes() {
         let Some(cc) = which("clang") else {
-            assert_eq!(std::env::var("LONGSHOT_NO_CLANG").as_deref(), Ok("1"), "no clang to compile with");
+            assert_eq!(std::env::var("RELINK_NO_CLANG").as_deref(), Ok("1"), "no clang to compile with");
             return;
         };
         let d = crate::testdir("toolchain-object-time");
@@ -679,7 +679,7 @@ mod tests {
         let e = need(PathBuf::from("/nowhere/upstream/bin/clang"), &s).unwrap_err();
         assert_eq!(e.code(), "compiler_missing");
         assert!(e.to_string().starts_with("/nowhere/upstream/bin/clang not found: the builder's tools are incomplete"));
-        assert!(e.to_string().contains("LONGSHOT_LLVM names an LLVM release's folder (now unset), EMSDK an emsdk"));
+        assert!(e.to_string().contains("RELINK_LLVM names an LLVM release's folder (now unset), EMSDK an emsdk"));
     }
 
     #[test]
@@ -694,7 +694,7 @@ mod tests {
         }
         let llvm = d.join("llvm").display().to_string();
         let s = Settings::from_lookup(|n| match n {
-            "LONGSHOT_LLVM" => Some(llvm.clone()),
+            "RELINK_LLVM" => Some(llvm.clone()),
             "EMSDK" => Some("/nowhere".into()),
             _ => None,
         });

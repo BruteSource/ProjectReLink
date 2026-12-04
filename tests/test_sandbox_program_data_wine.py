@@ -1,6 +1,6 @@
 """The confined game's answer to SHGetKnownFolderPath(FOLDERID_ProgramData) where Windows refuses it (#3085), under Wine:
 host/hos_file_windows.c's layer installed in a test program's import table, Windows' refusal made with hos_file_test_force
-(Wine has no AppContainer: its call never fails), the builder's folder in LONGSHOT_SANDBOX_PROGRAMDATA as
+(Wine has no AppContainer: its call never fails), the builder's folder in RELINK_SANDBOX_PROGRAMDATA as
 build_core::sandbox_windows hands it. NVIDIA's NGX asks that path before anything else and, refused, gives up: no DLSS
 (`NGXGetPath failed to obtain path to models`). The checks:
 
@@ -12,7 +12,7 @@ build_core::sandbox_windows hands it. NVIDIA's NGX asks that path before anythin
 
 The builder's file service is not needed here: the layer's requests to it are a stub that refuses everything.
 
-    python -I -B tests/test_sandbox_program_data_wine.py     (needs LONGSHOT_MINGW, llvm-mingw's folder, and wine)
+    python -I -B tests/test_sandbox_program_data_wine.py     (needs RELINK_MINGW, llvm-mingw's folder, and wine)
 """
 import os
 import shutil
@@ -68,7 +68,7 @@ static HRESULT ask(REFKNOWNFOLDERID id, HANDLE token, wchar_t *got, size_t cap) 
 int main(void) {
     wchar_t windows_own[1024], got[1024];
     CHECK("Wine answers ProgramData itself", SUCCEEDED(ask(&FOLDERID_ProgramData, NULL, windows_own, 1024)) && windows_own[0]);
-    SetEnvironmentVariableW(L"LONGSHOT_SANDBOX_PROGRAMDATA", L"D:\\Datos de programa");
+    SetEnvironmentVariableW(L"RELINK_SANDBOX_PROGRAMDATA", L"D:\\Datos de programa");
     hos_file_set_log(log_fn);
     CHECK("the layer installed", hos_file_hooks_install());
 
@@ -89,12 +89,12 @@ int main(void) {
 
     const wchar_t *bad[] = {L"relative\\ProgramData", L"\\\\server\\share\\ProgramData", L"C:", L"C:\\Pro\tgramData", L""};
     for (size_t i = 0; i < sizeof bad / sizeof *bad; i++) {
-        SetEnvironmentVariableW(L"LONGSHOT_SANDBOX_PROGRAMDATA", bad[i]);
+        SetEnvironmentVariableW(L"RELINK_SANDBOX_PROGRAMDATA", bad[i]);
         char name[96];
         snprintf(name, sizeof name, "a value that is not a drive's whole path (%zu): still refused", i);
         CHECK(name, ask(&FOLDERID_ProgramData, NULL, got, 1024) == E_ACCESSDENIED && !got[0]);
     }
-    SetEnvironmentVariableW(L"LONGSHOT_SANDBOX_PROGRAMDATA", NULL);
+    SetEnvironmentVariableW(L"RELINK_SANDBOX_PROGRAMDATA", NULL);
     CHECK("no value: still refused", ask(&FOLDERID_ProgramData, NULL, got, 1024) == E_ACCESSDENIED && !got[0]);
     printf("checks %d\n", checks);
     return failed;
@@ -103,11 +103,11 @@ int main(void) {
 
 
 def main():
-    mingw = os.environ.get("LONGSHOT_MINGW")
+    mingw = os.environ.get("RELINK_MINGW")
     clang = Path(mingw, "bin", "x86_64-w64-mingw32-clang") if mingw else None
     wine = shutil.which("wine")
     if not clang or not clang.exists():
-        print("SKIP: needs LONGSHOT_MINGW (llvm-mingw's folder, with bin/x86_64-w64-mingw32-clang)")
+        print("SKIP: needs RELINK_MINGW (llvm-mingw's folder, with bin/x86_64-w64-mingw32-clang)")
         return 0
     if not wine:
         print("SKIP: needs wine on PATH")

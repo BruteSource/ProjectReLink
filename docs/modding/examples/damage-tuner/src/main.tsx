@@ -1,13 +1,13 @@
-// Damage Tuner: how much damage Link takes and deals, as data rules (longshot/rules): values the game applies itself, on
+// Damage Tuner: how much damage Link takes and deals, as data rules (relink/rules): values the game applies itself, on
 // its own threads, at each hit. No code of the mod runs when a hit lands; the mod only says what the rules are, once,
 // and again when the player changes a setting. docs/modding/rules.md explains rules and how they combine.
 // TSX, compiled by the game as it loads it.
 
-import { NotAvailableError } from "longshot";
-import type { ModSettings, Rule, SettingId, SettingValue } from "longshot";
-import { damageDealt, damageTaken } from "longshot/rules";
-import { mount, useEffect, useSetting } from "longshot/ui";
-import log from "longshot/log";
+import { NotAvailableError } from "relink";
+import type { ModSettings, Rule, SettingId, SettingValue } from "relink";
+import { damageDealt, damageTaken } from "relink/rules";
+import { mount, useEffect, useSetting } from "relink/ui";
+import log from "relink/log";
 
 /** The declared settings' defaults (mod.toml): what the mod uses until the player changes one. */
 const DEFAULTS: ModSettings = { taken: 0.5, dealt: 2, cap: true };

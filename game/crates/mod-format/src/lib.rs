@@ -1,10 +1,10 @@
 //! A mod's JavaScript and TypeScript formatted with oxc's formatter, the engine of oxfmt, so a mod's author needs no
-//! Node to keep its sources tidy: the builder's `Longshot.exe mod format [folder] [--check]` (the crate `modtool`).
+//! Node to keep its sources tidy: the builder's `ReLink.exe mod format [folder] [--check]` (the crate `modtool`).
 //!
 //! What it formats: every `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs` and `.jsx` file of the mod's folder,
 //! but for `node_modules`, `dist`, `vendor` (the npm packages `mod vendor` copied in), anything whose name starts with
-//! `.`, and the declarations the tools make (`types/`'s `longshot.d.ts`, `longshot-testing.d.ts` and
-//! `longshot-env.d.ts`, and a library's `mod.d.ts`): what the mod's author writes. JSON is left as it is: oxfmt formats JSON through
+//! `.`, and the declarations the tools make (`types/`'s `relink.d.ts`, `relink-testing.d.ts` and
+//! `relink-env.d.ts`, and a library's `mod.d.ts`): what the mod's author writes. JSON is left as it is: oxfmt formats JSON through
 //! its Prettier plugin, which is JavaScript and not in the binary.
 //!
 //! The options are oxfmt's defaults, 120 wide, unless the mod's folder has a `.oxfmtrc.json`: then its `printWidth`,
@@ -25,7 +25,7 @@ use oxc_span::SourceType;
 pub const EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts", "js", "mjs", "cjs", "jsx"];
 /// The declarations the tools make (`mod types`, a library's published `mod.d.ts`), which are not the author's to
 /// format.
-pub const MADE: &[&str] = &["longshot.d.ts", "longshot-testing.d.ts", "longshot-env.d.ts", "mod.d.ts"];
+pub const MADE: &[&str] = &["relink.d.ts", "relink-testing.d.ts", "relink-env.d.ts", "mod.d.ts"];
 /// The width when the mod sets none.
 pub const DEFAULT_WIDTH: u16 = 120;
 
@@ -224,7 +224,7 @@ pub fn format_dir(dir: &Path, check: bool) -> Result<Report, FormatError> {
 fn replace_file(path: &Path, data: &[u8]) -> std::io::Result<()> {
     use std::io::Write as _;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let tmp = path.with_file_name(format!(".{name}.longshot-format.tmp"));
+    let tmp = path.with_file_name(format!(".{name}.relink-format.tmp"));
     let written = (|| {
         let mut f = std::fs::File::create(&tmp)?;
         f.write_all(data)?;
@@ -260,7 +260,7 @@ mod tests {
 
     #[test]
     fn takes_the_authors_sources_only() {
-        let dir = std::env::temp_dir().join(format!("longshot-mod-format-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("relink-mod-format-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         for f in [
             "src/main.ts",
@@ -270,7 +270,7 @@ mod tests {
             "node_modules/x/i.js",
             "dist/m.js",
             ".h/a.ts",
-            "types/longshot.d.ts",
+            "types/relink.d.ts",
             "vendor/a@1.0.0/index.js",
         ] {
             let p = dir.join(f);

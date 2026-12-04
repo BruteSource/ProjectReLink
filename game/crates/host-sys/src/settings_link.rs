@@ -682,7 +682,7 @@ pub struct LsStatsColumn {
 
 const _: () = assert!(std::mem::size_of::<LsStatsColumn>() == 56);
 
-/// `LsFrameStats` (`game/settings_caps.h`): the frame statistics a mod reads (longshot/stats).
+/// `LsFrameStats` (`game/settings_caps.h`): the frame statistics a mod reads (relink/stats).
 #[repr(C)]
 #[derive(Debug, Clone, PartialEq)]
 #[allow(missing_docs, reason = "each field is game/settings_caps.h's, which says what it holds")]

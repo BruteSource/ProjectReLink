@@ -2,7 +2,7 @@
 //! each game thread that hits their sites (docs/dev/reference/hooks.md#the-site-runtime).
 //!
 //! ```ts
-//! import { handle } from "longshot/sites";
+//! import { handle } from "relink/sites";
 //! handle("shadow.fitBox", (a, snap, scratch) => {
 //!   a.minX = Math.min(a.minX, -snap.margin);    // a draft: written when the handler returns in budget
 //! });
@@ -10,10 +10,10 @@
 //!
 //! - **One interpreter a mod a thread**, made at the thread's first hit of one of the mod's sites, its code (the
 //!   transpiled `src/sites.ts`) run once there: no lock and no waiting between threads, and nothing shared but the
-//!   code's text. Its heap is capped ([`HEAP`]); it has no game API, no UI and no modules but `longshot/sites`.
+//!   code's text. Its heap is capped ([`HEAP`]); it has no game API, no UI and no modules but `relink/sites`.
 //! - **Inputs**: the site's named arguments (a draft object), the mod's published snapshot (a frozen object, made again
 //!   on a thread when the snapshot changed), and `scratch`, an object of the thread's interpreter kept between hits.
-//!   A mod holding `hooks.unsafe` also has `fields` (`import { fields } from "longshot/sites"`, undefined for any
+//!   A mod holding `hooks.unsafe` also has `fields` (`import { fields } from "relink/sites"`, undefined for any
 //!   other): `fields.get(address, type)` reads a guest value now, and `fields.set(address, type, value)` drafts a write.
 //! - **Drafts**: the arguments' new values and the drafted field writes are applied only when the handler returns in
 //!   its budget. A handler that throws, or is cut off, leaves the hit untouched.
@@ -116,7 +116,7 @@ impl Hooks for Deadline {
         Ok(name.to_owned())
     }
     fn load(&self, cx: &Context, name: &str, _: &Val) -> JsResult<ModuleDef> {
-        Err(cx.throw_reference(&format!("a handler imports nothing but longshot/sites, not {name}")))
+        Err(cx.throw_reference(&format!("a handler imports nothing but relink/sites, not {name}")))
     }
 }
 
@@ -136,7 +136,7 @@ thread_local! {
     static THREADS: RefCell<Vec<Thread>> = const { RefCell::new(Vec::new()) };
 }
 
-/// The handlers' code as a script: `src/sites.ts` transpiled, its imports of `longshot/sites` made reads of the
+/// The handlers' code as a script: `src/sites.ts` transpiled, its imports of `relink/sites` made reads of the
 /// interpreter's own `__sites`, inside a function so its names stay its own. `Err` for any other import or an export.
 fn script_of(source: &str) -> Result<String, String> {
     let (js, _) = crate::ts::transform(source, "src/sites.ts", false, false)?;
@@ -149,11 +149,11 @@ fn script_of(source: &str) -> Result<String, String> {
                 .and_then(|r| r.split_once('}'))
                 .filter(|(_, rest)| {
                     let rest = rest.trim().trim_end_matches(';').trim();
-                    rest == "from \"longshot/sites\"" || rest == "from 'longshot/sites'"
+                    rest == "from \"relink/sites\"" || rest == "from 'relink/sites'"
                 })
                 .map(|(names, _)| names.trim().to_owned());
             let Some(names) = names else {
-                return Err(format!("src/sites.ts imports only {{ ... }} from \"longshot/sites\": {}", l.trim()));
+                return Err(format!("src/sites.ts imports only {{ ... }} from \"relink/sites\": {}", l.trim()));
             };
             // (`a as b` is a destructuring's `a: b`)
             let names: Vec<String> = names
@@ -271,7 +271,7 @@ fn interpreter(
 }
 
 impl Sites {
-    /// A mod's site runtime from its code: its handlers' sites read (each one this Longshot has, with a row), its
+    /// A mod's site runtime from its code: its handlers' sites read (each one this ReLink has, with a row), its
     /// code checked by running it once here.
     pub fn new(code: &SiteCode) -> Result<Sites, String> {
         if code.source.len() > SOURCE_MAX {
@@ -285,7 +285,7 @@ impl Sites {
         let mut sites = Vec::new();
         for n in names {
             let site =
-                SiteId::by_name(&n).ok_or_else(|| format!("src/sites.ts: this Longshot has no hook site {n}"))?;
+                SiteId::by_name(&n).ok_or_else(|| format!("src/sites.ts: this ReLink has no hook site {n}"))?;
             let args = game_sites::program::arg_slots(site).map_err(|e| format!("src/sites.ts: {e}"))?;
             sites.push(SiteEntry { site, args, off: AtomicBool::new(false), misses: AtomicU32::new(0) });
         }

@@ -2,7 +2,7 @@
 //!
 //! QuickJS-ng polls its interrupt every 10,000 steps, and a step is a call or a jump back however long a builtin it
 //! calls runs; so this thread has the interpreter of a runtime whose `watch_at` (the wall clock's time from which its
-//! running call may be past its CPU budget) has come poll at its next step (`longshot_qjs_poll_soon`). The interrupt
+//! running call may be past its CPU budget) has come poll at its next step (`relink_qjs_poll_soon`). The interrupt
 //! handler decides, by the call's own deadline: an ask too many costs one look at the clock.
 //!
 //! **When it wakes.** Not on a tick: it sleeps until the earliest `watch_at` of the calls running, and a call that

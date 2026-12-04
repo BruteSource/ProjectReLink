@@ -1,7 +1,7 @@
 //! The script system mods, read from the program itself: [`SystemDisk`] lays the files the build embedded
 //! ([`crate::system::built::SYSTEM_FILES`], made from `game/mods` by the schema crate) over the folder the loader reads
 //! them at (`<game>/system_mods/<name>/`), which is in no disk. Whatever the game folder holds there is never read, so
-//! no file can stand in for Longshot's own mods and none is hashed at a start: trust is being in the binary.
+//! no file can stand in for ReLink's own mods and none is hashed at a start: trust is being in the binary.
 //!
 //! `HOS_SYSTEM_MODS_DIR` (development) reads the sources instead ([`crate::system::source_dir`]); this disk is not used
 //! for them.

@@ -18,10 +18,10 @@ names (the game's data), aliases and parents.
 A name the model lacks is left out (the log says so once).
 
 Its tests ([test/statues.test.ts](test/statues.test.ts)) read the fake game's skeletons and holds from
-`game.bones(key)`. Run them from the root of a Longshot checkout:
+`game.bones(key)`. Run them from the root of a ReLink checkout:
 
 ```sh
-Longshot.exe mod test docs/modding/examples/statues
+ReLink.exe mod test docs/modding/examples/statues
 ```
 
 Nothing is built: the game compiles `src/` as it loads the mod (`entry = "src/main.ts"`), as the fake game does.

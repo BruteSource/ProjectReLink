@@ -1,7 +1,7 @@
 """Game-free checks of the Check tools workflow (tools-check.yml; docs/dev/reference/releases.md, "Bumping a tool"): it
 runs by hand, on a check runner, with no secret, makes each tool twice and uploads nothing to the store; and no workflow
 here holds the packages token or asks for the release runners' label. (The archives and the CI images are made, checked
-and pushed by MagicBeanAdmin/Release's longshot-tools.yml and longshot-ci-image.yml, with their checks there.) Reads
+and pushed by MagicBeanAdmin/Release's relink-tools.yml and relink-ci-image.yml, with their checks there.) Reads
 the files.
 
 Run with: python -I tests/test_tools_check.py

@@ -216,7 +216,7 @@ impl Net for SystemNet {
         let part = build_core::fsx::temporary(&self.scratch.join("download"));
         let mut cmd = build_core::child::command(Self::curl()?);
         cmd.args(build_core::curl::CURL)
-            .args(["-A", "longshot-mod", "--max-filesize", &cap.to_string(), "-o"])
+            .args(["-A", "relink-mod", "--max-filesize", &cap.to_string(), "-o"])
             .arg(&part)
             .arg("--")
             .arg(url)

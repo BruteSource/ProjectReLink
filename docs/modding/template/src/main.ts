@@ -1,9 +1,9 @@
 // {{title}}: writes Link's hearts to the log whenever they change. A start to change into your own mod: the game
 // compiles this TypeScript itself as it loads it (no build), and reloads it when you save a file.
 
-import { update } from "longshot/game";
-import player from "longshot/player";
-import log from "longshot/log";
+import { update } from "relink/game";
+import player from "relink/player";
+import log from "relink/log";
 
 let last: number | null = null;
 

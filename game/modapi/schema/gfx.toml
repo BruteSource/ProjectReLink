@@ -1,5 +1,5 @@
-# The module "longshot/gfx": the mod's own screen effects (spec 10.3) and glTF models (spec 10.1). The game side's half
-# is api::services::gfx (effects published through longshot-game::post; models read by content::assets::gltf in
+# The module "relink/gfx": the mod's own screen effects (spec 10.3) and glTF models (spec 10.1). The game side's half
+# is api::services::gfx (effects published through relink-game::post; models read by content::assets::gltf in
 # api::services::models and drawn through the world layer), the renderer's gpu/vk/vk_effects.cpp, and the template a
 # shader keeps gpu/vk/fx_spirv.h; docs/modding/gfx.md is the guide, and docs/dev/reference/architecture.md#screen-effects
 # the renderer's rules.
@@ -81,7 +81,7 @@ since = "0.1"
 permission = "gfx.shader"
 contexts = ["mod"]
 doc = """Runs a chain of the mod's shaders over the finished picture from the next frame on, at present: after the \
-game's HUD, frame generation's made frames and the window's scaling, and before Longshot's own overlays (the Insert \
+game's HUD, frame generation's made frames and the window's scaling, and before ReLink's own overlays (the Insert \
 menu, the mods' windows), as the display takes it. On the SDR picture each pass sees it as the display shows it, \
 sRGB-encoded 0 to 1; with `hdr: true`, while the game presents HDR, as linear light in nits (Rec. 2020). \
 `options.passes` (1 to 8) each name a GLSL file of the mod's folder (`shader`, compiled as `effect`'s), the size and \
@@ -115,7 +115,7 @@ since = "0.1"
 permission = "gfx.capture"
 contexts = ["mod"]
 doc = """Saves the next frame shown as a PNG at the picture's own size: the game's output after the output effects \
-(the player's ReShade preset and the mods' effects included), without Longshot's overlays (the Insert menu, the mods' \
+(the player's ReShade preset and the mods' effects included), without ReLink's overlays (the Insert menu, the mods' \
 UI, the FPS counter). It goes to the player's `screenshots/<mod>/` folder beside the mods' storage, never anywhere \
 else, as `<name>.png` (a name already there is written over). The Promise settles with the file's path once it is \
 written whole, or null when it is not (no renderer draws, the disk refused it, no frame shown for 600 frames). A \

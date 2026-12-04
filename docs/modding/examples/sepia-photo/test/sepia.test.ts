@@ -1,7 +1,7 @@
 // Sepia Photo's tests, against the fake game: game.gfx.effects is what the renderer would draw (each effect's shader, point,
 // params by name and switch), game.gfx.report() plays the renderer.
 
-import type { FakeGame, Tests } from "longshot/testing";
+import type { FakeGame, Tests } from "relink/testing";
 
 const press = async (game: FakeGame) => {
   game.input.holdKey("F7");

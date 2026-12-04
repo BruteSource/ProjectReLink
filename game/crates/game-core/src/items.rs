@@ -5,7 +5,7 @@
 //! short:
 //!
 //! - every item that reaches the pouch passes through the pouch's add: name, count and the game's own reason (a
-//!   number, which [`Reason::of_game`] maps to Longshot's). Two hook sites watch it (items.pouchAdd at its entry,
+//!   number, which [`Reason::of_game`] maps to ReLink's). Two hook sites watch it (items.pouchAdd at its entry,
 //!   items.pouchAdded at its return, which says whether the add happened). They are reached on the game's threads:
 //!   each add is recorded here and handed over at the next [`poll`];
 //! - songs are not pouch contents: the game keeps them as `IsGet.<actor>` Bool flags, read here at each poll
@@ -39,7 +39,7 @@ use crate::rewards::guest_text;
 
 // ---- the reasons ----
 
-/// Why an item arrived, in Longshot's own words and order (the schema's `ItemReason`).
+/// Why an item arrived, in ReLink's own words and order (the schema's `ItemReason`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Reason {
     /// Picked up.
@@ -66,14 +66,14 @@ pub enum Reason {
     MuseumTrade,
     /// A museum's return.
     MuseumReturn,
-    /// A song learned: Longshot's own (a flag, not the pouch).
+    /// A song learned: ReLink's own (a flag, not the pouch).
     Learned,
     /// A number the game gave that the table has not.
     Unknown,
 }
 
-/// The game's reason numbers (the number the pouch's add is given in w4), each mapped to Longshot's: keyed by the
-/// game's number, listed in Longshot's order (docs/dev/reference/items.md says which source gives which).
+/// The game's reason numbers (the number the pouch's add is given in w4), each mapped to ReLink's: keyed by the
+/// game's number, listed in ReLink's order (docs/dev/reference/items.md says which source gives which).
 const REASONS: [(u32, Reason); 12] = [
     (0, Reason::PickedUp),
     (5, Reason::Bought),

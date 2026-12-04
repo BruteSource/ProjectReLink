@@ -1,8 +1,8 @@
 // The Insert menu, a system mod (system/menu): its tabs, pages and headings are its own (layout.ts), each row goes
 // where its declaration's place says (view.ts laidOut); each row is drawn as the game declares it
-// (longshot/settings-host), with longshot/ui, as one settings page that the Insert menu hosts as its body
+// (relink/settings-host), with relink/ui, as one settings page that the Insert menu hosts as its body
 // (docs/dev/reference/settings-declarations.md). The game pushes what changed (`changed`, `rowsChanged`) into the
-// settings store (longshot/settings-host/store), and the menu draws from it with its hooks: a page's declarations read
+// settings store (relink/settings-host/store), and the menu draws from it with its hooks: a page's declarations read
 // and laid out once a generation (useDecls), a row's line drawn again only when its row changes (useRow, rows.tsx). A row
 // with a question (`confirm`) asks it first in the page's stead; an input of a binding another control uses asks first
 // too (Rebind or Cancel). The game's own questions (Restart Needed, the Output resolution preview's Keep changes? and
@@ -13,14 +13,14 @@
 
 import {
   Box, ChoiceBase, Scroll, Slot, memo, mount, styles, useEffect, useMemo, useReducer, useRef, useState,
-} from "longshot/ui";
-import type { UiNode } from "longshot/ui";
-import { Link, Page, PageBody, Pages, SubPage, Tabs } from "longshot/ui/kit";
-import * as host from "longshot/settings-host";
-import type { SettingsHostDecl, SettingsHostRow } from "longshot/settings-host";
-import { showing, useDecls, useMenu, useRows, useStatus, useStatusOf } from "longshot/settings-host/store";
-import { t } from "longshot/i18n";
-import log from "longshot/log";
+} from "relink/ui";
+import type { UiNode } from "relink/ui";
+import { Link, Page, PageBody, Pages, SubPage, Tabs } from "relink/ui/kit";
+import * as host from "relink/settings-host";
+import type { SettingsHostDecl, SettingsHostRow } from "relink/settings-host";
+import { showing, useDecls, useMenu, useRows, useStatus, useStatusOf } from "relink/settings-host/store";
+import { t } from "relink/i18n";
+import log from "relink/log";
 import { BIND_PAGES, MODS_SLOT, MODS_TAB, SHOWN_WITH_ROWS, START, isChecklist, pageKeys, pickOf, sourceOf, tabShown } from "./view.ts";
 import type { View } from "./view.ts";
 import { TABS } from "./layout.ts";
@@ -126,7 +126,7 @@ function SettingsPageOf({ page, tab, label, shown, open, go, end, target, search
         target={target} />;
   const about = page === "debug" ? (
     <Link label={t("About")} focusKey={ABOUT}
-      help={t("The third-party parts Longshot is built with, and their licences.")}
+      help={t("The third-party parts ReLink is built with, and their licences.")}
       onPress={() => go({ kind: "open", id: ABOUT, label: t("About") })} />
   ) : null;
   return (

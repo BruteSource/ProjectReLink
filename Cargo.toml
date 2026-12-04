@@ -1,5 +1,5 @@
-# Longshot's Rust, one Cargo workspace with one Cargo.lock: the builder (docs/dev/reference/builder.md: longshot-builder
-# and its lifter) and longshot-rs, the one staticlib the game links (the game's crates join it as they come).
+# ReLink's Rust, one Cargo workspace with one Cargo.lock: the builder (docs/dev/reference/builder.md: relink-builder
+# and its lifter) and relink-rs, the one staticlib the game links (the game's crates join it as they come).
 # Its dependencies are few and pinned by checksum in Cargo.lock.
 [workspace]
 resolver = "3"
@@ -27,11 +27,11 @@ members = [
     "builder/crates/profile",
     "builder/crates/release",
     "builder/crates/launcher-profile",
-    "builder/crates/longshot-builder",
-    "builder/crates/longshot-packager",
+    "builder/crates/relink-builder",
+    "builder/crates/relink-packager",
     "builder/crates/ui",
     "builder/crates/synthetic-game",
-    "longshot-rs",
+    "relink-rs",
     "game/crates/guest",
     "game/crates/host-sys",
     "game/crates/game-core",
@@ -57,7 +57,7 @@ members = [
     "game/crates/mod-store",
     "game/crates/modtool",
     "game/crates/effect-compiler",
-    "game/crates/longshot-game",
+    "game/crates/relink-game",
     "game/crates/ui",
     "game/tools/schema-gen",
     "game/tools/ffi-gen",
@@ -123,7 +123,7 @@ schema = { path = "game/crates/schema" }
 content = { path = "game/crates/content" }
 api = { path = "game/crates/api" }
 script = { path = "game/crates/script" }
-longshot-game = { path = "game/crates/longshot-game" }
+relink-game = { path = "game/crates/relink-game" }
 mod-format = { path = "game/crates/mod-format" }
 mod-manifest = { path = "game/crates/mod-manifest" }
 mod-archive = { path = "game/crates/mod-archive" }
@@ -140,7 +140,7 @@ modtool = { path = "game/crates/modtool" }
 net-broker = { path = "builder/crates/net-broker" }
 effect-compiler = { path = "game/crates/effect-compiler" }
 game-ui = { path = "game/crates/ui" }
-# (the native system mods, for longshot-game's list)
+# (the native system mods, for relink-game's list)
 sysmod-camera-centering = { path = "game/mods/camera-centering" }
 sysmod-cheats = { path = "game/mods/cheats" }
 sysmod-hdr = { path = "game/mods/hdr" }
@@ -172,7 +172,7 @@ ruzstd = "=0.8.3"
 memmap2 = "=0.9.12"
 lz4_flex = { version = "=0.14.0", default-features = false, features = ["std", "safe-decode", "checked-decode"] }
 sha2 = "=0.10.9"
-# (modtool: a mod repo's signature, Ed25519 over longshot-repo.json, and its key in base64; verify only, no RNG)
+# (modtool: a mod repo's signature, Ed25519 over relink-repo.json, and its key in base64; verify only, no RNG)
 ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["std"] }
 # (modtool: mod publish --new-key, an author's Ed25519 seed from the OS; already in the lock through rand_core)
 getrandom = "=0.2.17"
@@ -223,7 +223,7 @@ oxc_formatter_core = { path = "game/crates/oxc-formatter-core" }
 # (script's and cloth's build dependency: QuickJS-ng's C and the cloth kernels' C++ compiled for each target,
 # game/DESIGN.md "Libraries")
 cc = "=1.11.3"
-# (longshot-game: the mods' Ogg Vorbis sounds, decoded whole and streamed a packet at a time; pure, safe Rust, no C,
+# (relink-game: the mods' Ogg Vorbis sounds, decoded whole and streamed a packet at a time; pure, safe Rust, no C,
 # game/DESIGN.md "Libraries")
 lewton = "=0.10.2"
 # (game-ui, the mods' UI in Rust, game/crates/ui/DESIGN.md: taffy's flexbox and grid; parley's text
@@ -234,7 +234,7 @@ parley = { version = "=0.13.0", default-features = false, features = ["std"] }
 skrifa = { version = "=0.49.0", default-features = false, features = ["std"] }
 zeno = { version = "=0.3.3", default-features = false, features = ["std", "eval"] }
 lyon_tessellation = "=1.0.20"
-# (ffi-gen, a dev tool: game/game.h written from longshot-game's exports; its library alone, no command line. Never in
+# (ffi-gen, a dev tool: game/game.h written from relink-game's exports; its library alone, no command line. Never in
 # the game's or the builder's build)
 cbindgen = { version = "=0.29.4", default-features = false }
 
@@ -284,7 +284,7 @@ overflow-checks = true
 
 # The builder players get, and what its times are measured with: the release build, optimised across crates (fat
 # LTO, one codegen unit). Slower to build than `release` (a developer's), a little faster to run. `cargo build
-# --profile dist -p longshot-builder`.
+# --profile dist -p relink-builder`.
 [profile.dist]
 inherits = "release"
 # (thin, not fat: the same game build time (a cold build 2:14 against 2:15), the program 2.5 times faster to build
@@ -294,17 +294,17 @@ codegen-units = 16
 # (no debug info generated: the line tables were most of the program's size, and making them most of its compile, which
 # strip = "debuginfo" then threw away. strip = "debuginfo" still takes out what the standard library comes with. The
 # symbols stay here; a release's program is stripped of them after the build, and they are published beside it:
-# scripts/longshot_builder.py build --symbols, docs/dev/reference/releases.md, Symbols)
+# scripts/relink_builder.py build --symbols, docs/dev/reference/releases.md, Symbols)
 debug = false
 strip = "debuginfo"
 
-# (longshot-builder's build.rs compresses the game's Rust a release carries with ruzstd: optimised there too, where a
+# (relink-builder's build.rs compresses the game's Rust a release carries with ruzstd: optimised there too, where a
 # build script's dependencies are not by default)
 [profile.dist.package."ruzstd@0.8.3"]
 opt-level = 3
 
-# What links into the game (longshot-rs's liblongshot_rs.a): the release build, a panic stopping the game at once
-# (no unwinding into the host's C, which can't take it). `cargo build --profile game -p longshot-rs`.
+# What links into the game (relink-rs's librelink_rs.a): the release build, a panic stopping the game at once
+# (no unwinding into the host's C, which can't take it). `cargo build --profile game -p relink-rs`.
 [profile.game]
 inherits = "release"
 panic = "abort"

@@ -6,7 +6,7 @@
 //!   profile.json     its "mods" (below) beside the launcher's and the builder's keys, which are kept as written
 //!   trust.json       the code the player accepted and the unsafe tier's grants (api::loader::trust's format)
 //!   mods/            the player's own mods: folders and .lsmod files put there by hand
-//!   .longshot-edit.lock   held while a program changes the profile (edit_lock)
+//!   .relink-edit.lock   held while a program changes the profile (edit_lock)
 //! ```
 //!
 //! `"mods"` is the profile's mods in their order, each an object:
@@ -169,7 +169,7 @@ fn read_file(path: &Path, max: usize) -> Result<Option<Vec<u8>>> {
 /// profile takes.
 pub use launcher_profile::EditGuard;
 
-/// Takes the profile's edit lock (`<profile>/.longshot-edit.lock`), which every program that writes the profile holds
+/// Takes the profile's edit lock (`<profile>/.relink-edit.lock`), which every program that writes the profile holds
 /// while it reads, changes and writes it: the launcher, the builder, these tools. It waits a moment for another edit
 /// to finish (`launcher_profile::EDIT_WAIT`), then is [`ProfileError::Locked`].
 pub fn edit_lock(profile: &Path) -> Result<EditGuard> {
@@ -444,7 +444,7 @@ impl Profile {
         if let Some((_, v)) = top.iter().find(|(k, _)| k == "v") {
             match serde_json::from_str::<u64>(v.get()) {
                 Ok(VERSION) => {}
-                Ok(n) if n > VERSION => return Err(bad(format!("a newer profile (\"v\": {n}): update Longshot"))),
+                Ok(n) if n > VERSION => return Err(bad(format!("a newer profile (\"v\": {n}): update ReLink"))),
                 _ => return Err(bad("\"v\" is not 1".into())),
             }
         }

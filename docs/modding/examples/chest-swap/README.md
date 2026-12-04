@@ -5,7 +5,7 @@ and the game applies it itself where it sets up each placement's drop; no code o
 
 What it shows:
 
-- **rewards** of `longshot/rules` ([Rules](../../rules.md#rewards)): `rewards.add({ where: { location },
+- **rewards** of `relink/rules` ([Rules](../../rules.md#rewards)): `rewards.add({ where: { location },
   give: { item } })`, a place by its `location` as `items.checked` names it;
 - the **claim** `items.rewards`: the first reward takes it, the manifest's `claims` names it so two randomizers are kept
   from loading together, and another mod's call is refused with `ClaimError`;
@@ -14,11 +14,11 @@ What it shows:
 
 The two ids in [src/main.ts](src/main.ts) are made up for the example: a randomizer takes its places from the checks it
 hears (`items.checked`), never from the game's files. Its tests ([test/swap.test.ts](test/swap.test.ts)) ask the fake
-game's `dropFor()` what a place gives. Run them from the root of a Longshot checkout (no game needed: they run headless
-on the game's own engine over a fake game; or `Longshot.exe mod test` in this folder):
+game's `dropFor()` what a place gives. Run them from the root of a ReLink checkout (no game needed: they run headless
+on the game's own engine over a fake game; or `ReLink.exe mod test` in this folder):
 
 ```sh
-Longshot.exe mod test docs/modding/examples/chest-swap
+ReLink.exe mod test docs/modding/examples/chest-swap
 ```
 
 It is TypeScript, laid out as [the guide](../../scripting.md#getting-started) says:

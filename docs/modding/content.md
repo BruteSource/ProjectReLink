@@ -4,13 +4,13 @@ A mod can **add** to the game, not only change it: a new item, a new enemy or ch
 placed in one of the game's maps, a path through a map and a villager's day along it, new texts and message files, flags
 of the game's own list, its own music in place of the game's, and any typed patch. The game reads its definition tables while it loads, before a script's first
 frame, so what a mod adds is declared in a **content module** that runs once at the start (as Factorio's data stage
-does), and Longshot makes the game's own kinds of files of it on your PC. The reference is
-[longshot/content](reference.md#longshotcontent); how the game defines these things, and what is confirmed, is
+does), and ReLink makes the game's own kinds of files of it on your PC. The reference is
+[relink/content](reference.md#relinkcontent); how the game defines these things, and what is confirmed, is
 [docs/dev/reference/content.md](../dev/reference/content.md). The example is
 [seven-rupee](examples/seven-rupee).
 
 **The game's names** (the actor to copy, the map, the item, the label, the model) are your own game's: these pages show
-a few as examples and list none. Your game lists every one on your PC: [`Longshot.exe mod data`](tools.md#data), which the
+a few as examples and list none. Your game lists every one on your PC: [`ReLink.exe mod data`](tools.md#data), which the
 launcher shows as the docs' Game data page.
 
 > **Preview.** Built from reading the game's files; the feature tests ([a mod's own tests in the game](../dev/developing.md#run-the-game-for-a-test)) are its only runs in the game, and the list below says what they have not yet confirmed. [docs/dev/reference/content.md](../dev/reference/content.md#what-a-game-run-has-to-confirm)
@@ -22,7 +22,7 @@ A new rupee worth seven, and a pot of the mod's own that drops it, declared by t
 (`src/content.ts`, named by `mod.toml`'s `"content"`), which runs once while the game starts:
 
 ```ts
-import { actor, item, place } from "longshot/content";
+import { actor, item, place } from "relink/content";
 
 const rupee = item({                        // a copy of the blue rupee, worth seven green ones
   id: "Rupee7",
@@ -53,10 +53,10 @@ multiplayer = "all"
 it does the entry ([How TypeScript runs](scripting.md#how-typescript-runs)). It runs **once**, while the game starts, before the game reads its first
 file, and never again in that session:
 
-- It has **no game**: no frames, no events, no state. It imports only `longshot` (the version, `has()`, the errors),
-  `longshot/log`, `longshot/content`, `longshot/settings` (its `get` only: the mod's own values, read only),
-  `longshot/files` and the mod's own files, its JSON files too ([a mod's own files](data-files.md): a table of items
-  imported `with { type: "json" }`, or read at the call with `files.textSync`). The entry imports `longshot/content`
+- It has **no game**: no frames, no events, no state. It imports only `relink` (the version, `has()`, the errors),
+  `relink/log`, `relink/content`, `relink/settings` (its `get` only: the mod's own values, read only),
+  `relink/files` and the mod's own files, its JSON files too ([a mod's own files](data-files.md): a table of items
+  imported `with { type: "json" }`, or read at the call with `files.textSync`). The entry imports `relink/content`
   too, for [`read`](#reading-the-games-data), but declares nothing: a declaration there is `ContextError`.
 - What it declares is kept by the mod's files and the values of its settings marked `restart`: change one of those
   (in the Mods tab, the launcher, or the mod's own `settings.set`) and the content module runs again at the next start,
@@ -72,7 +72,7 @@ file, and never again in that session:
 - A throw in the content module (a declaration refused, your own bug) adds **nothing** of the mod's content; the log says
   why. The rest of the mod still loads.
 
-What it declares is **data**: the same declarations make the same files on every PC. Longshot keeps them by the content
+What it declares is **data**: the same declarations make the same files on every PC. ReLink keeps them by the content
 of your script files (and by the path, size and time of writing of the mod's other files, the data it may read), so an
 unchanged mod runs no content script at the next start and makes nothing again. A change of
 a script file runs the content module again: at the next start, or while the game runs for a folder mod
@@ -109,7 +109,7 @@ an actor. The runtime takes your ids too: `items.grant(":Rupee7")` (`:` and an i
 ## Actors
 
 ```ts
-import { actor } from "longshot/content";
+import { actor } from "relink/content";
 
 const red = actor({
   id: "RedOctorok",
@@ -139,7 +139,7 @@ A copy is a new actor, placed where you place it. To change **the game's own** a
 the same kit to `changeActor`:
 
 ```ts
-import { changeActor, modelOf } from "longshot/content";
+import { changeActor, modelOf } from "relink/content";
 
 changeActor({
   actor: "Enemy_Octorok",
@@ -167,7 +167,7 @@ file of parameters its actor names by a **reference** (`LifeRef`, `DropRef`, `BS
 `Ref`: `CppExecutorParam`). A new actor can change any of them, get new ones and lose some:
 
 ```ts
-import { actor } from "longshot/content";
+import { actor } from "relink/content";
 
 actor({
   id: "Brave",
@@ -202,23 +202,23 @@ actor({
 - **`scripts`**: the mod's [scripted components](behaviour.md) every one of these actors runs (at most 16).
 
 Which components an actor has, and which paths each has, are the player's game's: read them with
-[`read.component`](#reading-the-games-data), or typed by `Longshot.exe mod types --game` ([below](#component-types)).
+[`read.component`](#reading-the-games-data), or typed by `ReLink.exe mod types --game` ([below](#component-types)).
 
 ### Component types
 
-`Longshot.exe mod types --game` ([tools](tools.md#types)) reads the actor components of **your own copy of the game**
-and writes `longshot-components.d.ts` and `longshot-components.json` beside mod.toml (a type for each component type
+`ReLink.exe mod types --game` ([tools](tools.md#types)) reads the actor components of **your own copy of the game**
+and writes `relink-components.d.ts` and `relink-components.json` beside mod.toml (a type for each component type
 with its paths and their types, and `ContentComponents`, which `components` takes, with each reference), and
-`longshot-ainb-schema.txt` (the node classes of your game's behaviour trees). These files are made of the game's files:
-**never commit or ship them** (the examples' `.gitignore` lists them, and `Longshot.exe mod pack` leaves them out).
-With `longshot-components.json` in the mod's folder, `mod test`'s fake game checks each item's and actor's
+`relink-ainb-schema.txt` (the node classes of your game's behaviour trees). These files are made of the game's files:
+**never commit or ship them** (the examples' `.gitignore` lists them, and `ReLink.exe mod pack` leaves them out).
+With `relink-components.json` in the mod's folder, `mod test`'s fake game checks each item's and actor's
 `components` and `params` against it (a component your game's actors have, a path its type has, a value of the path's
 type), and lists what does not fit in `game.content`'s `problems`.
 
 ## Items
 
 ```ts
-import { item } from "longshot/content";
+import { item } from "relink/content";
 
 const rupee = item({
   id: "Rupee7",
@@ -273,7 +273,7 @@ when Link has two. Items that need no slot (rupees, an item a script reads with 
 ## Models
 
 ```ts
-import { actor, model } from "longshot/content";
+import { actor, model } from "relink/content";
 
 const lantern = model({ id: "Lantern", file: "models/lantern.bfres.zs", textures: ["models/M37444242_Lantern_Alb.bntx.zs"] });
 actor({ id: "Lamp", from: "Obj_Lamp", model: lantern });
@@ -296,7 +296,7 @@ needs no model file at all.
 nothing shipped.
 
 ```ts
-import { actor, modelOf } from "longshot/content";
+import { actor, modelOf } from "relink/content";
 
 actor({ id: "OctoPot", from: "Obj_Pot_A_01", model: modelOf("Enemy_Octorok") });
 ```
@@ -316,7 +316,7 @@ actor's model yet.
 ## Placements
 
 ```ts
-import { place } from "longshot/content";
+import { place } from "relink/content";
 
 const id = place({
   id: "LuckyPot1",
@@ -338,7 +338,7 @@ baked collision and lighting nobody can make yet.
 ## Changing the game's placements
 
 ```ts
-import { change } from "longshot/content";
+import { change } from "relink/content";
 
 change({
   file: "Banc/KokiriForest/KokiriForest_Child_Dynamic.bcett.byml.zs",   // the placement's file, as read.placements gives it
@@ -361,7 +361,7 @@ the start (the patch says which): the mod's content is not added.
 ## Paths and patrols
 
 ```ts
-import { path, patrol } from "longshot/content";
+import { path, patrol } from "relink/content";
 
 const loop = path({
   id: "WellLoop",
@@ -389,7 +389,7 @@ patrol({
 > confirm is in [docs/dev/reference/content.md](../dev/reference/content.md#paths-and-patrols).
 
 Three declarations: a **path** is a line through a map, a **patrol** has a placed character walk it at every hour, and
-a **schedule** gives a character a day of several actions. From them Longshot makes what the game's own walkers have:
+a **schedule** gives a character a day of several actions. From them ReLink makes what the game's own walkers have:
 the rail in the map's file, the placement's reference to it, and the character's schedule. Nothing moves the character
 from your script: the game's own schedule walks it, as it walks the game's villagers, so it steps around what is in
 its way and finds the path again by itself.
@@ -480,7 +480,7 @@ placements of one actor may each patrol a path, at the same gait).
 ### A schedule
 
 ```ts
-import { path, schedule } from "longshot/content";
+import { path, schedule } from "relink/content";
 
 const rounds = path({ id: "Rounds", map: "SomeVillage", age: "adult", closed: true, points: [...] });
 
@@ -524,7 +524,7 @@ places**. The hours are the game's clock: where the game holds the time still, t
 ### Your own actors and placements
 
 ```ts
-import { actor, path, patrol, place } from "longshot/content";
+import { actor, path, patrol, place } from "relink/content";
 
 const guard = actor({ id: "Guard", from: "Npc_SomeVillager" });
 const post = place({ id: "Post", map: "SomeVillage", age: "adult", layer: "static", actor: guard, position: [12, 40.2, -8] });
@@ -564,11 +564,11 @@ its own): without one the placement is still the game's actor, and the stage say
 ## Texts
 
 ```ts
-import { text } from "longshot/content";
+import { text } from "relink/content";
 ## Texts
 
 ```ts
-import { text } from "longshot/content";
+import { text } from "relink/content";
 
 text({ file: "ActorMsg/Npc.msbt", label: "MyMod_Greeting", text: { en: "The woods are quiet today.", fr: "Les bois sont calmes aujourd'hui." } });
 ```
@@ -598,7 +598,7 @@ between its words. Write them between braces:
 | `{name}` | the player's name (Link's) | not in this game: refused |
 | `{page}` | a new page of the message box | Preview |
 
-**The named tags are Preview:** Longshot knows which of the game's tags each one is (found from where the game's own
+**The named tags are Preview:** ReLink knows which of the game's tags each one is (found from where the game's own
 texts use them), but no game run has shown each yet: the highlight's colour and which button each icon draws are for a
 run. `{pause}` and `{name}` have no tag in this game, and any other colour or icon name is refused, naming it. The
 numbered form always works, taken from the player's own game: read the text with
@@ -616,7 +616,7 @@ or `}`: the mod's content is not added (the log says why).
 ### New message files
 
 ```ts
-import { messages, text } from "longshot/content";
+import { messages, text } from "relink/content";
 
 const signs = messages({ file: "EventFlowMsg/Signs.msbt", labels: { Sign1: "Welcome!", Sign2: { en: "Keep out", fr: "Défense d'entrer" } } });
 // "EventFlowMsg/M37444242_Signs.msbt": text({ file: signs, ... }) adds labels to it, read.text reads it
@@ -631,7 +631,7 @@ run has shown the game reading a new one yet.
 ## Typed patches
 
 ```ts
-import { patch } from "longshot/content";
+import { patch } from "relink/content";
 
 patch({ target: "Life/LifeParameters/Enemy_Octorok.game__life__LifeParameters.bgyml",
         ops: [{ op: "set", path: "MaxLife", value: 12 }] });
@@ -650,14 +650,14 @@ It returns nothing. Use it for patches made at the start, from your settings or 
 ## Sounds: the game's music replaced
 
 ```ts
-import { sound } from "longshot/content";
+import { sound } from "relink/content";
 
 sound({ replace: "BGM_Field", file: "music/field.ogg" });   // the stream's name, and your file
 ```
 
 `sound` puts your file in place of one of the game's **streams**: its music and long sounds, the files of
 `Sound/Resource/Stream/` (`replace` is a file's name there without `.bwav`; your game lists them as its `songs` and
-`sounds`, [`Longshot.exe mod data`](tools.md#data)). Wherever the game plays that stream, it plays yours. Nothing of the
+`sounds`, [`ReLink.exe mod data`](tools.md#data)). Wherever the game plays that stream, it plays yours. Nothing of the
 game ships with your mod: the content stage decodes your `.ogg` (Ogg Vorbis) or `.wav` file on the player's PC, gives it
 the stream's channels (a mono file to both sides of a stereo stream, a stereo one mixed for a mono stream), resamples it
 to 48 kHz and writes it in the game's own format (a DSP-ADPCM BWAV), once: the next start with the same files writes
@@ -679,12 +679,12 @@ stream (docs/dev/reference/content.md#what-a-game-run-has-to-confirm).
 archive, `Sound/Resource/*.bars.zs`). The game plays the first part of such a sound (its *prefetch*, about 0.3 s) from
 the archive in memory and the rest from a stream of its own, so replacing one means rebuilding the archive, its
 metadata and its prefetch exactly; until that writer exists, a mod's own short sounds are played with
-[longshot/audio](audio.md).
+[relink/audio](audio.md).
 
 ## Flags
 
 ```ts
-import { flag } from "longshot/content";
+import { flag } from "relink/content";
 
 const opened = flag({ id: "ChestOpened", kind: "bool" });                         // "M37444242.ChestOpened"
 flag({ id: "Visits", kind: "int", default: 0 });
@@ -693,18 +693,18 @@ flag({ id: "Mood", kind: "enum", values: ["Calm", "Angry"], default: "Calm" });
 
 Adds a flag to the game's own flag list (`GameData/GameDataList.Product.<n>.byml.zs`), under your game name. The game's
 code and data can then name it as one of theirs, and your entry reads and writes it with
-[`game.flags`](reference.md#longshotgame) and hears it change in `flagChanged`, as the game's own flags:
+[`game.flags`](reference.md#relinkgame) and hears it change in `flagChanged`, as the game's own flags:
 
 ```ts
-import { flags, flagChanged } from "longshot/game";
-import log from "longshot/log";
+import { flags, flagChanged } from "relink/game";
+import log from "relink/log";
 
 flagChanged.on((e) => log.info(`opened: ${e.value}`), { flag: ":ChestOpened" });   // e.flag: "M37444242.ChestOpened"
 flags.set(":ChestOpened", 1);
 ```
 
 Your script names your flag by its id, `":ChestOpened"` (another mod's: `"owner/name:ChestOpened"`), as it names your
-items; Longshot reads and writes the flag of that game name, your word and the id. `flagChanged` tells its game name
+items; ReLink reads and writes the flag of that game name, your word and the id. `flagChanged` tells its game name
 (`e.flag`), whichever way the listener named it. A name with a `:` that is not a declaration's id is `UnknownNameError`.
 
 | `kind` | The game's list | `default` (when left out) | `game.flags` |
@@ -719,7 +719,7 @@ items; Longshot reads and writes the flag of that game name, your word and the i
 `reset` (optional) is the game's `ResetTypeValue` bits: which of the game's resets set the flag back to its default. What
 each bit means is not known; leave it out (0: no reset) or copy the bits of a game flag that behaves as you want.
 
-`bind` (optional, a `bool` only) has Longshot keep the flag set to something it knows, at the moment the game knows it,
+`bind` (optional, a `bool` only) has ReLink keep the flag set to something it knows, at the moment the game knows it,
 on the game's own thread: an event flow can branch on it with nothing waiting on your script. `"ocarina.sung"` is set
 as the ocarina recognises a song, before the flow goes on with it: true when it was heard (the microphone), false when
 it was played on the note buttons ([Songs](game-events.md#songs)). A game build without the song's hook site sets
@@ -732,7 +732,7 @@ save, the game never reads it), or, for one of your placements, a saved flag (be
 ### Saved flags
 
 ```ts
-import { flag, place } from "longshot/content";
+import { flag, place } from "relink/content";
 
 place({ id: "Chest1", map: "SomeField", actor: "Obj_SomeChest", position: [10, 0, 4], age: "child" });
 const done = flag({ id: "Chest1", kind: "bool64", saved: true });   // "0x...": the placement's id, its key
@@ -760,13 +760,13 @@ differently are a conflict.
 
 ## Reading the game's data
 
-From your entry (not the content module), `read` of `longshot/content` gives facts from the game's data as it is played:
+From your entry (not the content module), `read` of `relink/content` gives facts from the game's data as it is played:
 after every mod's changes, your own content included. It needs the permission **`content.read`** (low: "Can read the
 names and data of the game's actors and texts"). These are facts of play, values never bytes, so a mod may hold it with
 network permissions (a multiworld client naming items).
 
 ```ts
-import { read } from "longshot/content";
+import { read } from "relink/content";
 
 const row = await read.row("ActorInfo", "Enemy_Octorok");               // { CalcRadius: 80, ModelProjectName: ..., __RowId }
 const info = await read.row("GameActorInfo", "Enemy_Octorok");          // null: no such row
@@ -812,7 +812,7 @@ const fr = await read.text("ActorMsg/PouchContent.msbt", "Obj_Rupee_Blue_Name", 
   code (`USen`, `EUen`, `EUfr`, `USfr`, `JPja`...) or a language (`en`, `en-GB`, `fr`, `fr-CA`, `es-419`, `pt-BR`,
   `zh-Hans`...). One the game has no archive of is `ArgumentError`.
 - **Each answers with a Promise**, at a later frame. The first read of a table, or of a language's texts, in a session
-  reads that file (some 2 MB) on a thread of Longshot's, never in your callback's time; it is then kept for the session,
+  reads that file (some 2 MB) on a thread of ReLink's, never in your callback's time; it is then kept for the session,
   so later reads answer at the next frame. Ask in your start or in `update`, keep what you need.
 
 In the fake game, `game.contentData({ tables: { ActorInfo: [{ __RowId: "Enemy_Octorok", ... }] }, texts: { USen: {
@@ -833,7 +833,7 @@ log and on both mods' Mods tab lines, the lower mod's used. Two mods changing on
 
 ## Testing in the fake game
 
-`Longshot.exe mod test` runs your content module before your entry, as the game does, and gives the test what it made:
+`ReLink.exe mod test` runs your content module before your entry, as the game does, and gives the test what it made:
 
 ```js
 export default {
@@ -858,7 +858,7 @@ not there is the stage's error (`error`); without it every name is the model `<n
 
 ## What is not yet
 
-Not made by this Longshot yet (its game side is the Rust rewrite's; the C before it made them):
+Not made by this ReLink yet (its game side is the Rust rewrite's; the C before it made them):
 
 - Two mods' `changeActor` of one actor are made one over the other, but the log does not name the places both change.
 - An actor that copies another mod's new actor made after it (lower in the list): it is not added, as the copied one

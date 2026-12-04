@@ -1,4 +1,4 @@
-//! The crash block: the small shared memory the builder hands the game at its start (`LONGSHOT_CRASH_BLOCK`), which a
+//! The crash block: the small shared memory the builder hands the game at its start (`RELINK_CRASH_BLOCK`), which a
 //! crashing game fills with numbers only (host/hos_crash_record.h; docs/dev/reference/crash-window.md). The builder
 //! reads it, and the game's memory and modules, from outside: the record is written by the `crash` crate
 //! (crash::record) from what [`Seen`] holds.
@@ -19,7 +19,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 /// The variable the game is told the block in (Linux `<fd>`, Windows `<mapping>,<request>,<done>`).
-pub const ENV: &str = "LONGSHOT_CRASH_BLOCK";
+pub const ENV: &str = "RELINK_CRASH_BLOCK";
 /// The block's size (host/hos_crash_record.h `HOS_CRASH_BLOCK_SIZE`).
 pub const SIZE: usize = 28672;
 /// Where the copy of the host stack is, and its most.
@@ -333,7 +333,7 @@ impl Block {
         use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
         // SAFETY: plain calls; the descriptor is owned below, the mapping unmapped in Drop.
         unsafe {
-            let fd = libc::memfd_create(c"longshot-crash".as_ptr(), libc::MFD_CLOEXEC);
+            let fd = libc::memfd_create(c"relink-crash".as_ptr(), libc::MFD_CLOEXEC);
             if fd < 0 {
                 return Err(std::io::Error::last_os_error());
             }

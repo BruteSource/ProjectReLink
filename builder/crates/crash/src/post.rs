@@ -107,7 +107,7 @@ mod tests {
             Path::new("h"),
             Path::new("a"),
             "https://x.example/t",
-            "longshot-crash-report",
+            "relink-crash-report",
         );
         assert_eq!(a[0], "--disable", "first: no .curlrc of the player's");
         for pair in [["--proto", "=https"], ["--max-time", "25"], ["--connect-timeout", "10"]] {

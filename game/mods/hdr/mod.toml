@@ -1,9 +1,9 @@
-#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+#:schema https://raw.githubusercontent.com/pixl27/ProjectReLink/main/website/public/schemas/mod.schema.json
 id = "system/hdr"
 name = "HDR"
 version = "1.0.0"
 description = "HDR10 out on an HDR display: the HDR settings, and RenoDX's PsychoV35 tone map for the game's own HDR (Native)."
-author = "Longshot"
+author = "ReLink"
 license = "GPL-3.0-or-later"
 api = "0.1"
 permissions = ["gfx.curve"]
@@ -14,7 +14,7 @@ id = "hdr"
 hintWhen = [
   { when = "value != 0 && status.hdrSdrWhy == 1", text = "The picture stays SDR: the graphics driver offers no HDR output (no VK_EXT_swapchain_colorspace)." },
   { when = "value != 0 && status.hdrSdrWhy == 2", text = "The picture stays SDR: HDR is off for this display in Windows' display settings." },
-  { when = "value != 0 && status.hdrSdrWhy == 3", text = "The picture stays SDR: Windows has HDR on, but the graphics driver offers the game no HDR output. Reinstall the driver with a clean install, then restart the PC (longshot.magicbean.dev/help)." },
+  { when = "value != 0 && status.hdrSdrWhy == 3", text = "The picture stays SDR: Windows has HDR on, but the graphics driver offers the game no HDR output. Reinstall the driver with a clean install, then restart the PC (github.com/pixl27/ProjectReLink)." },
   { when = "value != 0 && status.hdrSdrWhy >= 4", text = "The picture stays SDR: the display offers no HDR output. Is HDR on in the display settings?" },
 ]
 type = "choice"

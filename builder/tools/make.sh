@@ -2,7 +2,7 @@
 # The build tools' archives (tools.lock's lines), each made from its pins (pins.sh) by its recipe, <system>/<name>.sh
 # beside this, and packed by `build-tools make` (sorted, every time and owner fixed, the pinned zstd at
 # -19 --long=27): the same pins give the same bytes. Only someone bumping a pin needs this, and the workflows that make
-# the archives run it (MagicBeanAdmin/Release's longshot-tools.yml; here, tools-check.yml); CI and developers install
+# the archives run it (MagicBeanAdmin/Release's relink-tools.yml; here, tools-check.yml); CI and developers install
 # the archives (`mise run tools`). Run on Ubuntu 22.04 (builder/tools/docker.sh): the linux-x64 tools are compiled
 # against its glibc 2.35, and the sysroot is its files.
 #
@@ -28,7 +28,7 @@
 #   windows-x64/sdl        SDL3.dll and SDL2.dll (sdl2-compat), libsdl's own win32-x64 releases
 #
 # Each archive goes to <out>/<system>/<name>.tar.zst (default build-linux/tools-made), its tools.lock version beside it in
-# <name>.version, and <out>/add.sh gets its `longshot-builder dev tools add ... --no-upload` line, which writes its line
+# <name>.version, and <out>/add.sh gets its `relink-builder dev tools add ... --no-upload` line, which writes its line
 # into tools.lock. --check: every tool made a second time, from nothing but the downloads, and refused unless the two
 # archives are the same bytes. An archive whose version tools.lock names already must be that line's (a package
 # version's files never change): another is refused.
@@ -109,7 +109,7 @@ if [ -n "$CHECK" ]; then
 fi
 
 # (each archive against tools.lock, and the line that writes it there)
-echo "# builder/tools/make.sh: each archive's line into tools.lock (MagicBeanAdmin/Release's longshot-tools.yml uploads them)" > "$OUT/add.sh"
+echo "# builder/tools/make.sh: each archive's line into tools.lock (MagicBeanAdmin/Release's relink-tools.yml uploads them)" > "$OUT/add.sh"
 status=0
 for t in "${wanted[@]}"; do
     system=${t%/*} name=${t#*/} version=$(cat "$OUT/$t.version")
@@ -123,6 +123,6 @@ for t in "${wanted[@]}"; do
     else
         echo "$t $version: new (tools.lock: ${line:-none}), $size bytes, SHA-256 $sha"
     fi
-    echo "cargo run --release --locked -q -p longshot-builder -- dev tools add $name $version \"${OUT#"$ROOT/"}/$t.tar.zst\" --system $system --no-upload" >> "$OUT/add.sh"
+    echo "cargo run --release --locked -q -p relink-builder -- dev tools add $name $version \"${OUT#"$ROOT/"}/$t.tar.zst\" --system $system --no-upload" >> "$OUT/add.sh"
 done
 exit $status

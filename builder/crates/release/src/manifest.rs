@@ -1,5 +1,5 @@
-//! A release's manifest for one platform, `longshot-builder-<v>-<platform>.json`, signed in its `SHA256SUMS`
-//! (longshot-packager's release_deltas.rs writes it; the Longshot Launcher's LongshotBuildRelease.Parse and Choose,
+//! A release's manifest for one platform, `relink-builder-<v>-<platform>.json`, signed in its `SHA256SUMS`
+//! (relink-packager's release_deltas.rs writes it; the ReLink Launcher's ReLinkBuildRelease.Parse and Choose,
 //! ported):
 //!
 //! ```text
@@ -7,7 +7,7 @@
 //!  "deltas": [{"from", "from_sha256", "name", "size", "sha256", "long"}], "stamps": {"compiler", "translator"}}
 //! ```
 //!
-//! A release has one when it is of longshot-builder's kind; any other (a make_game.py release) has none.
+//! A release has one when it is of relink-builder's kind; any other (a make_game.py release) has none.
 
 use crate::Channel;
 use serde_json::Value;
@@ -21,7 +21,7 @@ pub const MAX_MANIFEST: u64 = 1 << 20;
 /// The manifest's name for a version and platform.
 #[must_use]
 pub fn manifest_name(version: &str, platform: &str) -> String {
-    format!("longshot-builder-{version}-{platform}.json")
+    format!("relink-builder-{version}-{platform}.json")
 }
 
 /// A file the manifest names.
@@ -86,9 +86,9 @@ impl Manifest {
     /// The manifest of `version` for `platform` in `json`, checked: its format, that it is this version's, of its
     /// channel, this platform's, its files plain names with sizes and SHA-256s.
     pub fn parse(json: &str, version: &str, platform: &str) -> Result<Manifest, String> {
-        let refused = |why: String| format!("The manifest of longshot-builder {version} is refused: {why}.");
+        let refused = |why: String| format!("The manifest of relink-builder {version} is refused: {why}.");
         let v: Value = serde_json::from_str(json)
-            .map_err(|e| format!("The manifest of longshot-builder {version} can't be read: {e}"))?;
+            .map_err(|e| format!("The manifest of relink-builder {version} can't be read: {e}"))?;
         let s = |k: &str| v.get(k).and_then(Value::as_str);
         if !v.is_object() {
             return Err(refused("not an object".into()));
@@ -155,7 +155,7 @@ pub(crate) mod tests {
             })
             .collect();
         serde_json::json!({"v": 1, "version": version, "channel": channel, "platform": platform,
-            "full": {"name": format!("longshot-builder-{version}-{platform}"), "size": full_size, "sha256": sha_of('f')},
+            "full": {"name": format!("relink-builder-{version}-{platform}"), "size": full_size, "sha256": sha_of('f')},
             "deltas": ds, "stamps": {"compiler": "c", "translator": "t", "empty": ""}})
         .to_string()
     }

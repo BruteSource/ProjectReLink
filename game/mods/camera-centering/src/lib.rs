@@ -2,7 +2,7 @@
 //! `game_core::engine`'s callback over `host/mouse_native.c`'s option 45).
 //!
 //! The site, `camera.followYaw`, is the mod's own (its `sites.toml`) and an outcome site: nothing may set a handler on
-//! it at run time. Its engine callback is the mod's ([`hooks::ENGINE_CALLBACKS`]), installed by `longshot-game` at
+//! it at run time. Its engine callback is the mod's ([`hooks::ENGINE_CALLBACKS`]), installed by `relink-game` at
 //! start beside the core's, and reads [`DISABLED`]. While the mod runs, [`DISABLED`] is its setting's value; its stop
 //! sets it back off (the game as shipped) through the undo journal. The mouse camera's input stays the host's
 //! (`host/mouse_native.c`) and the game side's `game_core::camera::mouse`: this is the game's own centering alone.
@@ -20,7 +20,7 @@ pub use hooks::DISABLED;
 /// The mod's id.
 pub const ID: &str = "system/camera-centering";
 
-/// The setting's key (`longshot_options.ini`'s line, FROZEN: `tests/test_menu_ini_keys.py`).
+/// The setting's key (`relink_options.ini`'s line, FROZEN: `tests/test_menu_ini_keys.py`).
 pub const DISABLE_CAMERA_CENTERING: &str = "disable_camera_centering";
 
 /// The setting's old option number (`HOS_OPT_DISABLE_CAMERA_CENTERING`), kept for input movies recorded before.

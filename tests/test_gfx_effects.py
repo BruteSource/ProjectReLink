@@ -1,4 +1,4 @@
-"""Script mods' screen effects in the renderer (longshot/gfx's gfx.effect; the Modding API spec's 10.3;
+"""Script mods' screen effects in the renderer (relink/gfx's gfx.effect; the Modding API spec's 10.3;
 docs/modding/gfx.md), game-free:
 
   - the effect template's check the renderer runs before a driver sees a shader (gpu/vk/fx_spirv.h), built as C with a
@@ -363,7 +363,7 @@ def check_wiring(c):
            "if (!any_on.load(std::memory_order_relaxed)) return false;", run[:300])
     c.true("renderer: fx_run draws only an effect both switches leave on", "if (ef.e.point == p && runs(s, ef))" in run)
     times_src = block(fx, "void read_times(State& s) {")
-    c.true("renderer: Longshot's own effects are never stopped by the budget, and one slow sample stops none",
+    c.true("renderer: ReLink's own effects are never stopped by the budget, and one slow sample stops none",
            "!fx_budget_exempt(ef.e.mod)" in times_src and "ef.spikes >= kSpikes" in times_src
            and "|| us > 8.0 * s.budget_us)) {" not in times_src, times_src[:1500])
     draw = (vk / "vk_draw.cpp").read_text(encoding="utf-8")
@@ -425,7 +425,7 @@ def check_wiring(c):
         c.true("shaders: %s is made from %s as it is" % (header, src), digest in first, first)
     rows = (vk / "switches.def").read_text(encoding="utf-8")
     c.true("switches: RX_VK_FX and RX_VK_FX_BUDGET_US have rows", "SW(RX_VK_FX, " in rows and "SETTING(RX_VK_FX_BUDGET_US, " in rows)
-    hosts = (ROOT / "game/crates/longshot-game/src/hosts.rs").read_text(encoding="utf-8")
+    hosts = (ROOT / "game/crates/relink-game/src/hosts.rs").read_text(encoding="utf-8")
     c.true("game side: the renderer is said to draw the effects (has(\"gfx.effect\") true)",
            re.search(r"Drawn \{[^}]*\beffects: true\b[^}]*\}", hosts) is not None)
 

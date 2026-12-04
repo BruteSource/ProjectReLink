@@ -562,7 +562,7 @@ def noisy_suffix(r):
 
 def fresh_runtime(empty):
     """build-linux/rt-<checkout> (or rt-base): kept when it is current (build.runtime_current: the nearest base, and the
-    commit, changed files and build switches it was made from), else refreshed in place (build.cmd_rt: longshot-builder
+    commit, changed files and build switches it was made from), else refreshed in place (build.cmd_rt: relink-builder
     builds or copies only what changed); its caches stay, the pipelines and programs a run built"""
     rt = build.runtime_dir(empty)
     if build.runtime_current(empty):
@@ -662,7 +662,7 @@ def run_one(plan, side, k, pinned):
     env.update(HOS_ENV_FILE=no_env)
     if scene["hour"] is not None:   # (the Debug tab's clock: a live input line, with the Debug tab's tools on)
         open(live, "w").close()
-        env.update(HOS_INPUT_LIVE=live, LONGSHOT_SET="system/cheats:debug_tools=1")
+        env.update(HOS_INPUT_LIVE=live, RELINK_SET="system/cheats:debug_tools=1")
     desc = "%s: %s · %s" % (side, s["label"], scene["name"])
     noise_file = os.path.join(d, "noise.jsonl")   # (the queue's samples of how busy the PC was: judged on the measured stretch)
     wrapper = [sys.executable, "-I", os.path.join(common.SCRIPTS, "dev.py"), "queue", "run", "ab-%s%d" % (side, k),
@@ -964,7 +964,7 @@ def add_commands(sub):
     p.add_argument("--headless", action="store_true", help="no window (HOS_HEADLESS=1): not what players see")
     p.add_argument("--runtime", metavar="DIR", help="a switch's runtime (default rt-<checkout>, else rt-base)")
     p.add_argument("--a-runtime", metavar="DIR", help="side A's own runtime (B's is --runtime): two builds compared, "
-                   "with --a and --b naming the sides (a switch neither reads, as LONGSHOT_AB_SIDE=A and =B) and --separate")
+                   "with --a and --b naming the sides (a switch neither reads, as RELINK_AB_SIDE=A and =B) and --separate")
     p.add_argument("--separate", action="store_true", help="separate runs even when HOS_AB could flip the switch")
     p.add_argument("--allow", action="append", metavar="KEY", help="a menu row (its options-file key) or switch the runs "
                                                                     "may differ in (a row the change adds)")

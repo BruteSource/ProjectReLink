@@ -1,4 +1,4 @@
-// (longshot) The game's picture between the thread that presents it and the headset's (vk_headset_picture.cpp), and what the two
+// (relink) The game's picture between the thread that presents it and the headset's (vk_headset_picture.cpp), and what the two
 // share: vk_headset.cpp records command buffers of its own, outside vk_work.h's recorder.
 #pragma once
 

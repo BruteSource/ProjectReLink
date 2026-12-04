@@ -1,7 +1,7 @@
 //! `mod test --game` and `mod test --live`: a mod's tests in the real game, the same test files `mod test` runs over
 //! the fake game.
 //!
-//! - `--game [--save NAME] [--window] [--timeout S]`: the game's test mode (`game/crates/longshot-game/src/mod_tests.rs`,
+//! - `--game [--save NAME] [--window] [--timeout S]`: the game's test mode (`game/crates/relink-game/src/mod_tests.rs`,
 //!   as `dev.py game-tests` starts it): the profile is played through the builder's own play path with
 //!   `HOS_MOD_TESTS` naming the mod's folder (or a folder of mods), so the mods load alone, in dev mode; their tests
 //!   run once a save is loaded, the game writes `results.json` and `junit.xml` into a new folder of the cache's
@@ -59,7 +59,7 @@ fn new_out(cx: &BuilderCx<'_>, dir: &Path) -> Result<PathBuf> {
         let at = base.join(if k == 1 { name.clone() } else { format!("{name}-{k}") });
         if at.as_os_str().len() > OUT_MAX {
             return Err(Error::Failed(format!(
-                "{}: too long for the game's HOS_MOD_TESTS_OUT ({OUT_MAX} bytes at most): give LONGSHOT_CACHE a shorter folder",
+                "{}: too long for the game's HOS_MOD_TESTS_OUT ({OUT_MAX} bytes at most): give RELINK_CACHE a shorter folder",
                 at.display()
             )));
         }
@@ -192,7 +192,7 @@ pub(crate) fn run_game(dir: &Path, a: &Args, cx: &BuilderCx<'_>, out: &mut Out) 
     match read_reports(&reports, code) {
         Ok(results) => finish(results, out),
         Err(why) => {
-            let log = cx.version_dir.as_ref().map(|v| v.join("logs").join("longshot_log.txt"));
+            let log = cx.version_dir.as_ref().map(|v| v.join("logs").join("relink_log.txt"));
             out.result(json!({ "reports": reports.display().to_string() }));
             Err(Error::Failed(match log {
                 Some(l) => format!("{why}: the game's log is {}", l.display()),

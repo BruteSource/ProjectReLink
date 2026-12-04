@@ -46,7 +46,7 @@ pub struct Rewalked {
     pub calls: Vec<u64>,
 }
 
-/// Counters of what the search found and missed (what `longshot-builder dev discover` prints; nothing depends on them).
+/// Counters of what the search found and missed (what `relink-builder dev discover` prints; nothing depends on them).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Stats {
     /// Counts by name (jt_bounded, jt_no_table ...).

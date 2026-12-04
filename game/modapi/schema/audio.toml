@@ -1,7 +1,7 @@
-# The module "longshot/audio": a mod's own sounds. Where each piece is: api::services::audio (the API's half: the
+# The module "relink/audio": a mod's own sounds. Where each piece is: api::services::audio (the API's half: the
 # services, the voices' places from the camera each frame) and api::services::audio_mix (the decoding thread, the voices
 # and the mods' bus, mixed after the game's own mix by host/nn_audio.c's mixer thread through game_audio_mix; Ogg Vorbis
-# decoded by longshot-game::hosts::Ogg); docs/modding/audio.md is the
+# decoded by relink-game::hosts::Ogg); docs/modding/audio.md is the
 # guide.
 
 [namespace]
@@ -21,7 +21,7 @@ permission = "audio"
 contexts = ["mod"]
 doc = """A sound file of the mod's folder: `.wav` (PCM of 8, 16, 24 or 32 bits, or 32-bit float) or `.ogg` (Ogg Vorbis), \
 mono or stereo (more channels are mixed down to two), at any rate from 8,000 to 192,000 Hz. It is read and decoded on \
-Longshot's audio thread, so it is `loading` at first: play it at once and it starts when it is ready, or ask its \
+ReLink's audio thread, so it is `loading` at first: play it at once and it starts when it is ready, or ask its \
 `state()`. A file that is missing or cannot be decoded is not an error here: the sound is `failed`, with its \
 `failure()`, and the log says so. Loading one file twice gives two sounds (each counted). With `{ stream: true }` an Ogg \
 file is kept as it is and each voice of it decodes as it plays (music: `audio.load("music/theme.ogg", { stream: true \
@@ -108,7 +108,7 @@ doc = """Plays the sound on an actor: heard from where the actor is, each frame,
 sound stays where it was last."""
 params = [
   { name = "sound", type = "Sound", doc = "The sound." },
-  { name = "actor", type = "Actor", doc = "The actor it follows (from `longshot/actors`)." },
+  { name = "actor", type = "Actor", doc = "The actor it follows (from `relink/actors`)." },
   { name = "options", type = "PlayOptions", optional = true, doc = "Its volume, pitch, loop and distances; left out, the file as it is, once." },
 ]
 returns = { type = "Voice", doc = "This playing of it." }
@@ -116,7 +116,7 @@ throws = ["LimitError"]
 
 # The controller speaker's routes: which of the game's own sounds play from the pad's speaker. The host's
 # half is host/audio_source.c (the player's sound archives read, each sound found by its wave) and host/pad_speaker.c
-# (the speaker); the game side's api::services::pad_routes holds the routes and their patterns, and longshot-game's
+# (the speaker); the game side's api::services::pad_routes holds the routes and their patterns, and relink-game's
 # pad_routes answers the host (game.h game_pad_route_*). The host knows no sound's name: the routes the mods make do.
 [[function]]
 name = "routeToPad"
@@ -129,7 +129,7 @@ headphones in its jack, as the player's Controller speaker rows say): every soun
 pattern is a name with `*` for any run of characters and `?` for one, matched whole and with case; `|` between \
 patterns matches any of them (`"Obj_Rupee*|DropItem"`). A sound's name as the archive holds it may carry a few bytes \
 of its metadata before it: start an asset pattern with `*`. Where two routes match a sound, the one made first (of \
-any mod) has it. The player's archives are read again a moment after a route is made or released, on Longshot's \
+any mod) has it. The player's archives are read again a moment after a route is made or released, on ReLink's \
 audio thread; a mode or a rumble change applies within a second. At most 32 routes a mod, 64 in all. An \
 ArgumentError for an empty pattern or one longer than 512 bytes."""
 params = [

@@ -1,6 +1,6 @@
 # edits
 
-Every change Longshot makes to the game's functions, as edits of the mid IR: each hook site's code by its form (a `wrap`
+Every change ReLink makes to the game's functions, as edits of the mid IR: each hook site's code by its form (a `wrap`
 site's host wrapper among them), and the host's entry hooks of the SDK's functions. It takes the placed sites
 (`sites`), the image, the plan and the host's sources' hooks, and gives each function's `FunctionEdits`, which the
 function builder (`lift`) writes in as it builds the function.
@@ -19,7 +19,7 @@ function builder (`lift`) writes in as it builds the function.
 
 ## Used by / uses
 
-Used by `lift` and `longshot-builder`. Uses `a64`, `cfg`, `image`, `mir`, `sites`, sha1_smol and thiserror.
+Used by `lift` and `relink-builder`. Uses `a64`, `cfg`, `image`, `mir`, `sites`, sha1_smol and thiserror.
 
 ## Rules it keeps
 

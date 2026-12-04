@@ -1,8 +1,8 @@
-// First Mod's tests, run with `Longshot.exe mod test` on the game's engine over a fake game: no game needed. Map names are made up.
+// First Mod's tests, run with `ReLink.exe mod test` on the game's engine over a fake game: no game needed. Map names are made up.
 // The HUD shows from the end of the first frame, so a test steps a frame before it reads it; game.ui reads it as the
 // game lays it out.
 
-import type { Tests } from "longshot/testing";
+import type { Tests } from "relink/testing";
 
 export default {
   "logs the hearts once, then when they change": async (game, assert) => {

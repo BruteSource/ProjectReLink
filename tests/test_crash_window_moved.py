@@ -1,4 +1,4 @@
-"""The crash window is the builder's (`longshot-builder play`, builder/crates/crash), not the game's: a source check, no
+"""The crash window is the builder's (`relink-builder play`, builder/crates/crash), not the game's: a source check, no
 game and no compiler.
 
 - The game starts no helper of itself and shows no window: no `--crash-watch` or `--crash-show`, no
@@ -46,7 +46,7 @@ def main():
     main_c = (ROOT / "host/hos_main.c").read_text(encoding="utf-8")
     if not main_c.index("if (!reserve_guest()) {") < main_c.index("hos_crash_test_arm();"):
         problems.append("host/hos_main.c: HOS_CRASH_TEST is armed before the crash handlers are set up (reserve_guest)")
-    if "hos_crash_record_start(LONGSHOT_VERSION);" not in main_c:
+    if "hos_crash_record_start(RELINK_VERSION);" not in main_c:
         problems.append("host/hos_main.c: the game no longer maps the builder's crash block (host/hos_crash_record.h)")
     if problems:
         raise SystemExit("FAIL:\n  " + "\n  ".join(problems))

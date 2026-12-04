@@ -1,6 +1,6 @@
 """`dev.py game-tests`: a mod's own tests (its test/ folder), or those of every mod of a folder of mods, run in the real
 game through the PC's job queue, with one command. It is the way to run a mod's tests in the game for a mod inside
-this checkout (or with LONGSHOT_CHECKOUT naming one): the developer's, from a repository save. Outside a checkout the
+this checkout (or with RELINK_CHECKOUT naming one): the developer's, from a repository save. Outside a checkout the
 game's test mode is started by hand (--mod-tests: docs/modding/testing.md). Python's standard library alone: nothing
 is built, the game compiles each mod's TypeScript itself.
 
@@ -11,15 +11,15 @@ What it does:
     are, as the fake game does (no build, no dist/);
   - starts the runtime (default rt-<checkout>, else rt-base, as `dev.py ab`) once, headless unless --window, as one job
     of the queue in shared mode (`dev.py queue run game-tests --mode shared`), through the control bridge's supervisor,
-    with none of this shell's game switches (HOS_, RX_, A64_, GAME_, LONGSHOT_ but the queue's and LONGSHOT_DEV_*: said,
+    with none of this shell's game switches (HOS_, RX_, A64_, GAME_, RELINK_ but the queue's and RELINK_DEV_*: said,
     and left out), from the repository save NAME (assets/saves/; default kokiri-start) copied into a user folder of the
-    run's own, with HOS_MOD_TESTS naming the target (the game's test mode, game/crates/longshot-game/src/mod_tests.rs:
+    run's own, with HOS_MOD_TESTS naming the target (the game's test mode, game/crates/relink-game/src/mod_tests.rs:
     the mods load alone, in dev mode, their tests run once the save is loaded, then the game quits) and
     HOS_MOD_TESTS_SAVE the save;
   - has the game write its results.json and junit.xml into the run's own folder, the development folder's
     runs/game-tests/<time>-<target>/mod-tests/ (a new folder each run; HOS_MOD_TESTS_OUT: never the runtime's
     logs/mod-tests/, which other runs share), waits for the game to quit (--timeout, 1800 s, HOS_MOD_TESTS_TIMEOUT),
-    keeps the game's log beside them, and prints each test's line as `Longshot.exe mod test` does. --json prints the
+    keeps the game's log beside them, and prints each test's line as `ReLink.exe mod test` does. --json prints the
     results' JSON instead (for a tool that reads it). The results are taken only whole (both files there
     and read) and when the game exited with the code they say.
 Exit status: 0 every test passed, 1 one failed, 2 the run did not finish (or its reports are not whole, or not the game's
@@ -46,9 +46,9 @@ COMMON_ENV = {"HOS_AUDIO_MUTE": "1", "HOS_WINDOW_NOACTIVATE": "1"}
 # HOS_NO_MODS would leave every mod tested out, HOS_HEADLESS defeat --window, an RX_ one change the renderer
 # unsaid. The development folder's and the queue's own (its settings, a job's marks) stay: the queue and this folder
 # need them)
-SWITCHES = ("HOS_", "RX_", "A64_", "GAME_", "LONGSHOT_")
-KEPT = ("LONGSHOT_DEV_", "LONGSHOT_QUEUE_", "LONGSHOT_JOB")
-# (the switches HOS_MOD_TESTS_OUT and the run folder's paths must fit: game/crates/longshot-game/src/mod_tests.rs OUT_MAX)
+SWITCHES = ("HOS_", "RX_", "A64_", "GAME_", "RELINK_")
+KEPT = ("RELINK_DEV_", "RELINK_QUEUE_", "RELINK_JOB")
+# (the switches HOS_MOD_TESTS_OUT and the run folder's paths must fit: game/crates/relink-game/src/mod_tests.rs OUT_MAX)
 OUT_MAX = 999
 
 
@@ -90,8 +90,8 @@ def test_files(mod):
     return sorted(out)
 
 
-def longshot_exe(runtime):
-    """The game in a runtime: its longshot-game (common.GAME_EXE, longshot_bridge.game_exe)"""
+def relink_exe(runtime):
+    """The game in a runtime: its relink-game (common.GAME_EXE, relink_bridge.game_exe)"""
     return os.path.join(runtime, common.GAME_EXE)
 
 
@@ -122,7 +122,7 @@ def plan_text(plan):
 
 
 def print_results(results, out=print):
-    """Each test's line, as `Longshot.exe mod test` prints a fake-game run"""
+    """Each test's line, as `ReLink.exe mod test` prints a fake-game run"""
     for m in results.get("mods") or []:
         if m.get("error"):
             out("not ok - %s: %s" % (m.get("mod"), m["error"]))
@@ -218,7 +218,7 @@ def mod_id(mod):
 def run_game(plan, quiet):
     """The one game run: queued (shared), started from the save, waited for until it quits. Its results (its own
     folder's reports, whole, with the game's exit code: read_reports) or None, and the bridge's info"""
-    import longshot_bridge
+    import relink_bridge
     base, k = plan["folder"], 1
     while True:   # (a new folder: another run that began in the same second has its own, -2, -3...)
         try:
@@ -240,11 +240,11 @@ def run_game(plan, quiet):
         if left_out:
             say("left out of the run (set in this shell): %s" % ", ".join(left_out), err=True)
         try:
-            session = longshot_bridge.start_session(
+            session = relink_bridge.start_session(
                 plan["runtime"], run=os.path.join(plan["folder"], "game"), user=os.path.join(plan["folder"], "user"),
                 repo_save=plan["save"], options=opts, env=env, ready="present", headless=plan["headless"], timeout=1800,
                 wrapper=queue_wrapper(plan["desc"]))
-        except longshot_bridge.Failed as e:
+        except relink_bridge.Failed as e:
             say("the game did not start: %s" % e, err=True)
             return None, {"exit_code": None}
     end = time.monotonic() + plan["timeout"] + 600   # (the queue's wait, the start, the run: the game's own timeout first)
@@ -264,7 +264,7 @@ def run_game(plan, quiet):
                 say("the run failed early (%s): stopped" % line, err=True)
                 try:
                     info = session.stop(timeout=30, terminate=True)
-                except longshot_bridge.Failed as e:
+                except relink_bridge.Failed as e:
                     say("could not stop it: %s" % e, err=True)
                 break
             if verdict == "decided" and decided is None:
@@ -273,20 +273,20 @@ def run_game(plan, quiet):
             say("the tests decided but the game did not quit: stopped", err=True)
             try:
                 info = session.stop(timeout=30, terminate=True)
-            except longshot_bridge.Failed as e:
+            except relink_bridge.Failed as e:
                 say("could not stop it: %s" % e, err=True)
             break
         if time.monotonic() > end:
             say("the game did not quit in time: stopped", err=True)
             try:
                 info = session.stop(timeout=30, terminate=True)
-            except longshot_bridge.Failed as e:
+            except relink_bridge.Failed as e:
                 say("could not stop it: %s" % e, err=True)
             break
         time.sleep(2)
         info = session.info()
     if info.get("log") and os.path.isfile(info["log"]):
-        shutil.copyfile(info["log"], os.path.join(plan["folder"], "longshot_log.txt"))
+        shutil.copyfile(info["log"], os.path.join(plan["folder"], "relink_log.txt"))
     results, why = read_reports(out, info.get("exit_code"))
     if why:
         say("%s: its log is %s" % (why, info.get("log")), err=True)
@@ -306,12 +306,12 @@ def cmd_game_tests(a):
     if not plan["mods"]:
         die("no mod in %s (a folder with mod.toml, or a folder of them)" % plan["target"], 3)
     if len(os.path.join(plan["folder"], "mod-tests")) + len("-99") > OUT_MAX:
-        die("the run's folder %s is too long for HOS_MOD_TESTS_OUT (%d bytes at most): set LONGSHOT_DEV_HOME shorter"
+        die("the run's folder %s is too long for HOS_MOD_TESTS_OUT (%d bytes at most): set RELINK_DEV_HOME shorter"
             % (plan["folder"], OUT_MAX))
     if a.dry_run:
         print(plan_text(plan))
         return 0
-    if not os.path.isfile(longshot_exe(plan["runtime"])):
+    if not os.path.isfile(relink_exe(plan["runtime"])):
         die("no runtime at %s: make one with `dev.py rt`, or name one with --runtime" % plan["runtime"])
     for m in plan["mods"]:
         if not test_files(m):

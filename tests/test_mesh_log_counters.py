@@ -66,7 +66,7 @@ def main():
     draw = between(block(replay, 'case NOP_DRAW_MESH: {'), 'static int logged_mesh;', 'DrawArgs da;')
     draw = draw.replace('static int logged_mesh;', '', 1)
     text = PRELUDE + stages + '\n}\nvoid replay_draw() {\n const DrawMesh d{};\n' + draw + '\n}\n' + CHECKS
-    with tempfile.TemporaryDirectory(prefix='longshot-mesh-log-counters-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='relink-mesh-log-counters-') as tmp:
         src = Path(tmp) / 'check.cpp'
         exe = Path(tmp) / ('check.exe' if os.name == 'nt' else 'check')
         src.write_text(text, encoding='utf-8')

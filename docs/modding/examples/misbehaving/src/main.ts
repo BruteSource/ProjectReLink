@@ -6,10 +6,10 @@
 //
 // The test picks a misdeed by putting Link in a map of that name: every update, the mod does what the map's name says.
 
-import { has } from "longshot";
-import game, { update, state, flags } from "longshot/game";
-import player from "longshot/player";
-import log from "longshot/log";
+import { has } from "relink";
+import game, { update, state, flags } from "relink/game";
+import player from "relink/player";
+import log from "relink/log";
 
 const misdeeds: { readonly [map: string]: () => unknown } = {
   // more than 100 log lines in a second: not an error, the rest of the second's lines are dropped and counted

@@ -47,18 +47,18 @@ class Disk(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="dev-disk-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("LONGSHOT_", "XDG_"))}
-        env.update(LONGSHOT_DEV_HOME=os.path.join(self.tmp, "home"), XDG_CACHE_HOME=os.path.join(self.tmp, "xdg"),
-                   LOCALAPPDATA=os.path.join(self.tmp, "local"), LONGSHOT_QUEUE_DIR=os.path.join(self.tmp, "queue"))
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("RELINK_", "XDG_"))}
+        env.update(RELINK_DEV_HOME=os.path.join(self.tmp, "home"), XDG_CACHE_HOME=os.path.join(self.tmp, "xdg"),
+                   LOCALAPPDATA=os.path.join(self.tmp, "local"), RELINK_QUEUE_DIR=os.path.join(self.tmp, "queue"))
         # (an older dev.py's compiled objects, outside the development folder, where this system's kept them)
-        self.old_objects = (os.path.join(self.tmp, "local", "Longshot", "objects") if common.WINDOWS
-                            else os.path.join(self.tmp, "xdg", "longshot-objects"))
+        self.old_objects = (os.path.join(self.tmp, "local", "ReLink", "objects") if common.WINDOWS
+                            else os.path.join(self.tmp, "xdg", "relink-objects"))
         e = mock.patch.dict(os.environ, env, clear=True)
         e.start()
         self.addCleanup(e.stop)
         self.home = common.dev_home()
         projects = os.path.join(self.tmp, "projects")
-        self.me, self.other = checkout(os.path.join(projects, "Longshot")), checkout(os.path.join(projects, "Longshot-b"))
+        self.me, self.other = checkout(os.path.join(projects, "ReLink")), checkout(os.path.join(projects, "ReLink-b"))
         os.makedirs(os.path.join(projects, "notes"))   # (no checkout)
         r = mock.patch.object(disk, "ROOT", self.me)
         r.start()
@@ -67,7 +67,7 @@ class Disk(unittest.TestCase):
     def base(self, name, days, **b):
         d = os.path.join(self.home, "bases", name)
         write(os.path.join(d, "base.json"), json.dumps(dict({"commit": name * 4, "game_source": "g.nup"}, **b)))
-        write(os.path.join(d, "game", "longshot-game"), "game" * 100)
+        write(os.path.join(d, "game", "relink-game"), "game" * 100)
         age(d, days)
         return d
 
@@ -84,15 +84,15 @@ class Disk(unittest.TestCase):
         """Every part named once, its kind, its checkout (by the names its folders have), a hard-linked file counted once"""
         base = self.base("aaa", 1)
         mine = os.path.join(self.home, "cargo", os.path.basename(packs.builder_target(self.me)))
-        write(os.path.join(mine, "release", "longshot-builder"))
+        write(os.path.join(mine, "release", "relink-builder"))
         theirs = os.path.join(self.home, "target-shared", os.path.basename(cargoenv.target_dir(self.other)))
         write(os.path.join(theirs, "debug", "x"))
-        gone = os.path.join(self.home, "work", "Longshot-gone-12345678")
+        gone = os.path.join(self.home, "work", "ReLink-gone-12345678")
         write(os.path.join(gone, "build", "a.o"))
         rt = os.path.join(self.other, "build-linux", "rt-b")
         os.makedirs(rt)
-        os.link(os.path.join(base, "game", "longshot-game"), os.path.join(rt, "longshot-game"))
-        write(os.path.join(self.other, "build-linux", "longshot-builder"))   # (a program, not a folder: not listed)
+        os.link(os.path.join(base, "game", "relink-game"), os.path.join(rt, "relink-game"))
+        write(os.path.join(self.other, "build-linux", "relink-builder"))   # (a program, not a folder: not listed)
         write(os.path.join(self.home, "builder-cache", "shader-store", "s.bin"))
         write(os.path.join(self.home, "store", "compile", "o"))
         write(os.path.join(self.home, "runs", "ab", "r.json"))
@@ -144,9 +144,9 @@ class Disk(unittest.TestCase):
         self.assertNotIn(older, self.removed(opened=None), "can't tell what is open")
 
     def test_a_gone_checkout_s_folders(self):
-        gone = os.path.join(self.home, "cargo", "Longshot-gone-0123456789ab")
+        gone = os.path.join(self.home, "cargo", "ReLink-gone-0123456789ab")
         write(os.path.join(gone, "x"))
-        fresh = os.path.join(self.home, "work", "Longshot-new-12345678")
+        fresh = os.path.join(self.home, "work", "ReLink-new-12345678")
         write(os.path.join(fresh, "x"))
         age(gone, 2)
         got = self.removed()
@@ -168,16 +168,16 @@ class Disk(unittest.TestCase):
         """A runtime, target or work folder of a checkout here: removed only when unused for the days and no process
         has it open; a warm runtime in use is kept, and so is everything when processes can't be seen"""
         idle = os.path.join(self.other, "build-linux", "rt-b")
-        write(os.path.join(idle, "cache", "longshot_programs.bin"))
-        warm = os.path.join(self.me, "build-linux", "rt-Longshot")
-        write(os.path.join(warm, "longshot-game"))
+        write(os.path.join(idle, "cache", "relink_programs.bin"))
+        warm = os.path.join(self.me, "build-linux", "rt-ReLink")
+        write(os.path.join(warm, "relink-game"))
         recent = os.path.join(self.me, "build-linux", "game")
         write(os.path.join(recent, "x"))
         target = os.path.join(self.home, "target-shared", os.path.basename(cargoenv.target_dir(self.me)))
         write(os.path.join(target, "debug", "x"))
         for p in (idle, warm, target):
             age(p, 30)
-        opened = {os.path.realpath(os.path.join(warm, "longshot-game"))}   # (the game started from it)
+        opened = {os.path.realpath(os.path.join(warm, "relink-game"))}   # (the game started from it)
         got = self.removed(opened)
         self.assertIn(idle, got)
         self.assertIn(target, got)
@@ -234,7 +234,7 @@ class Disk(unittest.TestCase):
         self.assertTrue(disk.inside(os.path.join(self.home, "bases", "x"), roots))
         self.assertFalse(disk.inside(os.path.join(self.me, "host"), roots))
         self.assertFalse(disk.inside(self.home, roots))
-        self.assertFalse(disk.inside(os.path.join(self.tmp, "xdg", "longshot-objects"), roots))
+        self.assertFalse(disk.inside(os.path.join(self.tmp, "xdg", "relink-objects"), roots))
 
     def test_checkouts(self):
         """This one, the checkouts beside it, a base's source checkout; their folders' names as the tools make them"""

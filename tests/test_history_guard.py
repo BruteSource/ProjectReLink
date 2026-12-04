@@ -19,7 +19,7 @@ assert blend.index('end_pass(cmd)') < blend.index('vkCmdPipelineBarrier2(')
 assert blend.index('end_pass(cmd)') < blend.index('vkCmdDispatch(')
 assert blend.index('std::lock_guard hist_lock(hist_mu);') < blend.index('mask_reap('), 'its state under its lock'
 start = source.index('    struct HistoryGuard {')
-end = source.index("    // (longshot) the mods' effects after this program's draws", start)
+end = source.index("    // (relink) the mods' effects after this program's draws", start)
 actual = source[start:end]
 fixture = r'''
 #include "@@ROOT@@/gpu/vk/program_hooks.h"

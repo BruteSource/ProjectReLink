@@ -1,7 +1,7 @@
 # Button-prompt faces: reworking their images
 
 Every image a face shows in the game is made at the build, from the user's RomFS and Kenney's Input Prompts
-(`third_party/kenney_input`), by longshot-builder (`builder/crates/build-assets/src/prompts/`). Nothing from the game is kept in git. To change an image, either change
+(`third_party/kenney_input`), by relink-builder (`builder/crates/build-assets/src/prompts/`). Nothing from the game is kept in git. To change an image, either change
 what it is made from, or draw it by hand and put it here.
 
 ## What is made, and from what

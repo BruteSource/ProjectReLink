@@ -1,4 +1,4 @@
-"""DLSS 5's forwarder (gpu/vk/dlss_nr_forwarder.c, longshot_nvngx.dll_nr.dll) and the two back ends behind it (vk_dlss.cpp
+"""DLSS 5's forwarder (gpu/vk/dlss_nr_forwarder.c, relink_nvngx.dll_nr.dll) and the two back ends behind it (vk_dlss.cpp
 nr_create_feature, nr_evaluate_feature, nr_release_feature), with no GPU, NGX or NVIDIA file.
 
 - The forwarder, built as the build builds it (-O2, a library of its own), is loaded and each of its four calls made with
@@ -7,7 +7,7 @@ nr_create_feature, nr_evaluate_feature, nr_release_feature), with no GPU, NGX or
   compiled as a jump (a tail call) would return into this program instead, and fails here.
 - The names agree: the forwarder's file and its four exports as vk_dlss.cpp loads them, the builder links it
   (builder/crates/build-compile link_forwarder, after the renderer) and puts it beside the game (build-driver
-  finished_files); it is not compiled into longshot_vk.dll (plan.rs takes gpu/vk's .cpp files only).
+  finished_files); it is not compiled into relink_vk.dll (plan.rs takes gpu/vk's .cpp files only).
 - Windows: the back ends, cut from vk_dlss.cpp. With NVIDIA's file, NGX's own calls (a capability block, unsigned
   integers); with the FP16 file, the model's exports through the real forwarder (a block NGX allocates, signed integers,
   the model's own handle), and nothing of NGX's feature calls.
@@ -27,8 +27,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))   # (python -I leaves the check's own folder off the path)
 from srccut import block, between  # noqa: E402
 
-NAME = "longshot_nvngx.dll_nr.dll"
-EXPORTS = ("longshot_nr_init", "longshot_nr_create", "longshot_nr_evaluate", "longshot_nr_release")
+NAME = "relink_nvngx.dll_nr.dll"
+EXPORTS = ("relink_nr_init", "relink_nr_create", "relink_nr_evaluate", "relink_nr_release")
 
 CALLS = r'''
 #include <cstdio>
@@ -100,10 +100,10 @@ int main(int, char** argv) {
     const auto get = [&](const char* n) { return dlsym(lib, n); };
 #endif
     CHECK(lib);
-    const auto init = (Init)get("longshot_nr_init");
-    const auto create = (Create)get("longshot_nr_create");
-    const auto evaluate = (Evaluate)get("longshot_nr_evaluate");
-    const auto release = (Release)get("longshot_nr_release");
+    const auto init = (Init)get("relink_nr_init");
+    const auto create = (Create)get("relink_nr_create");
+    const auto evaluate = (Evaluate)get("relink_nr_evaluate");
+    const auto release = (Release)get("relink_nr_release");
     CHECK(init && create && evaluate && release);
     const auto from_forwarder = [] { return last_caller.find("nvngx.dll") != std::string::npos; };
     CHECK(init((void*)model_init, 0x1234567890ull, L"C:\\data", (void*)0x11, (void*)0x22, (void*)0x33, (void*)0x44, 0x15) == 0x101);
@@ -190,9 +190,9 @@ int main(int, char** argv) {
     NrDirect& d = nrd();
     d.forwarder = LoadLibraryA(argv[1]);
     CHECK(d.forwarder);
-    d.create = reinterpret_cast<NrDirect::Create>(reinterpret_cast<void*>(GetProcAddress(d.forwarder, "longshot_nr_create")));
-    d.evaluate = reinterpret_cast<NrDirect::Evaluate>(reinterpret_cast<void*>(GetProcAddress(d.forwarder, "longshot_nr_evaluate")));
-    d.release = reinterpret_cast<NrDirect::Release>(reinterpret_cast<void*>(GetProcAddress(d.forwarder, "longshot_nr_release")));
+    d.create = reinterpret_cast<NrDirect::Create>(reinterpret_cast<void*>(GetProcAddress(d.forwarder, "relink_nr_create")));
+    d.evaluate = reinterpret_cast<NrDirect::Evaluate>(reinterpret_cast<void*>(GetProcAddress(d.forwarder, "relink_nr_evaluate")));
+    d.release = reinterpret_cast<NrDirect::Release>(reinterpret_cast<void*>(GetProcAddress(d.forwarder, "relink_nr_release")));
     CHECK(d.create && d.evaluate && d.release);
     d.model_create = (void*)fake_create, d.model_evaluate = (void*)fake_evaluate, d.model_release = (void*)fake_release;
     CHECK(nr_new_params(&p) == NVSDK_NGX_Result_Success && p == &block_alloc);
@@ -251,7 +251,7 @@ def check_names():
     if forwarder.count("volatile int result") != 4 or "disable_tail_calls" not in forwarder:
         failed.append("a forwarder call may compile to a jump: each result goes through a volatile, with disable_tail_calls")
     if 'sorted_files(&vk, |f| f.ends_with(".cpp") && f != NGX_MSVC_RT)' not in plan:
-        failed.append("build-compile's plan may take dlss_nr_forwarder.c into longshot_vk.dll")
+        failed.append("build-compile's plan may take dlss_nr_forwarder.c into relink_vk.dll")
     # (the model's feature lives through the back ends only: no NGX feature call of its own where DLSS 5's is made, used
     # or let go)
     for where in ("bool neural_render(", "void drop_nr() {", "bool dlss_nr_chain(VkCommandBuffer cmd, TemporalFrame& f,"):

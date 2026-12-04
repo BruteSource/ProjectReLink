@@ -46,7 +46,7 @@ pub struct Arrival {
 }
 
 /// `HrlField_HasEnteredFirstTime_Adult`: holds the clock while set and the quest that ends the first adult night
-/// (`Meet_DekuTree`) is not Ready (Longshot #1064, #2636). (Not `HrlField_isFirstNightTime_Adult`, 0xf1024b60, which
+/// (`Meet_DekuTree`) is not Ready (ReLink #1064, #2636). (Not `HrlField_isFirstNightTime_Adult`, 0xf1024b60, which
 /// the clock never reads.)
 const FIRST_NIGHT_FLAG: u32 = 0x8592_aa82;
 
@@ -80,7 +80,7 @@ fn first_night_rule(map: &str, child: Option<bool>, set: Option<bool>, event: bo
     if setter { FirstNight::Clear } else { FirstNight::NoSetter }
 }
 
-/// The first adult night's time lock (Longshot #1064, #2636), from the map refresh: [`first_night_rule`] says where.
+/// The first adult night's time lock (ReLink #1064, #2636), from the map refresh: [`first_night_rule`] says where.
 /// The flag is cleared through the game's own Bool setter, which queues the save's copy too (writing the live byte
 /// alone left the save holding the lock, so every load needed the repair again: #2636's log). Said each time it clears;
 /// a game build without the setter is said once and the flag left. `HOS_GAME_FIRST_NIGHT_FIX=0` leaves it for a run.

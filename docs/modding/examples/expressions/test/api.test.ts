@@ -1,9 +1,9 @@
 // The animation API's calls and refusals against the fake game, from the tests' own code (which holds the mod's
 // permissions: actors.read and actors.animate): what plays, what is held, what the rules do, and what is refused.
 
-import { animSlots, animated, animation, clearAnimRate, clearAnimationRules, expression, faceNames, list, play, setAnimRate, setAnimVar, setAnimationRules, stopAnimation } from "longshot/actors";
-import type { Actor } from "longshot";
-import type { FakeGame, Tests } from "longshot/testing";
+import { animSlots, animated, animation, clearAnimRate, clearAnimationRules, expression, faceNames, list, play, setAnimRate, setAnimVar, setAnimationRules, stopAnimation } from "relink/actors";
+import type { Actor } from "relink";
+import type { FakeGame, Tests } from "relink/testing";
 
 const scene = (game: FakeGame) =>
   game.enterMap("HyruleField_Child").setPlayer({ life: 12, position: { x: 0, y: 0, z: 0 } })

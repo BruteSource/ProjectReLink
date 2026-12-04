@@ -46,12 +46,12 @@ def fail(what):
 def find_vulkan_headers(explicit):
     if explicit:
         return explicit
-    env = os.environ.get("LONGSHOT_VULKAN_HEADERS")
+    env = os.environ.get("RELINK_VULKAN_HEADERS")
     if env and (Path(env) / "vulkan" / "vulkan_core.h").exists():
         return Path(env)
     local = os.environ.get("LOCALAPPDATA")
     if local:
-        pattern = str(Path(local) / "longshot-dev" / "tools-store" / "*" / "tools" / "cpm" / "vulkanheaders" / "*" / "include")
+        pattern = str(Path(local) / "relink-dev" / "tools-store" / "*" / "tools" / "cpm" / "vulkanheaders" / "*" / "include")
         for match in sorted(glob.glob(pattern), reverse=True):
             if (Path(match) / "vulkan" / "vulkan_core.h").exists():
                 return Path(match)
@@ -762,10 +762,10 @@ def main():
         raise SystemExit("C++ compiler not found: " + a.cxx)
     vk_headers = find_vulkan_headers(a.headers)
     if not vk_headers:
-        raise SystemExit("Vulkan headers not found (pass --headers or set LONGSHOT_VULKAN_HEADERS)")
+        raise SystemExit("Vulkan headers not found (pass --headers or set RELINK_VULKAN_HEADERS)")
     src = a.source
     source_checks(src)
-    with tempfile.TemporaryDirectory(prefix="longshot-vk-pipe-fast-") as folder:
+    with tempfile.TemporaryDirectory(prefix="relink-vk-pipe-fast-") as folder:
         tmp = Path(folder)
         rc, out = build_and_run(cxx, src, vk_headers, tmp, None)
         print(out)

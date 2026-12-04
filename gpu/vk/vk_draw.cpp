@@ -57,7 +57,7 @@
 #include "page_table_census.h"
 #include "flat_map.h"
 #include "vk_menu.h"          // (opts.anisotropy: the Anisotropic filtering row; resolution_scale)
-#include "vk_program_hooks.h"   // (longshot: the mods' program hooks, gfx.programs)
+#include "vk_program_hooks.h"   // (relink: the mods' program hooks, gfx.programs)
 #include "upscaler_rows.h"    // (upscale_lod_bias: which upscalers draw the 3D smaller)
 #include "dlss_actor.h"
 #include "vk_dlss.h"
@@ -65,11 +65,11 @@
 #include "vk_temporal.h"
 #include "upscale_route.h"   // (the FPS counter footer's record of the gameplay upscale as drawn)
 #include "vk_framegen.h"   // (framegen_hud_before: a gameplay upscale's picture, for FSR 3.1 frame interpolation's HUD mark)
-#include "vk_world_depth.h"   // (longshot: world_depth_wanted, the mods' World roots' depth test at the gameplay upscale)
+#include "vk_world_depth.h"   // (relink: world_depth_wanted, the mods' World roots' depth test at the gameplay upscale)
 #include "reshade/fx_runtime.h"
-#include "vk_sharpen.h"    // (longshot: the Sharpness row over the upscaled scene, sharpen_run)
-#include "vk_effects.h"    // (longshot: script mods' screen effects at the gameplay upscale, fx_run)
-#include "vk_world_layer.h"   // (longshot: script mods' world layer on the gameplay upscale's picture, world_layer_run)
+#include "vk_sharpen.h"    // (relink: the Sharpness row over the upscaled scene, sharpen_run)
+#include "vk_effects.h"    // (relink: script mods' screen effects at the gameplay upscale, fx_run)
+#include "vk_world_layer.h"   // (relink: script mods' world layer on the gameplay upscale's picture, world_layer_run)
 #include "vk_fsr3fi.h"     // (frames_wanted)
 #include "vk_fsr3.h"          // (AMD FSR 3.1 in the gameplay upscale's place)
 #include "vk_fsr3_inputs.h"
@@ -2647,7 +2647,7 @@ void notes_restamp(const std::string& path, uint64_t had) {
     }
 }
 
-/// (longshot, note_mu) A notes file of whole records made packed (note_pack.h), before it is read or opened to add to: the
+/// (relink, note_mu) A notes file of whole records made packed (note_pack.h), before it is read or opened to add to: the
 /// preparation's state list adds notes (notes_open_locked) before anything reads the file. Not while this run adds to it
 static void notes_pack_locked() {
     static_assert(sizeof(PipeNote) <= note_pack::kMostSize, "a run's counts are 16 bits (note_pack.h)");
@@ -3443,7 +3443,7 @@ void state_list_prepare(void (*progress)(size_t done, size_t total), bool open_s
         remove(precompile_built_path().c_str());
         logf("vk: state list: %zu pipelines not noted before: the next start builds them into the pipeline cache", added);
     }
-    // (longshot) The programs read in above were for the notes, and nothing uses them from here to play where the start loads at
+    // (relink) The programs read in above were for the notes, and nothing uses them from here to play where the start loads at
     // the game's create calls: its warm pass borrows each program it builds (precompile_warm). Kept, they held their modules'
     // SPIR-V for the session, ~3 GB of a 16 GB PC's memory in the start that prepares the shaders, and no create call loaded
     // them (vk_progcache.cpp program_cache_give_back). RX_VK_LOAD=start builds its notes from the programs in memory
@@ -4871,7 +4871,7 @@ struct HandleHit {
     VkImageView view;
     Texture* tex;
     uint64_t destroy_gen;
-    uint64_t pack_gen;   // (longshot: texture_pack_generation when resolved: a texture pack's override came or went since)
+    uint64_t pack_gen;   // (relink: texture_pack_generation when resolved: a texture pack's override came or went since)
     uint32_t level;   // (the image level the view starts at)
     uint32_t version; // (the slot's, when resolved)
     uint32_t tex_epoch;   // (the texture epoch it was last touched in)
@@ -4939,7 +4939,7 @@ VkImageView texture_view_of(uint32_t handle, VkImageViewType want, ViewUse use, 
     if (exact && it != handle_hits().end() && it->second.version == version && it->second.destroy_gen != dgen &&
         texture_still_resolved(it->second.tex_id, it->second.destroy_gen, dgen))
         it->second.destroy_gen = dgen;
-    // (longshot) and a texture pack's override that came or went since stands for no resolved view: not even one the exact
+    // (relink) and a texture pack's override that came or went since stands for no resolved view: not even one the exact
     // path above kept (texture_pack_generation moves without destroy_gen)
     if (it != handle_hits().end() && it->second.version == version && it->second.destroy_gen == dgen &&
         it->second.pack_gen == pgen) {
@@ -5269,7 +5269,7 @@ VkDescriptorBufferInfo uniform_range(const NvnState& s, const Stage& st, uint32_
         const uint64_t want = used ? std::max<uint64_t>(used, 16) : std::max<uint64_t>(u.size, 16);
         const uint64_t n = std::min<uint64_t>(std::min<uint64_t>(want, u.size ? std::max<uint64_t>(u.size, 16) : want),
                                               dev.props.limits.maxUniformBufferRange);
-        // (longshot) the mods' constant hooks (gfx.programs.scaleConstant; program_hooks.h): the copy the GPU reads, never the
+        // (relink) the mods' constant hooks (gfx.programs.scaleConstant; program_hooks.h): the copy the GPU reads, never the
         // game's memory (the grass system mod's Grass distance: game/mods/grass)
         if (const program_hooks::Table* hooks = ub_prog_key ? program_hooks_now() : nullptr;
             hooks && hooks->has_constants(ub_prog_key) && stream_reserve(n, align)) {
@@ -7263,7 +7263,7 @@ struct DescBound {
     bool valid = false;
     const Program* prog = nullptr;
     uint64_t bind = 0, reg = 0, ub = 0, dgen = 0;
-    uint64_t pgen = 0;   // (longshot: texture_pack_generation when built: a texture pack's override came or went since)
+    uint64_t pgen = 0;   // (relink: texture_pack_generation when built: a texture pack's override came or went since)
     uint64_t build_id = 0;
     uint64_t tex_gen[8]{}, ssbo_gen[8]{}, ubo_gen[8]{};
     uint8_t stage_mask = 0;
@@ -7668,7 +7668,7 @@ void dynamic_state(VkCommandBuffer cmd, const NvnState& s, const Targets& at, Vk
     uint32_t du[kDynU];
     uint8_t db[160];
     const int nb = dyn_pack(s, at, topo, mesh, program_wm_sig(p), df, du, db);
-    // (longshot) the mods' pipeline hooks (gfx.programs.overridePipeline): a bias by program, which the packed state does not
+    // (relink) the mods' pipeline hooks (gfx.programs.overridePipeline): a bias by program, which the packed state does not
     // hold, so no fast path while any is listed. One by the targets' shape follows the packed targets: the fast path holds
     // while the hooks' generation is the one its state was made under
     const program_hooks::Table* hooks = program_hooks_now();
@@ -9035,7 +9035,7 @@ void turf_note_pool_writer(const NvnState& s, const Stage& st, bool actor) {
     static bool last_actor = false;
     if (last_actor != actor) {
         last_actor = actor;
-        logf("vk: simulated turf: recorded %s pool layout", actor ? "Longshot" : "Game's");
+        logf("vk: simulated turf: recorded %s pool layout", actor ? "ReLink" : "Game's");
     }
 }
 
@@ -11354,7 +11354,7 @@ struct HistoryImages {
     uint32_t w = 0, h = 0, cur = 0;
     uint64_t frame = 0;
 };
-/// (longshot) A mod's history blend (gfx.programs.blendHistory, program_hooks.h's HISTORY hook): after each of a program's
+/// (relink) A mod's history blend (gfx.programs.blendHistory, program_hooks.h's HISTORY hook): after each of a program's
 /// draws, its first colour target (RGBA8, storable) evened out over frames with its own last result, in the hook's
 /// channels (shaders/history_blend.comp). Which program and why are the mod's: the Shadows system mod's tree-shadow mask
 /// (game/mods/shadows), whose streaks over sunlit grass the console's TAAU averaged away. Its history images are the
@@ -11598,7 +11598,7 @@ void draw(VkCommandBuffer cmd, NvnState& s, const DrawArgs& d) {
                               program_code_keys(s).c_str());
         SKIP_HERE();
     }
-    // (longshot: a watched program's last draw, gfx.programs.seen, even if a skip or a pipeline not yet made leaves this draw
+    // (relink: a watched program's last draw, gfx.programs.seen, even if a skip or a pipeline not yet made leaves this draw
     // out below; nothing with none watched)
     program_hooks_drawn(cp->key);
     if (dev.policy.maxwell_bc4_pass_split && cp->key == 0xdc5db6b9f2ab0da3ull) {
@@ -11877,7 +11877,7 @@ void draw(VkCommandBuffer cmd, NvnState& s, const DrawArgs& d) {
                 history_guard.cmd = cmd; history_guard.tex = at.color[0];
                 history_guard.level = at.color_level[0]; history_guard.layer = at.color_layer[0]; history_guard.hk = *hk;
             }
-    // (longshot) the mods' effects after this program's draws (gfx.programs.afterDraw: vk_effects.cpp fx_run_after), on its
+    // (relink) the mods' effects after this program's draws (gfx.programs.afterDraw: vk_effects.cpp fx_run_after), on its
     // first colour target, at this draw's end
     struct AfterGuard {
         VkCommandBuffer cmd = VK_NULL_HANDLE;
@@ -13068,7 +13068,7 @@ bool dlss_stand_in(VkCommandBuffer cmd, const NvnState& s, const Program& p) {
 }
 /// (relink) AMD FSR 3.1 in place of the gameplay upscale network (vk_fsr3.cpp), and its frame interpolation's inputs from it
 /// (vk_fsr3_inputs.cpp): the same dispatches as temporal_stand_in below, found the same way. true: FSR 3.1 wrote the output
-/// (longshot) A gameplay upscale by its program, as fsr3_stand_in and temporal_stand_in find it before they look at its
+/// (relink) A gameplay upscale by its program, as fsr3_stand_in and temporal_stand_in find it before they look at its
 /// textures: the known networks by their keys, the others by their shape (one texture sampled into one image, cooperative matrix)
 static bool upscale_program(const Program& p) {
     if (p.stages.empty()) return false;
@@ -13245,7 +13245,7 @@ static void route_network_drawn(const NvnState& s, const Program& p) {
         texture_view_of(h, VK_IMAGE_VIEW_TYPE_2D, ViewUse::Storage, image_format(od.format), &out, &level);
     if (in && out && (known || in->format == out->format)) route_publish(upscale_route::Route::Network, known, in, out, level);
 }
-/// (longshot) A gameplay upscale's picture written, whoever wrote it: the mods' world layer drawn in it (vk_world_layer.h, part
+/// (relink) A gameplay upscale's picture written, whoever wrote it: the mods' world layer drawn in it (vk_world_layer.h, part
 /// of the scene: under the effects), the Sharpness row over it (vk_sharpen.h: a mod's grain goes on after it; in: the
 /// upscale's input), the mods' screen effects after it (vk_effects.h; mods false: a picture in a format they do not take,
 /// Sharpness alone where it takes it), then ReShade's, then frame generation's HUD-less copy of it, so made frames carry
@@ -14279,7 +14279,7 @@ void precompile_at_create(void (*progress)(size_t done, size_t total)) {
                     if (const VkPipeline pl = pipeline_from_caches(p, *note, &cold)) pass->kept_pipes += pipeline_keep_ready(r.key, pl), built++;
                     else pass->kept_cold++, left++;
                 }
-                // (longshot) Every noted pipeline of the variant made here: its vertex and fragment modules have done their
+                // (relink) Every noted pipeline of the variant made here: its vertex and fragment modules have done their
                 // work, as those of a program loaded at its create call (vk_programs.cpp load_work), and
                 // program_cache_drop_modules may let them go after this pass (pipeline_cache_play: Linux with 20 GB of RAM or
                 // less; nothing reads the note elsewhere), remade from the file if play builds another state of it. They were
@@ -15587,7 +15587,7 @@ void dispatch(VkCommandBuffer cmd, NvnState& s, uint32_t x, uint32_t y, uint32_t
     end_pass(cmd);
     grid_patch_want = indirect, grid_patch_at = UINT64_MAX;
     sim_turf_bound().clear();
-    program_hooks_drawn(p.key);   // (longshot: a watched program's last dispatch, gfx.programs.seen)
+    program_hooks_drawn(p.key);   // (relink: a watched program's last dispatch, gfx.programs.seen)
     ub_prog_key = p.key;   // (the Grass distance row and the mods' constant hooks: uniform_range)
     build_descriptors(s, p);
     ub_prog_key = 0;

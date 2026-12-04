@@ -1,4 +1,4 @@
-#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+#:schema https://raw.githubusercontent.com/pixl27/ProjectReLink/main/website/public/schemas/mod.schema.json
 id = "local/example-lib"
 name = "Example Library"
 version = "1.2.0"

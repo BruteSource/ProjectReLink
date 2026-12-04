@@ -1,5 +1,5 @@
 //! Event flow patches: a mod's changes to one of the game's event flows (BFEVFL: `Event/EventFlow/<name>.bfevfl.zs`),
-//! named by the flow's own event names, applied by Longshot's own writer to the player's copy of the file (the merge,
+//! named by the flow's own event names, applied by ReLink's own writer to the player's copy of the file (the merge,
 //! as the other typed patches). Nothing of the game's file is in the mod. assets/modding/docs/files.md "Event flows"
 //! has the format for authors; [`crate::patch`] reads the patch file (`"flow"`).
 //!

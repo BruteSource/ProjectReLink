@@ -35,7 +35,7 @@ ReLink's shader hashes; their notes say how. They hold the same records as any o
 Each list has a note beside it (`<name>.md`) that says where it comes from: who, GPU and driver, build, settings and
 route, and how many pipelines it holds. `scripts/pipeline_states.py check` stops on a list without one.
 
-**The merge** (`scripts/pipeline_states.py merge`, and longshot-builder at every build) takes the tour's list first, then
+**The merge** (`scripts/pipeline_states.py merge`, and relink-builder at every build) takes the tour's list first, then
 the contributed ones in the order of their names, and keeps each pipeline once. Its output depends only on these files:
 the same files always give the same bytes. The lists are written xz-compressed with fixed settings, and the merged list
 beside the game is not compressed.
@@ -52,7 +52,7 @@ issue: **Save my pipeline list** (the game's menu, Debug tab, or the builders' l
 pipeline list*) zips the game folder's `relink_pipeline_states.bin` with a filled-in report
 (`relink_pipeline_report.txt`: the version, OS, GPU and driver, settings and mods), and nothing else. A maintainer then
 adds it as below, with the report's lines as `--gpu`, `--build`, `--settings` and `--route`. The zip is made by
-`gpu/vk/pipeline_share.h` in the game and `longshot-builder share` (build-assets' `share.rs`) in the builder, after the same checks as
+`gpu/vk/pipeline_share.h` in the game and `relink-builder share` (build-assets' `share.rs`) in the builder, after the same checks as
 `scripts/pipeline_states.py --check`. The list goes into the zip as the game wrote it, so the compute programs the player's
 game ran are in it, and the report's `Pipelines` line counts them. Lists from builds before the compute records hold
 none and are taken as before.

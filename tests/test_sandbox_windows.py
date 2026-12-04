@@ -1,6 +1,6 @@
 """The Windows process sandbox's decisions (host/sandbox_win_plan.h, the game's side; the builder works out the plan and
 starts the confined game, builder/crates/build-core/src/sandbox_windows.rs and its plan.rs and gather.rs, and serves its
-files and pads; host/sandbox_windows.c runs inside, game/crates/longshot-game's builder_link is the confined game's side;
+files and pads; host/sandbox_windows.c runs inside, game/crates/relink-game's builder_link is the confined game's side;
 docs/dev/reference/sandbox.md#windows), with no Windows: the plain-C parts built for this host, and the sources read. The
 plan's rules (the ACL plan for a launcher's layout, nothing at or above the player's own folders or the record's, the
 access masks), the record of the grants and a grant that failed are the builder's Rust and its unit tests
@@ -15,12 +15,12 @@ access masks), the record of the grants and a grant that failed are the builder'
   puts the game in its job before it runs, makes each of the game's pipes itself (one instance, its owner's DACL,
   connected by the builder) and serves them, works out the plan itself (no run of the game's program before the game's),
   tries a start Windows could not
-  load once more without extension points and writes logs\\longshot_sandbox.txt; the game never starts itself confined
+  load once more without extension points and writes logs\\relink_sandbox.txt; the game never starts itself confined
   and makes or names no pipe; there is no process of the game's serving anything and nothing impersonates the game; the builder's file service
   opens a folder at a time, never through a link, and hands no more than the access decided; the client takes each
   handle from the builder's list once and then from its reconnect, and reads each reply into a buffer of the call's own; Windows' main() calls the sandbox after the settings file is chosen and before the log and
-  the game run's start; the sandbox's variables are refused from longshot_env.txt and have their rows;
-- with LONGSHOT_MINGW set (llvm-mingw's folder), every Windows file of the sandbox and the game's side syntax-checked for
+  the game run's start; the sandbox's variables are refused from relink_env.txt and have their rows;
+- with RELINK_MINGW set (llvm-mingw's folder), every Windows file of the sandbox and the game's side syntax-checked for
   x86_64-w64-mingw32.
 
     python -I -B tests/test_sandbox_windows.py [--cc gcc]
@@ -107,8 +107,8 @@ def check(ok, what):
 
 def test_source():
     sbx = (ROOT / "host/sandbox_windows.c").read_text(encoding="utf-8")
-    # (the confined game's side of the builder's pipes: game/crates/longshot-game's builder_link, in Rust)
-    link = ROOT / "game/crates/longshot-game/src/builder_link"
+    # (the confined game's side of the builder's pipes: game/crates/relink-game's builder_link, in Rust)
+    link = ROOT / "game/crates/relink-game/src/builder_link"
     slots = (link / "slots.rs").read_text(encoding="utf-8")
     client = "".join((link / f).read_text(encoding="utf-8") for f in ("slots.rs", "files.rs", "pads.rs")) + \
         (link.parent / "builder_link.rs").read_text(encoding="utf-8")
@@ -130,7 +130,7 @@ def test_source():
           "the game is put in the builder's job, its pipes served, then let go")
     check(confined.index("gather::plan_for(cmd, settings.as_deref())") < confined.index("files.root(p, *a)") < confined.index("grant(p, *a, &sid)") <
           confined.index("sid: Some(&sid)"), "the builder's plan, then the roots and the grants, then the game")
-    check(confined.count("start(Start {") == 1 and "plan_only" not in rs and "LONGSHOT_SANDBOX_PLAN" not in rs,
+    check(confined.count("start(Start {") == 1 and "plan_only" not in rs and "RELINK_SANDBOX_PLAN" not in rs,
           "no run of the game's program before the game's own: the builder works the plan out itself")
     gather = (ROOT / "builder/crates/build-core/src/sandbox_windows/gather.rs").read_text(encoding="utf-8")
     plan_rs = (ROOT / "builder/crates/build-core/src/sandbox_windows/plan.rs").read_text(encoding="utf-8")
@@ -153,10 +153,10 @@ def test_source():
           "GetNamedPipeClientProcessId" in pipe and "SECURITY_IDENTIFICATION" in pipe,
           "each of the builder's pipes: the first instance, local only, its owner's DACL, its client the builder's own end")
     # (mods' network channels are the builder's too, build_driver::net: the same pipe_pair)
-    check("CreateNamedPipe" not in client and "ConnectNamedPipe" not in client and "LONGSHOT_BROKER_PIPE" not in client + sbx,
+    check("CreateNamedPipe" not in client and "ConnectNamedPipe" not in client and "RELINK_BROKER_PIPE" not in client + sbx,
           "the game makes, listens on and names no pipe")
     # (the .nup: opened by the builder and passed; a confined game that cannot read what it needs ends)
-    check("LONGSHOT_NUP_HANDLE" in confined and "code == 72" in confined,
+    check("RELINK_NUP_HANDLE" in confined and "code == 72" in confined,
           "the .nup's handle passed; a confined game that could not read what it needs is said")
     # (what the builder decided: in the game's hello (build_core::channel::Start), before the start, never its environment)
     said = between(confined, "// (what the builder decided, said in the game's hello", "let env = env_block(cmd, &set);")
@@ -169,7 +169,7 @@ def test_source():
     check(note_max and "const NOTE_MAX: usize = %s;" % note_max.group(1) in rs,
           "the builder cuts its notes at what the game reads (SBXW_NOTE_MAX)")
     main_c = (ROOT / "host/hos_main.c").read_text(encoding="utf-8")
-    for gone in ("LONGSHOT_SANDBOX_NEEDS", "LONGSHOT_SANDBOX_NOTE", "LONGSHOT_SANDBOX_USER"):
+    for gone in ("RELINK_SANDBOX_NEEDS", "RELINK_SANDBOX_NOTE", "RELINK_SANDBOX_USER"):
         check(gone not in rs + sbx + plan_h + main_c, "%s is gone: hello says it (game_builder_said)" % gone)
     inner = block(sbx, "static void inside(void) {")
     check('game_builder_said("note"' in inner and
@@ -182,7 +182,7 @@ def test_source():
     # (a confined start Windows could not load: once more without extension points, never unconfined; the report)
     run = between(rs, "    pub fn run(", "    /// One confined start:")
     check("confined(cmd, started, adopt, true, block, start)" in run and "report(cmd, code, what, &second)" in run and
-          "longshot_sandbox.txt" in run, "a start Windows could not load: tried again confined, the report written")
+          "relink_sandbox.txt" in run, "a start Windows could not load: tried again confined, the report written")
     sandbox_start = block(sbx, "int hos_sandbox_start(int argc, char **argv) {")
     check("SBXW_REFUSE" in sandbox_start and "return -1;" in sandbox_start and 'getenv("HOS_SANDBOX")' in sandbox_start,
           "a game to be confined that the builder did not start in its container does not start")
@@ -216,23 +216,23 @@ def test_source():
 
     main = (ROOT / "host/hos_main.c").read_text(encoding="utf-8")
     win_main = between(main, "int main(int argc, char **argv) {\n#else\nstatic int game_main(int argc, char **argv) {",
-                       "longshot_log.txt")
+                       "relink_log.txt")
     at = win_main.index("hos_sandbox_start(argc, argv)")
     check(win_main.index("hos_options_choose();") < at, "the sandbox after the settings file is chosen")
     check("hos_sandbox_exit_code" not in main and "sandbox > 0" not in win_main, "no plan-only run, and no exit code of one")
     check("hos_sandbox_probe" not in main, "no probe at main's first line: the builder only starts the game again")
     rest = main[main.index("hos_sandbox_start(argc, argv);\n        if (sandbox < 0)"):]
-    check(rest.index("longshot_log.txt") < rest.index("    game_init();"), "the sandbox before the log and the game side's start")
-    # (build_core::env_own's list: never from longshot_env.txt or HOS_ENV_FILE's file, build_core::game_env)
+    check(rest.index("relink_log.txt") < rest.index("    game_init();"), "the sandbox before the log and the game side's start")
+    # (build_core::env_own's list: never from relink_env.txt or HOS_ENV_FILE's file, build_core::game_env)
     allowed = (ROOT / "builder/crates/build-core/src/env_own.rs").read_text(encoding="utf-8")
     table = (ROOT / "gpu/vk/switches.def").read_text(encoding="utf-8")
-    for name in ("LONGSHOT_NUP_HANDLE", "LONGSHOT_BUILDER_PIPES"):
+    for name in ("RELINK_NUP_HANDLE", "RELINK_BUILDER_PIPES"):
         check('"%s"' % name in allowed and "SW(%s," % name in table,
-              "%s is refused from longshot_env.txt and has its row" % name)
-    for name in ("LONGSHOT_SANDBOX_NEEDS", "LONGSHOT_SANDBOX_NOTE", "LONGSHOT_SANDBOX_USER"):
+              "%s is refused from relink_env.txt and has its row" % name)
+    for name in ("RELINK_SANDBOX_NEEDS", "RELINK_SANDBOX_NOTE", "RELINK_SANDBOX_USER"):
         check("GONE(%s," % name in table and "SW(%s," % name not in table, "%s's row is a GONE one" % name)
-    check("LONGSHOT_BROKER_PIPE" not in allowed + table and "LONGSHOT_SANDBOX_PROBE" not in allowed + table and
-          "LONGSHOT_SANDBOX_PLAN" not in allowed + table, "the named pipe's, the probe's and the plan-only run's variables are gone")
+    check("RELINK_BROKER_PIPE" not in allowed + table and "RELINK_SANDBOX_PROBE" not in allowed + table and
+          "RELINK_SANDBOX_PLAN" not in allowed + table, "the named pipe's, the probe's and the plan-only run's variables are gone")
     # (the saves' folder: chosen by the builder as the game would, the confined game told the one chosen)
     check(win_main.index("user_dir_early();") < at, "the user folder is taken before the sandbox")
     early = block(main, "static void user_dir_early(void) {")
@@ -247,10 +247,10 @@ def test_source():
 
 
 def test_mingw():
-    mingw = os.environ.get("LONGSHOT_MINGW")
+    mingw = os.environ.get("RELINK_MINGW")
     clang = Path(mingw, "bin", "x86_64-w64-mingw32-clang") if mingw else None
     if not clang or not clang.exists():
-        print("(no LONGSHOT_MINGW: the Windows files were not syntax-checked here)")
+        print("(no RELINK_MINGW: the Windows files were not syntax-checked here)")
         return 0
     files = ["host/sandbox_windows.c", "host/hos_file_windows.c"]
     files += ["host/net_engine.c"] if (ROOT / "host/net_engine.c").exists() else []
@@ -277,7 +277,7 @@ def main():
     bad = [l for l in lines if l.startswith("FAIL")]
     if bad or out.returncode:
         raise SystemExit("FAIL: " + "; ".join(bad or ["the driver ended with %d" % out.returncode]))
-    # (37 checks and the driver's last line now: the pipes' framing is the Rust builder link's, game/crates/longshot-game's
+    # (37 checks and the driver's last line now: the pipes' framing is the Rust builder link's, game/crates/relink-game's
     # builder_link/slots.rs and its unit tests, and the .nup handle's text the builder's (sandbox_windows.rs handle_text),
     # no longer this driver's C)
     if len(lines) < 20:   # (the paths' form is the builder's, build_core::sandbox_windows path_norm's unit test)

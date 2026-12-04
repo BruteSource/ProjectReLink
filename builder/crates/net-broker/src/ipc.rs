@@ -1,4 +1,4 @@
-//! Local endpoints of `longshot/ipc` (`host/ipc_endpoint.h`, docs/modding/ipc.md): the grammar of the patterns a
+//! Local endpoints of `relink/ipc` (`host/ipc_endpoint.h`, docs/modding/ipc.md): the grammar of the patterns a
 //! manifest's `"ipc"` declares and of the endpoints a mod connects to, whether one matches the other, and where an
 //! endpoint is on this system.
 //!

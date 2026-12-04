@@ -121,7 +121,7 @@ fn only_the_runtimes_versioned_imports_are_resolved() {
     )
     .unwrap();
     std::fs::set_permissions(&nm, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let module = d.join("liblongshot_vk.so");
+    let module = d.join("librelink_vk.so");
     let bad = vk_unresolved(Some(&nm), &module, false).unwrap().unwrap();
     assert_eq!(bad, ["___tracy_emit_zone_begin", "hos_frame_ready", "_ZN12_GLOBAL__N_15g_cfgE"]);
     let bad = vk_unresolved(Some(&nm), &module, true).unwrap().unwrap();
@@ -133,13 +133,13 @@ fn only_the_runtimes_versioned_imports_are_resolved() {
     assert_eq!(vk_unresolved(Some(&nm), &module, false).unwrap(), None, "an nm that fails says nothing");
 }
 
-/// clang and lld from the PATH; a test fails without them unless `LONGSHOT_NO_CLANG=1` (as compile_link's).
+/// clang and lld from the PATH; a test fails without them unless `RELINK_NO_CLANG=1` (as compile_link's).
 #[cfg(target_os = "linux")]
 fn clang_and_lld() -> Option<PathBuf> {
     let found =
         build_compile::toolchain::which("clang").filter(|_| build_compile::toolchain::which("ld.lld").is_some());
-    if found.is_none() && std::env::var("LONGSHOT_NO_CLANG").as_deref() != Ok("1") {
-        panic!("no clang and ld.lld to link the tests' modules with (LONGSHOT_NO_CLANG=1 passes over these checks)");
+    if found.is_none() && std::env::var("RELINK_NO_CLANG").as_deref() != Ok("1") {
+        panic!("no clang and ld.lld to link the tests' modules with (RELINK_NO_CLANG=1 passes over these checks)");
     }
     found
 }

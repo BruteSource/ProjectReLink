@@ -3,7 +3,7 @@
 //!
 //! The host's prompts (`host/prompts.c`) build the files served at the start and choose the runs of a change; the
 //! host's memory-pool HLE (`host/nvn_native.c`) tells this mod of each pool the game makes and finalizes. The entries
-//! the host calls are `longshot-game`'s (`sysmods.rs`, `game.h`), over the functions here. Each takes the lock of its
+//! the host calls are `relink-game`'s (`sysmods.rs`, `game.h`), over the functions here. Each takes the lock of its
 //! file: a finalize waits for a change being written, as the game frees the memory once it returns.
 
 pub mod base;

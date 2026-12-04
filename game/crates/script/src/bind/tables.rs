@@ -21,7 +21,7 @@
 //! - `CONSTANTS: &[ConstantSpec]`, each `namespace`, `name`, `value: ConstValue` (`Text(&str)` or `Record(fn(&dyn
 //!   ApiServices, &mut CallCx) -> ApiResult<Value>)`);
 //! - `Namespace::ALL`, `name()` ("game.flags"), `member()`, `parent()` and `module()`;
-//!   `HandleType::ALL` and `HandleType::name()`; `ERROR_BASE` ("LongshotError") and `error_fields(ErrorClass)`;
+//!   `HandleType::ALL` and `HandleType::name()`; `ERROR_BASE` ("ReLinkError") and `error_fields(ErrorClass)`;
 //!   `API_VERSION`.
 
 use std::sync::OnceLock;
@@ -141,7 +141,7 @@ pub(crate) struct Tables {
     pub filters: Vec<FiDesc>,
     pub handles: Vec<HandleDesc>,
     pub consts: Vec<ConstDesc>,
-    /// The error classes as the prelude takes them: "LongshotError|ArgumentError:|PermissionError:permission|...".
+    /// The error classes as the prelude takes them: "ReLinkError|ArgumentError:|PermissionError:permission|...".
     pub error_spec: String,
     /// The API version ("0.1").
     pub version: &'static str,
@@ -153,7 +153,7 @@ impl Tables {
         self.modules.iter().find(|m| m.name == name)
     }
 
-    /// The "module member" text a message names a namespace's member by: "longshot/game flags.get".
+    /// The "module member" text a message names a namespace's member by: "relink/game flags.get".
     pub fn member_what(&self, ns: Option<usize>, name: &str, suffix: &str) -> String {
         let Some(n) = ns.and_then(|i| self.ns.get(i)) else { return format!("{name}{suffix}") };
         if n.parent.is_some() {
@@ -275,16 +275,16 @@ pub(crate) mod fake {
 
     use super::*;
 
-    /// Tables of `fns` in one namespace "t" of a module "longshot/t", and the module "longshot" itself.
+    /// Tables of `fns` in one namespace "t" of a module "relink/t", and the module "relink" itself.
     pub(crate) fn tables(fns: Vec<FnDesc>, events: Vec<EvDesc>) -> &'static Tables {
         let ns = vec![
-            NsDesc { name: "longshot", member: "longshot", parent: None, module: "longshot" },
-            NsDesc { name: "t", member: "t", parent: None, module: "longshot/t" },
+            NsDesc { name: "relink", member: "relink", parent: None, module: "relink" },
+            NsDesc { name: "t", member: "t", parent: None, module: "relink/t" },
         ];
         let modules = vec![
-            ModDesc { name: "longshot", ns: Some(0), reserved: false, js: None },
-            ModDesc { name: "longshot/t", ns: Some(1), reserved: false, js: None },
-            ModDesc { name: "longshot/later", ns: None, reserved: true, js: None },
+            ModDesc { name: "relink", ns: Some(0), reserved: false, js: None },
+            ModDesc { name: "relink/t", ns: Some(1), reserved: false, js: None },
+            ModDesc { name: "relink/later", ns: None, reserved: true, js: None },
         ];
         let fields = |c: ErrorClass| -> &'static [&'static str] {
             match c {
@@ -301,7 +301,7 @@ pub(crate) mod fake {
             filters: Vec::new(),
             handles: vec![HandleDesc { name: "Thing" }],
             consts: vec![ConstDesc { ns: 0, name: "API_VERSION", value: ConstValue::Str("0.1") }],
-            error_spec: error_spec("LongshotError", &fields),
+            error_spec: error_spec("ReLinkError", &fields),
             version: "0.1",
         }))
     }
@@ -313,8 +313,8 @@ mod tests {
 
     #[test]
     fn the_error_spec_lists_every_class_with_its_fields() {
-        let s = error_spec("LongshotError", &|c| if c == ErrorClass::Permission { &["permission"] } else { &[] });
-        assert!(s.starts_with("LongshotError|ArgumentError:|ContextError:|PermissionError:permission|"));
+        let s = error_spec("ReLinkError", &|c| if c == ErrorClass::Permission { &["permission"] } else { &[] });
+        assert!(s.starts_with("ReLinkError|ArgumentError:|ContextError:|PermissionError:permission|"));
         assert!(s.ends_with("|HostError:|SettingsHostError:|ModsHostError:"));
         assert_eq!(s.matches('|').count(), ErrorClass::ALL.len());
     }

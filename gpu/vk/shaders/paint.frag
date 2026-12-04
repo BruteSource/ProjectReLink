@@ -1,5 +1,5 @@
 #version 450
-// (longshot) The painter's colour (gpu/vk/vk_paint.cpp): the vertex's times its texture's. Coverage textures (glyphs) are R8
+// (relink) The painter's colour (gpu/vk/vk_paint.cpp): the vertex's times its texture's. Coverage textures (glyphs) are R8
 // images seen through a view swizzled to (1, 1, 1, R): white, their coverage as alpha. Blended straight alpha over the target.
 layout(set = 0, binding = 0) uniform sampler2D tex;
 layout(location = 0) in vec4 v_col;

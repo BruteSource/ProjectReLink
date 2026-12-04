@@ -15,7 +15,7 @@
 
 namespace mkwvk::pipeline_share {
 
-constexpr const char* kIssueUrl = "https://git.magicbean.dev/MagicBeanDev/Longshot/issues/14";
+constexpr const char* kIssueUrl = "https://github.com/pixl27/ProjectReLink/issues";
 constexpr const char* kListName = "relink_pipeline_states.bin";
 constexpr const char* kReportName = "relink_pipeline_report.txt";
 // (the issue's template, its lines in its order: relink-builder share FIELDS, the same)
@@ -86,7 +86,7 @@ inline std::string mods_text(const std::vector<std::string>& names) {
     return out.empty() ? "none" : out;
 }
 /// The Output resolution line: the size, then in brackets the Handheld profile or the game's own size, and Ultrawide (docked only),
-/// as longshot-builder share output_text combines them
+/// as relink-builder share output_text combines them
 inline std::string output_text(unsigned w, unsigned h, bool handheld, bool game_own, bool ultrawide) {
     std::string extra = handheld ? "Handheld profile" : game_own ? "the game's own" : "";
     if (ultrawide && !handheld) extra += std::string(extra.empty() ? "" : ", ") + "Ultrawide on";

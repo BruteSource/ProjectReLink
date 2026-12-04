@@ -458,7 +458,7 @@ static uint8_t *host_romfs_read(const char *rel, size_t *n, size_t limit) { retu
 static void host_romfs_free(void *p) { free(p); }
 const char *hos_options_file(void);   /* options_path.c */
 
-/* (longshot) single key presses, by Windows' virtual key, for the renderer (MkwVkHost.take_key_press: the Insert menu's
+/* (relink) single key presses, by Windows' virtual key, for the renderer (MkwVkHost.take_key_press: the Insert menu's
    keys): the window notes each press, not a held key's repeats (host/display.c WM_KEYDOWN,
    host/posix/display_sdl.c's key-down events). A press the control bridge sent is kept as such
    (MKW_VK_KEY_PRESS_BRIDGE): the menu takes it whatever has the desktop's focus; the window's own need the focus. */
@@ -759,14 +759,14 @@ static const MkwVkHost vk_host = {
     .nfc_state = hos_nfc_state,
     .nfc_scan = hos_nfc_scan,
     .nfc_scan_name = hos_nfc_scan_name,
-    .ab_frame = hos_ab_frame,   /* (version 34, longshot: the frame trace's ab_side, host/hos_ab.c) */
+    .ab_frame = hos_ab_frame,   /* (version 34, relink: the frame trace's ab_side, host/hos_ab.c) */
     .mod_keys = game_mod_keys,
     .mods_state = game_mods_state,   /* (version 63: the mods' keys and the permission prompt, game/game.h) */
-    .ab_value = host_ab_value,   /* (version 36, longshot: a renderer switch's A/B value, host/hos_ab.c) */
+    .ab_value = host_ab_value,   /* (version 36, relink: a renderer switch's A/B value, host/hos_ab.c) */
     .output_preview_request = nvn_output_preview_request,
     .input_record = host_input_record,
     .input_play = host_input_play,
-    .input_status = host_input_status,   /* (version 42, longshot: input recordings, host/input_movie.c) */
+    .input_status = host_input_status,   /* (version 42, relink: input recordings, host/input_movie.c) */
     .input_recording = hos_input_recording_at,
     .region_release_gaps = host_region_release_gaps,   /* (relink) */
 #ifdef _WIN32
@@ -775,8 +775,8 @@ static const MkwVkHost vk_host = {
     .vulkan_loader_proc = NULL,
 #endif
     .romfs_read = host_romfs_read,
-    .romfs_free = host_romfs_free,   /* (version 46, longshot: the RomFS through host/romfs.h; 47: its only way) */
-    /* (version 49, longshot: the game side, game/game.h: its settings and the post-process passes (83: no options-file lines);
+    .romfs_free = host_romfs_free,   /* (version 46, relink: the RomFS through host/romfs.h; 47: its only way) */
+    /* (version 49, relink: the game side, game/game.h: its settings and the post-process passes (83: no options-file lines);
        version 48's game_menu_rows is gone with game/menu/rows.c) */
     .game_setting_count = game_setting_count,
     .game_setting_row = game_setting_row,
@@ -785,39 +785,39 @@ static const MkwVkHost vk_host = {
     .game_post_passes = game_post_passes,
     .builder_perf_send = game_builder_perf_send,
     .builder_save_download = game_builder_save_download,
-    .builder_open = game_builder_open,   /* (version 51, longshot: the builder's ops, game/game.h) */
+    .builder_open = game_builder_open,   /* (version 51, relink: the builder's ops, game/game.h) */
     .game_texture_replacement = game_texture_replacement,
     .game_texture_replacement_image = game_texture_replacement_image,
-    .game_texture_replacement_free = game_texture_replacement_free,   /* (version 54, longshot: texture packs, game/game.h) */
+    .game_texture_replacement_free = game_texture_replacement_free,   /* (version 54, relink: texture packs, game/game.h) */
     .game_post_report = game_post_report,
-    .game_world_draws = game_world_draws,   /* (version 55, longshot: the mods' screen effects' reports and world layer) */
-    .game_world_models = game_world_models,   /* (version 56, longshot: the world layer's models) */
+    .game_world_draws = game_world_draws,   /* (version 55, relink: the mods' screen effects' reports and world layer) */
+    .game_world_models = game_world_models,   /* (version 56, relink: the world layer's models) */
     .ui_present = game_ui_present,
     .ui_theme = game_ui_theme,
-    .ui_font = game_ui_font,   /* (version 64, longshot: UI, game/game.h over game/crates/ui) */
-    .engine_text = game_engine_text,   /* (version 65, longshot: the engine's own texts, game/game.h) */
+    .ui_font = game_ui_font,   /* (version 64, relink: UI, game/game.h over game/crates/ui) */
+    .engine_text = game_engine_text,   /* (version 65, relink: the engine's own texts, game/game.h) */
     .text_compose = host_text_compose,
     .text_area = host_text_area,
-    .clipboard_put = host_clipboard_put,   /* (version 66, longshot: UI's input method and clipboard) */
+    .clipboard_put = host_clipboard_put,   /* (version 66, relink: UI's input method and clipboard) */
     .game_program_hooks = game_program_hooks,
-    .game_programs_seen = game_programs_seen,   /* (version 72, longshot: the mods' program hooks, game/game.h) */
-    .scene_rgba16f = host_scene_rgba16f,   /* (version 73, longshot: the scene buffer RGBA16F, host/nn_vi.c) */
+    .game_programs_seen = game_programs_seen,   /* (version 72, relink: the mods' program hooks, game/game.h) */
+    .scene_rgba16f = host_scene_rgba16f,   /* (version 73, relink: the scene buffer RGBA16F, host/nn_vi.c) */
     .game_settings_changed = game_settings_changed,   /* (version 77, #2434: the bug report's changed settings, game/game.h) */
-    .keyboard_counts = hos_keyboard_counts,   /* (version 81, longshot: the Keyboard Auto/On/Off policy, host/nn_hid.c, issue #1563) */
-    .turf_actor_position = game_turf_actor_position,   /* (version 81, longshot: Link's place for the simulated turf, game/game.h, #2772) */
+    .keyboard_counts = hos_keyboard_counts,   /* (version 81, relink: the Keyboard Auto/On/Off policy, host/nn_hid.c, issue #1563) */
+    .turf_actor_position = game_turf_actor_position,   /* (version 81, relink: Link's place for the simulated turf, game/game.h, #2772) */
     .game_language = hos_game_language_chosen,   /* (version 83, #2434: the language the game plays in, host/nn_applet.c) */
-    .builder_bug_report = game_builder_bug_report,   /* (version 85, longshot: the Bug report, the builder's, game/game.h) */
-    .cursor = hos_display_cursor,   /* (version 88, longshot: UI's cursor shape, host/display.c, host/posix/display_sdl.c) */
+    .builder_bug_report = game_builder_bug_report,   /* (version 85, relink: the Bug report, the builder's, game/game.h) */
+    .cursor = hos_display_cursor,   /* (version 88, relink: UI's cursor shape, host/display.c, host/posix/display_sdl.c) */
     .game_settings = game_settings,   /* (version 89: the settings, read before mkwvk_init reads any of them) */
     .game_settings_at_start = game_settings_at_start,
-    .game_reshade_presets = game_reshade_presets,   /* (version 90, longshot: the ReShade presets installed, game/game.h) */
+    .game_reshade_presets = game_reshade_presets,   /* (version 90, relink: the ReShade presets installed, game/game.h) */
     .game_reshade_release = game_reshade_release,
     .game_reshade_generation = game_reshade_generation,
 };
 
 static const MkwVkRenderer *vk;   /* the Vulkan back end, when it was chosen and started */
 static HMODULE vk_module;   /* (the last back end loaded: rx_close_asked) */
-/* (longshot) its mkwvk_texture_decode (hos_texture_decode), set once the module is loaded: before its start, which can take
+/* (relink) its mkwvk_texture_decode (hos_texture_decode), set once the module is loaded: before its start, which can take
    minutes (the shaders prepared) */
 static void *texture_decoder;
 /* (#2434) the renderer from just before its start, for rx_startup_view: the start-up screen is presented from inside the
@@ -926,7 +926,7 @@ static const MkwVkRenderer *load_vulkan(const char *dll) {
     }
     vk_module = m;
     hos_start_mark("renderer");   /* (its library loaded) */
-    (void)InterlockedExchangePointer((PVOID *)&texture_decoder, (void *)GetProcAddress(m, "mkwvk_texture_decode"));   /* (longshot) */
+    (void)InterlockedExchangePointer((PVOID *)&texture_decoder, (void *)GetProcAddress(m, "mkwvk_texture_decode"));   /* (relink) */
     mkwvk_init_fn init = (mkwvk_init_fn)(void *)GetProcAddress(m, "mkwvk_init");
     /* (relink) the back end's own extra entry, when it has it: compute programs made ahead of their first dispatch */
     program_set_fn = (void (*)(const nvn_prog *))(void *)GetProcAddress(m, "relink_program_set");
@@ -1002,8 +1002,8 @@ void rx_close_asked(void) {
     void (*close_asked)(void) = (void (*)(void))(void *)GetProcAddress(vk_module, "mkwvk_close_asked");
     if (close_asked) close_asked();
 }
-/* (longshot) the back end's CPU texture decoder (gpu/vk/texture_decode.cpp mkwvk_texture_decode, looked up by name as
-   mkwvk_close_asked is), for the game side's upscale recipes (game/crates/longshot-game textures.rs), any thread: its answer
+/* (relink) the back end's CPU texture decoder (gpu/vk/texture_decode.cpp mkwvk_texture_decode, looked up by name as
+   mkwvk_close_asked is), for the game side's upscale recipes (game/crates/relink-game textures.rs), any thread: its answer
    (1, 0, -1: vk_api.h's mkwvk_texture_decode_fn), -2 while rx_start has not loaded the back end yet (ask again later), -3
    when there will be none (the back end did not load, or has no such export) */
 int hos_texture_decode(uint32_t format, uint32_t width, uint32_t height, uint32_t block_height_log2, const void *data,
@@ -1305,7 +1305,7 @@ void rx_guest_release(uint64_t lo, uint64_t hi) {
 /* (nvn_native.c: the CPU set an event's value) in order with the submits, for the GPU's waits on it */
 /* (an input recording's playback sets the game's settings it holds through the game side: host/input_movie.c) */
 void rx_option_set(int id, int value) { if (vk && vk->option_set) vk->option_set(id, value); }
-/* (version 57) the Insert menu's settings as declarations, for the menu system mod (game/mods/menu, through longshot/settings-host) */
+/* (version 57) the Insert menu's settings as declarations, for the menu system mod (game/mods/menu, through relink/settings-host) */
 /* (relink) the control bridge (host/control.c): the Vulkan back end's, none without it (0) */
 int rx_control_frame_info(int64_t *presents, int64_t *draws, int *width, int *height) {
     if (!vk || !vk->frame_info) return 0;

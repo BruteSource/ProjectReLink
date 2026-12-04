@@ -30,9 +30,9 @@ fn status_of<'a>(r: &'a Run, name: &str) -> &'a TestResult {
 }
 
 const HEARTS: &str = r#"
-import { update } from "longshot/game";
-import player from "longshot/player";
-import log from "longshot/log";
+import { update } from "relink/game";
+import player from "relink/player";
+import log from "relink/log";
 let last = null;
 update.on(() => {
   const p = player.state();
@@ -132,8 +132,8 @@ fn a_test_holds_the_mod_s_grants_and_the_setup_api_its_own() {
     let s = a_mod(
         "grants",
         "",
-        r#"import permissions from "longshot/permissions";
-import items from "longshot/items";
+        r#"import permissions from "relink/permissions";
+import items from "relink/items";
 export default {
   "grants": async (game, assert) => {
     await game.frames(1);
@@ -179,9 +179,9 @@ fn custom_equipment_uses_the_mods_content_and_native_selection_state() {
     let s = a_mod(
         "usable-items",
         r#"
-import {registerUsable, isSelected, setUsableCount} from "longshot/items";
-import {update} from "longshot/game";
-import log from "longshot/log";
+import {registerUsable, isSelected, setUsableCount} from "relink/items";
+import {update} from "relink/game";
+import log from "relink/log";
 registerUsable(":First");
 setUsableCount(":First", 7);
 registerUsable(":First");
@@ -230,7 +230,7 @@ update.on(() => log.info(String(isSelected(":First"))));
     s.write(
         "src/content.js",
         r#"
-import {item} from "longshot/content";
+import {item} from "relink/content";
 for (const id of ["First", "Second"]) item({id, from: "Item_Test", slot: {id}});
 "#,
     );
@@ -264,7 +264,7 @@ fn a_test_that_throws_and_one_skipped() {
 fn a_mod_that_faults_and_one_that_does_not_start() {
     let s = a_mod(
         "faults",
-        r#"import { update } from "longshot/game";
+        r#"import { update } from "relink/game";
 update.on(() => { throw new RangeError("out of range"); });"#,
         r#"export default {
   "its faults are seen": async (game, assert) => {
@@ -298,8 +298,8 @@ fn changed_on_ids_hears_only_those_settings() {
     );
     s.write(
         "src/main.js",
-        r#"import log from "longshot/log";
-import { changed } from "longshot/settings";
+        r#"import log from "relink/log";
+import { changed } from "relink/settings";
 changed.on("a", ({ id }) => log.info(`one ${id}`));
 changed.on(["a", "b"], ({ id }) => log.info(`two ${id}`));
 changed.on(({ id }) => log.info(`all ${id}`));
@@ -332,8 +332,8 @@ for (const bad of ["nope", ["a", "nope"], [], 3]) {
 fn a_content_flag_by_its_id_in_the_mod_and_its_test() {
     let s = a_mod(
         "flag-ids",
-        r#"import game, { flagChanged, flags, update } from "longshot/game";
-import log from "longshot/log";
+        r#"import game, { flagChanged, flags, update } from "relink/game";
+import log from "relink/log";
 flagChanged.on((e) => log.info(`changed ${e.flag} ${e.previous} -> ${e.value}`), { flag: ":Seen" });
 let said = false;
 update.on(() => {
@@ -368,8 +368,8 @@ update.on(() => {
 fn songs_played_their_filter_and_a_flag_bound_to_how() {
     let s = a_mod(
         "songs",
-        r#"import { paused, songPlayed } from "longshot/game";
-import log from "longshot/log";
+        r#"import { paused, songPlayed } from "relink/game";
+import log from "relink/log";
 paused.on((e) => log.info(`pause ${e.paused} ${e.frame}`));
 songPlayed.on((e) => log.info(`song ${e.song} ${e.source}`));
 songPlayed.on((e) => log.info(`frame song ${e.frame}`));
@@ -414,7 +414,7 @@ export default {
     );
     s.write(
         "src/content.js",
-        r#"import { flag } from "longshot/content";
+        r#"import { flag } from "relink/content";
 flag({ id: "Sung", kind: "bool", bind: "ocarina.sung" });"#,
     );
     let r = run_dir(&s, None);
@@ -425,10 +425,10 @@ flag({ id: "Sung", kind: "bool", bind: "ocarina.sung" });"#,
 fn flags_settings_and_the_ui_as_the_mod_wrote_it() {
     let s = a_mod(
         "ui",
-        r#"import { update } from "longshot/game";
-import player from "longshot/player";
-import { Text, mount, styles, useGame, useSetting } from "longshot/ui";
-import { jsx } from "longshot/ui/jsx-runtime";
+        r#"import { update } from "relink/game";
+import player from "relink/player";
+import { Text, mount, styles, useGame, useSetting } from "relink/ui";
+import { jsx } from "relink/ui/jsx-runtime";
 const s = styles({ ok: { color: "$ink" }, low: { color: "$danger" } });
 function Hearts() {
   const life = useGame(() => player.state()?.life ?? null);
@@ -466,9 +466,9 @@ mount(jsx(Hearts, {}), { surface: "hud", region: "top-left" });"#,
 fn a_kept_element_is_not_drawn_again_and_the_draw_lists_keep_their_parts() {
     let s = a_mod(
         "canvas-kept",
-        r##"import { Box, Canvas, mount } from "longshot/ui";
-import { every } from "longshot/time";
-import { jsx } from "longshot/ui/jsx-runtime";
+        r##"import { Box, Canvas, mount } from "relink/ui";
+import { every } from "relink/time";
+import { jsx } from "relink/ui/jsx-runtime";
 globalThis.draws = 0;
 let kept = null;
 const still = jsx(Canvas, { style: { size: { width: 40, height: 20 } }, onDraw: (d) => {
@@ -511,8 +511,8 @@ every(0.001, () => {
 fn use_host_never_gives_the_old_deps_value_and_loses_no_event_while_it_resubscribes() {
     let s = a_mod(
         "use-host",
-        r#"import { Text, mount, useHost, useSetting } from "longshot/ui";
-import { jsx } from "longshot/ui/jsx-runtime";
+        r#"import { Text, mount, useHost, useSetting } from "relink/ui";
+import { jsx } from "relink/ui/jsx-runtime";
 function event() {
   const fs = new Set();
   return { on(f) { fs.add(f); return { off() { fs.delete(f); } }; }, fire() { for (const f of [...fs]) f(); } };
@@ -552,8 +552,8 @@ mount(jsx(Show, {}), { surface: "hud", region: "top-left" });"#,
 fn the_debug_key_opens_and_closes_the_debug_page() {
     let s = a_mod(
         "debug-key",
-        r#"import { Text, Window, mount } from "longshot/ui";
-import { jsx } from "longshot/ui/jsx-runtime";
+        r#"import { Text, Window, mount } from "relink/ui";
+import { jsx } from "relink/ui/jsx-runtime";
 mount(jsx(Window, { title: "Dbg", children: jsx(Text, { children: "inside" }) }), { surface: "debug" });"#,
         r#"export default {
   "its key toggles the page": async (game, assert) => {
@@ -631,8 +631,8 @@ fn a_write_to_an_actor_is_made_at_its_next_update() {
   "entry": "src/main.js", "permissions": ["state.read", "actors.read", "actors.write"] }"#,
         ),
     );
-    s.write("src/main.js", r#"import actors from "longshot/actors";
-import log from "longshot/log";
+    s.write("src/main.js", r#"import actors from "relink/actors";
+import log from "relink/log";
 actors.spawned.on((a) => { log.info("spawned " + a.type); try { log.info("set " + a.actor.setLife(3)); } catch (e) { log.info("threw " + e); } });"#);
     s.write(
         "test/t.test.js",
@@ -700,9 +700,9 @@ fn every_example_passes_its_tests() {
 }
 
 /// A TypeScript system mod's own tests on the fake game, at least five of them run. A test for each mod, so they run
-/// side by side. `LONGSHOT_COST_REPORT=1`: each cost test's measured ms, its log line, printed passed or not.
+/// side by side. `RELINK_COST_REPORT=1`: each cost test's measured ms, its log line, printed passed or not.
 fn system_mod_passes_its_tests(name: &str) {
-    let report = std::env::var_os("LONGSHOT_COST_REPORT").is_some_and(|v| v == "1");
+    let report = std::env::var_os("RELINK_COST_REPORT").is_some_and(|v| v == "1");
     let mut cost = |l: &str| {
         if l.contains("[test info]") && l.contains(" cost: ") {
             println!("{}", l.trim_start());
@@ -791,9 +791,9 @@ fn a_stand_in_answers_throws_hears_emits_and_stops() {
     );
     s.write(
         "t/src/main.js",
-        r#"import { update } from "longshot/game";
-import log from "longshot/log";
-import { event, emit } from "longshot/mods";
+        r#"import { update } from "relink/game";
+import log from "relink/log";
+import { event, emit } from "relink/mods";
 import { twice, boom, later } from "mod:local/fake";
 let n = 0;
 event("local/fake:pong").on((d) => log.info(`pong ${JSON.stringify(d)}`));
@@ -853,7 +853,7 @@ fn an_added_mod_runs_before_the_mod_that_needs_it_and_off_keeps_that_one_off() {
     );
     s.write(
         "t/src/main.js",
-        r#"import log from "longshot/log";
+        r#"import log from "relink/log";
 import { hello } from "mod:local/lib";
 hello("t").then((v) => log.info(v));"#,
     );
@@ -864,8 +864,8 @@ hello("t").then((v) => log.info(v));"#,
     );
     s.write(
         "lib/src/main.js",
-        r#"import log from "longshot/log";
-import { caller } from "longshot/mods";
+        r#"import log from "relink/log";
+import { caller } from "relink/mods";
 export function hello(who) { return `hello ${who}, from ${caller()}`; }
 log.info("lib up");"#,
     );
@@ -910,9 +910,9 @@ fn a_system_mod_inspects_the_mods_beside_it_and_its_controls_are_listed() {
     );
     s.write(
         "insp/src/main.js",
-        r#"import { update } from "longshot/game";
-import log from "longshot/log";
-import { inspect, logs, restart, setEnabled, reload } from "longshot/mods";
+        r#"import { update } from "relink/game";
+import log from "relink/log";
+import { inspect, logs, restart, setEnabled, reload } from "relink/mods";
 let n = 0;
 update.on(() => {
   n += 1;
@@ -960,15 +960,15 @@ update.on(() => {
     passes(&s, "insp");
 }
 
-/// `longshot/stats`' `modTime()` is the mod's own script time with no permission, null at the first read (the view is
+/// `relink/stats`' `modTime()` is the mod's own script time with no permission, null at the first read (the view is
 /// made from it on); `mods()` needs `mods.inspect`, and a system mod holding it reads every running mod's.
 #[test]
 fn a_mod_reads_its_own_time_and_a_system_mod_every_mods() {
     let s = a_mod(
         "mod-time",
-        r#"import { update } from "longshot/game";
-import log from "longshot/log";
-import stats from "longshot/stats";
+        r#"import { update } from "relink/game";
+import log from "relink/log";
+import stats from "relink/stats";
 let n = 0;
 update.on(() => {
   n += 1;
@@ -1001,9 +1001,9 @@ update.on(() => {
     );
     s.write(
         "insp/src/main.js",
-        r#"import { update } from "longshot/game";
-import log from "longshot/log";
-import stats from "longshot/stats";
+        r#"import { update } from "relink/game";
+import log from "relink/log";
+import stats from "relink/stats";
 update.on(() => log.info(JSON.stringify(stats.mods().map((m) => [m.id, m.frameMs]))));"#,
     );
     s.write(
@@ -1037,10 +1037,10 @@ fn a_grant_follows_the_save_slot_it_was_made_in() {
     );
     s.write(
         "src/main.js",
-        r#"import { update } from "longshot/game";
-import { grant, pending } from "longshot/items";
-import log from "longshot/log";
-import settings, { changed } from "longshot/settings";
+        r#"import { update } from "relink/game";
+import { grant, pending } from "relink/items";
+import log from "relink/log";
+import settings, { changed } from "relink/settings";
 changed.on(() => void grant("Item_Bomb", { key: settings.get("key") }));
 let last = -1;
 update.on(() => {
@@ -1124,9 +1124,9 @@ fn a_fake_ipc_program_is_reached_and_the_rest_close_as_the_engine_closes_them() 
     );
     s.write(
         "src/main.js",
-        r#"import { update } from "longshot/game";
-import ipc from "longshot/ipc";
-import log from "longshot/log";
+        r#"import { update } from "relink/game";
+import ipc from "relink/ipc";
+import log from "relink/log";
 let c = null;
 update.on(() => {
   if (c) return;
@@ -1195,8 +1195,8 @@ fn a_system_mods_switch_its_dependents_and_the_ipc_pid() {
     );
     s.write(
         "src/main.js",
-        r#"import ipc from "longshot/ipc";
-import log from "longshot/log";
+        r#"import ipc from "relink/ipc";
+import log from "relink/log";
 log.info("pid " + ipc.pid);
 export function hi() { return 1; }"#,
     );
@@ -1207,7 +1207,7 @@ export function hi() { return 1; }"#,
   "dependencies": ["system/sw"] }"#,
         ),
     );
-    s.write("needs/main.js", r#"import log from "longshot/log"; log.info("needs ran");"#);
+    s.write("needs/main.js", r#"import log from "relink/log"; log.info("needs ran");"#);
     s.write(
         "opt/mod.toml",
         crate::testing::toml_of(
@@ -1215,7 +1215,7 @@ export function hi() { return 1; }"#,
   "dependencies": ["? system/sw"] }"#,
         ),
     );
-    s.write("opt/main.js", r#"import log from "longshot/log"; log.info("opt ran");"#);
+    s.write("opt/main.js", r#"import log from "relink/log"; log.info("opt ran");"#);
     s.write(
         "test/t.test.js",
         r#"const ran = (game) => game.logs.map((l) => l.text).filter((t) => t.startsWith("pid "));
@@ -1275,8 +1275,8 @@ fn turn_off_fires_stopping_to_the_mod_and_its_dependents() {
     );
     s.write(
         "main.js",
-        r#"import { stopping } from "longshot";
-import log from "longshot/log";
+        r#"import { stopping } from "relink";
+import log from "relink/log";
 stopping.on((e) => log.info("lib " + e.reason + " " + e.mod));"#,
     );
     s.write(
@@ -1288,8 +1288,8 @@ stopping.on((e) => log.info("lib " + e.reason + " " + e.mod));"#,
     );
     s.write(
         "needs/main.js",
-        r#"import { stopping } from "longshot";
-import log from "longshot/log";
+        r#"import { stopping } from "relink";
+import log from "relink/log";
 stopping.on((e) => log.info("needs " + e.reason + " " + e.mod));"#,
     );
     s.write(

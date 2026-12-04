@@ -1,5 +1,5 @@
 //! A mod's glTF 2.0 model (`.glb`, or `.gltf` with its `.bin` and images beside it) read into one static mesh the
-//! world layer draws (`longshot/gfx`'s `model`, the spec's 10.1): every triangle of the default scene, each node's
+//! world layer draws (`relink/gfx`'s `model`, the spec's 10.1): every triangle of the default scene, each node's
 //! transform applied, with its base colour (the material's factor and its PNG texture).
 //!
 //! The file is untrusted input: every offset, stride, count and index is checked before it is used, with checked

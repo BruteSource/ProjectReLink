@@ -229,9 +229,9 @@ pub struct Config {
     /// The game's switches as it was started (its resolved environment, build_core::game_env::switches): the Bug
     /// report names them (`bug_report`).
     pub switches: Vec<(String, String)>,
-    /// Any game's `hello` taken, whatever builder's stamp it says (`longshot-builder game`: a developer's tools start
+    /// Any game's `hello` taken, whatever builder's stamp it says (`relink-builder game`: a developer's tools start
     /// packs and runtimes with whichever builder they have); `false`: only [`Self::builder`]'s ([`stamp_matches`]).
-    /// `longshot-builder game` builds nothing: a `restart` asking a build is a start again as it is there.
+    /// `relink-builder game` builds nothing: a `restart` asking a build is a start again as it is there.
     pub any_stamp: bool,
 }
 
@@ -725,12 +725,12 @@ pub fn serve_with(
                     shared.send(&Reply::err("bad_args", "restart's build is true or false").line(Some(id)));
                     continue;
                 };
-                // (`longshot-builder game` builds nothing: a build asked there is a start again as it is, its answer
+                // (`relink-builder game` builds nothing: a build asked there is a start again as it is, its answer
                 // `build: false` and said, so the game says the change waits for a play)
                 let build = asked && !shared.cfg.any_stamp;
                 if asked && !build {
                     eprintln!(
-                        "longshot-builder: the game asked for a build: `game` builds nothing, so it starts again as it \
+                        "relink-builder: the game asked for a build: `game` builds nothing, so it starts again as it \
                          is (start it with play to apply the change)"
                     );
                 }
@@ -792,7 +792,7 @@ pub fn serve_with(
     Served { restart: shared.restart.get(), requests }
 }
 
-/// The most bytes of the settings file `settings_write` takes (longshot-game builder_link.rs `SETTINGS_MAX`).
+/// The most bytes of the settings file `settings_write` takes (relink-game builder_link.rs `SETTINGS_MAX`).
 const SETTINGS_MAX: usize = 512 << 10;
 
 /// `settings_write`: the profile's settings file (`settings/settings.toml`, the builder's own path, never one the game

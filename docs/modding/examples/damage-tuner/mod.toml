@@ -1,4 +1,4 @@
-#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+#:schema https://raw.githubusercontent.com/pixl27/ProjectReLink/main/website/public/schemas/mod.schema.json
 id = "local/damage-tuner"
 name = "Damage Tuner"
 version = "0.1.0"

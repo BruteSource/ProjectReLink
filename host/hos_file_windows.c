@@ -1,8 +1,8 @@
-/* (longshot, Windows) The confined game's one file-open layer: every open, stat, listing, folder made, file removed or
+/* (relink, Windows) The confined game's one file-open layer: every open, stat, listing, folder made, file removed or
    renamed by the game's own code (the host's C, the renderer's C++, the game side's Rust std::fs, the CRT's fopen and
    libc++'s streams under them) goes through here, and what Windows refuses the AppContainer (ERROR_ACCESS_DENIED: the
    player's folders carry no grant of the container's) is asked of the builder (game/game.h game_builder_file, the client
-   game/crates/longshot-game/src/builder_link/files.rs; the builder's side build_core::files_windows, its rules
+   game/crates/relink-game/src/builder_link/files.rs; the builder's side build_core::files_windows, its rules
    build_core::files_rules), which opens it as the player under the sandbox's roots and hands the handle back. Reads and
    writes on that handle are the game's own, at full speed; only the open is the builder's.
 

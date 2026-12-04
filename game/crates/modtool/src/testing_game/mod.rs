@@ -154,7 +154,7 @@ pub fn run(dir: &Path, filter: Option<&str>, echo: bool, print: &mut dyn FnMut(&
         .ok_or_else(|| Error::Failed(format!("{}: no mod.toml", dir.display())))?;
     let manifest_path = file.path.clone();
     let text = file.json().map_err(|e| Error::Failed(e.to_string()))?;
-    // (a system mod's folder, Longshot's own (`system/...`), is read as the game reads its system mods: their
+    // (a system mod's folder, ReLink's own (`system/...`), is read as the game reads its system mods: their
     // permissions are theirs alone. Only the tests run so: the game's loader still refuses such a mod of a player's)
     let system = serde_json::from_slice::<serde_json::Value>(&text)
         .ok()

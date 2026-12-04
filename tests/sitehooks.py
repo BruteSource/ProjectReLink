@@ -1,4 +1,4 @@
-"""Hook sites as the lift lowers them, for the site tests: `longshot-builder dev site-hooks` (builder/crates/longshot-builder
+"""Hook sites as the lift lowers them, for the site tests: `relink-builder dev site-hooks` (builder/crates/relink-builder
 src/dev/site_hooks.rs) lifts each named site in a function of its own and wraps it in `int <name>(Ctx *c)`; clang
 compiles that IR into an object the test links with its fixture. The hook a test runs is the game's (the flag test, the
 call, a replaced call's X30 and callee, a rule inline), not a copy of it. Standard library only.
@@ -96,11 +96,11 @@ def build(tmp, specs, cargo=None, clang=None, build_id=BUILD):
     tmp = Path(tmp)
     ll, obj = tmp / "site_hooks.ll", tmp / "site_hooks.o"
     cargo = cargo or CARGO or shutil.which("cargo") or "cargo"
-    made = subprocess.run([cargo, "run", "-q", "-p", "longshot-builder", "--", "dev", "site-hooks", "--tables",
+    made = subprocess.run([cargo, "run", "-q", "-p", "relink-builder", "--", "dev", "site-hooks", "--tables",
                            str(ROOT / "game"), "--build", build_id, "--out", str(ll), *specs],
                           cwd=ROOT, capture_output=True, text=True)
     if made.returncode:
-        raise SystemExit("FAIL: longshot-builder dev site-hooks: " + made.stderr)
+        raise SystemExit("FAIL: relink-builder dev site-hooks: " + made.stderr)
     cc = clang_program(clang or CLANG) or "clang"
     done = subprocess.run([cc, "-c", "-O1", "-Wno-override-module", str(ll), "-o", str(obj)], capture_output=True, text=True)
     if done.returncode:

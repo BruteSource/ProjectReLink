@@ -80,7 +80,7 @@ std::vector<display_modes::Size> screen_modes() {
 // same rules) when it is none of them. The ini keeps the size, not the choice's number: output_res=3840x2160 (the game's
 // own: kGameOutput, menu/output.h)
 // (the sizes offered before the screen's: output_res=0 to 5 as saved then, and where the screen's are not known, by width then
-// height. longshot-builder share OUTPUTS mirrors it)
+// height. relink-builder share OUTPUTS mirrors it)
 constexpr Out kOutputs[] = {{2048, 1152}, {2560, 1440}, {3840, 2160}, {1920, 1080}, {5120, 1440}, {5120, 2880}};
 Out outputs_screen{0, 0};   // (the window's screen's size the choices were read for: outputs_follow_screen)
 /// A screen's own size among the modes, and its shape at the most pixels a picture of another shape takes when the size itself
@@ -142,7 +142,7 @@ int output_choice_of(uint32_t w, uint32_t h) {
     custom_output = {w, h};
     return custom_index();
 }
-/// output_res= (or a run's, LONGSHOT_SET) to a choice: "<width>x<height>" (each side a multiple of 8, rounded down; at least 640 x 360,
+/// output_res= (or a run's, RELINK_SET) to a choice: "<width>x<height>" (each side a multiple of 8, rounded down; at least 640 x 360,
 /// at most 5120 x 2880's pixels, 5:4 to 48:9), one of the sizes offered or the player's own (custom_output); the numbers saved
 /// before (0 to 5: 2048x1152, 2560x1440, 3840x2160, 1920x1080, 5120x1440, 5120x2880) as those sizes; anything else the game's
 /// own (host/nn_applet.c hos_output_parse: the same rules)

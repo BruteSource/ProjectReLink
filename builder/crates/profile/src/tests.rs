@@ -73,7 +73,7 @@ fn the_hash_follows_every_word() {
 #[test]
 fn a_profile_reads_from_its_xz_file_and_a_changed_function_takes_none_of_its_counts() {
     let p = sample();
-    let dir = std::env::temp_dir().join(format!("longshot-profile-xz-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("relink-profile-xz-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let (plain, packed) = (dir.join("guest.profile"), dir.join("guest.profile.xz"));
     std::fs::write(&plain, p.to_text()).unwrap();
@@ -94,14 +94,14 @@ fn a_profile_reads_from_its_xz_file_and_a_changed_function_takes_none_of_its_cou
 #[test]
 fn a_branch_taken_more_often_than_its_block_ran_is_clamped_to_its_block() {
     // (in a profile's text, and in a run's raw counts: the counters race, so a taken count can pass its block's)
-    let text = "longshot-guest-profile 1 build abcd\nf 80000000 0000000000001234 10\nb 80000000 10\nb 80000010 7\n\
+    let text = "relink-guest-profile 1 build abcd\nf 80000000 0000000000001234 10\nb 80000000 10\nb 80000010 7\n\
                 t 80000000 40\nt 80000010 7\n";
     let p = Profile::parse(text, "t").unwrap();
     let f = &p.functions[&0x8000_0000];
     assert_eq!((f.taken[&0x8000_0000], f.taken[&0x8000_0010]), (10, 7));
     // (a branch of a block with no count: never taken)
     let p = Profile::parse(
-        "longshot-guest-profile 1 build -\nf 80000000 0000000000001234 1\nb 80000000 1\nt 80000020 5\n",
+        "relink-guest-profile 1 build -\nf 80000000 0000000000001234 1\nb 80000000 1\nt 80000020 5\n",
         "t",
     )
     .unwrap();

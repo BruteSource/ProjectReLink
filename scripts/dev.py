@@ -9,7 +9,7 @@ This checkout on the PC's shared bases, every step through the queue (scripts/de
     dev.py vk                               the renderer alone, its exports checked
     dev.py env                              the build environment, as shell lines
     dev.py bases                            the shared bases and their packs
-    dev.py builder [--tree T] -- ARGS...    this checkout's longshot-builder, built from its builder/, with the tree,
+    dev.py builder [--tree T] -- ARGS...    this checkout's relink-builder, built from its builder/, with the tree,
                                             the PC's stores and its own work folder (`mise run build`)
     dev.py cargo -- ARGS...                 cargo in the checkout, given tools.lock's glslang, shaderc and, on Windows,
                                             llvm-mingw (there the crates are never built for MSVC: docs/dev/setup.md)
@@ -42,7 +42,7 @@ The PC's job queue (scripts/devtools/jobqueue.py):
     dev.py queue run NAME [--mode MODE] -- CMD...   CMD when the queue lets it
     dev.py queue status | history | cancel JOB
 A base folder you name, without the queue: what base and rt --empty run, and what the Test Farm runs, each step one
-`longshot-builder dev runtime` (scripts/devtools/packs.py):
+`relink-builder dev runtime` (scripts/devtools/packs.py):
     dev.py packs base DIR --game G [--tree T] [--seed GAME] [--upscaler LIST]
     dev.py packs pack DIR NAME [--tree T] [--own-work]
     dev.py packs rt DIR RUNTIME [PACK]
@@ -53,7 +53,7 @@ A game folder you play, kept on the newest commit of main (scripts/devtools/upda
 This PC's development folder (scripts/devtools/home.py):
     dev.py paths [NAME]                     where it is and what it holds (~/.local/share/relink-dev,
                                             %LOCALAPPDATA%\\relink-dev, or RELINK_DEV_HOME)
-    dev.py migrate [--dry-run]              move what older tools kept in ~/.cache and ~/.config/longshot into it
+    dev.py migrate [--dry-run]              move what older tools kept in ~/.cache and ~/.config/relink into it
 What the development tools keep on disk (scripts/devtools/disk.py):
     dev.py disk [--btrfs] [--prune [--older-than DAYS] [--yes]]
                                             each folder's size and last use, the total and the free space; --prune:

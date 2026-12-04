@@ -40,7 +40,7 @@ void sim_turf_init_options() {
 bool sim_turf_actor_selected() { return turf_actor_selected.load(std::memory_order_relaxed); }
 
 // (the game's snapshot: the renderer chosen and the three values the turf is drawn with (in their ranges: the game's,
-// sim_turf_population.h's maxima); they apply live, the renderer's first switch to Longshot's preparing the turf's shaders)
+// sim_turf_population.h's maxima); they apply live, the renderer's first switch to ReLink's preparing the turf's shaders)
 MENU_SETTINGS(sim_turf, "sim_turf_actor_renderer", "sim_turf_actor_blades", "sim_turf_actor_reach",
               "sim_turf_actor_fade_start") {
     take_setting(turf_renderer, now.sim_turf_actor_renderer);

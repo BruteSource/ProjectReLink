@@ -1,7 +1,7 @@
-"""The commands the docs show are commands the programs have: every `longshot-builder <command>`, `Longshot.exe
-<command>` (`Longshot` on Linux: the builder, as a version folder names it), `... mod <command>` and
-`longshot-builder dev <command>` in a code span or a fenced block of the docs and the READMEs names one the code
-dispatches, and no doc tells a modder to run the game exe's old `longshot mod <command>` (gone: the mod tools are the
+"""The commands the docs show are commands the programs have: every `relink-builder <command>`, `ReLink.exe
+<command>` (`ReLink` on Linux: the builder, as a version folder names it), `... mod <command>` and
+`relink-builder dev <command>` in a code span or a fenced block of the docs and the READMEs names one the code
+dispatches, and no doc tells a modder to run the game exe's old `relink mod <command>` (gone: the mod tools are the
 builder's `mod` command). The known commands are listed here from the code, and each is checked to still be a string
 its dispatcher matches, so a renamed or removed command fails here as well as a doc's typo.
 
@@ -12,7 +12,7 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-BUILDER = "builder/crates/longshot-builder/src"
+BUILDER = "builder/crates/relink-builder/src"
 
 # (each command, from the file whose dispatcher matches its name)
 COMMANDS = {
@@ -44,10 +44,10 @@ MOD_COMMANDS = {
 # (a program at the start of a code span or a code line, maybe after a path or `$ `, then the builder's own flags
 # that may come before `mod`, then its command and the word after it)
 PROGRAM = re.compile(
-    r"^\s*(?:\$\s*)?(?:\S*[/\\])?(longshot-builder|Longshot\.exe|Longshot\.x86_64)"
+    r"^\s*(?:\$\s*)?(?:\S*[/\\])?(relink-builder|ReLink\.exe|ReLink\.x86_64)"
     r"(?:\s+--(?:profile|output|cache)[ =]\S+)*\s+([a-z][a-z0-9-]*)(?:\s+([a-z][a-z0-9-]*))?"
 )
-OLD_MOD = re.compile(r"\blongshot mod [a-z]")
+OLD_MOD = re.compile(r"\brelink mod [a-z]")
 PROSE = {"or", "with", "the"}   # (a program named in a sentence of a README's file tree, not run)
 
 
@@ -89,7 +89,7 @@ class DocCommands(unittest.TestCase):
             for n, span in code(doc.read_text(encoding="utf-8")):
                 where = f"{doc.relative_to(ROOT)}:{n}: {span.strip()}"
                 if OLD_MOD.search(span):
-                    bad.append(f"{where} (the game exe has no mod tools: Longshot.exe mod)")
+                    bad.append(f"{where} (the game exe has no mod tools: ReLink.exe mod)")
                 m = PROGRAM.match(span)
                 if not m or m.group(2) in PROSE:
                     continue

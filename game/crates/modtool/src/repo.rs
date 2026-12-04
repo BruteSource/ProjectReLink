@@ -1,4 +1,4 @@
-//! A mod repo's index, `longshot-repo.json` v1, and its signature, `longshot-repo.json.sig` (the modding spec's
+//! A mod repo's index, `relink-repo.json` v1, and its signature, `relink-repo.json.sig` (the modding spec's
 //! chapter 15).
 //!
 //! ```json
@@ -29,9 +29,9 @@ use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 
 /// The index's name at a repo's root (or its URL's last part).
-pub const INDEX: &str = "longshot-repo.json";
+pub const INDEX: &str = "relink-repo.json";
 /// Its signature's name beside it.
-pub const SIG: &str = "longshot-repo.json.sig";
+pub const SIG: &str = "relink-repo.json.sig";
 /// The most bytes an index may have.
 pub const INDEX_MAX: u64 = 16 << 20;
 /// The most bytes a signature file may have.
@@ -43,7 +43,7 @@ pub const DEPENDENCIES_MAX: usize = 64;
 /// The most releases a mod lists.
 pub const RELEASES_MAX: usize = 1_000;
 
-/// A repo Longshot adds for every player ([`crate::sources::Place::read`] adds it once), its key built in.
+/// A repo ReLink adds for every player ([`crate::sources::Place::read`] adds it once), its key built in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DefaultRepo {
     /// Its URL, as a source's.
@@ -54,10 +54,10 @@ pub struct DefaultRepo {
     pub key: &'static str,
 }
 
-/// The default repos: MagicBeanDev's own, `MagicBeanDev/LongshotMods` (its private key is the maintainers').
+/// The default repos: MagicBeanDev's own, `pixl27/ProjectReLink` (its private key is the maintainers').
 pub const DEFAULT_REPOS: &[DefaultRepo] = &[DefaultRepo {
-    url: "https://git.magicbean.dev/MagicBeanDev/LongshotMods/raw/branch/main/longshot-repo.json",
-    name: "Longshot mods",
+    url: "https://raw.githubusercontent.com/pixl27/ProjectReLink/main/mods/relink-repo.json",
+    name: "ReLink mods",
     key: "/2K8LBF+S7sVughrFqXczP4V4mjrL0HWrbEm++dKliU=",
 }];
 

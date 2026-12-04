@@ -1,4 +1,4 @@
-// (longshot) NVIDIA DLSS Frame Generation through NVIDIA Streamline 2.14 (vk_dlssg.h), on Vulkan with manual hooking (the
+// (relink) NVIDIA DLSS Frame Generation through NVIDIA Streamline 2.14 (vk_dlssg.h), on Vulkan with manual hooking (the
 // SDK's docs: ProgrammingGuideManualHooking.md, ProgrammingGuideDLSS_G.md). Streamline has to see the instance, the device
 // and the swapchain made, so it is started before Vulkan is loaded, from the rows as saved (dlssg_rules.h): it then gives
 // the renderer sl.interposer.dll's vkGetInstanceProcAddr in place of vulkan-1.dll's (vk_main.cpp load_global). That one
@@ -25,22 +25,22 @@
 // and with Streamline that start is sl.common's, when the device is made. So the folders vk_dlss.cpp names for DLSS's
 // runtime go to Streamline too (dlssg_load's pathsToPlugins, after the plugins' own folder): without them NGX did not look in
 // the game folder's ngx\, and DLSS and DLAA failed with 0xbad00004 (feature not found) unless nvngx_dlss.dll was also beside
-// longshot-game.exe or NGX had a DLSS of its own downloads (C:\ProgramData\NVIDIA\NGX\models).
+// relink-game.exe or NGX had a DLSS of its own downloads (C:\ProgramData\NVIDIA\NGX\models).
 //
 // Streamline's binaries are NVIDIA's, under NVIDIA's licenses (the SDK's license.txt, nvngx_dlss.license.txt and
-// reflex.license.txt), never part of Longshot (its MIT headers, third_party/streamline, are what this compiles with):
-// longshot-builder puts them beside longshot-game.exe for a profile that takes Streamline (its player chose it and accepted
+// reflex.license.txt), never part of ReLink (its MIT headers, third_party/streamline, are what this compiles with):
+// relink-builder puts them beside relink-game.exe for a profile that takes Streamline (its player chose it and accepted
 // those licenses), and scripts/fetch.py streamline --game copies them there from the SDK's bin/x64 (sl.interposer.dll,
 // sl.common.dll, sl.dlss_g.dll, sl.reflex.dll, sl.pcl.dll, nvngx_dlssg.dll, NvLowLatencyVk.dll); sl.interposer.dll is
 // loaded only on a PC with an NVIDIA GPU and with NVIDIA's valid signature.
-// Streamline's own log goes to sl.log in the game folder's logs\ (sl_logs_dir), its warnings and errors to longshot_log.txt too.
-#ifdef LONGSHOT_SL   // (sl_security.h's signature check needs Windows 8's WinTrust declarations: before the first windows.h)
+// Streamline's own log goes to sl.log in the game folder's logs\ (sl_logs_dir), its warnings and errors to relink_log.txt too.
+#ifdef RELINK_SL   // (sl_security.h's signature check needs Windows 8's WinTrust declarations: before the first windows.h)
 #undef _WIN32_WINNT
 #define _WIN32_WINNT 0x0A00
 #endif
 #include "vk_dlssg.h"
 
-#ifdef LONGSHOT_SL
+#ifdef RELINK_SL
 
 #include <algorithm>
 #include <atomic>
@@ -183,7 +183,7 @@ int env_switch(const char* name) {   // (-1: unset)
     return e && *e ? atoi(e) : -1;
 }
 
-/// The rows that decide the start, as the run started with them (the game's snapshot, the run's --set or LONGSHOT_SET over
+/// The rows that decide the start, as the run started with them (the game's snapshot, the run's --set or RELINK_SET over
 /// the settings file's). Frame generation's mode (0 Off, 1 Auto, 2 Fixed) and its multiplier make Start's framegen (0, 1, or
 /// 2 to 8)
 void saved_rows(dlssg_rules::Start& s) {
@@ -199,7 +199,7 @@ void saved_rows(dlssg_rules::Start& s) {
 void run_switches(dlssg_rules::Start& s) {
     s.built = true;
     s.killed = env_switch("RX_VK_DLSSG") == 0;
-    s.prepare_only = env_on("LONGSHOT_PREPARE_ONLY");
+    s.prepare_only = env_on("RELINK_PREPARE_ONLY");
     s.dlss_fg_off = env_switch("RX_VK_DLSS") == 0 || env_switch("RX_VK_DLSS_FG") == 0;
     s.framegen_off = getenv("RX_VK_FRAMEGEN") && atoi(getenv("RX_VK_FRAMEGEN")) == 0;
     s.dlss_fg_forced = env_switch("RX_VK_DLSS_FG") > 0;
@@ -253,7 +253,7 @@ std::wstring game_folder(const std::wstring& exe_dir) {
 }
 
 /// Where DLSS's runtime (nvngx_dlss.dll) is, as vk_dlss.cpp's ngx_init names the folders: RX_VK_DLSS_DIR when set, the game
-/// folder's ngx, %LOCALAPPDATA%\Longshot\ngx. sl.common starts NGX with the plugins' folder and every one of
+/// folder's ngx, %LOCALAPPDATA%\ReLink\ngx. sl.common starts NGX with the plugins' folder and every one of
 /// Preferences::pathsToPlugins as where its runtimes are (Streamline's commonEntry.cpp), and NGX keeps the folders of its
 /// first start: vk_dlss.cpp's own start comes later and its list is not used
 std::vector<std::wstring> dlss_runtime_folders(const std::wstring& game) {
@@ -261,8 +261,8 @@ std::vector<std::wstring> dlss_runtime_folders(const std::wstring& game) {
     if (const wchar_t* e = _wgetenv(L"RX_VK_DLSS_DIR"); e && *e) v.push_back(e);
     v.push_back(game + L"\\ngx");
     // (confined, the player's own folder as the builder names it: vk_dlss.cpp runtime_dirs)
-    if (const wchar_t* n = _wgetenv(L"LONGSHOT_SANDBOX_NGX"); n && *n) v.push_back(n);
-    else if (const wchar_t* l = _wgetenv(L"LOCALAPPDATA"); l && *l) v.push_back(std::wstring(l) + L"\\Longshot\\ngx");
+    if (const wchar_t* n = _wgetenv(L"RELINK_SANDBOX_NGX"); n && *n) v.push_back(n);
+    else if (const wchar_t* l = _wgetenv(L"LOCALAPPDATA"); l && *l) v.push_back(std::wstring(l) + L"\\ReLink\\ngx");
     return v;
 }
 
@@ -276,12 +276,12 @@ void sl_log(sl::LogType type, const char* msg) {
         static std::atomic<bool> told{false}, kept{false};
         if (m.find("OTA override DRS key is set") != std::string::npos && !told.exchange(true)) {
             logf("vk: Streamline: the NVIDIA app's DLSS override is on: NGX takes DLSS's and DLSS-G's models from "
-                 "C:\\ProgramData\\NVIDIA\\NGX\\models where it has them, with the presets the app sets, over Longshot's "
+                 "C:\\ProgramData\\NVIDIA\\NGX\\models where it has them, with the presets the app sets, over ReLink's "
                  "nvngx_dlss.dll and nvngx_dlssg.dll (sl.log's NGX lines say which)");
         }
         if (m.find("Not all override plugins available") != std::string::npos && !kept.exchange(true)) {
             logf("vk: Streamline: NVIDIA's override of its plugins is not complete on this PC: Streamline keeps the "
-                 "plugins beside longshot-game.exe");
+                 "plugins beside relink-game.exe");
         }
         return;
     }
@@ -524,7 +524,7 @@ PFN_vkGetInstanceProcAddr dlssg_load() {
     pref.featuresToLoad = features;
     pref.numFeaturesToLoad = (uint32_t)(sizeof features / sizeof features[0]);
     pref.engine = sl::EngineType::eCustom;
-    pref.engineVersion = "longshot";
+    pref.engineVersion = "relink";
     pref.projectId = "7b2f5d0c-6a1e-4c39-9f84-3d5e2a1b0c96";   // (vk_dlss.cpp's NGX project id)
     pref.renderAPI = sl::RenderAPI::eVulkan;
     if (SL_FAILED(r, s.init(pref, sl::kSDKVersion))) {

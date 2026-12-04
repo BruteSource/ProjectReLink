@@ -3,10 +3,10 @@
 // and removing what the mod spawned (actors.remove); what the mod spawned goes with the map, and when the mod stops
 // (docs/modding/actors.md#spawning). TypeScript: the game compiles src/ as it loads it.
 
-import { removed, remove, spawn } from "longshot/actors";
-import { after, mapLoaded } from "longshot/game";
-import log from "longshot/log";
-import { state } from "longshot/player";
+import { removed, remove, spawn } from "relink/actors";
+import { after, mapLoaded } from "relink/game";
+import log from "relink/log";
+import { state } from "relink/player";
 
 /** How long after the map is entered, in seconds of play. */
 const DELAY = 3;

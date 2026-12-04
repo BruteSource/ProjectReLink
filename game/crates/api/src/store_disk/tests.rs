@@ -40,7 +40,7 @@ fn put(store: &Path) -> String {
     let meta = Meta {
         id: "owner/pinned".into(),
         version: "1.2.0".into(),
-        source: Source { url: "https://example.invalid/longshot-repo.json".into(), ..Source::default() },
+        source: Source { url: "https://example.invalid/relink-repo.json".into(), ..Source::default() },
         expected: None,
     };
     let inputs = files.iter().map(|(p, d)| Input { path: (*p).into(), data: Data::Bytes(d.to_vec()) }).collect();
@@ -130,7 +130,7 @@ fn the_loader_reads_a_pinned_mod_from_the_store_and_a_manual_one_by_path() {
         profile: Some("/p".into()),
         dev_mods: Vec::new(),
         cache_dir: "/g/modcache".into(),
-        longshot: Some(Version::new(0, 9, 0)),
+        relink: Some(Version::new(0, 9, 0)),
         api: (0, 3),
         game_build: None,
         features: Vec::new(),

@@ -9,17 +9,17 @@ the `busy` sent to a client over the limit).
 
 | Tool | What it is |
 |---|---|
-| [`host/control.c`](../../../host/control.c) | The bridge, in the game. Its hooks live in `host/nn_hid.c` (controller read), `gpu/vk/vk_replay.cpp` (shots), `gpu/vk/vk_menu.cpp` (settings), `host/hos_main.c` (start), `game/crates/longshot-game/src/control.rs` (map, teleport, age), `game/crates/game-core/src/state_tap.rs` (game snapshots and flags), `host/hos_mem.c` (guest memory bounds), `host/nn_fs.c` (save folder), `host/hos_close.c` (quit and relaunch), `host/posix/display_sdl.c` (key, pointer) and `host/rx_backend.c` (renderer) |
-| `Longshot.exe mod <command>` (`longshot-builder mod`, [`game/crates/modtool/src/cmd/live.rs`](../../../game/crates/modtool/src/cmd/live.rs) over its `bridge.rs`) | The command line: every command below, the one list of them ([the client](#the-client)) |
-| [`scripts/longshot_ctl.py`](../../../scripts/longshot_ctl.py) | The run harness: starts a game with the bridge on in a run folder and manages run folders; hands every bridge command to the builder's `mod` |
-| [`scripts/longshot_bridge.py`](../../../scripts/longshot_bridge.py) | The protocol's raw client for Python tools (`Bridge`: a connection, requests by the bridge's own command names, a staged shot taken), and the runs (`start_session`, `Session`, their supervisor). Standard library only |
+| [`host/control.c`](../../../host/control.c) | The bridge, in the game. Its hooks live in `host/nn_hid.c` (controller read), `gpu/vk/vk_replay.cpp` (shots), `gpu/vk/vk_menu.cpp` (settings), `host/hos_main.c` (start), `game/crates/relink-game/src/control.rs` (map, teleport, age), `game/crates/game-core/src/state_tap.rs` (game snapshots and flags), `host/hos_mem.c` (guest memory bounds), `host/nn_fs.c` (save folder), `host/hos_close.c` (quit and relaunch), `host/posix/display_sdl.c` (key, pointer) and `host/rx_backend.c` (renderer) |
+| `ReLink.exe mod <command>` (`relink-builder mod`, [`game/crates/modtool/src/cmd/live.rs`](../../../game/crates/modtool/src/cmd/live.rs) over its `bridge.rs`) | The command line: every command below, the one list of them ([the client](#the-client)) |
+| [`scripts/relink_ctl.py`](../../../scripts/relink_ctl.py) | The run harness: starts a game with the bridge on in a run folder and manages run folders; hands every bridge command to the builder's `mod` |
+| [`scripts/relink_bridge.py`](../../../scripts/relink_bridge.py) | The protocol's raw client for Python tools (`Bridge`: a connection, requests by the bridge's own command names, a staged shot taken), and the runs (`start_session`, `Session`, their supervisor). Standard library only |
 | [`scripts/re.py`](../../../scripts/re.py) | The reverse-engineering tools' client: `trace` and `watch` windows over a run folder, their files moved out of the game's ([reverse engineering](reverse-engineering.md)) |
 | [`scripts/memtour.py`](../../../scripts/memtour.py) | A memory tour built on the client (Linux): loads a save, teleports through areas and samples RAM, swap and the renderer's `vk: budget:` line |
 | [`scripts/pipeline_tour.py`](../../../scripts/pipeline_tour.py) | The pipeline tour, another client (its parts in `scripts/tours/`); see [pipeline states](pipeline-states.md#the-pipeline-tour) |
 | `tests/test_control.py`, `tests/control_test.c` | The bridge built with a fake game, driven over sockets (Linux) or pipe instances (Windows) handed to it as the builder hands them |
 | `builder/crates/build-core/src/control.rs` (its tests) | The builder's endpoint: the socket's mode and folder, the pipe's name and DACL, `HOS_CONTROL_PEER_SID`'s check |
 | `game/crates/modtool/src/cmd/live.rs` (its tests) | The command line against a fake bridge: each command's request, its printing, a staged shot, and the docs' lists held to its own |
-| `tests/test_longshot_ctl.py` | The run harness and the client library against a fake game, including run folders, readiness and stopping, and the commands handed to a stand-in builder |
+| `tests/test_relink_ctl.py` | The run harness and the client library against a fake game, including run folders, readiness and stopping, and the commands handed to a stand-in builder |
 | `game/crates/game-core/src/state_tap.rs` (its tests) | Snapshots, flag watches and changes against fake guest memory |
 
 ## Turning it on
@@ -28,24 +28,24 @@ the `busy` sent to a client over the limit).
 |---|---|
 | `HOS_CONTROL` | The socket path (Linux) or pipe name (Windows: `\\.\pipe\<name>`; a bare name gets the prefix). Off when unset |
 | `HOS_CONTROL_MEM` | Guest memory access: `ro` (aliases `r`, `read`) or `rw` (alias `readwrite`), any case. Unset or any other value: off |
-| `HOS_CONTROL_PEER_SID` | Windows only: one more user account allowed into the builder's pipe. Environment only, never from `longshot_env.txt` |
+| `HOS_CONTROL_PEER_SID` | Windows only: one more user account allowed into the builder's pipe. Environment only, never from `relink_env.txt` |
 
 ```sh
-HOS_CONTROL=$XDG_RUNTIME_DIR/longshot/control.sock longshot-builder game <game folder>
+HOS_CONTROL=$XDG_RUNTIME_DIR/relink/control.sock relink-builder game <game folder>
 ```
 
-The **builder** listens at `HOS_CONTROL` (`build_core::control`; every player's start, and `longshot-builder game`, the
+The **builder** listens at `HOS_CONTROL` (`build_core::control`; every player's start, and `relink-builder game`, the
 tools' start) and hands each client's connection to the game over the game's channel (Linux the socket beside a
 `control_client` event, Windows the pipe instance's handle duplicated into the game). The game never listens, so a
 confined game needs no socket or pipe of its own and the sandbox gives it no right at the socket's folder. The builder
 takes `HOS_CONTROL` from the game's environment as it finishes it (the real environment, else the file of switches:
-`HOS_ENV_FILE`'s, or a bare name from `longshot_env.txt`, `build_core::game_env`; `build_core::control::path_for`),
+`HOS_ENV_FILE`'s, or a bare name from `relink_env.txt`, `build_core::game_env`; `build_core::control::path_for`),
 its stderr says `control: the builder listens at <path> for the game`, and it sets `HOS_CONTROL` in the game's
 environment, the whole path; the game reads no file of switches.
 
 The game's log says `control: on at <path> (...)` once it serves the clients handed to it, or `control: off (...)` and
 why it could not; the builder's stderr says why its endpoint could not be made. The easiest way to get a correctly
-set-up socket is `longshot_ctl.py launch` ([below](#the-client)).
+set-up socket is `relink_ctl.py launch` ([below](#the-client)).
 
 See [switches](switches.md) for how switches are set.
 
@@ -182,9 +182,9 @@ listed.
 | `mem_read_many` | `ranges` (list of `{addr, size}`), `format`, `timeout` (10) | `format`, `ranges` (each `addr`, `size`, `data`); a single range replies like `mem_read` |
 | `mem_write` | `addr`, `hex` or `base64`, `timeout` (10) | `wrote`, `addr` |
 | `trace` | `action` (`start` default, or `stop`); `name` with `stop` (1 to 64 of letters, digits, `_`, `.`, `-`) | `units`; with `stop`, `counters` and `game_path` (the window's counts, staged as `re-<name>.trace` in the user folder's `temp/`). `unavailable` in a build that counts nothing ([reverse engineering](reverse-engineering.md#the-function-hit-trace)) |
-| `watch` | `action` (`start` default, or `stop`); `addr` and `size` (1 to 1 MiB) with `start`, `name` with `stop`. Needs `HOS_CONTROL_MEM` | `addr`, `size`, `units`; with `stop`, `hits`, `kept` and `game_path` (`re-<name>.watch`). `unavailable` in a build without `LONGSHOT_WATCH_STORES=1` ([reverse engineering](reverse-engineering.md#the-write-watch)) |
+| `watch` | `action` (`start` default, or `stop`); `addr` and `size` (1 to 1 MiB) with `start`, `name` with `stop`. Needs `HOS_CONTROL_MEM` | `addr`, `size`, `units`; with `stop`, `hits`, `kept` and `game_path` (`re-<name>.watch`). `unavailable` in a build without `RELINK_WATCH_STORES=1` ([reverse engineering](reverse-engineering.md#the-write-watch)) |
 
-A shot to a `path`: the clients (`Longshot.exe mod shot`, `longshot_bridge.py`) ask the game to stage it under a name of
+A shot to a `path`: the clients (`ReLink.exe mod shot`, `relink_bridge.py`) ask the game to stage it under a name of
 the client's in its user folder's `temp/`, the folder a confined game may write ([sandbox](sandbox.md)), then move it to
 the path, reading it through no link ([shot](#shot)); the reply's `path` is the asked one, `game_path` where the game
 wrote it. A client of its own that asks the game for a path elsewhere gets a shot the sandbox refuses.
@@ -268,9 +268,9 @@ A PNG of the first present after the request (or after frame `after`), at the si
 written under another name and renamed, so the reply's path is complete.
 
 - No `path`: `shots/shot_<n>_f<frame>.png` in the socket's folder (made 0700).
-- A relative `path` is taken from the socket's folder; on Windows from `%TEMP%\longshot-control-<pipe name>\`.
+- A relative `path` is taken from the socket's folder; on Windows from `%TEMP%\relink-control-<pipe name>\`.
 - `stage` (`shot-<32 lowercase hex>.png`, instead of `path`): the game writes the shot under that name in its user
-  folder's `temp/` and answers with its whole path. `Longshot.exe mod shot` and `longshot_bridge.py` stage every shot
+  folder's `temp/` and answers with its whole path. `ReLink.exe mod shot` and `relink_bridge.py` stage every shot
   this way on Linux (a confined game writes nothing beside the socket), and on Windows every shot to a path (nor
   does it write a path the client names), refuse an answer that is not that name in a `temp/` folder, and move the
   file to the path asked, or `shots/` beside the socket.
@@ -303,7 +303,7 @@ slider or a choice, listed once after the menu's rows. `option_set` sets it as t
 frame (`value` cut to its range; `option` holds the value asked for) and kept where the setting keeps it (its line of
 `settings.toml` for `"store": "options"`).
 
-For a Grass distance farm run (the grass system mod's setting), leave `LONGSHOT_SET` without `system/grass:grass_distance`
+For a Grass distance farm run (the grass system mod's setting), leave `RELINK_SET` without `system/grass:grass_distance`
 so it does not hold the row. With `CTL` and `HOS_CONTROL` set as in the client example below, use `$CTL option set grass_distance 1` for 2x or
 `$CTL option set grass_distance 0` for Game's, then `$CTL option get grass_distance` and check both `value` and `text`.
 Values 2 and 3 select 3x and 4x. The row is saved, so restore the previous value after the run.
@@ -371,7 +371,7 @@ the same name for both ages. `age` replies `unavailable` before a save is loaded
 
 ### saves
 
-Lists the save folder the game mounts (`<data>/longshot/save/<user id>` on Linux), without reading game memory or
+Lists the save folder the game mounts (`<data>/relink/save/<user id>` on Linux), without reading game memory or
 needing `HOS_CONTROL_MEM`. `unavailable` until the game has opened its saves.
 
 ```
@@ -396,14 +396,14 @@ mounted in place. Other programs reading the save folder can observe intermediat
   (the channel's `restart`, [build](build.md#building-again-for-the-game)): a refusal is the reply (`refused`) and the
   game goes on. Taken, it replies, releases its connection and exits; the builder starts it again with the same
   arguments, a new process, and serves the same `HOS_CONTROL` for it. The process that started the builder sees no
-  change. `longshot_ctl.py relaunch` refuses a run whose game starts itself (an older build's `longshot` run with no
+  change. `relink_ctl.py relaunch` refuses a run whose game starts itself (an older build's `relink` run with no
   builder's `game`): it would come back as a process the run does not watch.
 
 ### mods
 
-The mods' commands are the game's (`game_control_mods`, `game/crates/longshot-game/src/control_mods.rs`); the bridge
+The mods' commands are the game's (`game_control_mods`, `game/crates/relink-game/src/control_mods.rs`); the bridge
 passes the request on from its own thread and replies with the game's answer's fields, or with a refusal
-(`{"code", "why"}`) as its error of that code. `Longshot.exe mod status`, `log`, `reload`, `restart`, `eval` and
+(`{"code", "why"}`) as its error of that code. `ReLink.exe mod status`, `log`, `reload`, `restart`, `eval` and
 `test --live` use them ([the client](#the-client)).
 
 | `cmd` | Arguments | Reply fields |
@@ -437,7 +437,7 @@ For tests: each key pressed then let go in the game's window, put on SDL's event
 (`host/posix/display_sdl.c` `hos_display_push_key`), so it goes where a real key goes: the Insert menu's key presses
 (`MkwVkHost.take_key_press`), a binding's capture, the menu's text fields. A list goes on the queue at once, so its keys
 can land in one frame. Each key is also held for 150 ms in the keyboard's state that `GetAsyncKeyState` reads, focused
-or not, so what polls held keys sees it too: a mod's action key (`longshot/input`, the mod inspector's F8), the bound
+or not, so what polls held keys sees it too: a mod's action key (`relink/input`, the mod inspector's F8), the bound
 controls. While it is held the game's window counts as in front for `hos_input_taken` (`host/game_host.c`), so
 `hos_key_down` reads it even when the window has no focus (an unfocused or headless test run). Linux only, with a window (not `HOS_HEADLESS`), and the menu reads keys only while the
 window has the focus: a test runs the game on a display of its own (for example inside `gamescope --backend headless`),
@@ -489,7 +489,7 @@ For Link's position, life, rupees and flags, use `status` and `subscribe` instea
 
 ## The client
 
-The bridge's command line is the builder's: `Longshot.exe mod <command>` (`longshot-builder mod <command>` in a
+The bridge's command line is the builder's: `ReLink.exe mod <command>` (`relink-builder mod <command>` in a
 checkout), one command for each request above. The list below is the one it has (`mod help`; a test holds this page and
 [the modders' tools page](../../modding/tools.md#the-running-game) to it). `--socket ADDR` names the bridge (default
 `HOS_CONTROL`), `--output json` prints one document whose `result` is the reply. Exit status 0, 1 (an error reply), 2
@@ -497,27 +497,27 @@ checkout), one command for each request above. The list below is the one it has 
 
 <!-- the running game's commands -->
 ```text
-Longshot.exe mod status
-Longshot.exe mod log [id] [--lines N] [--follow]
-Longshot.exe mod reload [id]
-Longshot.exe mod restart [id] [--timeout S]
-Longshot.exe mod relaunch [--timeout S]
-Longshot.exe mod eval <code> | -f FILE [--id ID] [--timeout S]
-Longshot.exe mod shot [PATH] [--after FRAME] [--timeout S]
-Longshot.exe mod press <BUTTONS> [--frames N] [--at N] [--exclusive | --no-exclusive] [--no-wait] [--timeout S]
-Longshot.exe mod stick <L|R> <X> <Y> [the same options]
-Longshot.exe mod sequence <SCRIPT|FILE> [--units frames|hos] [the same options]
-Longshot.exe mod release [--all]
-Longshot.exe mod wait <EVENT> [--frames N] [--frame N] [--state S] [--map NAME] [--timeout S]
-Longshot.exe mod teleport [INDEX|MAP] [--arrive S] [--no-wait] [--timeout S]
-Longshot.exe mod age [child|adult] [--arrive S] [--no-wait] [--timeout S]
-Longshot.exe mod option get [NAME] | option set NAME VALUE
-Longshot.exe mod saves
-Longshot.exe mod slots [--thumbs DIR]
-Longshot.exe mod watch [--events LIST] [--every N] [--log TEXT] [--flags LIST] [--changes] [--count N]
-Longshot.exe mod mem read ADDR SIZE [--format hex|base64|u8|u16|u32|u64|f32] | mem write ADDR HEX
-Longshot.exe mod quit
-Longshot.exe mod raw <JSON> [--timeout S]
+ReLink.exe mod status
+ReLink.exe mod log [id] [--lines N] [--follow]
+ReLink.exe mod reload [id]
+ReLink.exe mod restart [id] [--timeout S]
+ReLink.exe mod relaunch [--timeout S]
+ReLink.exe mod eval <code> | -f FILE [--id ID] [--timeout S]
+ReLink.exe mod shot [PATH] [--after FRAME] [--timeout S]
+ReLink.exe mod press <BUTTONS> [--frames N] [--at N] [--exclusive | --no-exclusive] [--no-wait] [--timeout S]
+ReLink.exe mod stick <L|R> <X> <Y> [the same options]
+ReLink.exe mod sequence <SCRIPT|FILE> [--units frames|hos] [the same options]
+ReLink.exe mod release [--all]
+ReLink.exe mod wait <EVENT> [--frames N] [--frame N] [--state S] [--map NAME] [--timeout S]
+ReLink.exe mod teleport [INDEX|MAP] [--arrive S] [--no-wait] [--timeout S]
+ReLink.exe mod age [child|adult] [--arrive S] [--no-wait] [--timeout S]
+ReLink.exe mod option get [NAME] | option set NAME VALUE
+ReLink.exe mod saves
+ReLink.exe mod slots [--thumbs DIR]
+ReLink.exe mod watch [--events LIST] [--every N] [--log TEXT] [--flags LIST] [--changes] [--count N]
+ReLink.exe mod mem read ADDR SIZE [--format hex|base64|u8|u16|u32|u64|f32] | mem write ADDR HEX
+ReLink.exe mod quit
+ReLink.exe mod raw <JSON> [--timeout S]
 ```
 
 What each does is [the tools page's](../../modding/tools.md#the-running-game). A few points for tools:
@@ -533,18 +533,18 @@ What each does is [the tools page's](../../modding/tools.md#the-running-game). A
 - `watch` prints events as they come; with `--output json`, one JSON line each, and no document after them but a
   failure's.
 
-**Run harness.** `scripts/longshot_ctl.py` starts games in run folders ([launching](#launching), [runs](#runs)) and
-hands every other command to the builder as it is (`longshot_ctl.py [--sock S | --run DIR] [--json] <command> ...`
-runs `longshot-builder mod --output json <command> ... --socket S`). The builder is the run's (`--run DIR`: the one
-that started its game, its manifest's `builder`), else `LONGSHOT_BUILD`'s, else `longshot-builder` on `PATH`; with a bare
+**Run harness.** `scripts/relink_ctl.py` starts games in run folders ([launching](#launching), [runs](#runs)) and
+hands every other command to the builder as it is (`relink_ctl.py [--sock S | --run DIR] [--json] <command> ...`
+runs `relink-builder mod --output json <command> ... --socket S`). The builder is the run's (`--run DIR`: the one
+that started its game, its manifest's `builder`), else `RELINK_BUILD`'s, else `relink-builder` on `PATH`; with a bare
 `--sock` (or `HOS_CONTROL`), on Linux the builder listening at that socket (its process's program, a builder's name
-alone), else `LONGSHOT_BUILD`'s or `PATH`'s. It prints the builder's lines, with `--json` the reply alone; its exit status is 0, 1 (an error reply), 2 (no
+alone), else `RELINK_BUILD`'s or `PATH`'s. It prints the builder's lines, with `--json` the reply alone; its exit status is 0, 1 (an error reply), 2 (no
 game, bad usage) or 3 (a timeout). In a run (`--run DIR`), a shot without a path goes to the run's `shots/` and is
 recorded in its manifest, and a test run's inputs are exclusive unless told.
 
 ```sh
-CTL="python -I scripts/longshot_ctl.py"
-export HOS_CONTROL=$($CTL launch ~/Games/Longshot --data /tmp/game-data --headless)
+CTL="python -I scripts/relink_ctl.py"
+export HOS_CONTROL=$($CTL launch ~/Games/ReLink --data /tmp/game-data --headless)
 $CTL wait frame --frame 1 --timeout 900        # a first start prepares shaders before the first frame
 until [ "$($CTL --json status | jq -r .state)" = play ]; do
     $CTL press A --frames 8; $CTL wait present --frames 60
@@ -560,11 +560,11 @@ $CTL quit
 ### Launching
 
 `launch GAME_DIR` starts the game with the bridge on, waits for it, and prints the socket path. It runs
-the game folder's own `longshot-game` (`longshot-game.exe` on Windows), where the builder puts it
-(`longshot_bridge.GAME_EXE`), started through a builder's `longshot-builder game` (the game refuses any other start):
-`LONGSHOT_BUILD`'s, else the one a runtime's `dev_packs.json` names, else one beside the game folder or up to two folders
-above it (`longshot-builder`, `Longshot`, an older `Longshot.x86_64`), else `longshot-builder` on `PATH`
-(`longshot_bridge.builder_for`). A `--exe` of another name (a test's stand-in) starts as it is. Each launch also creates a run folder (see [Runs](#runs)).
+the game folder's own `relink-game` (`relink-game.exe` on Windows), where the builder puts it
+(`relink_bridge.GAME_EXE`), started through a builder's `relink-builder game` (the game refuses any other start):
+`RELINK_BUILD`'s, else the one a runtime's `dev_packs.json` names, else one beside the game folder or up to two folders
+above it (`relink-builder`, `ReLink`, an older `ReLink.x86_64`), else `relink-builder` on `PATH`
+(`relink_bridge.builder_for`). A `--exe` of another name (a test's stand-in) starts as it is. Each launch also creates a run folder (see [Runs](#runs)).
 
 | Option | Effect |
 |---|---|
@@ -572,30 +572,30 @@ above it (`longshot-builder`, `Longshot`, an older `Longshot.x86_64`), else `lon
 | `--image FILE`, `--romfs DIR`, `--user DIR` | Passed to the game as its own arguments (`--user`: its recordings and the mouse's sensitivity, never its saves or settings, which are its profile's) |
 | `--cwd DIR` | Working and cache folder; needs `--image` |
 | `--data DIR` | `XDG_DATA_HOME` for the run, so it has its own user folder (Linux) |
-| `--options FILE` | The run's settings (`longshot_options.ini`'s lines), copied as its profile's `settings/settings.ini` |
+| `--options FILE` | The run's settings (`relink_options.ini`'s lines), copied as its profile's `settings/settings.ini` |
 | `--headless` | `HOS_HEADLESS=1` |
 | `--env NAME=VALUE` | Any extra switch (repeatable) |
 | `--save FOLDER [--slot NN]` | Copies a save folder (or one slot, `03` or `slot_03`) into the run's profile before start. The source is only read; a destination that already has saves is refused |
 | `--repo-save NAME [--repo DIR]` | Copies `assets/saves/NAME/slot_00` from the repository ([assets/saves](../../../assets/saves/README.md)) into the run's profile as slot 00; the game creates `account.sav` and `option.sav` itself |
-| `--profile test` | `HOS_HEADLESS=1`, `HOS_AUDIO=0`, `--user <run>/user`, and `HOS_ENV_FILE` pointing to an empty file so `longshot_env.txt` is not read. Overrides conflicting `--env`; refuses `--data` and `--user`. Inputs sent through the run default to `exclusive` |
+| `--profile test` | `HOS_HEADLESS=1`, `HOS_AUDIO=0`, `--user <run>/user`, and `HOS_ENV_FILE` pointing to an empty file so `relink_env.txt` is not read. Overrides conflicting `--env`; refuses `--data` and `--user`. Inputs sent through the run default to `exclusive` |
 | `--ready bridge\|present\|play` | Wait for a `status` reply (default), a first present, or `play` with `stalled`, `game.event` and `game.loading` false. `play` does not press through the title for you |
 | `--timeout SECS` | Readiness timeout (default 600). On failure the game is stopped and the run marked failed |
 | `--run DIR`, `--root DIR` | A new or empty run folder, or the parent for a unique one (default `runs/control` in the [development folder](build.md#where-dev-data-lives)) |
 | `--wrapper JSON` | An argv prefix around the lifetime supervisor (for admission, such as a job queue). It must run the rest of the argv unchanged and wait for it |
 
 Every run plays a [profile](profiles.md), the one place the game takes its settings, saves and start slot from: the
-run folder's own `profile/` (`longshot_bridge.make_profile`: a `profile.json`, `settings/settings.ini` from `--options`, and
-`saves/` with the save copied in), given to the game as `LONGSHOT_PROFILE`. A `--env LONGSHOT_PROFILE=<folder>` (a
+run folder's own `profile/` (`relink_bridge.make_profile`: a `profile.json`, `settings/settings.ini` from `--options`, and
+`saves/` with the save copied in), given to the game as `RELINK_PROFILE`. A `--env RELINK_PROFILE=<folder>` (a
 whole path) plays that one instead; a save copied into it needs its saves empty, and `--options` never writes over its
 `settings/settings.ini`. The run's manifest names it (`game_profile`).
 
-Every run a tool starts (`launch`, `longshot_bridge.start_session`, `tours/drive.py`'s `start_game`) has the
+Every run a tool starts (`launch`, `relink_bridge.start_session`, `tours/drive.py`'s `start_game`) has the
 Discord status system mod off, `HOS_SYSTEM_MODS_OFF=discord` (`TEST_RUN_ENV`), so no test run sets a live status on the
 PC's Discord; `--env HOS_SYSTEM_MODS_OFF=` turns it back on for that run. A player's game is not changed.
 
 On Linux the socket lives in a short private folder (`hctl-*` under `$XDG_RUNTIME_DIR`, else the temporary folder, or
 `/tmp` when that path is over 48 bytes); on Windows the pipe is named
-`longshot-control-<random>`.
+`relink-control-<random>`.
 
 ### Runs
 
@@ -633,7 +633,7 @@ A run folder is not a sandbox: do not load manifests, wrapper commands or execut
 
 ### From Python
 
-Import `scripts/longshot_bridge.py`: `start_session(...)`, `list_runs(root)`, `Session.attach(folder)`, `Session.info()`,
+Import `scripts/relink_bridge.py`: `start_session(...)`, `list_runs(root)`, `Session.attach(folder)`, `Session.info()`,
 `Session.request(cmd, timeout=None, **args)`, `Session.log(...)`, `Session.expect_log(...)`,
 `Session.stop(timeout=10, terminate=False)`, `Session.finish()`, and `Session.connect()` for a separate `Bridge`
 connection (keep subscriptions on their own connection). `Bridge.request(cmd, **args)` sends the bridge's own command

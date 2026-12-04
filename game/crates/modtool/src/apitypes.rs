@@ -1,14 +1,14 @@
 //! The API's TypeScript types in a mod's folder (`types/`), for the author's editor and TypeScript 7's `tsgo`; the
 //! game itself never reads them (it strips types as it compiles).
 //!
-//! - `types/longshot.d.ts`: the API's declarations, made from the schema when `api` is built ([`api::bindings::DTS`])
-//!   and so built into the binary: they are the API of the Longshot that wrote them;
-//! - `types/longshot-testing.d.ts`: the test API's (`longshot/testing`: `Tests`, `FakeGame`, `Assert`), what a mod's
-//!   tests import their types from (`game/modapi/testing/longshot-testing.d.ts`, written by hand beside the runner);
-//! - `types/longshot-env.d.ts`: what is the mod's own of them, from its `mod.toml`: the features it `requires` (the
+//! - `types/relink.d.ts`: the API's declarations, made from the schema when `api` is built ([`api::bindings::DTS`])
+//!   and so built into the binary: they are the API of the ReLink that wrote them;
+//! - `types/relink-testing.d.ts`: the test API's (`relink/testing`: `Tests`, `FakeGame`, `Assert`), what a mod's
+//!   tests import their types from (`game/modapi/testing/relink-testing.d.ts`, written by hand beside the runner);
+//! - `types/relink-env.d.ts`: what is the mod's own of them, from its `mod.toml`: the features it `requires` (the
 //!   API's types give a field a build can lack as `T | null`; a required feature's is `T`, as the game keeps the mod
 //!   off a build that lacks it) and its declared settings (`ModSettings`: each id with its value's type, so
-//!   `longshot/settings`' `get` and `set` take only its ids).
+//!   `relink/settings`' `get` and `set` take only its ids).
 //!
 //! - `types/mod.schema.json`: the manifest's JSON Schema ([`api::manifest::schema`]), for an editor with no network; the
 //!   manifest names the served copy (its `#:schema` line, [`reference`]).
@@ -22,19 +22,19 @@ use api::manifest::{ModManifest, SettingType, schema};
 use crate::error::{Error, Result};
 
 /// The API's declarations, made from the schema ([`api::bindings::DTS`]).
-pub(crate) const LONGSHOT_DTS: &str = api::bindings::DTS;
+pub(crate) const RELINK_DTS: &str = api::bindings::DTS;
 
-/// The test API's declarations (`declare module "longshot/testing"`), written by hand beside the test runner.
-pub(crate) const TESTING_DTS: &str = include_str!("../../../modapi/testing/longshot-testing.d.ts");
+/// The test API's declarations (`declare module "relink/testing"`), written by hand beside the test runner.
+pub(crate) const TESTING_DTS: &str = include_str!("../../../modapi/testing/relink-testing.d.ts");
 
 /// The API's declarations' file, in the mod's folder.
-pub(crate) const API_FILE: &str = "types/longshot.d.ts";
+pub(crate) const API_FILE: &str = "types/relink.d.ts";
 /// The test API's declarations' file, in the mod's folder.
-pub(crate) const TESTING_FILE: &str = "types/longshot-testing.d.ts";
+pub(crate) const TESTING_FILE: &str = "types/relink-testing.d.ts";
 /// The mod's own types' file, in the mod's folder.
-pub(crate) const ENV_FILE: &str = "types/longshot-env.d.ts";
+pub(crate) const ENV_FILE: &str = "types/relink-env.d.ts";
 
-/// The text of `types/longshot-env.d.ts` for the manifest: its required features (those the API has, sorted) and its
+/// The text of `types/relink-env.d.ts` for the manifest: its required features (those the API has, sorted) and its
 /// settings (in its order).
 #[must_use]
 pub(crate) fn env_types(m: &ModManifest) -> String {
@@ -43,11 +43,11 @@ pub(crate) fn env_types(m: &ModManifest) -> String {
     features.sort_unstable();
     features.dedup();
     let mut s = format!(
-        "// Written by Longshot.exe mod types (and mod check --types) from its manifest's \"requires\" and \"settings\": do\n\
+        "// Written by ReLink.exe mod types (and mod check --types) from its manifest's \"requires\" and \"settings\": do\n\
          // not edit; it is written again each time. The features the mod cannot run without (API {}): the types drop\n\
          // their null. Its settings: each id with its value's type.\n\
          export {{}};\n\
-         declare module \"longshot\" {{\n  interface RequiredFeatures {{\n",
+         declare module \"relink\" {{\n  interface RequiredFeatures {{\n",
         api::bindings::API_VERSION
     );
     for f in features {
@@ -74,7 +74,7 @@ fn ts_type(kind: &SettingType) -> String {
         }
         SettingType::Choice { .. } => "never".into(),
         SettingType::Slider { .. } | SettingType::Number { .. } => "number".into(),
-        SettingType::Keybind => "import(\"longshot\").KeybindValue".into(),
+        SettingType::Keybind => "import(\"relink\").KeybindValue".into(),
         SettingType::Text { .. } | SettingType::Color | SettingType::Button => "string".into(),
     }
 }
@@ -101,7 +101,7 @@ pub(crate) fn write_if_changed(dir: &Path, rel: &str, text: &str) -> Result<bool
 /// each was written (`false`: it already said that).
 pub(crate) fn write(dir: &Path, m: Option<&ModManifest>) -> Result<Vec<(&'static str, bool)>> {
     let mut out = vec![
-        (API_FILE, write_if_changed(dir, API_FILE, LONGSHOT_DTS)?),
+        (API_FILE, write_if_changed(dir, API_FILE, RELINK_DTS)?),
         (TESTING_FILE, write_if_changed(dir, TESTING_FILE, TESTING_DTS)?),
         (schema::LOCAL_FILE, write_if_changed(dir, schema::LOCAL_FILE, &schema::text())?),
     ];
@@ -140,9 +140,9 @@ mod tests {
 
     #[test]
     fn the_api_types_are_the_generated_ones() {
-        assert!(LONGSHOT_DTS.contains("declare module \"longshot/game\""));
-        assert!(LONGSHOT_DTS.contains("interface RequiredFeatures"));
-        assert!(TESTING_DTS.contains("declare module \"longshot/testing\""));
+        assert!(RELINK_DTS.contains("declare module \"relink/game\""));
+        assert!(RELINK_DTS.contains("interface RequiredFeatures"));
+        assert!(TESTING_DTS.contains("declare module \"relink/testing\""));
         assert!(TESTING_DTS.contains("export type Tests ") && TESTING_DTS.contains("export class FakeGame"));
     }
 

@@ -1,4 +1,4 @@
-# What Longshot's own shaders are compiled from and with (builder/crates/gen-shaders, `mise run shaders`): the one list of
+# What ReLink's own shaders are compiled from and with (builder/crates/gen-shaders, `mise run shaders`): the one list of
 # them, read by that crate and by the checks. The mods' screen effects are not listed: every .glsl of game/mods is one.
 # Nothing compiled is checked in. gen/shaders/STAMP names this file, so a change here compiles them again.
 
@@ -117,7 +117,7 @@ variants = [
     { name = "rcas", source = "ffx_fsr3upscaler_rcas_pass.glsl" },
 ]
 
-# (longshot) Frame interpolation and the optical flow it runs on, the same arrangement: AMD ships
+# (relink) Frame interpolation and the optical flow it runs on, the same arrangement: AMD ships
 # each pass as GLSL over the SDK's own GPU headers, and the renderer records them as SPIR-V headers
 # beside the upscaler's. The options are the same promises about the same inputs -- the depth is
 # reversed and the motion is at the render extent -- because the inputs are the ones the upscaler is
@@ -166,7 +166,7 @@ variants = [
     { name = "of_scale_optical_flow_v5", source = "ffx_opticalflow_scale_optical_flow_advanced_pass_v5.glsl" },
 ]
 
-# (longshot) Frame interpolation's GPU headers with two changes of ours, made on a copy at compile time: third_party/
+# (relink) Frame interpolation's GPU headers with two changes of ours, made on a copy at compile time: third_party/
 # stays AMD's, byte for byte (scripts/check_third_party.py), and what changes is written here, line by line, each one
 # found exactly as many times as it says or the compile stops. gpu/vk/vk_fsr3fi.cpp fills what the changes read.
 #
@@ -201,7 +201,7 @@ old = '''
             const FfxFloat32 fStaticFactor = CalculateStaticContentFactor(RawRGBToLinear(fCurrentInterpolationSource), RawRGBToLinear(fPresentColor));
 '''
 new = '''
-            const FfxFloat32 fStaticFactor = 1.0f;   // (longshot) the presented frame's pixel, whole (recipes.toml's patches, 4)
+            const FfxFloat32 fStaticFactor = 1.0f;   // (relink) the presented frame's pixel, whole (recipes.toml's patches, 4)
 '''
 
 [[fsr3.patches]]
@@ -210,7 +210,7 @@ old = '''
         FfxInt32        _pad1;
 '''
 new = '''
-        FfxFloat32      fInterpolationT;   // (longshot) the made frame's place: 0 the frame before, 1 this one
+        FfxFloat32      fInterpolationT;   // (relink) the made frame's place: 0 the frame before, 1 this one
 '''
 
 [[fsr3.patches]]
@@ -227,7 +227,7 @@ new = '''
         return cbFI.fTanHalfFOV;
     }
 
-    // (longshot) the made frame's place between the frame before (0) and this one (1): AMD's passes fix it at 0.5
+    // (relink) the made frame's place between the frame before (0) and this one (1): AMD's passes fix it at 0.5
     FfxFloat32 InterpolationT()
     {
         return cbFI.fInterpolationT;
@@ -241,12 +241,12 @@ new = '''
     {
         return 2.0f * (1.0f - cbFI.fInterpolationT);
     }
-    // (longshot) the HUD kept where it is (vk_fsr3fi.cpp kKeepStatic)
+    // (relink) the HUD kept where it is (vk_fsr3fi.cpp kKeepStatic)
     FfxBoolean KeepStaticPixels()
     {
         return (cbFI.dispatchFlags & (1u << 16)) != 0u;
     }
-    // (longshot) the colour's alpha marks the HUD, 0 where it is (vk_fsr3fi.cpp kHudMask)
+    // (relink) the colour's alpha marks the HUD, 0 where it is (vk_fsr3fi.cpp kHudMask)
     FfxBoolean HudMaskInAlpha()
     {
         return (cbFI.dispatchFlags & (1u << 17)) != 0u;
@@ -263,7 +263,7 @@ old = '''
 new = '''
         return texelFetch(r_previous_interpolation_source, iPxPos, 0).rgb;
     }
-    // (longshot) the frame before's HUD mark: 0 the HUD (HudMaskInAlpha)
+    // (relink) the frame before's HUD mark: 0 the HUD (HudMaskInAlpha)
     FfxFloat32 LoadPreviousBackbufferAlpha(FFX_PARAMETER_IN FfxInt32x2 iPxPos)
     {
         return texelFetch(r_previous_interpolation_source, iPxPos, 0).a;
@@ -279,7 +279,7 @@ old = '''
 new = '''
         return texelFetch(r_current_interpolation_source, iPxPos, 0).rgb;
     }
-    // (longshot) this frame's HUD mark: 0 the HUD (HudMaskInAlpha)
+    // (relink) this frame's HUD mark: 0 the HUD (HudMaskInAlpha)
     FfxFloat32 LoadCurrentBackbufferAlpha(FFX_PARAMETER_IN FfxInt32x2 iPxPos)
     {
         return texelFetch(r_current_interpolation_source, iPxPos, 0).a;
@@ -409,7 +409,7 @@ old = '''
 '''
 new = '''
         fInterpolatedColor = ffxLerp(fPrevColorGame.fRaw, fCurrColorGame.fRaw, ffxSaturate(t));
-        LongshotStaticSamples(fUvInScreenSpace, gameMv.fMotionVector * fUvLetterBoxScale, t, fPrevColorGame.fRaw,
+        ReLinkStaticSamples(fUvInScreenSpace, gameMv.fMotionVector * fUvLetterBoxScale, t, fPrevColorGame.fRaw,
                               fCurrColorGame.fRaw, fInterpolatedColor);
 '''
 
@@ -438,7 +438,7 @@ old = '''
 '''
 new = '''
         FfxFloat32x3 ofColor = ffxLerp(fPrevColorOF.fRaw, fCurrColorOF.fRaw, ofT);
-        LongshotStaticSamples(fUvInScreenSpace, ofMv.fMotionVector * fUvLetterBoxScale, ofT, fPrevColorOF.fRaw,
+        ReLinkStaticSamples(fUvInScreenSpace, ofMv.fMotionVector * fUvLetterBoxScale, ofT, fPrevColorOF.fRaw,
                               fCurrColorOF.fRaw, ofColor);
 '''
 
@@ -452,7 +452,7 @@ old = '''
 new = '''
         fInterpolatedColor = ffxLerp(ofColor, fInterpolatedColor, ffxSaturate(fGameMvBias));
     }
-    LongshotStaticPixel(FfxInt32x2(iPxPos), max(gameMv.fVelocity, ofMv.fVelocity), fInterpolatedColor,
+    ReLinkStaticPixel(FfxInt32x2(iPxPos), max(gameMv.fVelocity, ofMv.fVelocity), fInterpolatedColor,
                         fInPaintingWeight);
 }
 '''
@@ -464,9 +464,9 @@ old = '''
 void updateInPaintingWeight(inout FfxFloat32 fInPaintingWeight, FfxFloat32 fFactor)
 '''
 new = '''
-// (longshot) The HUD kept where it is: a pixel the same in both frames (to within half an 8-bit step), inside the
+// (relink) The HUD kept where it is: a pixel the same in both frames (to within half an 8-bit step), inside the
 // frame. KeepStaticPixels says whether to look at all
-FfxBoolean LongshotSame(FfxInt32x2 iPx)
+FfxBoolean ReLinkSame(FfxInt32x2 iPx)
 {
     if (!IsInRect(iPx, InterpolationRectBase(), InterpolationRectSize())) return false;
     const FfxFloat32x3 fDiff = abs(LoadPreviousBackbuffer(iPx) - LoadCurrentBackbuffer(iPx));
@@ -474,10 +474,10 @@ FfxBoolean LongshotSame(FfxInt32x2 iPx)
 }
 
 // A pixel of the frame before (bCurrent false) or of this one that is the HUD: marked in that frame's alpha where the
-// renderer knows it (HudMaskInAlpha), else one the same in both frames (LongshotSame)
-FfxBoolean LongshotHud(FfxInt32x2 iPx, FfxBoolean bCurrent)
+// renderer knows it (HudMaskInAlpha), else one the same in both frames (ReLinkSame)
+FfxBoolean ReLinkHud(FfxInt32x2 iPx, FfxBoolean bCurrent)
 {
-    if (!HudMaskInAlpha()) return LongshotSame(iPx);
+    if (!HudMaskInAlpha()) return ReLinkSame(iPx);
     if (!IsInRect(iPx, InterpolationRectBase(), InterpolationRectSize())) return false;
     return (bCurrent ? LoadCurrentBackbufferAlpha(iPx) : LoadPreviousBackbufferAlpha(iPx)) < 0.5f;
 }
@@ -485,12 +485,12 @@ FfxBoolean LongshotHud(FfxInt32x2 iPx, FfxBoolean bCurrent)
 // A blend of the two frames' samples (0 < t < 1: both ends seen) where one sample lands on a pixel the same in both
 // frames and the other does not: that one is the HUD, the scene behind it in neither frame, so the other is taken.
 // fMv: the vector the samples were taken with, in UV (half the motion, as the fields keep it)
-void LongshotStaticSamples(FfxFloat32x2 fUv, FfxFloat32x2 fMv, FfxFloat32 t, FfxFloat32x3 fPrev, FfxFloat32x3 fCurr,
+void ReLinkStaticSamples(FfxFloat32x2 fUv, FfxFloat32x2 fMv, FfxFloat32 t, FfxFloat32x3 fPrev, FfxFloat32x3 fCurr,
                            inout FfxFloat32x3 fColor)
 {
     if (!KeepStaticPixels() || t <= 0.0f || t >= 1.0f || length(fMv * DisplaySize()) < 0.5f) return;
-    const FfxBoolean bPrev = LongshotHud(FfxInt32x2((fUv + fMv * PrevScale()) * DisplaySize()), false);
-    const FfxBoolean bCurr = LongshotHud(FfxInt32x2((fUv - fMv * CurrScale()) * DisplaySize()), true);
+    const FfxBoolean bPrev = ReLinkHud(FfxInt32x2((fUv + fMv * PrevScale()) * DisplaySize()), false);
+    const FfxBoolean bCurr = ReLinkHud(FfxInt32x2((fUv - fMv * CurrScale()) * DisplaySize()), true);
     if (bPrev && !bCurr) fColor = fCurr;
     else if (bCurr && !bPrev) fColor = fPrev;
 }
@@ -498,11 +498,11 @@ void LongshotStaticSamples(FfxFloat32x2 fUv, FfxFloat32x2 fMv, FfxFloat32 t, Ffx
 // The made pixel itself: this frame's HUD where it is marked; else the same in both frames while the scene there moves
 // (fVelocity: the larger of the two fields' vectors, in UV) is the HUD, or a flat colour where this frame's pixel is
 // right too: this frame's pixel
-void LongshotStaticPixel(FfxInt32x2 iPx, FfxFloat32 fVelocity, inout FfxFloat32x3 fColor, inout FfxFloat32 fInPaintingWeight)
+void ReLinkStaticPixel(FfxInt32x2 iPx, FfxFloat32 fVelocity, inout FfxFloat32x3 fColor, inout FfxFloat32 fInPaintingWeight)
 {
     if (!KeepStaticPixels()) return;
-    if (HudMaskInAlpha() ? !LongshotHud(iPx, true)
-                         : fVelocity * length(FfxFloat32x2(DisplaySize())) < 0.5f || !LongshotSame(iPx)) return;
+    if (HudMaskInAlpha() ? !ReLinkHud(iPx, true)
+                         : fVelocity * length(FfxFloat32x2(DisplaySize())) < 0.5f || !ReLinkSame(iPx)) return;
     fColor = LoadCurrentBackbuffer(iPx);
     fInPaintingWeight = 0.0f;
 }

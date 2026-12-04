@@ -45,7 +45,7 @@ fn fixture(name: &str) -> (Scratch, FakeBuilder) {
     s.write("profile/mods/old/romfs/d/b.bin", "b");
     s.write("profile/mods/old/cheats/0123456789abcdef.txt", "[One]\n04000000 0 0\n\n[Two]\n04000000 0 1\n");
     s.write("profile/mods/-skip/romfs/a.bin", "a");
-    s.write("version/builds/default/longshot_mods.txt", "off old\n");
+    s.write("version/builds/default/relink_mods.txt", "off old\n");
     s.write(
         "profile/profile.json",
         r#"{"v": 1, "game": "game.nup", "mods": [
@@ -128,9 +128,9 @@ fn installed_shows_every_mod_as_the_game_reads_it() {
     assert_eq!(old["in_profile"], true);
     assert_eq!(r["skipped"], json!([{"path": "mods/-skip", "why": "its name starts with -: left out"}]));
     assert_eq!(r["list"]["state"], "profile");
-    assert_eq!(r["list"]["old_lists"], json!(["longshot_mods.txt"]));
+    assert_eq!(r["list"]["old_lists"], json!(["relink_mods.txt"]));
 
-    // (the built-in mods are there too, Longshot's own, with the full manifest of their mod.toml)
+    // (the built-in mods are there too, ReLink's own, with the full manifest of their mod.toml)
     let natives: Vec<&Value> = r["mods"].as_array().unwrap().iter().filter(|m| m["native"] == true).collect();
     assert!(!natives.is_empty());
     for n in natives {
@@ -308,10 +308,10 @@ fn the_user_folder_is_the_games() {
         move |k: &str| pairs.iter().find(|(n, _)| *n == k).map(|(_, v)| (*v).to_owned())
     };
     if cfg!(windows) {
-        assert_eq!(super::user_dir(env(&[("APPDATA", r"C:\A")])), Some(std::path::PathBuf::from(r"C:\A\Longshot")));
+        assert_eq!(super::user_dir(env(&[("APPDATA", r"C:\A")])), Some(std::path::PathBuf::from(r"C:\A\ReLink")));
     } else {
-        assert_eq!(super::user_dir(env(&[("XDG_DATA_HOME", "/x"), ("HOME", "/h")])), Some("/x/longshot".into()));
-        assert_eq!(super::user_dir(env(&[("HOME", "/h")])), Some("/h/.local/share/longshot".into()));
+        assert_eq!(super::user_dir(env(&[("XDG_DATA_HOME", "/x"), ("HOME", "/h")])), Some("/x/relink".into()));
+        assert_eq!(super::user_dir(env(&[("HOME", "/h")])), Some("/h/.local/share/relink".into()));
         assert_eq!(super::user_dir(env(&[])), None);
     }
 }

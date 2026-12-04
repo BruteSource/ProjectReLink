@@ -23,5 +23,5 @@ The first reward takes the claim `items.rewards` for the mod, and the last one r
 for the same place wins. The item is the drop itself (its model, and what reaches the pouch with the item's own \
 count); a mod has at most 4,096 rewards at once."""
 params = [{ name = "rule", type = "RewardRule", doc = "The reward: which place, and what it gives." }]
-returns = { type = "Rule", doc = "The reward, to remove later (`remove()` of `longshot/rules`, or `using`)." }
+returns = { type = "Rule", doc = "The reward, to remove later (`remove()` of `relink/rules`, or `using`)." }
 throws = ["LimitError", "ClaimError"]

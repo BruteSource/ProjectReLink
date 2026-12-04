@@ -48,7 +48,7 @@ Embedded by `lift` (`src/whole/files.rs`) and compiled by `build-compile` (`plan
 
 No tests of its own. `lift`'s whole-lift tests compile it with the lifted units where clang is found (and a far host
 function's thunk, `A64_TEST_ALL_FAR`)
-(`LONGSHOT_NO_CLANG=1` passes over them), `tests/test_lifter_semantics.py` runs every covered instruction against it
+(`RELINK_NO_CLANG=1` passes over them), `tests/test_lifter_semantics.py` runs every covered instruction against it
 (its page marks, `a64_dirty`), and `synthetic-game`'s end-to-end test runs a program on it
 (`cargo test --release -p synthetic-game -- --ignored`).
 

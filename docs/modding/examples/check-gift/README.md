@@ -5,7 +5,7 @@ is reported (here, to the log; a client sends it to its server), and an item arr
 
 What it shows:
 
-- `grant(item, { key })` of `longshot/items` (the count left out: one): the grant waits in the mod's queue, kept on the PC, and is given at the next frame
+- `grant(item, { key })` of `relink/items` (the count left out: one): the grant waits in the mod's queue, kept on the PC, and is given at the next frame
   where the game can take an item; its Promise settles `given` once the item arrived, and a second grant with the same
   key does nothing and settles `known`;
 - `granted` with `mod` and `key`, which tell the mod its own grant arrived;
@@ -14,11 +14,11 @@ What it shows:
 - `pending()`.
 
 Its tests ([test/gift.test.ts](test/gift.test.ts)) use the fake game's `checkPlace`, `saveGame` and `loadSlot`. Run them
-from the root of a Longshot checkout (no game needed: they run headless on the game's own engine over a fake game; or
-`Longshot.exe mod test` in this folder):
+from the root of a ReLink checkout (no game needed: they run headless on the game's own engine over a fake game; or
+`ReLink.exe mod test` in this folder):
 
 ```sh
-Longshot.exe mod test docs/modding/examples/check-gift
+ReLink.exe mod test docs/modding/examples/check-gift
 ```
 
 It is TypeScript, laid out as [the guide](../../scripting.md#getting-started) says:

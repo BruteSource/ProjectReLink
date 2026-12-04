@@ -1,7 +1,7 @@
 //! TypeScript in the game (Modding API spec 7.2): a script mod ships its sources, and each `.ts`, `.tsx` or `.mts`
 //! module is compiled to JavaScript as it loads, so a mod needs no build step. oxc 0.157.0 is an ordinary dependency of
 //! this crate, called from Rust here (no library of its own, no C ABI): types stripped, JSX for the automatic runtime
-//! of `longshot/ui/jsx-runtime`, what is newer than ES2023 lowered, and a source map, which crate::sourcemap is given
+//! of `relink/ui/jsx-runtime`, what is newer than ES2023 lowered, and a source map, which crate::sourcemap is given
 //! for the module's stack lines. A feature lowered with one of oxc's runtime helpers imports it (`using`'s
 //! `@oxc-project/runtime/helpers/usingCtx`): the game serves the helpers of [`HELPERS`] (third_party/oxc-runtime,
 //! embedded) and refuses a module that needs another, naming it.
@@ -39,7 +39,7 @@ const PREPARED_MAX: usize = 512;
 /// The cache's key of a module (nx2/mod_ts.py's `cache_key` makes the same).
 #[must_use]
 pub fn key_of(rel: &str, tsx: bool, src: &str) -> String {
-    let head = format!("longshot-ts\0{VERSION}\0{rel}\0{}\0", if tsx { '1' } else { '0' });
+    let head = format!("relink-ts\0{VERSION}\0{rel}\0{}\0", if tsx { '1' } else { '0' });
     crate::sha256::hex(&[head.as_bytes(), src.as_bytes()])
 }
 
@@ -246,7 +246,7 @@ mod tests {
 
     #[test]
     fn a_folders_check_finds_a_module_that_does_not_compile() {
-        let dir = std::env::temp_dir().join(format!("longshot-ts-check-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("relink-ts-check-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("src")).unwrap();
         std::fs::create_dir_all(dir.join("test")).unwrap();
@@ -266,7 +266,7 @@ mod tests {
         assert!(code.contains("const x = 1"));
         assert!(map.is_some());
         let (code, _) = transform("export const v = <box />;\n", "a.tsx", false, false).unwrap();
-        assert!(code.contains("longshot/ui/jsx-runtime"));
+        assert!(code.contains("relink/ui/jsx-runtime"));
     }
 
     #[test]

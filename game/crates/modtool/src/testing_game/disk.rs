@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use api::disk::{Disk, DiskError, Entry, EntryKind, MemDisk, OsDisk};
 
 /// The fake game's user folder: its stores live here, in memory.
-pub const USER: &str = "/longshot-fake-game/user";
+pub const USER: &str = "/relink-fake-game/user";
 
 /// The disk a fake game sees.
 #[derive(Debug, Default)]

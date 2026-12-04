@@ -13,7 +13,7 @@ use std::fs::{File, OpenOptions, TryLockError};
 use std::path::Path;
 
 /// The lock's file in the work folder.
-pub const FILE: &str = "longshot-builder.lock";
+pub const FILE: &str = "relink-builder.lock";
 
 /// A work folder held by this build, until this is dropped (or the process ends).
 #[derive(Debug)]
@@ -29,7 +29,7 @@ impl WorkLock {
 }
 
 /// The lock's file in a game folder.
-pub const GAME_FILE: &str = ".longshot-builder.lock";
+pub const GAME_FILE: &str = ".relink-builder.lock";
 
 /// A game folder held by this build (its files swapped in, its romfs index written), until this is dropped.
 #[derive(Debug)]
@@ -45,10 +45,10 @@ impl GameLock {
 }
 
 /// The lock's file in a profile folder: one copy of the game per profile ([`ProfileLock`]).
-pub const PROFILE_FILE: &str = ".longshot.lock";
+pub const PROFILE_FILE: &str = ".relink.lock";
 /// The file beside it that names the process holding it (its pid, as text): Windows keeps a locked file's bytes from
 /// every other process, so the pid can't be in the lock's own file.
-pub const PROFILE_PID_FILE: &str = ".longshot.pid";
+pub const PROFILE_PID_FILE: &str = ".relink.pid";
 
 /// A profile held by the builder that plays it (while it builds and while the game runs), until this is dropped or the
 /// process ends however it ends: a second start for the same profile finds it held and starts no second game writing

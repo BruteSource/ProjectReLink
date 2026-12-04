@@ -70,7 +70,7 @@ fn profile_save(profile: &Path) -> Option<NewestSave> {
 }
 
 /// The newest `progress.sav` under `saves/save/<profile>/slot_*` (`hos_game_newest_save`; `saves` the saves' folder:
-/// the profile's `saves/`, `LONGSHOT_PROFILE`, else the user folder): `None` when there is none. Profiles whose name starts with a dot are not
+/// the profile's `saves/`, `RELINK_PROFILE`, else the user folder): `None` when there is none. Profiles whose name starts with a dot are not
 /// looked in.
 #[must_use]
 pub fn newest_save(saves_dir: &Path) -> Option<NewestSave> {
@@ -258,7 +258,7 @@ mod tests {
 
     #[test]
     fn the_newest_save_of_every_profile() {
-        let root = std::env::temp_dir().join(format!("longshot-skip-title-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("relink-skip-title-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         assert_eq!(newest_save(&root), None, "no save folder");
         let slot = root.join("save").join("0001").join("slot_00");
@@ -274,9 +274,9 @@ mod tests {
 
     #[test]
     fn the_newest_save_is_the_save_folders_not_the_user_folders() {
-        // (LONGSHOT_PROFILE: a launcher profile's saves, the host's hos_saves_root; the user folder's own saves are another
+        // (RELINK_PROFILE: a launcher profile's saves, the host's hos_saves_root; the user folder's own saves are another
         // profile's and never looked at)
-        let root = std::env::temp_dir().join(format!("longshot-skip-title-saves-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("relink-skip-title-saves-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let (user, profile) = (root.join("user"), root.join("profiles").join("two"));
         for (base, text) in [(&user, b"user's".as_slice()), (&profile, b"profile's".as_slice())] {

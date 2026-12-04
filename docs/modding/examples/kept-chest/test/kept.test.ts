@@ -1,6 +1,6 @@
 // Kept Chest's tests against the fake game: the content stage's flag list patch holds the chest's key, saved.
 
-import type { FakeContent, FakeGame, Tests } from "longshot/testing";
+import type { FakeContent, FakeGame, Tests } from "relink/testing";
 
 function content(game: FakeGame): FakeContent {
   if (!game.content)

@@ -1,4 +1,4 @@
-//! A build reported to the Longshot team, at Longshot-api's /telemetry/build: LongshotLauncher's Core/BuildReports.cs
+//! A build reported to the ReLink team, at ReLink-api's /telemetry/build: ReLinkLauncher's Core/BuildReports.cs
 //! and Core/Privacy.cs, ported, the builder now the one that builds and reports. Two ways:
 //!
 //! - **Send** on the error window (only when the player presses it, after the page has shown every field of it): the
@@ -8,7 +8,7 @@
 //!   default): every build's end on its own, the same fields but no log; a failed or terminated one says why it
 //!   stopped and its last error line, every game file's name taken out ([`diagnostic`]).
 //!
-//! Every report names its client: `longshot-builder`. No user name ([`scrub`]: the home folder as `%USERPROFILE%` or
+//! Every report names its client: `relink-builder`. No user name ([`scrub`]: the home folder as `%USERPROFILE%` or
 //! `~`, the user's name elsewhere in a path as `<user>`), no game file, no save. What the builder can't observe (the
 //! builder itself dying) stays the launcher's to report.
 
@@ -18,9 +18,9 @@ use std::fmt::Write as _;
 /// Where reports go (the launcher's BuildReports.Address).
 pub const ADDRESS: &str = "https://data-services.magicbean.dev/telemetry/build";
 /// Who sent it.
-pub const CLIENT: &str = "longshot-builder";
+pub const CLIENT: &str = "relink-builder";
 /// The user agent it is posted with.
-pub const AGENT: &str = "longshot-builder";
+pub const AGENT: &str = "relink-builder";
 /// The log's lines a report carries.
 pub const LOG_LINES: usize = 200;
 /// The most a report may be, in UTF-8 bytes (the server answers a bigger one 413).
@@ -482,7 +482,7 @@ mod tests {
         };
         let j = b.json("/home/ana", &[]);
         assert!(
-            j.contains("\"client\": \"longshot-builder\"")
+            j.contains("\"client\": \"relink-builder\"")
                 && j.contains("\"outcome\": \"failed\"")
                 && j.contains("\"auto\": false")
         );

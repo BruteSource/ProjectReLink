@@ -2,14 +2,14 @@
 //! over a native part of the host's.
 //!
 //! A runner is a runtime of its own (`tests:<id>`, the mod's folder its root) whose entry, made here
-//! ([`entry_source`]), imports `longshot/testing` (the runner's module alone), the API's modules the runner drives the
+//! ([`entry_source`]), imports `relink/testing` (the runner's module alone), the API's modules the runner drives the
 //! game with, and every test file of the mod's `test/` (`*.test.ts`, `.mts`, `.tsx`, `.js` or `.mjs`: TypeScript is
 //! compiled as it loads), and runs them. Its callbacks have a mod's budgets, so a test that runs too long faults it.
 //! Its report ([`Report`]) is what `native.report` gave: the mod's results in `results.json`'s shape, and its JUnit
 //! XML.
 //!
 //! The live run (the control bridge's `mod_test`) is `QuickJsHost::start_tests` and `poll_tests`; the batch run of
-//! `--mod-tests` is `longshot-game::mod_tests` (its folders, its switches, its files and its exit), over the same
+//! `--mod-tests` is `relink-game::mod_tests` (its folders, its switches, its files and its exit), over the same
 //! runner (`QuickJsHost::start_batch_tests` and `poll_report`), its results kept here ([`Batch`]).
 
 use std::path::Path;
@@ -34,7 +34,7 @@ pub const EXIT_UNFINISHED: i32 = 2;
 /// Test files of one mod, at most.
 pub const TEST_FILES: usize = 128;
 /// The runner's entry's name (made here, compiled in place of a file).
-pub const ENTRY_NAME: &str = "longshot-tests-entry.js";
+pub const ENTRY_NAME: &str = "relink-tests-entry.js";
 /// The permissions the runner's own setup holds besides the mod's (`native.setup`: what the setup API calls, and
 /// `mods.inspect` for the mod's log lines). A test's own code holds the mod's grants alone
 /// ([`crate::QuickJsHost::start_tests`]).
@@ -75,7 +75,7 @@ pub trait TestHooks {
         (-2, String::new(), String::new())
     }
 
-    // ---- a fake game's (`Longshot.exe mod test`: the game under the services faked, one game a test) ----
+    // ---- a fake game's (`ReLink.exe mod test`: the game under the services faked, one game a test) ----
 
     /// The fake game's part of the runner's `game`: a JavaScript function expression, called once with the runner's
     /// `native`, whose result is `native.fakeGame` (runner.js's fake mode). `None`: the real game.
@@ -168,14 +168,14 @@ pub fn find_tests(root: &Path) -> Vec<String> {
     out
 }
 
-/// The runner's entry: `longshot/testing`'s run() over every test file, with the API's modules it drives the game with.
+/// The runner's entry: `relink/testing`'s run() over every test file, with the API's modules it drives the game with.
 #[must_use]
 pub fn entry_source(files: &[String]) -> String {
     const MODS: [&str; 9] = ["game", "player", "input", "items", "actors", "mods", "camera", "world", "rules"];
     let q = |s: &str| serde_json::to_string(s).unwrap_or_else(|_| "\"\"".into());
-    let mut s = String::from("import run from \"longshot/testing\";\nimport * as longshot from \"longshot\";\n");
+    let mut s = String::from("import run from \"relink/testing\";\nimport * as relink from \"relink\";\n");
     for m in MODS {
-        s.push_str(&format!("import {m} from \"longshot/{m}\";\n"));
+        s.push_str(&format!("import {m} from \"relink/{m}\";\n"));
     }
     for (i, f) in files.iter().enumerate() {
         s.push_str(&format!("import * as t{i} from {};\n", q(&format!("./{f}"))));
@@ -184,7 +184,7 @@ pub fn entry_source(files: &[String]) -> String {
     for (i, f) in files.iter().enumerate() {
         s.push_str(&format!("{}[{}, t{i}]", if i > 0 { ", " } else { "" }, q(f)));
     }
-    s.push_str("], { longshot");
+    s.push_str("], { relink");
     for m in MODS {
         s.push_str(&format!(", {m}"));
     }
@@ -373,11 +373,11 @@ fn n_only(m: &ModState, _: &[Val]) -> JsResult<Val> {
     }
 }
 
-/// `longshot/testing`, for a runner alone: the runner's `run` over its native part.
+/// `relink/testing`, for a runner alone: the runner's `run` over its native part.
 pub(crate) fn module(m: &ModState) -> JsResult<ModuleDef> {
     let cx = &m.cx;
     if !m.tests.get() {
-        return Err(cx.throw_reference("import \"longshot/testing\": the test runner's module (the game's test mode)"));
+        return Err(cx.throw_reference("import \"relink/testing\": the test runner's module (the game's test mode)"));
     }
     let null = cx.null();
     let native = cx.new_object_proto(&null)?;
@@ -404,20 +404,20 @@ pub(crate) fn module(m: &ModState) -> JsResult<ModuleDef> {
         for (name, length, f) in fns {
             native_fn(m, &native, name, length, f)?;
         }
-        let make = cx.eval_global(&src, "<longshot/testing fake game>", true)?;
+        let make = cx.eval_global(&src, "<relink/testing fake game>", true)?;
         if !cx.is_function(&make) {
             return Err(cx.throw_internal("the fake game's source is not a function"));
         }
         let members = cx.call(&make, &cx.undefined(), std::slice::from_ref(&native))?;
         cx.define(&native, "fakeGame", members, JS_PROP_ENUMERABLE)?;
     }
-    let f = cx.eval_global(RUNNER_JS, "<longshot/testing>", true)?;
+    let f = cx.eval_global(RUNNER_JS, "<relink/testing>", true)?;
     if !cx.is_function(&f) {
-        return Err(cx.throw_internal("longshot/testing could not be made"));
+        return Err(cx.throw_internal("relink/testing could not be made"));
     }
     let lib = cx.call(&f, &cx.undefined(), &[native])?;
     let run = cx.get(&lib, "run")?;
-    cx.new_module("longshot/testing", ModuleKind::Default, run, &[])
+    cx.new_module("relink/testing", ModuleKind::Default, run, &[])
 }
 
 /// A batch run's results (`--mod-tests`): each mod's as its runner reported it, or one error for a mod none of whose
@@ -527,7 +527,7 @@ impl Batch {
             mods.join(",")
         );
         let mut junit = format!(
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuites name=\"longshot mod tests (the game)\" tests=\"{}\" \
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuites name=\"relink mod tests (the game)\" tests=\"{}\" \
              failures=\"{}\">\n",
             self.passed + self.failed + self.skipped,
             self.failed
@@ -566,9 +566,9 @@ mod tests {
     #[test]
     fn the_entry_imports_every_test_file_and_runs_them() {
         let e = entry_source(&["test/a.test.ts".into(), "test/b.test.js".into()]);
-        assert!(e.starts_with("import run from \"longshot/testing\";\n"));
+        assert!(e.starts_with("import run from \"relink/testing\";\n"));
         assert!(e.contains("import * as t0 from \"./test/a.test.ts\";\n"));
-        assert!(e.contains("run([[\"test/a.test.ts\", t0], [\"test/b.test.js\", t1]], { longshot, game,"));
+        assert!(e.contains("run([[\"test/a.test.ts\", t0], [\"test/b.test.js\", t1]], { relink, game,"));
         assert!(is_test_file("x.test.mts") && !is_test_file("x.ts") && !is_test_file(".test.ts"));
     }
 
@@ -616,7 +616,7 @@ mod tests {
         assert_eq!(
             x,
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
-             <testsuites name=\"longshot mod tests (the game)\" tests=\"2\" failures=\"1\">\n\
+             <testsuites name=\"relink mod tests (the game)\" tests=\"2\" failures=\"1\">\n\
              \x20 <testsuite name=\"a/x\" tests=\"1\"/>\n\
              \x20 <testsuite name=\"b/y\" tests=\"1\" failures=\"0\" errors=\"1\" skipped=\"0\">\n\
              \x20   <testcase classname=\"b/y\" name=\"(the tests)\"><error message=\"no test files &lt;here&gt;?\"/></testcase>\n\

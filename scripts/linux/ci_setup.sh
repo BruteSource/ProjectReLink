@@ -6,7 +6,7 @@
 #            host-windows), and a local `tests/run_all.py --container`
 #   lite     lint and the website (ci.yml's lint, website): Python, pre-commit and its hooks, Node, the linters
 #
-# One list, three users: the Dockerfile runs it, a stage a part; MagicBeanAdmin/Release's longshot-ci-image.yml runs it
+# One list, three users: the Dockerfile runs it, a stage a part; MagicBeanAdmin/Release's relink-ci-image.yml runs it
 # in the Dockerfile's base and pushes each part as a layer, from main only; a ci.yml job whose image is not in the registry yet (a pull request that changes
 # scripts/linux/ci_image.sh's inputs) runs its image's parts first, with --github-env, which also hands the image's
 # environment to the job's later steps.
@@ -33,8 +33,8 @@ env_lines() {
 RUSTUP_HOME=/opt/rustup
 CARGO_HOME=/opt/cargo
 PRE_COMMIT_HOME=/opt/pre-commit
-LONGSHOT_VULKAN_HEADERS=/opt/vulkan-headers/include
-LONGSHOT_SPIRV_HEADERS=/opt/spirv-headers/include
+RELINK_VULKAN_HEADERS=/opt/vulkan-headers/include
+RELINK_SPIRV_HEADERS=/opt/spirv-headers/include
 EOF
 }
 # (prepended to PATH, in this order)

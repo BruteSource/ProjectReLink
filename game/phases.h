@@ -6,8 +6,8 @@
 
    Order numbers: 0..99 the engine's (the hook tables' reclaim 20, the mod runtime's step 50). The functions are
    game/crates/game-sites' (phase.rs, ffi.rs), which says how a run and a removal meet. */
-#ifndef LONGSHOT_GAME_PHASES_H
-#define LONGSHOT_GAME_PHASES_H
+#ifndef RELINK_GAME_PHASES_H
+#define RELINK_GAME_PHASES_H
 #include <stdint.h>
 
 typedef enum { GAME_PHASE_ACQUIRE = 0, GAME_PHASE_COUNT } GamePhase;

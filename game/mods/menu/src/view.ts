@@ -1,9 +1,9 @@
-// What the menu shows, worked out from the settings' declarations and rows (longshot/settings-host) and the menu's own
+// What the menu shows, worked out from the settings' declarations and rows (relink/settings-host) and the menu's own
 // layout (layout.ts), apart from the drawing: the menu's tabs, pages, headings and lines in order, the values of a row,
 // a row's help, a page's rows and sections, the questions asked first. Pure, so the drawing (main.tsx) and the tests
 // read the same rules (docs/dev/reference/settings-declarations.md).
 
-import type { SettingsHostDecl, SettingsHostRow } from "longshot/settings-host";
+import type { SettingsHostDecl, SettingsHostRow } from "relink/settings-host";
 import { OWN, PAGES, PICK_VALUES, TABS } from "./layout.ts";
 import type { Panel } from "./layout.ts";
 

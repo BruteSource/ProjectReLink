@@ -13,7 +13,7 @@ What it does, each time:
      or the builder (full: FULL_PATHS); anything else (pack). The first run, with no build yet, compares with the base.
   2. none and ts build nothing: the groups run on the last build, ts with HOS_SYSTEM_MODS_DIR set to a copy of the
      checkout's game/mods. pack is `dev.py rt`, this checkout built over the PC's shared base (never moved); full is a whole
-     build of the checkout into the check's own game folder (`longshot-builder dev runtime`: its shader caches seeded from
+     build of the checkout into the check's own game folder (`relink-builder dev runtime`: its shader caches seeded from
      the PC's shared cache). The build runs through the queue in build mode, the shaders' preparation after it in
      shared mode (none when the caches seeded hold it).
   3. The groups, merged into launches (the groups that name the same "launch" share one game launch, one queue job),
@@ -28,7 +28,7 @@ The checks file (DIR/checks.json, or the FILE named), JSON:
     "name": "mine",                 the state's name (default: the folder's or file's name)
     "env": {"K": "V"},              for every command of every launch
     "settings": FILE.toml,          the game's settings for every launch (settings.toml's form: ["<mod id>"] tables),
-                                    passed as LONGSHOT_SET entries; a launch's and a group's "settings" go over it, and
+                                    passed as RELINK_SET entries; a launch's and a group's "settings" go over it, and
                                     dev.py check --set MOD:KEY=VALUE over them all
     "gate": [CMD],                  run before each job is queued, until it exits 0 (60 s apart): a memory gate, say
     "driver": [CMD],                runs a launch's merged bridge steps ({batch}/cmd.txt); default none (only "run" groups)
@@ -60,7 +60,7 @@ The checks file (DIR/checks.json, or the FILE named), JSON:
   }
 A launch's setup prints NAME=VALUE lines that join its environment; its teardown runs at its end, whatever happened.
 In every command and value: {checks} (the checks folder), {tree} (this checkout), {game} (the launch's own copy of the
-build), {builder} (longshot-builder of the build), {out} (the launch's folder), {batch} (where its driver runs),
+build), {builder} (relink-builder of the build), {out} (the launch's folder), {batch} (where its driver runs),
 {group}, {group_out} (the group's folder), {steps} (the file its steps go to), {run} (this run's folder).
 
 The driver: started with CHECK_BATCH={batch} and CHECK_PROGRESS={batch}/progress.jsonl, it plays {batch}/cmd.txt, where
@@ -85,7 +85,7 @@ CHECKS_FILE = "checks.json"
 # (what a whole build is for: the lift's inputs (the lifter's crates, the hook sites, the site table), the builder's
 # crates that drive it, the generated sources and the lock or toolchain they are built with)
 FULL_PATHS = re.compile(r"^(builder/crates/(a64|lift|llvm|mir|passes|sem|sites|edits|build-compile|build-driver|build-core|"
-                        r"synthetic-game|longshot-builder)/|builder/Cargo\.(toml|lock)$|game/sites/|"
+                        r"synthetic-game|relink-builder)/|builder/Cargo\.(toml|lock)$|game/sites/|"
                         r"game/crates/(site-table|game-sites|guest)/|(.*/)?sites\.toml$|gen/|toolchain/|(.*/)?Cargo\.lock$|"
                         r"rust-toolchain)")
 TS_SOURCE = re.compile(r"^game/mods/([^/]+)/(src/.+|mod\.json|mod\.toml)$")
@@ -452,7 +452,7 @@ WARM_S = 600   # (the longest a warm-up waits for the first launch's caches: l8-
 
 # (the renderer's program cache, plain or compressed (gpu/vk/vk_progcache.cpp): the one cache every first boot writes,
 # so the warm-up waits on it)
-PROGRAM_CACHES = ("longshot_programs.bin", "longshot_programs.zst.bin")
+PROGRAM_CACHES = ("relink_programs.bin", "relink_programs.zst.bin")
 
 
 def program_cache_times(cache):
@@ -546,14 +546,14 @@ def run_cmd(cmd, env, log, cwd=None, timeout=None):
 
 
 def harvest(copy, game, builder):
-    """The caches a launch's copy of the build grew or made again given back to the build, under its lock (`longshot-builder
+    """The caches a launch's copy of the build grew or made again given back to the build, under its lock (`relink-builder
     dev runtime <copy> --base <build> --give-back`: only the game's cache files, the ones of another translator never):
     the next launch starts warm. Never the shared base: game is the check's own build. Whether they were"""
     if not builder or not os.path.isfile(builder) or not os.path.isdir(os.path.join(copy, CACHE_DIR)):
         return False
     with common.Lock(game.rstrip("/" + os.sep) + ".caches.lock"):
         env = dict(os.environ)
-        env.setdefault("LONGSHOT_CACHE", common.dev_path("builder-cache"))
+        env.setdefault("RELINK_CACHE", common.dev_path("builder-cache"))
         r = subprocess.run([builder, "dev", "runtime", copy, "--base", game, "--give-back", "--output", "text"], env=env,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     if r.returncode:
@@ -565,9 +565,9 @@ def launch_env(plan, spec, launch, ph):
     """A launch's environment: this one, the checks file's "env", the run's (HOS_SYSTEM_MODS_DIR for a TypeScript-only
     change), the launch's own; placeholders put in"""
     env = dict(os.environ)
-    # (the builder that built the check's game starts it: the game refuses any other start, longshot_bridge.builder_for)
+    # (the builder that built the check's game starts it: the game refuses any other start, relink_bridge.builder_for)
     if plan.get("builder") and os.path.isfile(plan["builder"]):
-        env.setdefault("LONGSHOT_BUILD", plan["builder"])
+        env.setdefault("RELINK_BUILD", plan["builder"])
     env.update({k: str(v) for k, v in fill(spec.get("env") or {}, ph).items()})
     env.update(plan.get("env") or {})
     env.update({k: str(v) for k, v in fill((spec.get("launches") or {}).get(launch, {}).get("env") or {}, ph).items()})
@@ -577,7 +577,7 @@ def launch_env(plan, spec, launch, ph):
 
 
 def with_settings(env, files, sets):
-    """env with LONGSHOT_SET's entries after its own: each settings file's (settings.toml's form, runset.py), then sets
+    """env with RELINK_SET's entries after its own: each settings file's (settings.toml's form, runset.py), then sets
     (dev.py check --set), the last a setting's winning"""
     if not files and not sets:
         return env
@@ -880,7 +880,7 @@ def add_commands(sub):
     p.add_argument("--dry-run", action="store_true", help="say what it would build and run, and stop")
     p.add_argument("--status", action="store_true", help="the last build and each group's last result")
     p.add_argument("--set", action="append", default=[], metavar="MOD:KEY=VALUE",
-                   help="a game setting for every launch (LONGSHOT_SET, over the checks' settings files), repeatable")
+                   help="a game setting for every launch (RELINK_SET, over the checks' settings files), repeatable")
     p.set_defaults(func=cmd_check)
     p = sub.add_parser("check-launch", help=argparse.SUPPRESS)
     p.add_argument("run_dir")

@@ -1,7 +1,7 @@
 // Colour Filter's tests, against the fake game: game.gfx.effects is what the renderer would draw, the output effect's
 // one pass with its params and the params the renderer fills.
 
-import type { Tests } from "longshot/testing";
+import type { Tests } from "relink/testing";
 
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 

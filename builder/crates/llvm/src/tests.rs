@@ -72,7 +72,7 @@ fn clang_accepts_it() {
     let mut m = Module::new(Options::default());
     m.add(&sample(), Runs::default());
     m.add(&vector_sample(), Runs::default());
-    let dir = std::env::temp_dir().join(format!("longshot-builder-llvm-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("relink-builder-llvm-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let ll = dir.join("t.ll");
     std::fs::write(&ll, m.finish()).unwrap();
@@ -219,14 +219,14 @@ fn a_branch_taken_more_often_than_its_block_ran_keeps_its_weights_in_32_bits() {
 }
 
 /// Where clang is found, that it compiles `text` at -O1.
-/// The clang the tests compile with; a test fails without one, unless `LONGSHOT_NO_CLANG=1` says to pass over what
+/// The clang the tests compile with; a test fails without one, unless `RELINK_NO_CLANG=1` says to pass over what
 /// needs it.
 pub(crate) fn clang() -> Option<&'static str> {
     let found = ["clang", "clang-23"]
         .into_iter()
         .find(|c| std::process::Command::new(c).arg("--version").output().is_ok_and(|o| o.status.success()));
-    if found.is_none() && std::env::var("LONGSHOT_NO_CLANG").as_deref() != Ok("1") {
-        panic!("no clang to compile the lifted IR with (LONGSHOT_NO_CLANG=1 passes over these checks)");
+    if found.is_none() && std::env::var("RELINK_NO_CLANG").as_deref() != Ok("1") {
+        panic!("no clang to compile the lifted IR with (RELINK_NO_CLANG=1 passes over these checks)");
     }
     found
 }
@@ -236,7 +236,7 @@ pub(crate) fn compiles(text: &str) {
     // (a folder of each call's own: tests run at once)
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("longshot-builder-llvm-p{}-{n}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("relink-builder-llvm-p{}-{n}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let ll = dir.join("t.ll");
     std::fs::write(&ll, text).unwrap();

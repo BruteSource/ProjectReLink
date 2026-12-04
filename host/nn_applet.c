@@ -24,8 +24,8 @@ HLE(_ZN2nn2oe10InitializeEv) { if (!boot_ns) boot_ns = hos_now_ns(); }
 HLE(_ZN2nn2oe17FinishStartupLogoEv) { hos_log("oe: startup logo finished"); }
 /* GetDesiredLanguage() -> settings::LanguageCode (char[8]) by value: the language the game shows. HOS_LANGUAGE; else the player's
    choice, game_language= in the settings (the game's setting as the run started, HOS_SETTING_START: system/interface's Game language, which the Insert
-   menu and the launcher set for the profile, and longshot-builder seeds with the build's language when there is none, never
-   over a choice: game/crates/longshot-game options_store.rs Codec::Language, build-driver folder.rs put_language); else a
+   menu and the launcher set for the profile, and relink-builder seeds with the build's language when there is none, never
+   over a choice: game/crates/relink-game options_store.rs Codec::Language, build-driver folder.rs put_language); else a
    language.txt beside the exe that a build from before left and no build has moved into the settings yet (build-driver
    folder.rs settle_language): its first line that is not blank or a comment; else English (US). No build writes
    language.txt now, and the game writes none (the maintainer's call). The 16 languages in romfs/Mals. After SkyboundTotk PR 16
@@ -38,7 +38,7 @@ static const struct { const char *code, *name; } languages[] = {
 };
 static int ini_text(const char *key, char *out, size_t size);
 /* The settings' Game language as the run started with it: one of the game's by its value (its place in languages plus one,
-   longshot-game options_store.rs language_value); any other (a game language a mod adds, its value past the game's, or a
+   relink-game options_store.rs language_value); any other (a game language a mod adds, its value past the game's, or a
    code the game does not have, 0) by the game's line, as written when a mod on adds it or its code's first part is the
    game's (docs/modding/i18n.md#game-languages): whether one is chosen */
 static int chosen_language(char *out, size_t size) {
@@ -132,9 +132,9 @@ static const char *choose_language(void) {
     }
     return lang;
 }
-/* (longshot) the game's language for the game side (game/crates/longshot-game, content.read's own language) */
+/* (relink) the game's language for the game side (game/crates/relink-game, content.read's own language) */
 const char *hos_game_language(void) { return desired_language(); }
-/* (longshot) that, for the renderer (MkwVkHost.game_language), once the game chose it, NULL before: an earlier choice,
+/* (relink) that, for the renderer (MkwVkHost.game_language), once the game chose it, NULL before: an earlier choice,
    before the mods' game languages are known, would keep a mod's language from the game for the run */
 const char *hos_game_language_chosen(void) {
     AcquireSRWLockShared(&language_lock);
@@ -142,7 +142,7 @@ const char *hos_game_language_chosen(void) {
     ReleaseSRWLockShared(&language_lock);
     return l;
 }
-/* (longshot) the language chosen, a mod's game language's id when it is one (the game is told hos_game_language) */
+/* (relink) the language chosen, a mod's game language's id when it is one (the game is told hos_game_language) */
 const char *hos_game_language_id(void) {
     desired_language();
     return language_id[0] ? language_id : desired_language();
@@ -206,7 +206,7 @@ static int output_mode(void) {   /* (an explicit size: 1; the game's own: 0) */
     if (!read) {
         read = 1;
         char text[80] = "";
-        /* (the run's value over the file's: LONGSHOT_SET. (relink) Auto, which ReLink saved as auto or 4 before the sizes
+        /* (the run's value over the file's: RELINK_SET. (relink) Auto, which ReLink saved as auto or 4 before the sizes
            were saved, is none chosen) */
         const int chosen = ini_text("output_res", text, sizeof text) && strcmp(text, "auto") && strcmp(text, "Auto") &&
                            strcmp(text, "4");

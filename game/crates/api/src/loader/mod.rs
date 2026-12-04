@@ -1,5 +1,5 @@
-//! The loader: the profile's mods found (`LONGSHOT_PROFILE`'s `profile.json` and `mods/`, and the development mods of
-//! `LONGSHOT_DEV_MODS`), the list's order and switches, the manifests resolved, the mods started and stopped, and the
+//! The loader: the profile's mods found (`RELINK_PROFILE`'s `profile.json` and `mods/`, and the development mods of
+//! `RELINK_DEV_MODS`), the list's order and switches, the manifests resolved, the mods started and stopped, and the
 //! Mods tab's rows (`host/mods.c`'s list and `host/modapi/loader.c`). A run without a profile has the system mods alone.
 //!
 //! - [`list`]: `profile.json`'s `"mods"`; [`source`]: where an entry's files are (a manual mod's folder, the mod
@@ -8,14 +8,14 @@
 //!   now, as the builder's stamp has them.
 //! - [`Loader`]: at the start, every mod found ([`Loader::scan`], on the host's main thread from `game_init`, before
 //!   the guest's first instruction): folders of the emulators' layout (`romfs`, `exefs`, `cheats`, an `exefs_patches`
-//!   set), folders with `mod.toml`, packages (`.lsmod`, a `.zip` with `mod.toml` at its root), Longshot's system mods
+//!   set), folders with `mod.toml`, packages (`.lsmod`, a `.zip` with `mod.toml` at its root), ReLink's system mods
 //!   (native ones from the compile-time list, script ones from `system_mods/`), one row each, in the list's order
 //!   (system mods first); the manifests resolved, the ExeFS patches' state against the build's list, and the Mods
 //!   tab's first rows. At the first acquire phase ([`Loader::start`]) the services are told the mods and their grants,
 //!   and the mods with code are prepared to start. Each frame at the acquire phase ([`Loader::frame`]): the Mods tab's
 //!   edits, the permission prompt's answers, one mod's start (in load order), the native mods' frames, the switches
 //!   that take effect at once, and the mods that stopped reaped.
-//! - The profile's `profile.json` is the only list: no `mods.json` (nor `longshot_mods.txt` before it) is read, and the
+//! - The profile's `profile.json` is the only list: no `mods.json` (nor `relink_mods.txt` before it) is read, and the
 //!   builder reads the profile it was given.
 //!
 //! What a row's files are served as (the RomFS layers, archives, the size table) is the content layer's: the loader
@@ -96,17 +96,17 @@ pub struct LoaderConfig {
     pub packages: Arc<dyn Packages>,
     /// The game folder.
     pub game_dir: PathBuf,
-    /// The profile the run plays (`LONGSHOT_PROFILE`): its `profile.json` is the list, its `mods/` the manual mods, its
+    /// The profile the run plays (`RELINK_PROFILE`): its `profile.json` is the list, its `mods/` the manual mods, its
     /// `trust.json` the trust file. `None`: no player's mods (the system mods alone).
     pub profile: Option<PathBuf>,
-    /// The development mods' folders (`LONGSHOT_DEV_MODS`: `longshot-builder mod run`, or the game's test mode's),
+    /// The development mods' folders (`RELINK_DEV_MODS`: `relink-builder mod run`, or the game's test mode's),
     /// each a mod's folder, loaded beside the profile's mods and never written into its list.
     pub dev_mods: Vec<PathBuf>,
     /// The game folder's `modcache/`.
     pub cache_dir: PathBuf,
-    /// This Longshot's release, `None` when its version is not one.
-    pub longshot: Option<Version>,
-    /// This Longshot's API version.
+    /// This ReLink's release, `None` when its version is not one.
+    pub relink: Option<Version>,
+    /// This ReLink's API version.
     pub api: (u32, u32),
     /// The game's build id, lower case.
     pub game_build: Option<String>,
@@ -114,7 +114,7 @@ pub struct LoaderConfig {
     pub features: Vec<String>,
     /// The build's script system mods.
     pub system_table: SystemTable,
-    /// The native system mods, compiled in: the registry's (`longshot-game`), each its parsed `mod.toml` and its
+    /// The native system mods, compiled in: the registry's (`relink-game`), each its parsed `mod.toml` and its
     /// constructor, which runs only when the mod starts.
     pub native: &'static [NativeMod],
     /// Safe start (`HOS_NO_MODS`): only the `always` system mods, and the list read, never written.
@@ -125,7 +125,7 @@ pub struct LoaderConfig {
     pub confined: fn() -> bool,
     /// Why a player's script is held when it may not start, as the host's sandbox says it (empty: no reason given).
     pub held_why: fn() -> String,
-    /// The host's sandbox confines the game: it cannot write the profile's `trust.json` (the launcher and `Longshot.exe
+    /// The host's sandbox confines the game: it cannot write the profile's `trust.json` (the launcher and `ReLink.exe
     /// mod` do), so a mod's code is not accepted in the Mods tab unless [`LoaderConfig::trust_request`] asks for it.
     pub sandboxed: fn() -> bool,
     /// The builder channel's `request_trust` (the player accepts in a window the builder owns), when the game has one:
@@ -157,10 +157,10 @@ impl LoaderConfig {
     }
 }
 
-/// The switch that names the development mods' folders (host/longshot_profile.h's `LONGSHOT_DEV_MODS`).
-pub const DEV_MODS_SWITCH: &str = "LONGSHOT_DEV_MODS";
+/// The switch that names the development mods' folders (host/relink_profile.h's `RELINK_DEV_MODS`).
+pub const DEV_MODS_SWITCH: &str = "RELINK_DEV_MODS";
 
-/// `LONGSHOT_DEV_MODS`'s folders: joined by the system's path separator (`:` on Linux, `;` on Windows), empty parts
+/// `RELINK_DEV_MODS`'s folders: joined by the system's path separator (`:` on Linux, `;` on Windows), empty parts
 /// left out.
 #[must_use]
 pub fn dev_mods(value: Option<&str>) -> Vec<PathBuf> {
@@ -282,7 +282,7 @@ pub struct Row {
     pub start_enabled: bool,
     /// A system mod: first in the list, never moved.
     pub system: bool,
-    /// A development mod (`LONGSHOT_DEV_MODS`, the test mode's): on, and never written into the profile's list.
+    /// A development mod (`RELINK_DEV_MODS`, the test mode's): on, and never written into the profile's list.
     pub dev: bool,
     /// The player cannot switch it off.
     pub required: bool,
@@ -516,7 +516,7 @@ pub struct FoundCopy<'a> {
     pub rel: &'a str,
     /// A package (`.lsmod`, `.zip`).
     pub package: bool,
-    /// A system mod Longshot ships (a built-in Rust one, or a script one its build's table trusts).
+    /// A system mod ReLink ships (a built-in Rust one, or a script one its build's table trusts).
     pub system: bool,
     /// A built-in Rust mod.
     pub native: bool,
@@ -559,10 +559,10 @@ fn native_not_here(man: &crate::mods::Manifest) -> Option<String> {
 
 /// Why a mod with code of its own is held back while the game's build does not have it as it is now.
 const WAITS_BUILD: &str = "it waits for a build: its code goes into the game when the game is built again (Restart to \
-                           apply in the Mods tab; a game Longshot Builder did not start, at its next start from the builder)";
+                           apply in the Mods tab; a game ReLink Builder did not start, at its next start from the builder)";
 
 /// Where a confined game's player accepts a mod's code when the game has no builder channel to ask through.
-pub const ACCEPT_ELSEWHERE: &str = "Accept this mod's code in the launcher or with `Longshot.exe mod`.";
+pub const ACCEPT_ELSEWHERE: &str = "Accept this mod's code in the launcher or with `ReLink.exe mod`.";
 
 /// What code of its own a mod brings, as the player reads it: from its code files' names (`sites.toml`, `exefs/...`)
 /// and whether it has code modules (`exefs/subsdk*`). Empty when it has none.
@@ -695,7 +695,7 @@ impl Loader {
         }
     }
 
-    /// A loader for a tool that reads what the game's next start would make of the mods (`Longshot.exe mod
+    /// A loader for a tool that reads what the game's next start would make of the mods (`ReLink.exe mod
     /// installed`, `mod resolve`), without the game: [`Loader::scan`] alone, the API features the game's build has not
     /// checked (the game knows them only when it runs). Give it a disk that writes nothing.
     #[must_use]
@@ -811,7 +811,7 @@ impl Loader {
     }
 
     /// Whether the game runs its test mode (`--mod-tests`, `HOS_MOD_TESTS` set and not 0): the mods tested are the
-    /// development mods it was given (`LONGSHOT_DEV_MODS`), each on, and granted what its manifest lists (of the unsafe
+    /// development mods it was given (`RELINK_DEV_MODS`), each on, and granted what its manifest lists (of the unsafe
     /// tier only what the profile's trust file grants it); the profile's own mods are not looked at, its list is
     /// neither read nor written, and its trust file is read, never written.
     #[must_use]
@@ -917,7 +917,7 @@ impl Loader {
     /// until the game's build has its code as it is now: its sites in the build's
     /// `mod_sites.txt` with this hash, and each patch file in `exefs_patches.txt` under its id with its bytes' hash. A
     /// build that could not place its sites (not found in this game, or left out with why) holds it with the build's
-    /// reason. A system mod's code is Longshot's own: never asked.
+    /// reason. A system mod's code is ReLink's own: never asked.
     fn code_status(&mut self) {
         let read = |name: &str, max: usize| {
             self.cfg
@@ -1369,7 +1369,7 @@ impl Loader {
     /// not run.
     pub fn start(&mut self, main: &MainThread, services: &mut Services) {
         self.scan();
-        // (the build's list of the mods' own sites: their slots, for longshot/hooks)
+        // (the build's list of the mods' own sites: their slots, for relink/hooks)
         if self.rows.iter().any(|r| r.code_hash.is_some()) {
             let n = services.sites_read(&self.cfg.game_dir.join(MOD_SITES_LIST));
             log(&format!("mods: the build's list of the mods' own hook sites: {n} line(s)"));
@@ -1411,7 +1411,7 @@ impl Loader {
     /// them) and the development mods, one row per id.
     fn find_player_mods(&mut self) {
         if self.cfg.profile.is_none() && self.cfg.dev_mods.is_empty() {
-            log("mods: no profile (LONGSHOT_PROFILE): no player's mods, the system mods alone");
+            log("mods: no profile (RELINK_PROFILE): no player's mods, the system mods alone");
             return;
         }
         if let Some(dir) = self.cfg.mods_dir() {
@@ -1437,7 +1437,7 @@ impl Loader {
             }
             if self.rows.len() == before {
                 warn(&format!(
-                    "mods: {}: a development mod's folder (LONGSHOT_DEV_MODS) with no mod in it",
+                    "mods: {}: a development mod's folder (RELINK_DEV_MODS) with no mod in it",
                     dir.display()
                 ));
             }
@@ -1543,7 +1543,7 @@ impl Loader {
     }
 
     /// The profile's mods from sources (docs/dev/reference/mod-store.md): each entry of the list with a `"version"` and
-    /// a `"hash"` and no `"path"`, read from the builder's mod store (`LONGSHOT_MOD_STORE`) through its record
+    /// a `"hash"` and no `"path"`, read from the builder's mod store (`RELINK_MOD_STORE`) through its record
     /// ([`crate::store_disk`]: the disk the game is given lays the store over the files), at the folder
     /// [`crate::store_disk::pin_dir`] names. A pin the store does not hold whole with that content hash is said and
     /// left out: the builder fetches it again at Play. A manual mod (`"path"`, in the profile's `mods/`) is the
@@ -1764,7 +1764,7 @@ impl Loader {
                     self.list_bad = true;
                     log(&format!(
                         "mods: {} is not a profile's list of mods ({why}): no switch of it is read (emulator mods are on, \
-                         Longshot mods off, in the order of the folders' names) until the launcher writes the profile \
+                         ReLink mods off, in the order of the folders' names) until the launcher writes the profile \
                          again (the Mods tab leaves it as it is)",
                         path.display()
                     ));
@@ -1772,7 +1772,7 @@ impl Loader {
             },
             Err(crate::disk::DiskError::Missing) => {
                 log(&format!(
-                    "mods: no list yet ({}): emulator mods are on and Longshot mods off, in the order of the folders' \
+                    "mods: no list yet ({}): emulator mods are on and ReLink mods off, in the order of the folders' \
                      names",
                     path.display()
                 ));
@@ -1957,7 +1957,7 @@ impl Loader {
         let input = resolve::Input {
             installed: &installed,
             list,
-            longshot: self.cfg.longshot.unwrap_or_default(),
+            relink: self.cfg.relink.unwrap_or_default(),
             api: self.cfg.api,
             game_build: self.cfg.game_build.as_deref(),
             features: if self.offline { None } else { Some(&features) },
@@ -2080,7 +2080,7 @@ impl Loader {
         self.cfg.packages.open(&f.path).is_ok_and(|p| p.names().iter().any(|n| n.starts_with(&below)))
     }
 
-    /// Whether a mod's script can start: its runtime is ours, and every permission it requires is one this Longshot
+    /// Whether a mod's script can start: its runtime is ours, and every permission it requires is one this ReLink
     /// has and the player granted (spec 12.4). The grants it gets: those of its permissions and optional ones granted.
     fn can_start(&mut self, services: &mut Services, i: usize) -> bool {
         let r = &self.rows[i];
@@ -2097,10 +2097,10 @@ impl Loader {
         // starts, whatever else its manifest says; never asked for)
         if let Some((name, _)) = m.all_permissions().find(|(p, _)| p.schema().system()) {
             warn(&format!(
-                "mods: {} asks for {name}, a permission only Longshot's built-in mods (system_mods/, installed by its build) may hold: it does not start",
+                "mods: {} asks for {name}, a permission only ReLink's built-in mods (system_mods/, installed by its build) may hold: it does not start",
                 r.id
             ));
-            let why = format!("it asks for {name}, which only Longshot's built-in mods may hold");
+            let why = format!("it asks for {name}, which only ReLink's built-in mods may hold");
             self.rows[i].set(State::Cannot, why);
             return false;
         }
@@ -2122,7 +2122,7 @@ impl Loader {
             let asks = if services.perms.borrow().prompts_drawn() {
                 "The game asks; they can be granted in profile.json too"
             } else {
-                "This Longshot cannot ask for them yet: grant them in profile.json"
+                "This ReLink cannot ask for them yet: grant them in profile.json"
             };
             let why = format!(
                 "it waits for the player to grant: {}. {asks}, in the mod's entry: \"granted\": [{}]",
@@ -2236,7 +2236,7 @@ impl Loader {
                     continue;
                 }
                 let Some(m) = self.manifest(&self.rows[i].id) else { continue };
-                for d in m.dependencies.iter().filter(|d| d.kind.needs() && !d.is_longshot()) {
+                for d in m.dependencies.iter().filter(|d| d.kind.needs() && !d.is_relink()) {
                     if let Some(j) = self.row(&d.id)
                         && self.rows[j].live
                     {
@@ -2975,7 +2975,7 @@ impl Loader {
 
     // ---- what the API and the menu read of the rows ----
 
-    /// `longshot/mods` `setEnabled` (a system mod's `mods.control`), as the Mods tab switches it: `true` when it was
+    /// `relink/mods` `setEnabled` (a system mod's `mods.control`), as the Mods tab switches it: `true` when it was
     /// switched (or the prompt asks first).
     pub fn control_set(&mut self, main: &MainThread, services: &mut Services, id: &str, on: bool) -> bool {
         let Some(i) = self.row(id) else { return false };
@@ -2986,7 +2986,7 @@ impl Loader {
         true
     }
 
-    /// `longshot/mods` `restart` (a system mod's `mods.control`), as the mod's page's Start again: `true` when a mod
+    /// `relink/mods` `restart` (a system mod's `mods.control`), as the mod's page's Start again: `true` when a mod
     /// stopped by its faults, or whose start failed, is asked to start again at the next frame.
     pub fn restart(&mut self, id: &str) -> bool {
         let Some(i) = self.row(id) else { return false };
@@ -2998,7 +2998,7 @@ impl Loader {
         true
     }
 
-    /// A row as `longshot/mods` sees it (the control bridge's and the inspector's).
+    /// A row as `relink/mods` sees it (the control bridge's and the inspector's).
     #[must_use]
     pub fn control_row(&self, id: &str) -> Option<ControlRow> {
         let r = &self.rows[self.row(id)?];
@@ -3035,7 +3035,7 @@ impl Loader {
                 let Some(m) = r.chosen.and_then(|c| self.found[c].manifest.as_ref()) else { continue };
                 if m.dependencies
                     .iter()
-                    .any(|d| d.kind.needs() && !d.is_longshot() && self.row(&d.id).is_some_and(|j| mark[j]))
+                    .any(|d| d.kind.needs() && !d.is_relink() && self.row(&d.id).is_some_and(|j| mark[j]))
                 {
                     mark[i] = true;
                     changed = true;
@@ -3147,7 +3147,7 @@ impl Loader {
                 }),
                 Some(m) => {
                     let has = if f.native.is_some() {
-                        vec!["built into Longshot".to_owned()]
+                        vec!["built into ReLink".to_owned()]
                     } else {
                         self.has_parts(i, m, f.package)
                     };

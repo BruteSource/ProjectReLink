@@ -7,8 +7,8 @@ What it shows:
 
 - a manifest with one permission (`state.read`) and the two features it cannot do without (`player.state.life`,
   `player.state.maxLife`), so the fields it reads are never null (its
-  `types/longshot-env.d.ts`, which `Longshot.exe mod types` writes from `requires`, tells TypeScript so);
-- imports of the API's modules, by name (`update` from `longshot/game`) and whole (`player`, `log`); the module's
+  `types/relink-env.d.ts`, which `ReLink.exe mod types` writes from `requires`, tells TypeScript so);
+- imports of the API's modules, by name (`update` from `relink/game`) and whole (`player`, `log`); the module's
   top level runs once and subscribes, then the mod lives in an `update` listener;
 - `player.state()` is `null` when there is no Link (the title screen, loading), and quarter hearts turned into hearts;
 - the TypeScript layout: `mod.toml`'s `entry` naming the source, `src/main.ts`, which the game compiles as it loads it.
@@ -18,19 +18,19 @@ line per change, starting again after the title screen, and that the mod cannot 
 
 It is written in TypeScript: [src/main.ts](src/main.ts), tests in `test/*.test.ts`, the
 [recommended tsconfig.json](../../scripting.md#typescript-settings), for
-`Longshot.exe mod check --types`. There is nothing to build: the game compiles `src/` as it loads
+`ReLink.exe mod check --types`. There is nothing to build: the game compiles `src/` as it loads
 it, and the tests run on the game's own engine, so they run what the game runs.
 
 In this folder:
 
 ```sh
-Longshot.exe mod test            # the tests, headless on the game's own engine over a fake game
-Longshot.exe mod check --types   # mod.toml, lint, sites, assets, and the types with tsgo
-Longshot.exe mod pack            # mod.toml, src/ and assets into local.heart-log_0.1.0.lsmod
+ReLink.exe mod test            # the tests, headless on the game's own engine over a fake game
+ReLink.exe mod check --types   # mod.toml, lint, sites, assets, and the types with tsgo
+ReLink.exe mod pack            # mod.toml, src/ and assets into local.heart-log_0.1.0.lsmod
 ```
 
-Or from the root of a Longshot checkout:
+Or from the root of a ReLink checkout:
 
 ```sh
-Longshot.exe mod test docs/modding/examples/heart-log
+ReLink.exe mod test docs/modding/examples/heart-log
 ```

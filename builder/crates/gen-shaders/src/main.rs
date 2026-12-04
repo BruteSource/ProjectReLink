@@ -1,4 +1,4 @@
-//! `gen-shaders`: Longshot's own shaders compiled, or checked (the `gen_shaders` library; `mise run shaders`).
+//! `gen-shaders`: ReLink's own shaders compiled, or checked (the `gen_shaders` library; `mise run shaders`).
 
 use gen_shaders::Set;
 use std::path::{Path, PathBuf};
@@ -10,7 +10,7 @@ const USAGE: &str = "usage: gen-shaders [all|fsr3|host|builtin|mods] [--check] [
   all (the default)  every set, then gen/shaders/STAMP; nothing is written when STAMP says the outputs are current
   --check            compile twice and compare, writing nothing
   --glslang          glslang's program (default: the PATH's glslangValidator, then glslang)
-  --pinned           without --glslang: only the version tools.lock pins (LONGSHOT_GLSLANG, the tree's
+  --pinned           without --glslang: only the version tools.lock pins (RELINK_GLSLANG, the tree's
                      toolchain/glslang, the PATH's); none: exit status 3
   --spirv-val        with --check: validate each FSR 3.1 module with it
   --root             the tree (default: the current folder)";

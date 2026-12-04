@@ -1,6 +1,6 @@
 # effect-compiler
 
-A mod's screen effect compiled from its GLSL to SPIR-V by shaderc (glslang built from source and linked in: no tool on the player's PC). The game compiles a mod's `.glsl` when the mod asks for the effect, cached by source and compiler; the mod tools use the same `compile`. Longshot's own effects are built with the game, not here.
+A mod's screen effect compiled from its GLSL to SPIR-V by shaderc (glslang built from source and linked in: no tool on the player's PC). The game compiles a mod's `.glsl` when the mod asks for the effect, cached by source and compiler; the mod tools use the same `compile`. ReLink's own effects are built with the game, not here.
 
 ## Main parts
 
@@ -9,7 +9,7 @@ A mod's screen effect compiled from its GLSL to SPIR-V by shaderc (glslang built
 
 ## Used by / uses
 
-Used by `longshot-game` and `modtool`. Uses `api`.
+Used by `relink-game` and `modtool`. Uses `api`.
 
 ## Tests
 

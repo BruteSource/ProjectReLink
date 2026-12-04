@@ -1,4 +1,4 @@
-# The module "longshot/i18n": a mod's own translations, its strings/<lang>.json, looked up in the menu's language. Game
+# The module "relink/i18n": a mod's own translations, its strings/<lang>.json, looked up in the menu's language. Game
 # side: api::services::i18n (api::i18n reads the files); the fake game: game/crates/modtool/src/testing_game/.
 # docs/modding/i18n.md.
 

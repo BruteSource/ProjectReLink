@@ -1,4 +1,4 @@
-//! The settings service (`longshot/settings`, spec 11.5): every mod's declared settings, their values, and
+//! The settings service (`relink/settings`, spec 11.5): every mod's declared settings, their values, and
 //! `settings.changed`; and the menu's rows of them. A native mod's settings are declared at its registration
 //! ([`Settings::declare_native`]), a script mod's at its start ([`Settings::attach`]) from the same manifest fields (`mod.toml`):
 //! a setting is kept and shown the same whichever kind of mod declares it.
@@ -8,8 +8,8 @@
 //! - with a scope ([`Store::Global`], [`Store::Profile`], [`Store::Save`]): in the mod's settings store beside its data
 //!   ([`Storage::setting_get`]), each in its scope's file, so it persists across restarts and the launcher reads it
 //!   with the game closed;
-//! - with `"store": "options"` ([`Store::Options`]): in `longshot_options.ini` under its key ([`OptionsFile`]), so a
-//!   player's file reads as before; a key one mod holds no other may take, nor a mod not Longshot's a key of the
+//! - with `"store": "options"` ([`Store::Options`]): in `relink_options.ini` under its key ([`OptionsFile`]), so a
+//!   player's file reads as before; a key one mod holds no other may take, nor a mod not ReLink's a key of the
 //!   renderer's own ([`Settings::refused`]);
 //! - with `"store": "run"` ([`Store::Run`]): in memory for the run alone.
 //!
@@ -45,7 +45,7 @@ use crate::manifest::{ModManifest, Version};
 use crate::storage::{Refused, Storage};
 use crate::value::{Json, Value};
 
-/// The options file's lines that are Longshot's own (its bookkeeping: the devices' ids and names, Auto (this PC)'s
+/// The options file's lines that are ReLink's own (its bookkeeping: the devices' ids and names, Auto (this PC)'s
 /// hardware and tuning and the memory budget, the graphics mod's hidden settings; the file's version, the controls'
 /// lines): a player's mod's setting can't be kept under one.
 pub const OWN_LINES: [&str; 16] = [
@@ -400,7 +400,7 @@ fn options_value(options: &dyn OptionsFile, s: &SettingSpec) -> Option<J> {
         // (a binding's Toggle: its toggle_<name> line, 1 on and anything else off, as the renderer read it)
         Codec::Binding => J::Bool(leading_int(&options.line(&n.codec.binding_line(&s.id)?)?)? == 1),
         // (a script mod's line under its id, else under an id it had before, `renamedFrom`: the engine's own are
-        // read so by the settings file, game/crates/longshot-game/src/settings_file.rs)
+        // read so by the settings file, game/crates/relink-game/src/settings_file.rs)
         _ => {
             let line = options.line(&s.id).or_else(|| s.renamed_from.iter().find_map(|old| options.line(old)))?;
             return line_value(s, &line);
@@ -650,7 +650,7 @@ pub struct MenuRow {
     pub shown: bool,
     /// Why its mod locked it now (shown, the player's changes refused), empty when it is not.
     pub locked: String,
-    /// What Longshot's own area mods say of it (empty for another mod's): its prompt's verb and question, a choice's
+    /// What ReLink's own area mods say of it (empty for another mod's): its prompt's verb and question, a choice's
     /// first value and list, how its arrows move.
     pub native: super::NativeUse,
 }
@@ -714,7 +714,7 @@ struct Native {
     script: bool,
 }
 
-/// A mod's setting set for this run (a mod test's, `LONGSHOT_SET`'s): (mod, setting) to its
+/// A mod's setting set for this run (a mod test's, `RELINK_SET`'s): (mod, setting) to its
 /// value, `None` when no switch sets it.
 pub type SettingSwitch = Box<dyn Fn(&str, &str) -> Option<String> + Send>;
 
@@ -728,7 +728,7 @@ pub struct NotKeybind;
 /// The settings service.
 pub struct Settings {
     options: Arc<dyn OptionsFile>,
-    /// A mod's setting set for this run (a mod test's, `LONGSHOT_SET`'s): (mod, setting) to its value.
+    /// A mod's setting set for this run (a mod test's, `RELINK_SET`'s): (mod, setting) to its value.
     setting_switch: SettingSwitch,
     native: BTreeMap<String, Native>,
     changes: Vec<(String, String, Source)>,
@@ -815,7 +815,7 @@ impl Settings {
     }
 
     /// Why a mod may not start with its settings, `None` when it may: a key of the options file (`"store":
-    /// "options"`) that another mod's setting holds, or, for a mod not Longshot's own (`system`), one of the
+    /// "options"`) that another mod's setting holds, or, for a mod not ReLink's own (`system`), one of the
     /// renderer's own rows' keys.
     #[must_use]
     pub fn refused(&self, id: &str, m: &ModManifest, system: bool) -> Option<String> {
@@ -832,9 +832,9 @@ impl Settings {
             }
         }
         if !system {
-            // (the options file's lines no setting declares: Longshot's own bookkeeping)
+            // (the options file's lines no setting declares: ReLink's own bookkeeping)
             if let Some(key) = lines.iter().find(|k| OWN_LINES.contains(k)) {
-                return Some(format!("its setting {key} is kept in the options file under a key of Longshot's own"));
+                return Some(format!("its setting {key} is kept in the options file under a key of ReLink's own"));
             }
         }
         None
@@ -926,7 +926,7 @@ impl Settings {
             Err(Refused) => Err(ApiError::new(
                 ErrorClass::NewerData,
                 format!(
-                    "setting \"{}\" (a {}): the {} settings of this mod were written by a newer version (of the mod or of Longshot): they are kept as they are and not changed",
+                    "setting \"{}\" (a {}): the {} settings of this mod were written by a newer version (of the mod or of ReLink): they are kept as they are and not changed",
                     s.id,
                     s.kind.name(),
                     s.scope.name()
@@ -1783,7 +1783,7 @@ mod tests {
         let options = r#","store":"options""#;
         for key in OWN_LINES {
             let why = s.refused("other/x", &with(key, options), false);
-            assert!(why.is_some_and(|w| w.contains("Longshot's own")), "{key}");
+            assert!(why.is_some_and(|w| w.contains("ReLink's own")), "{key}");
             assert_eq!(s.refused("system/x", &with(key, options), true), None, "a system mod's own: {key}");
         }
         assert_eq!(s.refused("other/x", &with("memory_budget", ""), false), None, "not kept in the options file");

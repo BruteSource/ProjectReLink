@@ -137,15 +137,15 @@ typedef struct HosControlGame {
        Called on the bridge's thread. NULL: no mod commands here */
     char *(*mods)(const char *request_json);
     void (*mods_free)(void *answer);
-    /* (longshot, tests) a key pressed and let go in the game's window as the keyboard's own, by SDL's scancode (USB HID
+    /* (relink, tests) a key pressed and let go in the game's window as the keyboard's own, by SDL's scancode (USB HID
        usage): on the window's event queue, so it goes where a real key goes (host/posix/display_sdl.c
        hos_display_push_key). 0 with no window (headless). NULL: none here (Windows) */
     int (*key)(int scancode);
-    /* (longshot, tests) the free mouse from the bridge, as the window's own (host/posix/display_sdl.c hos_display_pointer):
+    /* (relink, tests) the free mouse from the bridge, as the window's own (host/posix/display_sdl.c hos_display_pointer):
        action 0 move to x, y (the window's pixels), 1 press button there (1 left, 2 right, 4 middle), 2 let it go, 3 the
        real mouse's again. 0 with no window (headless). NULL: none here (Windows) */
     int (*pointer)(int action, int x, int y, uint32_t button);
-    /* (longshot, tests) a press of the Insert menu's key vk (a Windows virtual key: control_menu_key.h) as the bridge's,
+    /* (relink, tests) a press of the Insert menu's key vk (a Windows virtual key: control_menu_key.h) as the bridge's,
        straight to the renderer's key presses (host/rx_backend.c hos_vk_note_bridge_key_press): no window needed, so a
        headless run's menu is driven as RX_VK_MENU_SCRIPT drives it, but now. NULL: none here */
     void (*menu_key)(unsigned vk);
@@ -162,7 +162,7 @@ typedef struct HosControlGame {
    folder the run folder: relative shot paths and shots/). 0 when it could not (logged) */
 int hos_control_serve(const char *path, const HosControlGame *game);
 /* A client of the bridge's endpoint the builder listens on (build_core::control), handed to
-   the game over its channel (game/crates/longshot-game builder_link.rs): Linux its socket's fd, Windows its pipe
+   the game over its channel (game/crates/relink-game builder_link.rs): Linux its socket's fd, Windows its pipe
    instance's handle, the bridge's from now on (closed by it). 1 taken, 0 not (no bridge, or too many waiting: the caller
    closes it). Any thread */
 int hos_control_adopt(intptr_t h);

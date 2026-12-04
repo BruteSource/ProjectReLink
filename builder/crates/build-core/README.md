@@ -1,6 +1,6 @@
 # build-core
 
-What every stage of the builder (`longshot-builder`) shares, so the stages say the same things the same way: the
+What every stage of the builder (`relink-builder`) shares, so the stages say the same things the same way: the
 build's events, the errors a player reads, how many workers a step runs, the memory gate, safe file writes, the cache
 keys and the work folder's lock. It sits under every builder crate and holds no stage of its own.
 
@@ -10,7 +10,7 @@ keys and the work folder's lock. It sits under every builder crate and holds no 
   text for a person otherwise; `VERSION`, the events' `"v"`.
 - [`src/error.rs`](src/error.rs): `Error` (`Error::Player`: the sentence a player reads with a stable code; or a plain
   error with its cause), `IoContext`, `Result`.
-- [`src/jobs.rs`](src/jobs.rs): how many workers a step may run (`--jobs`, `LONGSHOT_JOBS`, a ceiling for every step).
+- [`src/jobs.rs`](src/jobs.rs): how many workers a step may run (`--jobs`, `RELINK_JOBS`, a ceiling for every step).
 - [`src/memory.rs`](src/memory.rs): the memory gate: a big job starts only when the memory free holds it.
 - [`src/fsx.rs`](src/fsx.rs): `write_atomic`, `write_if_changed`, copies and links safe against a stopped run, a full
   disk or another program in the folder.
@@ -26,7 +26,7 @@ keys and the work folder's lock. It sits under every builder crate and holds no 
 ## Used by / uses
 
 Used by `game-files`, `image`, `lift`, `build-compile`, `build-assets`, `build-driver`, `blobstore`, `crash`,
-`mod-store`, `modtool`, `longshot-game`, `release`, `longshot-builder` and `longshot-packager` (and `synthetic-game`'s
+`mod-store`, `modtool`, `relink-game`, `release`, `relink-builder` and `relink-packager` (and `synthetic-game`'s
 test). Uses `build-tools`, `launcher-profile`, tracing, tracing-subscriber, serde, serde_json, sha1_smol, thiserror;
 libc on Unix, windows-sys on Windows.
 

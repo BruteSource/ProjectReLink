@@ -1,5 +1,5 @@
 //! A built-in Rust mod's manifest (`game/mods/<name>/mod.toml` beside its `Cargo.toml`), read into the
-//! [`Manifest`] the loader takes. The native mods' registry (`longshot-game`'s build) embeds it, checks it with
+//! [`Manifest`] the loader takes. The native mods' registry (`relink-game`'s build) embeds it, checks it with
 //! [`parse`] when the game is built (a bad one fails the build, naming the mod and the error), and parses it once at
 //! its first use; [`declares`] checks at compile time that the keys a mod's code reads are its manifest's.
 //!
@@ -209,7 +209,7 @@ mod tests {
         assert!(declares(r#"{"settings":[{"id"  :"a"}]}"#, "a"));
     }
 
-    const ONE: &str = r#"#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+    const ONE: &str = r#"#:schema https://raw.githubusercontent.com/pixl27/ProjectReLink/main/website/public/schemas/mod.schema.json
 id = "system/t"
 name = "T"
 version = "1.2.3"

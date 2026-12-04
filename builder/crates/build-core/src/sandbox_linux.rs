@@ -86,12 +86,12 @@ const PROC: u64 = RO | FS_WRITE_FILE;
 const RESOLVE: u64 = FS_RESOLVE_UNIX;
 const PATH_MAX: usize = 4096;
 
-/// The game's end of its pads connection (game/crates/longshot-game/src/builder_link/pads.rs): the builder reads the pads
+/// The game's end of its pads connection (game/crates/relink-game/src/builder_link/pads.rs): the builder reads the pads
 /// ([`crate::pads`], SDL3 in the builder), so the game opens no input device, confined or not ([`pads_slot`]).
-pub const PADS_VAR: &str = "LONGSHOT_PADS_FD";
-/// The game's end of its files connection (game/crates/longshot-game/src/builder_link/files.rs): the player's
+pub const PADS_VAR: &str = "RELINK_PADS_FD";
+/// The game's end of its files connection (game/crates/relink-game/src/builder_link/files.rs): the player's
 /// folders the builder serves ([`crate::files_linux`], [`served_roots`]).
-pub const FILES_VAR: &str = "LONGSHOT_FILES_FD";
+pub const FILES_VAR: &str = "RELINK_FILES_FD";
 /// How many times a run's game may have one of its connections made again.
 const RECONNECTS_MAX: u32 = 64;
 
@@ -297,8 +297,8 @@ const LIBDECOR_CAIRO: [&str; 4] = [
 ];
 
 /// The folder of libdecor plugins a sandboxed game is given: the game lists it ([`rules`]) and cannot write it. Directly
-/// in the data folder, not in Longshot's: no folder between could be a link that leads the rule elsewhere.
-const LIBDECOR_DIR: &str = "longshot-libdecor";
+/// in the data folder, not in ReLink's: no folder between could be a link that leads the rule elsewhere.
+const LIBDECOR_DIR: &str = "relink-libdecor";
 
 /// The one plugin's name in it.
 const CAIRO_NAME: &str = "libdecor-cairo.so";
@@ -543,7 +543,7 @@ pub struct Input {
     pub xdg_runtime_dir: Option<PathBuf>,
     pub game_dir: Option<PathBuf>,
     pub organized: bool,
-    /// The program's own files: the executable and the shared objects beside it (`longshot_vk.so`, `game.so`, a
+    /// The program's own files: the executable and the shared objects beside it (`relink_vk.so`, `game.so`, a
     /// renderer's upscaler), mapped by ld.so and `dlopen`; not the folder they are in, which holds the game's logs,
     /// caches and saves too.
     pub program_files: Vec<PathBuf>,
@@ -718,7 +718,7 @@ pub fn rules(input: &Input, handled: u64) -> (Vec<Rule>, usize) {
         r.add_p(Some(f), RW, "written by a library the game loads (Steam's Fossilize dumps)");
     }
     r.add_p(i.tmp.as_deref(), RW, "the private temporary folder (TMPDIR)");
-    r.add_in(i.xdg_data_home.as_deref(), b"longshot/ngx", RX, "DLSS's runtime");
+    r.add_in(i.xdg_data_home.as_deref(), b"relink/ngx", RX, "DLSS's runtime");
     // (listed, its files not read: the plugin is a link into the system's folders, read by their own rule. Whatever a
     // link above the folder leads to, or is put there later, stays closed)
     r.add_p(i.title_bar_dir.as_deref(), FS_READ_DIR, "the title bar's plugin folder, listed (libdecor_plugins)");
@@ -862,12 +862,12 @@ pub fn served_roots_noted(input: &Input, notes: &mut Vec<String>) -> Vec<(Access
     for f in &i.writable {
         root(Some(f), Access::Write, "a folder the game keeps its own data in");
     }
-    let nfc = i.xdg_data_home.as_ref().map(|d| d.join("longshot/nfc"));
+    let nfc = i.xdg_data_home.as_ref().map(|d| d.join("relink/nfc"));
     root(nfc.as_deref(), Access::Write, "NFC tags");
     root(
         i.shader_store.as_deref(),
         Access::Write,
-        "the renderer's shader store (gpu/vk/spirv_pack.h, LONGSHOT_SHADER_STORE)",
+        "the renderer's shader store (gpu/vk/spirv_pack.h, RELINK_SHADER_STORE)",
     );
     let rank = |a: Access| match a {
         Access::Write => 3,
@@ -1207,7 +1207,7 @@ fn steam_dirs(input: &mut Input, env: &Env, notes: &mut Vec<String>) {
 
 /// The Headset row of the settings file (`headset = true` or a number not 0; the renderer's reading, simplified).
 fn headset_on(settings: Option<&Path>, env: &Env) -> bool {
-    if var(env, "LONGSHOT_PREPARE_ONLY").is_some_and(|v| v != "0") {
+    if var(env, "RELINK_PREPARE_ONLY").is_some_and(|v| v != "0") {
         return false;
     }
     let Some(text) = settings.and_then(|s| std::fs::read_to_string(s).ok()) else { return false };
@@ -1399,7 +1399,7 @@ pub fn gather(
     i.title_bar_dir = libdecor_dir(env).filter(|d| holds_only_ours(d));
     i.game_dir = Some(game.clone());
     i.program_files = program_files(&exe, &game);
-    let profile = var(env, "LONGSHOT_PROFILE").map(|p| PathBuf::from(OsStr::from_bytes(trim(p.as_bytes()))));
+    let profile = var(env, "RELINK_PROFILE").map(|p| PathBuf::from(OsStr::from_bytes(trim(p.as_bytes()))));
     let part = |name: &str| profile.as_ref().map(|p| whole(Some(p.join(name).as_os_str()), cwd).unwrap_or_default());
 
     // (the user folder: the builder's choice, crate::user_folder, an older build's user/ moved in already by the
@@ -1433,16 +1433,16 @@ pub fn gather(
     i.read_only.extend(whole(a.image.as_deref(), cwd));
     let index_dir = a.image.as_deref().and_then(|im| whole(Some(im), cwd)?.parent().map(Path::to_path_buf));
     let index = match &index_dir {
-        Some(d) => d.join("longshot_romfs.idx"),
-        None if game.join("longshot_romfs.idx").exists() => game.join("longshot_romfs.idx"),
-        None => game.join("data/longshot_romfs.idx"),
+        Some(d) => d.join("relink_romfs.idx"),
+        None if game.join("relink_romfs.idx").exists() => game.join("relink_romfs.idx"),
+        None => game.join("data/relink_romfs.idx"),
     };
     i.nup = nup_named(&index).map(|n| if n.is_absolute() { n } else { index_dir.as_ref().unwrap_or(&game).join(n) });
 
-    // (the default tags' folder, made only when it is the one the game uses: no LONGSHOT_NFC_DIR)
-    let default_nfc = var(env, "LONGSHOT_NFC_DIR").is_none();
-    if let Some(data) = i.xdg_data_home.as_ref().filter(|d| default_nfc && d.join("longshot").is_dir()) {
-        let _ = std::fs::create_dir_all(data.join("longshot/nfc"));
+    // (the default tags' folder, made only when it is the one the game uses: no RELINK_NFC_DIR)
+    let default_nfc = var(env, "RELINK_NFC_DIR").is_none();
+    if let Some(data) = i.xdg_data_home.as_ref().filter(|d| default_nfc && d.join("relink").is_dir()) {
+        let _ = std::fs::create_dir_all(data.join("relink/nfc"));
     }
     // (the settings' own folder, made ready by the builder before (crate::settings_folder, once a start), read alone:
     // its file is the builder's to write (the channel's settings_write), and nothing else of the game's goes there.
@@ -1476,7 +1476,7 @@ pub fn gather(
     for u in &i.user_dirs {
         for name in crate::files_rules::USER_FILES {
             let f = u.join(name);
-            if name == "longshot_mod_items.txt" {
+            if name == "relink_mod_items.txt" {
                 prepare_file(&f, "");
             }
             i.writable_files.push(f);
@@ -1485,8 +1485,8 @@ pub fn gather(
     // (every folder or file the environment names passes narrow(): never the root, the home or a system folder)
     let narrowed = |p: Option<PathBuf>| p.filter(|p| narrow(p, home.as_deref()));
     i.read_only.extend(part("mods"));
-    if let Some(nfc) = narrowed(whole(var(env, "LONGSHOT_NFC_DIR"), cwd))
-        && !over_program(&i, "LONGSHOT_NFC_DIR", &nfc, &mut notes)
+    if let Some(nfc) = narrowed(whole(var(env, "RELINK_NFC_DIR"), cwd))
+        && !over_program(&i, "RELINK_NFC_DIR", &nfc, &mut notes)
     {
         i.writable.push(nfc);
     }
@@ -1509,7 +1509,7 @@ pub fn gather(
     if std::fs::symlink_metadata(&ngx).is_ok_and(|m| m.is_dir()) {
         i.lib_read.push(ngx);
     }
-    if let Some(store) = whole(var(env, "LONGSHOT_MOD_STORE"), cwd) {
+    if let Some(store) = whole(var(env, "RELINK_MOD_STORE"), cwd) {
         for sub in ["blobs", "versions"] {
             let d = store.join(sub);
             if is_dir(&d) && narrow(&d, i.home.as_deref()) {
@@ -1518,11 +1518,11 @@ pub fn gather(
         }
     }
     // (the test mode's folder, `--mod-tests` else HOS_MOD_TESTS, as the game reads it (mod_tests.rs start): the game
-    // names its mods in LONGSHOT_DEV_MODS only once started, past this plan, so the folder that holds them is read)
+    // names its mods in RELINK_DEV_MODS only once started, past this plan, so the folder that holds them is read)
     let tests = a.mod_tests.as_deref().filter(|t| !t.is_empty()).or_else(|| var(env, "HOS_MOD_TESTS"));
     let tests = tests.filter(|t| t.as_bytes() != b"0");
-    let dev = var(env, "LONGSHOT_DEV_MODS").map(OsStr::as_bytes).unwrap_or_default().split(|&c| c == b':');
-    for (name, part) in dev.map(|p| ("LONGSHOT_DEV_MODS", p)).chain(tests.map(|t| ("HOS_MOD_TESTS", t.as_bytes()))) {
+    let dev = var(env, "RELINK_DEV_MODS").map(OsStr::as_bytes).unwrap_or_default().split(|&c| c == b':');
+    for (name, part) in dev.map(|p| ("RELINK_DEV_MODS", p)).chain(tests.map(|t| ("HOS_MOD_TESTS", t.as_bytes()))) {
         let Some(d) = whole(Some(OsStr::from_bytes(part)), cwd) else { continue };
         if is_dir(&d) && narrow(&d, i.home.as_deref()) {
             i.read_only.push(d);
@@ -1541,18 +1541,18 @@ pub fn gather(
         narrowed(var(env, "MESA_SHADER_CACHE_DIR").or_else(|| var(env, "MESA_GLSL_CACHE_DIR")).map(PathBuf::from));
     i.nv_cache_dir = narrowed(var(env, "__GL_SHADER_DISK_CACHE_PATH").map(PathBuf::from));
     i.nvidia = Path::new("/dev/nvidiactl").exists();
-    let store = match var(env, "LONGSHOT_SHADER_STORE") {
+    let store = match var(env, "RELINK_SHADER_STORE") {
         Some(s) if s == "0" => None,
         Some(s) => whole(Some(s), cwd),
         None => var(env, "XDG_CACHE_HOME")
             .map(Path::new)
             .filter(|p| p.is_absolute())
-            .map(|c| c.join("longshot/shaders"))
-            .or_else(|| under_home(".cache/longshot/shaders")),
+            .map(|c| c.join("relink/shaders"))
+            .or_else(|| under_home(".cache/relink/shaders")),
     };
     if let Some(store) = store
         && narrow(&store, i.home.as_deref())
-        && !over_program(&i, "LONGSHOT_SHADER_STORE", &store, &mut notes)
+        && !over_program(&i, "RELINK_SHADER_STORE", &store, &mut notes)
     {
         let _ = std::fs::create_dir_all(&store);
         i.shader_store = Some(store);
@@ -1560,7 +1560,7 @@ pub fn gather(
     // (the builder's shader caches for the game it plays: written, as the store; a builder-owned variable, crate::env_own)
     if let Some(cache) = whole(var(env, crate::files_rules::SHADER_CACHE), cwd) {
         if !narrow(&cache, i.home.as_deref()) {
-            notes.push(format!("sandbox: LONGSHOT_SHADER_CACHE={} is not written: too wide", cache.display()));
+            notes.push(format!("sandbox: RELINK_SHADER_CACHE={} is not written: too wide", cache.display()));
         } else if !over_program(&i, crate::files_rules::SHADER_CACHE, &cache, &mut notes) {
             let _ = std::fs::create_dir_all(&cache);
             i.writable.push(cache);
@@ -1605,13 +1605,13 @@ pub fn gather(
     (i, notes)
 }
 
-/// The game's private temporary folder, `/tmp/longshot-<uid>` (its TMPDIR), made 0700 and checked to be the user's own.
+/// The game's private temporary folder, `/tmp/relink-<uid>` (its TMPDIR), made 0700 and checked to be the user's own.
 fn private_tmp() -> Option<PathBuf> {
     use std::os::unix::fs::{DirBuilderExt, MetadataExt};
     // SAFETY: getuid has no precondition and cannot fail.
     #[allow(unsafe_code)]
     let uid = unsafe { libc::getuid() };
-    let dir = PathBuf::from(format!("/tmp/longshot-{uid}"));
+    let dir = PathBuf::from(format!("/tmp/relink-{uid}"));
     let _ = std::fs::DirBuilder::new().mode(0o700).create(&dir);
     let m = std::fs::symlink_metadata(&dir).ok()?;
     (m.is_dir() && m.uid() == uid).then_some(dir)
@@ -1969,7 +1969,7 @@ mod tests {
         args: &[std::ffi::OsString],
         cwd: &std::path::Path,
     ) -> (super::Input, Vec<String>) {
-        let profile = super::var(env, "LONGSHOT_PROFILE").map(std::path::PathBuf::from);
+        let profile = super::var(env, "RELINK_PROFILE").map(std::path::PathBuf::from);
         let game = crate::settings_folder::game_of(program, cwd).unwrap();
         let organized = crate::game_layout::organized(&game);
         let file = crate::settings_folder::choose(profile.as_deref(), &game, organized, cwd);
@@ -2081,21 +2081,21 @@ mod tests {
             xdg_data_home: Some(p("/home/p/.local/share")),
             xdg_config_home: Some(p("/home/p/.config")),
             xdg_runtime_dir: Some(p("/run/user/1000")),
-            game_dir: Some(p("/home/p/Games/Longshot")),
+            game_dir: Some(p("/home/p/Games/ReLink")),
             organized,
             program_files: vec![
-                p("/home/p/Games/Longshot/longshot-game-process"),
-                p("/home/p/Games/Longshot/longshot_vk.so"),
-                p("/home/p/Games/Longshot/game.so"),
+                p("/home/p/Games/ReLink/relink-game-process"),
+                p("/home/p/Games/ReLink/relink_vk.so"),
+                p("/home/p/Games/ReLink/game.so"),
             ],
-            user_dirs: vec![p("/home/p/.local/share/longshot")],
+            user_dirs: vec![p("/home/p/.local/share/relink")],
             writable_files: vec![
-                p("/home/p/.local/share/longshot/longshot_mod_items.txt"),
-                p("/home/p/.local/share/longshot/mouse_sens.txt"),
+                p("/home/p/.local/share/relink/relink_mod_items.txt"),
+                p("/home/p/.local/share/relink/mouse_sens.txt"),
             ],
             read_only: vec![p("relative/ignored")],
             nup: Some(p("/home/p/Downloads/game.nup")),
-            shader_store: Some(p("/home/p/.cache/longshot/shaders")),
+            shader_store: Some(p("/home/p/.cache/relink/shaders")),
             nvidia,
             dev_nodes: ["/dev/nvidia0", "/dev/hidraw3", "/dev/uinput", "/dev/tty1"].map(p).to_vec(),
             lib_dirs: vec![p("/home/p/.local/share/Steam/ubuntu12_64")],
@@ -2134,8 +2134,8 @@ mod tests {
         assert_eq!(unique.len(), paths.len(), "one rule a path");
         assert!(paths.iter().all(|p| p.is_absolute()));
         let a = |p: &str, acc: u64| allows(&r9, p, acc);
-        let game = "/home/p/Games/Longshot";
-        for f in ["longshot-game-process", "longshot_vk.so", "game.so"] {
+        let game = "/home/p/Games/ReLink";
+        for f in ["relink-game-process", "relink_vk.so", "game.so"] {
             assert!(a(&format!("{game}/{f}"), FS_EXECUTE | FS_READ_FILE), "{f}: the program's, which ld.so maps");
         }
         // (the program's files alone: not the game folder, its logs, caches, crash records or a user/ in it)
@@ -2145,7 +2145,7 @@ mod tests {
                 "{game}{f} ruled"
             );
         }
-        for f in ["image.bin", "longshot_env.txt", "bin/longshot", "mods/m/mod.json", "new", "cache/f", "language.txt"]
+        for f in ["image.bin", "relink_env.txt", "bin/relink", "mods/m/mod.json", "new", "cache/f", "language.txt"]
         {
             assert!(!a(&format!("{game}/{f}"), W) && !a(&format!("{game}/{f}"), FS_MAKE_REG), "{f} not written");
         }
@@ -2197,16 +2197,16 @@ mod tests {
         i.save_dir = Some(PathBuf::from("/home/p/profile/saves"));
         i.lib_read.push(PathBuf::from("/home/p/dlss"));
         i.lib_write.push(PathBuf::from("/home/p/fossilize"));
-        i.tmp = Some(PathBuf::from("/tmp/longshot-1000"));
+        i.tmp = Some(PathBuf::from("/tmp/relink-1000"));
         i.writable.push(PathBuf::from("/home/p/shots"));
-        i.writable.push(PathBuf::from("/home/p/.cache/longshot/longshot-builder/shaders/s1/nv"));
+        i.writable.push(PathBuf::from("/home/p/.cache/relink/relink-builder/shaders/s1/nv"));
         i.addon_read.push(PathBuf::from("/home/p/.config/mako-render"));
         i.addon_write.push(PathBuf::from("/home/p/.config/mako-render/runtime-state"));
         i.addon_write_files.push(PathBuf::from("/home/p/.cache/mako_pipeline_cache.bin"));
         let (all, dropped) = rules(&i, u64::MAX);
         assert_eq!(dropped, 0);
         let named = [
-            "/home/p/Games/Longshot/bin",
+            "/home/p/Games/ReLink/bin",
             "/home/p/.cache/mesa_shader_cache",
             "/home/p/.cache/mesa_shader_cache_sf",
             "/home/p/.cache/mesa_shader_cache_db",
@@ -2223,46 +2223,46 @@ mod tests {
             "/home/p/.config/pipewire",
             "/home/p/.asoundrc",
             "/home/p/.drirc",
-            "/home/p/.local/share/longshot/ngx",
+            "/home/p/.local/share/relink/ngx",
             "/home/p/.local/share/Steam/ubuntu12_64",
             "/home/p/dlss",
             "/home/p/fossilize",
             "/home/p/.config/openxr/1/active_runtime.json",
             "/home/p/xr/lib/wivrn",
-            "/home/p/Games/Longshot/longshot-game-process",
-            "/home/p/Games/Longshot/longshot_vk.so",
-            "/home/p/Games/Longshot/game.so",
+            "/home/p/Games/ReLink/relink-game-process",
+            "/home/p/Games/ReLink/relink_vk.so",
+            "/home/p/Games/ReLink/game.so",
         ];
         for r in all.iter().filter(|r| r.path.starts_with("/home/p")) {
             assert!(named.iter().any(|n| r.path == Path::new(n)), "a rule under the home: {}", r.path.display());
         }
-        assert!(allows(&all, "/tmp/longshot-1000/x", W | FS_MAKE_REG) && allows(&all, "/home/p/fossilize/x", W));
+        assert!(allows(&all, "/tmp/relink-1000/x", W | FS_MAKE_REG) && allows(&all, "/home/p/fossilize/x", W));
         let roots = served_roots(&i);
         let root = |p: &str| roots.iter().find(|(_, q, _)| q == Path::new(p)).map(|(a, _, _)| *a);
-        let game = "/home/p/Games/Longshot";
+        let game = "/home/p/Games/ReLink";
         assert_eq!(root(game), Some(Access::Read));
         for sub in GAME_SUBDIRS {
             assert_eq!(root(&format!("{game}/{sub}")), Some(Access::Write), "{sub}");
         }
         assert_eq!(
-            root("/home/p/.local/share/longshot/mouse_sens.txt"),
+            root("/home/p/.local/share/relink/mouse_sens.txt"),
             Some(Access::FileWrite),
             "written whole, its stand-in its own"
         );
-        assert_eq!(root("/home/p/.cache/longshot/longshot-builder/shaders/s1/nv"), Some(Access::Write), "the caches");
+        assert_eq!(root("/home/p/.cache/relink/relink-builder/shaders/s1/nv"), Some(Access::Write), "the caches");
         assert!(root(&format!("{game}/language.txt")).is_none(), "language.txt: the game writes none");
         assert!(root(&format!("{game}/bug-reports")).is_none(), "bug-reports/ the builder's");
-        assert_eq!(root("/home/p/.local/share/longshot"), Some(Access::FileRead), "the user folder only listed");
+        assert_eq!(root("/home/p/.local/share/relink"), Some(Access::FileRead), "the user folder only listed");
         for sub in USER_SUBDIRS {
-            assert_eq!(root(&format!("/home/p/.local/share/longshot/{sub}")), Some(Access::Write), "{sub}");
+            assert_eq!(root(&format!("/home/p/.local/share/relink/{sub}")), Some(Access::Write), "{sub}");
         }
         assert_eq!(root("/home/p/profile/saves"), Some(Access::FileRead));
         assert_eq!(root("/home/p/profile/saves/modstore"), Some(Access::Write));
         assert_eq!(root("/home/p/Downloads/game.nup"), Some(Access::FileRead));
-        assert_eq!(root("/home/p/.cache/longshot/shaders"), Some(Access::Write));
-        assert_eq!(root("/home/p/.local/share/longshot/nfc"), Some(Access::Write));
+        assert_eq!(root("/home/p/.cache/relink/shaders"), Some(Access::Write));
+        assert_eq!(root("/home/p/.local/share/relink/nfc"), Some(Access::Write));
         assert_eq!(root("/home/p/shots"), Some(Access::Write), "a diagnostic switch's folder");
-        for lib in ["relative/ignored", "/home/p/dlss", "/home/p/fossilize", "/tmp/longshot-1000", "/home/p/.drirc"] {
+        for lib in ["relative/ignored", "/home/p/dlss", "/home/p/fossilize", "/tmp/relink-1000", "/home/p/.drirc"] {
             assert!(root(lib).is_none(), "{lib}: no root");
         }
         let mut paths: Vec<_> = roots.iter().map(|(_, p, _)| p.clone()).collect();
@@ -2275,14 +2275,14 @@ mod tests {
         assert!(has(&format!("{game}/diagnostics/logs")) && !has(&format!("{game}/logs")));
         // (the guard: no written root at or above the game folder, or holding the program's files, whatever named it)
         let mut w = input(false, false, false, false);
-        w.writable.extend(["/home/p/Games/Longshot", "/home/p/Games", "/home/p"].map(PathBuf::from));
-        w.writable_files.push(PathBuf::from("/home/p/Games/Longshot/longshot_vk.so"));
+        w.writable.extend(["/home/p/Games/ReLink", "/home/p/Games", "/home/p"].map(PathBuf::from));
+        w.writable_files.push(PathBuf::from("/home/p/Games/ReLink/relink_vk.so"));
         let mut notes = Vec::new();
         let wr = served_roots_noted(&w, &mut notes);
         let root = |p: &str| wr.iter().find(|(_, q, _)| q == Path::new(p)).map(|(a, _, _)| *a);
         assert_eq!(root(game), Some(Access::Read), "the game folder read alone, never written");
         assert!(root("/home/p/Games").is_none() && root("/home/p").is_none());
-        assert!(root("/home/p/Games/Longshot/longshot_vk.so").is_none(), "the program's file");
+        assert!(root("/home/p/Games/ReLink/relink_vk.so").is_none(), "the program's file");
         assert!(
             wr.iter()
                 .all(|(a, p, _)| !matches!(a, Access::Write | Access::FileWrite) || !Path::new(game).starts_with(p))
@@ -2309,21 +2309,21 @@ mod tests {
             std::fs::create_dir_all(d).unwrap();
         }
         std::fs::write(game.join("image.bin"), "x").unwrap();
-        std::fs::write(game.join("longshot-game-process"), "x").unwrap();
+        std::fs::write(game.join("relink-game-process"), "x").unwrap();
         let mut env = Env::new();
         env.insert("HOME".into(), home.clone().into());
-        env.insert("LONGSHOT_PROFILE".into(), profile.clone().into());
-        let cache = home.join(".cache/longshot/longshot-builder/shaders/s1/nv");
-        env.insert("LONGSHOT_SHADER_CACHE".into(), cache.clone().into());
-        let (i, _) = gathered(&env, &game.join("longshot-game-process"), &[], &game);
+        env.insert("RELINK_PROFILE".into(), profile.clone().into());
+        let cache = home.join(".cache/relink/relink-builder/shaders/s1/nv");
+        env.insert("RELINK_SHADER_CACHE".into(), cache.clone().into());
+        let (i, _) = gathered(&env, &game.join("relink-game-process"), &[], &game);
         let game = game.canonicalize().unwrap();
         assert_eq!(i.game_dir.as_deref(), Some(game.as_path()));
         assert!(
             cache.is_dir() && served_roots(&i).iter().any(|(a, p, _)| *a == Access::Write && *p == cache),
-            "the builder's shader caches (LONGSHOT_SHADER_CACHE) made and written"
+            "the builder's shader caches (RELINK_SHADER_CACHE) made and written"
         );
-        assert_eq!(i.user_dirs, vec![home.join(".local/share/longshot")]);
-        assert!(home.join(".local/share/longshot/save").is_dir() && game.join("logs").is_dir());
+        assert_eq!(i.user_dirs, vec![home.join(".local/share/relink")]);
+        assert!(home.join(".local/share/relink/save").is_dir() && game.join("logs").is_dir());
         assert_eq!(i.save_dir.as_deref(), Some(profile.join("saves").as_path()));
         assert!(profile.join("saves/save-work").is_dir() && profile.join("settings").is_dir());
         assert!(i.read_only.contains(&profile.join("settings")) && !i.writable.contains(&profile.join("settings")));
@@ -2358,7 +2358,7 @@ mod tests {
     }
 
     /// The test mode's folder (`--mod-tests`, else `HOS_MOD_TESTS`) is read: the game names its mods
-    /// (`LONGSHOT_DEV_MODS`) only once started, past the plan, and `dev.py game-tests` found no mod.
+    /// (`RELINK_DEV_MODS`) only once started, past the plan, and `dev.py game-tests` found no mod.
     #[test]
     fn the_test_mode_s_folder_is_read() {
         let root = std::env::temp_dir().join(format!("l-sbx-tests-{}", std::process::id()));
@@ -2368,8 +2368,8 @@ mod tests {
             std::fs::create_dir_all(d).unwrap();
         }
         std::fs::write(game.join("image.bin"), "x").unwrap();
-        std::fs::write(game.join("longshot-game-process"), "x").unwrap();
-        let exe = game.join("longshot-game-process");
+        std::fs::write(game.join("relink-game-process"), "x").unwrap();
+        let exe = game.join("relink-game-process");
         let mut env = Env::new();
         env.insert("HOME".into(), home.clone().into());
         let (i, _) = gathered(&env, &exe, &[], &game);
@@ -2403,13 +2403,13 @@ mod tests {
             std::fs::create_dir_all(d).unwrap();
         }
         std::fs::write(game.join("image.bin"), "x").unwrap();
-        std::fs::write(game.join("longshot-game-process"), "x").unwrap();
+        std::fs::write(game.join("relink-game-process"), "x").unwrap();
         std::fs::write(game.join("user/save/slot0"), "old").unwrap();
         let game = game.canonicalize().unwrap();
-        let new = home.join(".local/share/longshot");
+        let new = home.join(".local/share/relink");
         let mut env = Env::new();
         env.insert("HOME".into(), home.clone().into());
-        let exe = game.join("longshot-game-process");
+        let exe = game.join("relink-game-process");
         let written = |i: &Input, p: &Path| served_roots(i).iter().any(|(a, q, _)| *a == Access::Write && q == p);
         // (a clash keeps the old place: the plan serves it)
         std::fs::create_dir_all(new.join("save")).unwrap();
@@ -2440,11 +2440,11 @@ mod tests {
             std::fs::create_dir_all(d).unwrap();
         }
         std::fs::write(game.join("image.bin"), "x").unwrap();
-        std::fs::write(game.join("longshot-game-process"), "x").unwrap();
+        std::fs::write(game.join("relink-game-process"), "x").unwrap();
         std::fs::write(game.join("ngx/libnvidia-ngx-dlss.so.1"), "x").unwrap();
         let mut env = Env::new();
         env.insert("HOME".into(), home.clone().into());
-        let start = || gathered(&env, &game.join("longshot-game-process"), &[], &game).0;
+        let start = || gathered(&env, &game.join("relink-game-process"), &[], &game).0;
         let i = start();
         let ngx = game.canonicalize().unwrap().join("ngx");
         assert!(i.lib_read.contains(&ngx), "{:?}", i.lib_read);
@@ -2483,13 +2483,13 @@ mod tests {
         )
         .unwrap();
         std::fs::write(game.join("image.bin"), "x").unwrap();
-        std::fs::write(game.join("longshot-game-process"), "x").unwrap();
+        std::fs::write(game.join("relink-game-process"), "x").unwrap();
         let mut env = Env::new();
         env.insert("HOME".into(), home.clone().into());
         env.insert("XDG_DATA_DIRS".into(), root.join("none").into());
         env.insert("XDG_CONFIG_DIRS".into(), root.join("none").into());
         env.insert("VK_IMPLICIT_LAYER_PATH".into(), layers.clone().into());
-        let start = |env: &Env| gathered(env, &game.join("longshot-game-process"), &[], &game);
+        let start = |env: &Env| gathered(env, &game.join("relink-game-process"), &[], &game);
         let (off, _) = start(&env);
         assert!(off.addon_read.is_empty() && off.addon_write.is_empty(), "MAKO off: nothing");
         env.insert("ENABLE_MAKO".into(), "1".into());
@@ -2550,23 +2550,23 @@ mod tests {
         use std::os::unix::ffi::OsStringExt;
         let root = std::env::temp_dir().join(format!("l-sbx-link-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        let (home, game, real) = (root.join("home"), root.join("game"), root.join("elsewhere/longshot"));
+        let (home, game, real) = (root.join("home"), root.join("game"), root.join("elsewhere/relink"));
         for d in [&home, &game, &real.join("launcher")] {
             std::fs::create_dir_all(d).unwrap();
         }
         std::fs::write(game.join("image.bin"), "x").unwrap();
-        std::fs::write(game.join("longshot-game-process"), "x").unwrap();
-        std::fs::write(game.join("longshot_vk.so"), "x").unwrap();
+        std::fs::write(game.join("relink-game-process"), "x").unwrap();
+        std::fs::write(game.join("relink_vk.so"), "x").unwrap();
         std::fs::write(real.join("launcher/settings.toml"), "x").unwrap();
         std::os::unix::fs::symlink(&real, game.join("user")).unwrap();
         let mut env = Env::new();
         env.insert("HOME".into(), home.clone().into());
-        let (i, _) = gathered(&env, &game.join("longshot-game-process"), &[], &game);
+        let (i, _) = gathered(&env, &game.join("relink-game-process"), &[], &game);
         let (game, real) = (game.canonicalize().unwrap(), real.canonicalize().unwrap());
         let link = game.join("user");
         assert_eq!(i.user_dirs, vec![real.clone(), link.clone()], "the real folder and the link's spelling");
         assert!(
-            i.program_files == vec![game.join("longshot-game-process"), game.join("longshot_vk.so")],
+            i.program_files == vec![game.join("relink-game-process"), game.join("relink_vk.so")],
             "the program's files: {:?}",
             i.program_files
         );
@@ -2615,27 +2615,27 @@ mod tests {
     fn no_switch_writes_the_game_folder_or_above() {
         let root = std::env::temp_dir().join(format!("l-sbx-over-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        let (home, game) = (root.join("home"), root.join("games/longshot"));
+        let (home, game) = (root.join("home"), root.join("games/relink"));
         for d in [&home, &game] {
             std::fs::create_dir_all(d).unwrap();
         }
         std::fs::write(game.join("image.bin"), "x").unwrap();
-        std::fs::write(game.join("longshot-game-process"), "x").unwrap();
+        std::fs::write(game.join("relink-game-process"), "x").unwrap();
         let game = game.canonicalize().unwrap();
         let above = game.parent().unwrap().to_path_buf();
         let mut env = Env::new();
         env.insert("HOME".into(), home.clone().into());
         // (a profile: its settings are its own, not the game folder's, step 11's to narrow)
         std::fs::create_dir_all(root.join("profile")).unwrap();
-        env.insert("LONGSHOT_PROFILE".into(), root.join("profile").into());
+        env.insert("RELINK_PROFILE".into(), root.join("profile").into());
         env.insert("RX_VK_SHOTS".into(), game.clone().into());
         env.insert("HOS_PROFILE_DIR".into(), above.clone().into());
         env.insert("HOS_SAMPLE_FILE".into(), game.join("samples.txt").into());
-        env.insert("LONGSHOT_NFC_DIR".into(), above.clone().into());
-        env.insert("LONGSHOT_SHADER_STORE".into(), game.clone().into());
+        env.insert("RELINK_NFC_DIR".into(), above.clone().into());
+        env.insert("RELINK_SHADER_STORE".into(), game.clone().into());
         env.insert("RX_VK_DUMP".into(), game.join("dumps").into());
-        env.insert("LONGSHOT_SHADER_CACHE".into(), above.clone().into());
-        let (i, notes) = gathered(&env, &game.join("longshot-game-process"), &[], &game);
+        env.insert("RELINK_SHADER_CACHE".into(), above.clone().into());
+        let (i, notes) = gathered(&env, &game.join("relink-game-process"), &[], &game);
         assert!(i.shader_store.is_none(), "the store at the game folder");
         let roots = served_roots(&i);
         for (a, p, _) in &roots {
@@ -2650,9 +2650,9 @@ mod tests {
             "RX_VK_SHOTS",
             "HOS_PROFILE_DIR",
             "HOS_SAMPLE_FILE",
-            "LONGSHOT_NFC_DIR",
-            "LONGSHOT_SHADER_STORE",
-            "LONGSHOT_SHADER_CACHE",
+            "RELINK_NFC_DIR",
+            "RELINK_SHADER_STORE",
+            "RELINK_SHADER_CACHE",
         ] {
             assert!(notes.iter().any(|n| n.starts_with(&format!("sandbox: {what}="))), "{what} said");
         }
@@ -2670,12 +2670,12 @@ mod tests {
             std::fs::create_dir_all(d).unwrap();
         }
         std::fs::write(game.join("image.bin"), "x").unwrap();
-        std::fs::write(game.join("longshot-game-process"), "x").unwrap();
+        std::fs::write(game.join("relink-game-process"), "x").unwrap();
         let h = home.display().to_string();
         let mut env = Env::new();
         env.insert("HOME".into(), home.clone().into());
         for (k, v) in [
-            ("LONGSHOT_NFC_DIR", h.clone()),
+            ("RELINK_NFC_DIR", h.clone()),
             ("MESA_SHADER_CACHE_DIR", "/".into()),
             ("__GL_SHADER_DISK_CACHE_PATH", h.clone()),
             ("SDL_GAMECONTROLLERCONFIG_FILE", root.display().to_string()),
@@ -2687,7 +2687,7 @@ mod tests {
         ] {
             env.insert(k.into(), v.into());
         }
-        let (i, _) = gathered(&env, &game.join("longshot-game-process"), &[], &game);
+        let (i, _) = gathered(&env, &game.join("relink-game-process"), &[], &game);
         let (r, _) = rules(&i, u64::MAX);
         for at in [format!("{h}/secret"), format!("{}/x", root.display()), "/x".into(), "/home/x".into()] {
             assert!(!allows(&r, &at, FS_READ_FILE) && !allows(&r, &at, W), "{at}");
@@ -2699,7 +2699,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// A player's longshot_env.txt with `HOS_CONTROL` (a bare name, made whole in the game folder), or the environment
+    /// A player's relink_env.txt with `HOS_CONTROL` (a bare name, made whole in the game folder), or the environment
     /// with one under `$XDG_RUNTIME_DIR`: the rules are the same as without it, no write or socket right anywhere new.
     #[test]
     fn hos_control_widens_no_rule() {
@@ -2710,11 +2710,11 @@ mod tests {
             std::fs::create_dir_all(d).unwrap();
         }
         std::fs::write(game.join("image.bin"), "x").unwrap();
-        std::fs::write(game.join("longshot-game-process"), "x").unwrap();
-        let program = game.join("longshot-game-process");
+        std::fs::write(game.join("relink-game-process"), "x").unwrap();
+        let program = game.join("relink-game-process");
         let mut base = Env::new();
         base.insert("HOME".into(), home.clone().into());
-        base.insert("LONGSHOT_PROFILE".into(), profile.clone().into());
+        base.insert("RELINK_PROFILE".into(), profile.clone().into());
         base.insert("XDG_RUNTIME_DIR".into(), run.clone().into());
         let rules_for = |env: &Env| {
             // (the environment as crate::game_env finishes it: the profile's file of switches' lines in it)
@@ -2727,9 +2727,9 @@ mod tests {
             let (i, _) = gathered(&env, &program, &[], &game);
             rules(&i, u64::MAX).0
         };
-        std::fs::write(profile.join("longshot_env.txt"), "RX_VK_NOOPT=1\n").unwrap();
+        std::fs::write(profile.join("relink_env.txt"), "RX_VK_NOOPT=1\n").unwrap();
         let without = rules_for(&base);
-        std::fs::write(profile.join("longshot_env.txt"), "HOS_CONTROL=ctl\n").unwrap();
+        std::fs::write(profile.join("relink_env.txt"), "HOS_CONTROL=ctl\n").unwrap();
         let from_file = rules_for(&base);
         let mut env = base.clone();
         env.insert("HOS_CONTROL".into(), run.join("control.sock").into());
@@ -2757,7 +2757,7 @@ mod tests {
         std::fs::create_dir_all(root.join("home")).unwrap();
         // (the root folder listed by no rule; told so in hello's start, not its environment; no new privileges; the
         // home's other files neither read)
-        let script = "ls / >/dev/null 2>&1 && exit 3; env | grep -q '^LONGSHOT_SANDBOX_' && exit 4; \
+        let script = "ls / >/dev/null 2>&1 && exit 3; env | grep -q '^RELINK_SANDBOX_' && exit 4; \
                       grep -q '^NoNewPrivs:.*1' /proc/self/status || exit 5; cat \"$HOME/secret\" 2>/dev/null && exit 6; exit 0";
         std::fs::write(root.join("home/secret"), "k").unwrap();
         let mut c = std::process::Command::new("/bin/sh");
@@ -2765,7 +2765,7 @@ mod tests {
             .current_dir(&root)
             .env("HOME", root.join("home"))
             .env("HOS_SANDBOX", "1")
-            .env_remove("LONGSHOT_PROFILE");
+            .env_remove("RELINK_PROFILE");
         let start = crate::channel::SharedStart::default();
         let status = crate::run_game_with(&mut c, &mut |_| {}, None, Some(&start)).unwrap();
         let _ = std::fs::remove_dir_all(&root);
@@ -2777,7 +2777,7 @@ mod tests {
         );
         // (unconfined, the pads the builder's all the same: the slot's end there in the game, across the exec)
         let mut off = std::process::Command::new("/bin/sh");
-        off.args(["-c", "ls / >/dev/null && [ -n \"$LONGSHOT_PADS_FD\" ] && [ -e /proc/self/fd/$LONGSHOT_PADS_FD ]"])
+        off.args(["-c", "ls / >/dev/null && [ -n \"$RELINK_PADS_FD\" ] && [ -e /proc/self/fd/$RELINK_PADS_FD ]"])
             .env("HOS_SANDBOX", "0");
         let start = crate::channel::SharedStart::default();
         let status = crate::run_game_with(&mut off, &mut |_| {}, None, Some(&start)).unwrap();
@@ -2800,7 +2800,7 @@ mod tests {
                 .env("HOME", root.join("home"))
                 .env("HOS_SANDBOX", mode)
                 .env_remove("XDG_DATA_HOME")
-                .env_remove("LONGSHOT_PROFILE")
+                .env_remove("RELINK_PROFILE")
                 .env_remove("LIBDECOR_PLUGIN_DIR");
             crate::run_game_with(&mut c, &mut |_| {}, None, None).unwrap().code()
         };
@@ -2862,10 +2862,10 @@ mod tests {
 
     #[test]
     fn the_title_bar_folder_is_listed_and_no_file_in_it_read() {
-        let input = Input { title_bar_dir: Some("/home/p/.local/share/longshot-libdecor".into()), ..Input::default() };
+        let input = Input { title_bar_dir: Some("/home/p/.local/share/relink-libdecor".into()), ..Input::default() };
         let (r, _) = rules(&input, u64::MAX);
-        assert!(allows(&r, "/home/p/.local/share/longshot-libdecor", FS_READ_DIR));
-        assert!(!allows(&r, "/home/p/.local/share/longshot-libdecor/put-there-later", FS_READ_FILE));
+        assert!(allows(&r, "/home/p/.local/share/relink-libdecor", FS_READ_DIR));
+        assert!(!allows(&r, "/home/p/.local/share/relink-libdecor/put-there-later", FS_READ_FILE));
     }
 
     #[test]
@@ -2873,7 +2873,7 @@ mod tests {
         let mut env = Env::new();
         env.insert("HOME".into(), "/home/p".into());
         env.insert("XDG_DATA_HOME".into(), "data".into());
-        assert_eq!(super::libdecor_dir(&env), Some("/home/p/.local/share/longshot-libdecor".into()));
+        assert_eq!(super::libdecor_dir(&env), Some("/home/p/.local/share/relink-libdecor".into()));
         env.insert("HOME".into(), "home".into());
         assert_eq!(super::libdecor_dir(&env), None);
         let mut kept = std::process::Command::new("/bin/true");

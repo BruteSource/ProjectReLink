@@ -1,5 +1,5 @@
 //! What the builder's tee spends on the game's log (build_core::game_log's relay, each line through crash::redact, the
-//! rule `longshot-builder play` gives it): 100,000 lines of a mod logging every frame, a path under the home in one
+//! rule `relink-builder play` gives it): 100,000 lines of a mod logging every frame, a path under the home in one
 //! of ten, relayed into a log file. Printed for the record; held under a generous bound so a slow PC does not fail it.
 
 #![allow(missing_docs)]
@@ -14,7 +14,7 @@ fn the_tee_keeps_up_with_100k_lines_of_the_real_rule() {
     std::fs::create_dir_all(&d).unwrap();
     let who = Who { home: "/home/ann".into(), user: "ann".into(), folder: "ann.pc".into(), ..Who::default() };
     let line = b"[mod example] frame 123456: actor 42 at (12.5, 7.25, -3.0), state walking, speed 1.23 - tick ok\n";
-    let home = b"[mod example] loaded /home/ann/.local/share/longshot/mods/example/data.json at 12:00:00\n";
+    let home = b"[mod example] loaded /home/ann/.local/share/relink/mods/example/data.json at 12:00:00\n";
     let mut all = Vec::new();
     for k in 0..100_000 {
         all.extend_from_slice(if k % 10 == 0 { home } else { line });

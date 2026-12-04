@@ -5,7 +5,7 @@ one for the hits he deals (double), and a cap that holds any hit of more than tw
 
 What it shows:
 
-- **data rules** of `longshot/rules` ([Rules](../../rules.md)): `damageTaken.add(...)` and
+- **data rules** of `relink/rules` ([Rules](../../rules.md)): `damageTaken.add(...)` and
   `damageDealt.add(...)` take a value (a scale, a cap, a `where`), never a function. The game applies them itself, on
   its own threads, at each hit, and no code of the mod runs then;
 - `where`: `sourceKind: "player"` keeps a rule to the hits Link deals, `damage: { min: 9 }` to the big ones;
@@ -15,11 +15,11 @@ What it shows:
   settings yet (`NotAvailableError`).
 
 Its tests ([test/tuner.test.ts](test/tuner.test.ts)) deal hits with the fake game's `damage()` and read `rules`. Run
-them from the root of a Longshot checkout (no game needed: they run headless on the game's own engine over a fake game;
-or `Longshot.exe mod test` in this folder):
+them from the root of a ReLink checkout (no game needed: they run headless on the game's own engine over a fake game;
+or `ReLink.exe mod test` in this folder):
 
 ```sh
-Longshot.exe mod test docs/modding/examples/damage-tuner
+ReLink.exe mod test docs/modding/examples/damage-tuner
 ```
 
 It is TSX, laid out as [the guide](../../scripting.md#getting-started) says:

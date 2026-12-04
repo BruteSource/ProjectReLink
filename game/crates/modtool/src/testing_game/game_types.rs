@@ -1,9 +1,9 @@
 //! The fake game's checks against the player's own game, when `mod types --game` wrote its files in the mod's folder
 //! (the old fake game's `checkComponents` of `lib/components.js` and `checkTreeAdds` of `lib/ainb.js`):
 //!
-//! - an item's or actor's `components` and `params` against `longshot-components.json`: each component one the
+//! - an item's or actor's `components` and `params` against `relink-components.json`: each component one the
 //!   game's actors have, each path one its type has, each value of the path's type;
-//! - a tree's new nodes (`add`) against `longshot-ainb-schema.txt`: the tree one of the game's, each class one its
+//! - a tree's new nodes (`add`) against `relink-ainb-schema.txt`: the tree one of the game's, each class one its
 //!   category uses and may be added, each parameter and input the class's and of its type, each input without a
 //!   default given, each child slot the class's, and each new node reached.
 //!
@@ -128,7 +128,7 @@ struct Schema {
 
 fn read_schema(dir: &Path) -> Option<Schema> {
     let text = std::fs::read_to_string(dir.join(components::SCHEMA_FILE)).ok()?;
-    if !text.starts_with("longshot ainb schema 1\n") {
+    if !text.starts_with("relink ainb schema 1\n") {
         return None;
     }
     let mut classes = BTreeMap::new();
@@ -391,7 +391,7 @@ mod tests {
         );
         s.write(
             components::SCHEMA_FILE,
-            "longshot ainb schema 1\nkey -\nclass AI Hop 3 x\nparam float Height 1.0\ninput int Count -\nslot Next\n\
+            "relink ainb schema 1\nkey -\nclass AI Hop 3 x\nparam float Height 1.0\ninput int Count -\nslot Next\n\
              deny AI Bad 1 x no\ntree AI/Fake.action.root.ainb AI 0\n",
         );
         let actor = json!({"components": {"Life": {"MaxLife": 3, "Parts/0/Name": 5, "Nope": 1}, "Odd": {}}});

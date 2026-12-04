@@ -1,6 +1,6 @@
 # Mods' audio
 
-How `longshot/audio` works inside the game: a mod's own sounds decoded, mixed and placed in the world, and the game's
+How `relink/audio` works inside the game: a mod's own sounds decoded, mixed and placed in the world, and the game's
 sound groups. What a mod sees is [Audio](../../modding/audio.md) in the modding docs.
 
 | What | Where |
@@ -9,9 +9,9 @@ sound groups. What a mod sees is [Audio](../../modding/audio.md) in the modding 
 | The mixer, its decoding thread and streams | `game/crates/api/src/services/audio_mix.rs`, `audio_mix/decode.rs`, `audio_mix/ring.rs` |
 | The filters and the reverb (the game's mixer's, ported) | `game/crates/api/src/services/audio_mix/dsp.rs` |
 | The game's groups as the mods change them | `game/crates/api/src/services/audio_mix/groups.rs` |
-| The output into the host's mix (`game_audio_mix`), the Ogg decoder | `game/crates/longshot-game/src/hosts.rs`, `game/game.h` |
+| The output into the host's mix (`game_audio_mix`), the Ogg decoder | `game/crates/relink-game/src/hosts.rs`, `game/game.h` |
 | The host's mixer thread that calls it | [`host/nn_audio.c`](../../../host/nn_audio.c) |
-| The checks | `cargo test -p api` (`audio_mix/tests.rs`: the mixer with its decoding thread), `cargo test -p longshot-game` (Ogg) |
+| The checks | `cargo test -p api` (`audio_mix/tests.rs`: the mixer with its decoding thread), `cargo test -p relink-game` (Ogg) |
 
 ## Threads
 
@@ -61,7 +61,7 @@ audio frame); the ducks hold the music at the lowest gain of those standing, rea
 comes back over the release of the last one gone. A stopped mod's groups go back to the game's level over a quarter
 second.
 
-The host does not yet tell the game's sub mixes apart: `longshot-game`'s audio output answers `groups_known` false, so
+The host does not yet tell the game's sub mixes apart: `relink-game`'s audio output answers `groups_known` false, so
 `audio.setGroupVolume` and `audio.duck` are absent features in today's build (`has()` is false).
 
 What a game run showed (2026-11-30, `HOS_AUDIO_STATS=1`, the first map with its music playing): the game's voices all

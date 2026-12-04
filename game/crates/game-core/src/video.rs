@@ -5,7 +5,7 @@
 //! its memory) and the rules and state they keep, with their engine callbacks beside them. The
 //! host keeps what is the host's: the vsync ticker, the display pacing and the frame rate cap it paces to
 //! (`fps_refresh`), the HDR and VRR answers, the dynamic resolution and the scene format (the renderer's), the HID
-//! devices and the note controls' bindings. What the host called before is a function here that `longshot-game` calls
+//! devices and the note controls' bindings. What the host called before is a function here that `relink-game` calls
 //! through `game.h`:
 //!
 //! | C (host) | Rust |

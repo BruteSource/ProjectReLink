@@ -1,4 +1,4 @@
-//! `longshot/files` (files.c): a mod's own files, read-only, with no permission.
+//! `relink/files` (files.c): a mod's own files, read-only, with no permission.
 //!
 //! Paths are relative to the mod's folder, `/` between folders, UTF-8, 1 to 511 bytes, with no empty, `.` or `..`
 //! part, no `\` or `:`, no leading `/` and no part the disk refuses ([`crate::disk::part_ok`]); never through a link
@@ -118,7 +118,7 @@ fn hidden(part: &str) -> bool {
     part.starts_with('.') || part == "node_modules"
 }
 
-/// A path checked as a path inside the mod's folder (`folder`: "" is the folder itself), as `longshot/files` takes it
+/// A path checked as a path inside the mod's folder (`folder`: "" is the folder itself), as `relink/files` takes it
 /// (`mod check` checks a literal path of the source with it).
 pub fn path_ok(p: &str, folder: bool) -> ApiResult<String> {
     let p = if folder { p.trim_end_matches('/') } else { p };
@@ -170,7 +170,7 @@ fn run(disk: &dyn Disk, j: Job) {
         Kind::Json => "json()",
     };
     let fail = |p: Promise, class: ErrorClass, why: String| {
-        p.reject(ApiError::new(class, format!("longshot/files {name}: {}: {why}", j.rel)))
+        p.reject(ApiError::new(class, format!("relink/files {name}: {}: {why}", j.rel)))
     };
     match (j.kind, r) {
         (_, Err(why)) => fail(j.promise, ErrorClass::NotFound, why),

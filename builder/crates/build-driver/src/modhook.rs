@@ -1,10 +1,10 @@
-//! The `mod` command's one dispatch point: `longshot-builder mod <anything...>` (and `Longshot.exe mod ...`) calls
+//! The `mod` command's one dispatch point: `relink-builder mod <anything...>` (and `ReLink.exe mod ...`) calls
 //! [`run`] with the arguments after `mod` and a [`BuilderCx`], what the builder already knows, and the game's channel
 //! calls [`serve`] for every op the builder does not answer itself. Both are the Mod API's `modtool` crate
 //! (`modtool::run`, `modtool::modhook::serve`), given its own context made of this one ([`with_modtool`]).
 //!
 //! The builder takes its own flags before the subcommand (`--profile`, `--output`, `--cache`), and passes the rest
-//! untouched: `longshot-builder mod --output json check ./my-mod --types`.
+//! untouched: `relink-builder mod --output json check ./my-mod --types`.
 
 use build_core::report::Format;
 use std::ffi::OsString;
@@ -121,7 +121,7 @@ pub struct BuilderCx<'a> {
     pub game_input: Option<PathBuf>,
     /// The version folder: the program's own.
     pub version_dir: PathBuf,
-    /// The builder's cache (`--cache`, `LONGSHOT_CACHE`, else the per-user one).
+    /// The builder's cache (`--cache`, `RELINK_CACHE`, else the per-user one).
     pub cache_dir: PathBuf,
     /// How the command speaks (`--output`).
     pub output: Output,
@@ -341,11 +341,11 @@ mod tests {
         assert!(dev_mods_value(&[PathBuf::from(format!("/a{sep}b"))]).is_err());
     }
 
-    /// The variable's name is the game's: host/longshot_profile.h's `LONGSHOT_DEV_MODS`.
+    /// The variable's name is the game's: host/relink_profile.h's `RELINK_DEV_MODS`.
     #[test]
     fn the_variable_is_the_one_the_game_side_names() {
-        let header = include_str!("../../../../host/longshot_profile.h");
-        let line = format!("#define LONGSHOT_DEV_MODS \"{}\"", crate::play::DEV_MODS_VAR);
-        assert!(header.contains(&line), "host/longshot_profile.h lacks {line}");
+        let header = include_str!("../../../../host/relink_profile.h");
+        let line = format!("#define RELINK_DEV_MODS \"{}\"", crate::play::DEV_MODS_VAR);
+        assert!(header.contains(&line), "host/relink_profile.h lacks {line}");
     }
 }

@@ -1,6 +1,6 @@
 # The parity gates
 
-A refactor of how Longshot changes the game's code ([the hook sites](hooks.md), game services and frame phases) must
+A refactor of how ReLink changes the game's code ([the hook sites](hooks.md), game services and frame phases) must
 leave the game playing exactly as before. The parity gates are how a pull request proves it.
 
 | Gate | What | How |
@@ -43,7 +43,7 @@ in `--mode shared`** (`scripts/dev.py queue`, [Share a PC](../developing.md#shar
 its turn beside other agents' builds and runs; `parity_gates.py run` refuses to start a game outside a `shared` job
 (not `gpu`, not `timing`), and on Windows. The runs and their output go in `work/parity/<a>-<b>-<time>/` (`--out` for
 another folder); a folder on a RAM file system (tmpfs) is refused, for the game folders too. Each run plays in a test
-profile of its own (`longshot_ctl.py`'s `--profile test`: a user folder in the run folder), so your saves and options
+profile of its own (`relink_ctl.py`'s `--profile test`: a user folder in the run folder), so your saves and options
 are never read or written, from the repository's save `kokiri-start` (`--save` for another in `assets/saves`). Your
 shell's own `HOS_`, `RX_`, `A64_` and `GAME_` variables are dropped before the game starts (the result names them):
 only the gates' switches and `--env` reach it.
@@ -104,7 +104,7 @@ Every run plays the same scenario (`SCENARIO` in the script, `plan` prints it), 
 
 What makes two runs comparable:
 
-- **Game time, not wall time.** Every frame is a 60th of a second of game time (the 60 cap, `system/gameplay:game_speed=0` in its `LONGSHOT_SET`:
+- **Game time, not wall time.** Every frame is a 60th of a second of game time (the 60 cap, `system/gameplay:game_speed=0` in its `RELINK_SET`:
   Game speed Per frame), and every press and wait is counted in the game's frames through the
   [control bridge](control-bridge.md) (`sequence`, `wait present`). The same presses then move Link the same way on any
   PC at any frame rate. Not Uncapped: at any cap but 60 the game's rate follows the frames' own (`host/nn_vi.c`
@@ -159,7 +159,7 @@ inconclusive. Where the nondeterminism comes from, so far as the source tells:
   the controller from a job worker at times (as the logs show), so a walk can start a frame earlier or later
   relative to the game's own clocks. The presses of one step are frame-exact relative to each other.
 - **The title.** Getting from the title into the save takes A presses, about one every 45 frames, which race the
-  game's start ([#659](https://git.magicbean.dev/MagicBeanDev/Longshot/issues/659)): one can land in the first frames of control. With `HOS_GAME_BOOT_SAVE` ([#1577](https://git.magicbean.dev/MagicBeanDev/Longshot/pulls/1577),
+  game's start ([#659](https://github.com/pixl27/ProjectReLink/issues)): one can land in the first frames of control. With `HOS_GAME_BOOT_SAVE` ([#1577](https://github.com/pixl27/ProjectReLink/pulls),
   unmerged) the game loads the save itself with no presses: `--boot-save` uses it, and should become the default once
   it lands.
 - **Threads.** Actor creation, loading and placement run on background threads that never stop; a load ends in a
@@ -190,10 +190,10 @@ file on one side only fails.
   `host/nn_fs.c` passes the game's writes straight into the files (`Commit` does nothing), so every varying byte is the
   game's.
 - **`caption.sav`'s date and picture** are left out: the six date entries of its header (found by key, as
-  `longshot_saves.py scrub` finds them: the wall clock when the game saved) and the Load screen's picture after the
+  `relink_saves.py scrub` finds them: the wall clock when the game saved) and the Load screen's picture after the
   header (a rendering, which a renderer change or a different frame changes, length included). The rest of the header
   (the place, the hearts) is compared, and the picture's size must match. A `caption.sav` not in the layout
-  `longshot_saves.py` knows is compared whole.
+  `relink_saves.py` knows is compared whole.
 - **`progress.sav`'s varying bytes are not known from the source.** If the game keeps a play time or a save count in
   it, two runs of one build differ there: the noise records those byte ranges per file, and gate 4 leaves out a
   difference that lies wholly inside one of them (more than 64 such bytes in a file, and the noise is not used). Once a first run has found them (below), the ones that are stable
@@ -203,7 +203,7 @@ file on one side only fails.
   folder's listing is the same three times a second apart before it copies the files and ends the game.
 
 Gate 4 does not check that the default profile's save loads in the emulators the docs name. That is a check by
-hand, with `scripts/longshot_saves.py export` ([saves](saves.md)), when a change touches what is saved; the
+hand, with `scripts/relink_saves.py export` ([saves](saves.md)), when a change touches what is saved; the
 script does not do it.
 
 ## Gate 5: nothing started

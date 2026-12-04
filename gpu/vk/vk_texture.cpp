@@ -79,7 +79,7 @@
 #include "bc_levels.h"
 #include "astc_bc_policy.h"
 #include "astc_reuse.h"
-#include "texture_pack.h"   // (longshot: texture packs replaced at upload)
+#include "texture_pack.h"   // (relink: texture packs replaced at upload)
 #include "drawn_writeback.h"
 #include "vram_compact.h"
 #include "commit_room.h"
@@ -589,7 +589,7 @@ void pool_unindex(std::list<Pooled>::iterator it) {
     if (auto at = std::find(c->second.begin(), c->second.end(), it); at != c->second.end()) c->second.erase(at);
     if (c->second.empty()) by_class.erase(c);
 }
-// (longshot) the target_pool_hold setting (RX_VK_TARGET_POOL_HOLD=<presents>, stored n + 1): a shape the game asks for again
+// (relink) the target_pool_hold setting (RX_VK_TARGET_POOL_HOLD=<presents>, stored n + 1): a shape the game asks for again
 // and again in that window keeps its images in the pool (target_pool.h Demand); Auto or 1: 128 presents; 0: as before
 uint64_t pool_hold_window() {
     static const uint64_t v = [] {
@@ -1935,9 +1935,9 @@ uint64_t astc_chunk_texels() {
     return v;
 }
 
-// ---- (longshot) the texel route of the BC3 re-encode (RX_VK_ASTC_BC_TEXELS: on unless =0). The decoder built with ASTC_TO_TEXELS
+// ---- (relink) the texel route of the BC3 re-encode (RX_VK_ASTC_BC_TEXELS: on unless =0). The decoder built with ASTC_TO_TEXELS
 // (astc_texels_comp_spv.h, specialized a footprint as the decoder is) stores a run's texels into bc3t_texels, one word each, and
-// bc3_from_texels.comp (Longshot's own encoder: principal axis and least-squares endpoints) encodes them into bc3t_out, which is
+// bc3_from_texels.comp (ReLink's own encoder: principal axis and least-squares endpoints) encodes them into bc3t_out, which is
 // copied into the texture: no RGBA8 scratch image, and no image between the two. A recording's BC3 uploads in a row form one group
 // (bc3_group): each one's decodes are recorded as it is uploaded, past the group's earlier ones in both buffers, and its encodes
 // and copies wait; the group then records a barrier, every encode, a barrier, every copy, a barrier: three full barriers a group
@@ -2059,7 +2059,7 @@ bool bc3t_ready() {
         return false;
     }
     state = 1;
-    logf("vk: big ASTC textures go to BC3 by the texel route (a texel buffer, Longshot's encoder; RX_VK_ASTC_BC_TEXELS=0: the "
+    logf("vk: big ASTC textures go to BC3 by the texel route (a texel buffer, ReLink's encoder; RX_VK_ASTC_BC_TEXELS=0: the "
          "RGBA8 scratch)");
     return true;
 }
@@ -3952,7 +3952,7 @@ bool upload_inner(Texture& tex, const Ranges* dirty) {
                  (unsigned long long)tex.first_seen);
         }
     }
-    // (longshot) texture packs: an upload after the first looks the texture up again over its storage as it is now (the
+    // (relink) texture packs: an upload after the first looks the texture up again over its storage as it is now (the
     // override stays with the same bytes, goes with others); a first whole upload is looked up (an ASTC one's in reuse_upload,
     // with its blocks' hash)
     if ((dirty || tex.uploaded) && (tex.pack || pack_on())) pack_reupload(tex, total);
@@ -4500,7 +4500,7 @@ void forget_gpu(Texture* tex) {
     }
     vw_forget(*tex);
     reuse_drop(*tex);
-    pack_detach(*tex, nullptr);   // (longshot: a texture pack's image it had)
+    pack_detach(*tex, nullptr);   // (relink: a texture pack's image it had)
     auto [a, b] = by_gpu.equal_range(tex->gpu);
     for (auto it = a; it != b; ++it)
         if (it->second == tex) {
@@ -4783,7 +4783,7 @@ bool low_vram_texture_mips() {
     // the arrivals that decode them again took twice as long, 1.0 against 2.2-2.4 s at the save's load)
     return !disabled && (small || shared) && (opts.preset == 1 || menu_memory_tier() == 1);
 }
-/// (longshot) A 6 GB card (mirror_budget.h six_gb_card) at Low's settings or Minimum's leaves out the same top levels. Low is
+/// (relink) A 6 GB card (mirror_budget.h six_gb_card) at Low's settings or Minimum's leaves out the same top levels. Low is
 /// what Auto (this PC) picks for it; Balanced and up keep them. A rule of its own beside low_vram_texture_mips, which also
 /// picks the small BC3 scratch: that stays as it was on these cards
 bool six_gb_texture_mips() {
@@ -6458,7 +6458,7 @@ VkImageView texture_view(Texture* tex, const nvn_tex* t, const nvn_view* v, VkIm
             break;
         default: break;
         }
-        unsigned pack_sw[4];   // (longshot: a texture pack's image is plain RGBA, so its swizzle is this one: pack_view)
+        unsigned pack_sw[4];   // (relink: a texture pack's image is plain RGBA, so its swizzle is this one: pack_view)
         std::memcpy(pack_sw, sw, sizeof pack_sw);
         // (RGB5A1 and RGB5 have R in the low bits, their A1R5G5B5 image B; A1B5G5R5 with VK_KHR_maintenance5 needs no swap)
         if ((nf == NVN_FORMAT_RGB5A1 || nf == NVN_FORMAT_RGB5) && !dev.maintenance5)
@@ -7376,7 +7376,7 @@ void texture_written(Texture* tex, const char* why) {
         texture_dirty(*tex, 0, mapped);
     }
     tex->last_written = frame_no;
-    if (tex->pack) pack_detach(*tex, why ? why : "the GPU wrote it");   // (longshot: the GPU's texels are its content now)
+    if (tex->pack) pack_detach(*tex, why ? why : "the GPU wrote it");   // (relink: the GPU's texels are its content now)
     tex->gpu_written = true;
     tex->gpu_gen = memory_generation();
     tex->released = false;
@@ -8400,7 +8400,7 @@ uint64_t account_ask(const mem_account::Ask& a, uint64_t used, uint64_t allowed)
 }();
 }  // namespace
 namespace {
-// (longshot) The textures the GPU drew that an eviction pass chose with a write-back (evict_retire.h). Their copies go into
+// (relink) The textures the GPU drew that an eviction pass chose with a write-back (evict_retire.h). Their copies go into
 // the present's uploads, as the small drawn textures' do, and nothing waits for them: the pass waited for its batch in the
 // present job (readback_submit_wait), with the queue drained behind it, and an RX 580's frame took 320 ms for one texture
 // (tex_frame_ms 318.7, main_blocked_ms 317.8). Until a later pass finds the GPU past the copies the texture stays in the
@@ -9293,7 +9293,7 @@ void texture_frame(uint64_t completed) {
     std::vector<std::pair<uint64_t, Texture*>> order;
     order.reserve(textures.size());
     for (auto& kv : textures) order.push_back({__atomic_load_n(&kv.second->last_frame, __ATOMIC_RELAXED), kv.second.get()});
-    // (longshot) SIEVE (NSDI 2024): unvisited one-hit textures are evicted ahead of revisited working-set textures
+    // (relink) SIEVE (NSDI 2024): unvisited one-hit textures are evicted ahead of revisited working-set textures
     std::sort(order.begin(), order.end(), [](const auto& a, const auto& b) {
         return sieve_evict::evict_before(a.second->sieve_visited.load(std::memory_order_relaxed), a.first,
                                          b.second->sieve_visited.load(std::memory_order_relaxed), b.first);
@@ -9693,7 +9693,7 @@ void texture_frame(uint64_t completed) {
         else ++it;
     }
     if (!sweep && !evict.empty()) {
-        // (longshot) SIEVE second-chance decay: clear visited on surviving cold textures after a budget eviction pass
+        // (relink) SIEVE second-chance decay: clear visited on surviving cold textures after a budget eviction pass
         // so textures from previous areas do not stay permanently pinned once no longer sampled.
         for (auto& kv : textures) {
             Texture* tex = kv.second.get();

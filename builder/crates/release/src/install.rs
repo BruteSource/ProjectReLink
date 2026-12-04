@@ -1,5 +1,5 @@
-//! A version's program into a version folder (`longshot-builder fetch`; the Longshot Launcher's
-//! Toolchains.InstallLongshotBuildAsync, ChainAsync and ApplyAsync, ported):
+//! A version's program into a version folder (`relink-builder fetch`; the ReLink Launcher's
+//! Toolchains.InstallReLinkBuildAsync, ChainAsync and ApplyAsync, ported):
 //!
 //! 1. the forge's releases listed; the version asked (a tag, or a channel's newest) found;
 //! 2. its `SHA256SUMS` checked against its signature (a trusted key's);
@@ -10,7 +10,7 @@
 //!    every intermediate file and the result checked against its release's manifest (size, SHA-256), each step
 //!    deleted once used; any failure of a delta or a chain falls back to the full file;
 //! 5. made a windowed program on Windows ([`crate::swap::set_subsystem`]), executable on Linux, then put in place
-//!    atomically as `<out>/Longshot.exe` or `<out>/Longshot`, with [`RECORD`] beside it.
+//!    atomically as `<out>/ReLink.exe` or `<out>/ReLink`, with [`RECORD`] beside it.
 //!
 //! [`RECORD`] says which release the folder's program is, and its full file's SHA-256 (the one released, before it was
 //! made windowed): what the next fetch's `--from` takes it as, with no hashing.
@@ -23,7 +23,7 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
 /// The version folder's record of its program.
-pub const RECORD: &str = "longshot_release.json";
+pub const RECORD: &str = "relink_release.json";
 /// The folder the intermediate files go in, inside the version folder (deleted at the end, whatever happens).
 pub const STAGING: &str = ".fetch";
 
@@ -200,8 +200,8 @@ fn released_sha(path: &Path) -> Option<String> {
     Some(crate::sha256_hex(&bytes))
 }
 
-/// The bases the folders `from` keep: each one's program, by its record (no hashing), else its `Longshot.exe` or
-/// `Longshot` (an older one's `Longshot.x86_64`) hashed (a version folder from before records, a standalone copy).
+/// The bases the folders `from` keep: each one's program, by its record (no hashing), else its `ReLink.exe` or
+/// `ReLink` (an older one's `ReLink.x86_64`) hashed (a version folder from before records, a standalone copy).
 #[must_use]
 pub fn bases(from: &[PathBuf], platform: &str) -> Vec<Base> {
     let mut out = Vec::new();
@@ -213,14 +213,14 @@ pub fn bases(from: &[PathBuf], platform: &str) -> Vec<Base> {
                 continue;
             }
         }
-        // (a version the Longshot Launcher installed before it asked the builder: its toolchain.json's file and SHA-256)
+        // (a version the ReLink Launcher installed before it asked the builder: its toolchain.json's file and SHA-256)
         if let Some((tag, sha, path)) = launcher_record(dir) {
             out.push(Base { version: Some(tag), sha256: sha, path });
             continue;
         }
         let mut path = if dir.is_file() { dir.clone() } else { dir.join(crate::program_name(platform)) };
         if !dir.is_file() && !path.is_file() && platform != "windows-x64" {
-            path = dir.join(crate::OLD_LINUX_NAME); // (a version folder from before the program was `Longshot`)
+            path = dir.join(crate::OLD_LINUX_NAME); // (a version folder from before the program was `ReLink`)
         }
         if let Some(sha) = path.is_file().then(|| released_sha(&path)).flatten() {
             out.push(Base { version: None, sha256: sha, path });
@@ -229,7 +229,7 @@ pub fn bases(from: &[PathBuf], platform: &str) -> Vec<Base> {
     out
 }
 
-/// The Longshot Launcher's own record of a version it installed (`toolchain.json`: `tag`, `run`, `sha256`), when its
+/// The ReLink Launcher's own record of a version it installed (`toolchain.json`: `tag`, `run`, `sha256`), when its
 /// file is there.
 fn launcher_record(dir: &Path) -> Option<(String, String, PathBuf)> {
     let v: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("toolchain.json")).ok()?).ok()?;
@@ -257,7 +257,7 @@ fn find_release(forge: &Forge<'_>, list: &[Listed], want: &Want) -> Result<Liste
         Want::Channel(c) => crate::forge::on_channel(list, *c).first().map(|r| (*r).clone()).ok_or_else(|| {
             FetchError::new(
                 "no_release_on_channel",
-                format!("git.magicbean.dev has no {} release of Longshot", c.name()),
+                format!("git.magicbean.dev has no {} release of ReLink", c.name()),
             )
         }),
         Want::Tag(t) => match list.iter().find(|r| &r.tag == t) {
@@ -329,7 +329,7 @@ pub fn fetch(
         FetchError::new(
             "no_builder_in_release",
             format!(
-                "The release {tag} has no longshot-builder for {p} (no {}): it is a release of the earlier kind, \
+                "The release {tag} has no relink-builder for {p} (no {}): it is a release of the earlier kind, \
                  built with make_game.py, which this builder does not install.",
                 manifest_name(&tag, p)
             ),
@@ -409,10 +409,10 @@ fn make(
             Ok(downloaded) => {
                 let through: Vec<String> = chain[..chain.len() - 1].iter().map(|h| h.into.version.clone()).collect();
                 (tell.say)(if chain.len() == 1 {
-                    format!("longshot-builder {tag}: made from {from}'s with a {} KB delta", downloaded >> 10)
+                    format!("relink-builder {tag}: made from {from}'s with a {} KB delta", downloaded >> 10)
                 } else {
                     format!(
-                        "longshot-builder {tag}: made from {from}'s through {} with {} deltas, {} KB",
+                        "relink-builder {tag}: made from {from}'s through {} with {} deltas, {} KB",
                         through.join(", "),
                         chain.len(),
                         downloaded >> 10
@@ -424,7 +424,7 @@ fn make(
             Err(e) if e.code == "cancelled" => return Err(e),
             Err(e) => {
                 (tell.say)(format!(
-                    "longshot-builder {tag}: the {} from {from} did not apply ({}); the full file is downloaded",
+                    "relink-builder {tag}: the {} from {from} did not apply ({}); the full file is downloaded",
                     if chain.len() == 1 { "delta" } else { "chain of deltas" },
                     e.text
                 ));
@@ -442,7 +442,7 @@ fn make(
     download_checked(forge, url, made, full.size, &full.sha256, &mut |b| {
         (tell.progress)(Progress { step: "full", hop: 0, hops: 0, bytes: b, total })
     })?;
-    (tell.say)(format!("longshot-builder {tag}: downloaded whole ({} MB)", full.size >> 20));
+    (tell.say)(format!("relink-builder {tag}: downloaded whole ({} MB)", full.size >> 20));
     Ok((How::Full, None, vec![], full.size))
 }
 

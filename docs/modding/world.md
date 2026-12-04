@@ -9,10 +9,10 @@ picture or a line of text standing at a point and always facing the camera), and
 ([Models](#models)). The renderer draws them after the upscaler
 and before the game's HUD, and each pixel is tested against the scene's own depth, so a wall in front of a shape hides it
 (or dims it). Debug drawing (hitboxes, triggers, paths), markers over a place or an actor, range rings. This is
-`gfx.world` of `longshot/gfx` (the Modding API spec's 10.1), with the permission `gfx.world`.
+`gfx.world` of `relink/gfx` (the Modding API spec's 10.1), with the permission `gfx.world`.
 
 ```js
-import gfx from "longshot/gfx";
+import gfx from "relink/gfx";
 
 using ring = gfx.world.circle(link.position, 1.8, { color: "#40c0ff", occlude: "fade" });   // a handle: moved, released
 const box = gfx.world.box({ x: -0.6, y: 0, z: -0.6 }, { x: 0.6, y: 1.4, z: 0.6 }, { color: "#ff5040" });
@@ -55,8 +55,8 @@ A mod's own 3D model, a glTF 2.0 file of its folder (`.glb`, or `.gltf` with its
 the scene: a hat on Link, a marker over a chest, a co-op player's stand-in, a preview.
 
 ```js
-import gfx from "longshot/gfx";
-import actors from "longshot/actors";
+import gfx from "relink/gfx";
+import actors from "relink/actors";
 
 const hat = await gfx.model("models/hat.glb");                  // read off the game's thread; a Model handle
 const link = actors.list({ type: "Player" })[0];
@@ -140,7 +140,7 @@ To look like part of the game, a thing has to be a game actor.
   generation's made frames carry them.
 - Tested against the scene's depth pixel by pixel. A line lying on the ground or a billboard standing on it is not hidden
   by the ground under it: a small bias, more far away.
-- With `<World>` of `longshot/ui`, a mod's UI can stand in the world too: a whole layout (a name and a health bar) over
+- With `<World>` of `relink/ui`, a mod's UI can stand in the world too: a whole layout (a name and a health bar) over
   an actor, faded as a whole behind walls ([ui.md, World](ui.md#world-labels-over-the-world)), or, with
   `occlude="depth"`, drawn by this layer in the same pass, after the shapes, as a billboard cut by a wall's edge
   ([ui.md, In the scene](ui.md#in-the-scene-occludedepth)). A billboard of the world layer is a single picture or line of
@@ -183,7 +183,7 @@ triangles' and bytes' caps, it leaves to the game.
 ## For contributors
 
 The game side's half is `api::services::gfx` (`game/crates/api/src/services/gfx.rs`: the shapes, their checks and
-caps), its frame's list handed to the renderer by `longshot-game::world` (`game_world_draws`), which the renderer copies
+caps), its frame's list handed to the renderer by `relink-game::world` (`game_world_draws`), which the renderer copies
 into its own primitives at once (`gpu/vk/world_list.h`: a box's 12 edges, a circle's 48 segments, a billboard's image by
 its id; the primitives' layout `gpu/vk/mod_world.h`), and draws in `gpu/vk/vk_world_layer.cpp` with its math in
 `gpu/vk/world_layer.h` and its shaders `gpu/vk/shaders/world.vert` and `world.frag`. The same pass draws the
@@ -196,10 +196,10 @@ World roots of `occlude="depth"` from the atlas the overlays draw them into (`wo
 Models: the file is read by `content::assets::gltf` (`game/crates/content/src/assets/gltf.rs`: the GLB or JSON, its
 buffers, accessors, nodes and materials, every offset and count checked) on the models' reader thread of
 `api::services::models`, which holds each as a `WorldMesh` and charges its bytes to its mod; `api::services::gfx` draws
-it as a shape. `longshot-game::world` publishes the models as their own list (`game_world_models`, `GameWorldModel` and
+it as a shape. `relink-game::world` publishes the models as their own list (`game_world_models`, `GameWorldModel` and
 `GameModelMesh` in `game/game.h`), the renderer copies and checks each mesh once by its id (`gpu/vk/world_models.h`)
 and draws them in `gpu/vk/vk_world_layer.cpp` (`draw_models`, shaders `model.vert` and `model.frag`). Checked by
-`content`'s, `api::services::models`' and `longshot-game::world`'s tests and `tests/test_gfx_world.py`
+`content`'s, `api::services::models`' and `relink-game::world`'s tests and `tests/test_gfx_world.py`
 (`tests/world_models_test.cpp`).
 
 ### What a game run must confirm

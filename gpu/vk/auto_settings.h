@@ -48,7 +48,7 @@ struct Choice {
 enum { GAME = 0, DLSS = 1, FSR4 = 4 };
 enum { RES_QUALITY = 3, RES_PERFORMANCE = 4, RES_BALANCED = 5, RES_ULTRA_PERFORMANCE = 6 };
 
-// The Render resolution each preset sets (longshot-game engine_rules PRESETS; tests/test_auto_settings.py checks they agree):
+// The Render resolution each preset sets (relink-game engine_rules PRESETS; tests/test_auto_settings.py checks they agree):
 // the tier's own, with the game's own upscaler
 constexpr int kTierResolution[] = {0, 4, 2, 1, 1, 1};
 
@@ -123,7 +123,7 @@ inline uint64_t fingerprint(const Hardware& h, uint32_t vendor_id, uint32_t devi
     return f;
 }
 
-// Measured in play, for the game's tuning (longshot-game engine_rules auto_tune, which steps the Render resolution): each
+// Measured in play, for the game's tuning (relink-game engine_rules auto_tune, which steps the Render resolution): each
 // window is the replay's 120 presents (vk_replay.cpp): the GPU's time a frame, the draws a frame and the frame rate. Only
 // windows of play count (150 draws a frame or more, as the control bridge's "play"; menus and loading screens draw fewer).
 // After kWindows of them, their middle values say (LsRendererStatus.auto_load, game/settings_caps.h LS_LOAD_*):

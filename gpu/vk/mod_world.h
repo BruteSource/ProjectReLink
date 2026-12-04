@@ -1,4 +1,4 @@
-/* (longshot) The world layer: what script mods draw inside the 3D scene (longshot/gfx's gfx.world, the Modding API spec's
+/* (relink) The world layer: what script mods draw inside the 3D scene (relink/gfx's gfx.world, the Modding API spec's
    10.1), as the host hands it to the renderer (MkwVkHost version 45's world_take and world_give, gpu/vk/vk_api.h). The host
    keeps each mod's shapes (host/modapi/gfx_world.c): lines, boxes, circles on the ground and billboards (a mod's image, a
    text or a plain square, facing the camera). At the end of the acquire phase it makes one immutable list of every mod's
@@ -7,8 +7,8 @@
    against the scene's depth, before the game's HUD (gpu/vk/vk_world_layer.cpp). Plain C, no Vulkan: the host's C and the
    renderer's C++ both include it. The rules: docs/dev/reference/architecture.md#the-world-layer; for authors
    docs/modding/world.md. */
-#ifndef LONGSHOT_MOD_WORLD_H
-#define LONGSHOT_MOD_WORLD_H
+#ifndef RELINK_MOD_WORLD_H
+#define RELINK_MOD_WORLD_H
 
 #include <stdint.h>
 

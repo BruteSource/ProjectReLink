@@ -242,7 +242,7 @@ pub fn read_upscale(o: &Json) -> Result<Upscale, String> {
     if overlap * 2 >= tile {
         return Err("upscale.settings.overlap is under half a tile: not used".into());
     }
-    let mut key = fnv(0xcbf2_9ce4_8422_2325, "longshot upscale recipe 1");
+    let mut key = fnv(0xcbf2_9ce4_8422_2325, "relink upscale recipe 1");
     key = fnv(fnv(fnv(key, url), sha), format);
     key = fnv(fnv(key, &format!("{scale} {tile} {overlap}")), alpha);
     for p in &patterns {

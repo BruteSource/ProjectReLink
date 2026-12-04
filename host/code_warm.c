@@ -1,4 +1,4 @@
-/* (longshot) The game's code kept in memory under memory pressure (Linux, HOS_CODE_WARM): a host thread of the lowest
+/* (relink) The game's code kept in memory under memory pressure (Linux, HOS_CODE_WARM): a host thread of the lowest
    priority, holding no virtual core, looks every 2 s at which pages of the game's executable mappings the page cache holds
    (mincore) and reads a byte of each, so the kernel sees them
    in use and reclaims other memory first. Pages the cache has let go are left to the game's own faults.
@@ -113,7 +113,7 @@ static uint64_t copy_pages(uint64_t at, const unsigned char *vec, uint64_t pages
     return kept;
 }
 
-/* (longshot) The same pages touched a run at a time: madvise(MADV_POPULATE_READ) over each run of pages mincore found
+/* (relink) The same pages touched a run at a time: madvise(MADV_POPULATE_READ) over each run of pages mincore found
    cached walks them in the kernel as a read of each would (GUP with FOLL_TOUCH: each page marked accessed, as the copy
    does), with one call per run of up to 64 KB (run_pages), not one copy per page. On the Steam Deck (15 W) a pass over
    the game's 750 MB of text took 47-58 ms in play this way and 311-348 ms by the copy (13-16 % of a core); after

@@ -34,7 +34,7 @@ def load(name, path):
 
 
 pg = load("parity_gates", ROOT / "scripts" / "parity_gates.py")
-saves = pg.module("longshot_saves")
+saves = pg.module("relink_saves")
 
 
 def point(name, kind="spawn", **kw):
@@ -51,7 +51,7 @@ def result(points, name="a", error=None):
 
 
 def caption(jpeg, scene=b"KokiriForest", year=2026, second=7):
-    """A made-up caption.sav in the layout longshot_saves.py knows (as tests/test_longshot_saves.py makes one)"""
+    """A made-up caption.sav in the layout relink_saves.py knows (as tests/test_relink_saves.py makes one)"""
     head = bytearray(saves.CAPTION_JPEG)
     head[:4] = saves.CAPTION_MAGIC
     head[saves.CAPTION_CHECK:saves.CAPTION_CHECK + 4] = saves.CAPTION_JPEG_LEN.to_bytes(4, "little")
@@ -335,7 +335,7 @@ class NothingStarted(unittest.TestCase):
         self.assertEqual(self.check(NONE, threads=("Game", "lsmod-rt"))[0], "fail")
         self.assertEqual(self.check(NONE, children=({"pid": 9, "name": "lsmod-net"},))[0], "fail")
         # (the sandbox's broker starts in every confined run, mods or none: listed, not a fail)
-        verdict, lines = self.check(NONE, children=({"pid": 9, "name": "longshot-broker"},))
+        verdict, lines = self.check(NONE, children=({"pid": 9, "name": "relink-broker"},))
         self.assertEqual(verdict, "pass")
         self.assertIn("the sandbox's broker", "\n".join(lines))
         verdict, lines = self.check(NONE, children=({"pid": 9, "name": "something"},))
@@ -485,7 +485,7 @@ class Queue(unittest.TestCase):
         out, err = io.StringIO(), io.StringIO()
         with mock.patch.dict(os.environ, env, clear=False), contextlib.redirect_stdout(out), \
                 contextlib.redirect_stderr(err), mock.patch.object(pg, "ctl", side_effect=AssertionError("started")):
-            for k in ("LONGSHOT_JOB", "LONGSHOT_JOB_MODE"):
+            for k in ("RELINK_JOB", "RELINK_JOB_MODE"):
                 if k not in env:
                     os.environ.pop(k, None)
             code = pg.main(argv)
@@ -497,7 +497,7 @@ class Queue(unittest.TestCase):
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp)
         code, _, err = self.call(["run", "--game", tmp, "--out", tmp, "--name", "a"],
-                                 {"LONGSHOT_JOB": "1", "LONGSHOT_JOB_MODE": "shared"})
+                                 {"RELINK_JOB": "1", "RELINK_JOB_MODE": "shared"})
         self.assertEqual(code, 2)
         self.assertIn("not on Windows", err)
 
@@ -511,15 +511,15 @@ class Queue(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("dev.py queue run", err)
         for mode in ("timing", "gpu"):
-            code, _, err = self.call(argv, {"LONGSHOT_JOB": "1", "LONGSHOT_JOB_MODE": mode})
+            code, _, err = self.call(argv, {"RELINK_JOB": "1", "RELINK_JOB_MODE": mode})
             self.assertEqual(code, 2)
             self.assertIn("--mode shared", err)
         with mock.patch.object(pg, "on_ram", return_value=True):
-            code, _, err = self.call(argv, {"LONGSHOT_JOB": "1", "LONGSHOT_JOB_MODE": "shared"})
+            code, _, err = self.call(argv, {"RELINK_JOB": "1", "RELINK_JOB_MODE": "shared"})
         self.assertEqual(code, 2)
         self.assertIn("RAM file system", err)
         with mock.patch.object(pg, "WINDOWS", True):
-            code, _, err = self.call(argv, {"LONGSHOT_JOB": "1", "LONGSHOT_JOB_MODE": "shared"})
+            code, _, err = self.call(argv, {"RELINK_JOB": "1", "RELINK_JOB_MODE": "shared"})
         self.assertEqual(code, 2)
         self.assertIn("Windows", err)
 
@@ -579,7 +579,7 @@ class Scenario(unittest.TestCase):
 
     def test_the_runs_settings_are_per_frame_game_time(self):
         self.assertEqual(pg.BASE_ENV["HOS_FPS_STEP"], "0")
-        self.assertIn("system/gameplay:game_speed=0", pg.BASE_ENV["LONGSHOT_SET"].split(","))   # (Per frame)
+        self.assertIn("system/gameplay:game_speed=0", pg.BASE_ENV["RELINK_SET"].split(","))   # (Per frame)
         # the 60 cap: at any other the game's rate follows the frames' own, and a frame under 60 fps steps more than a
         # 60th (two runs of main walked 0.3 m and 4.7 m on the same presses, Uncapped on a busy PC)
         self.assertEqual(pg.BASE_ENV["HOS_FPS_MAX"], "60")
@@ -643,7 +643,7 @@ class Settled(unittest.TestCase):
 
 class Driving(unittest.TestCase):
     """The game is driven by the modules the gate loads: every name it calls on them is there (gate 3 died before any run
-    with pipeline_tour's driving moved to scripts/tours/drive.py and the client to longshot_bridge.py)"""
+    with pipeline_tour's driving moved to scripts/tours/drive.py and the client to relink_bridge.py)"""
 
     def test_the_driving_names_are_there(self):
         t, c = pg.tour(), pg.ctl()
@@ -651,7 +651,7 @@ class Driving(unittest.TestCase):
             self.assertTrue(callable(getattr(t, name, None)), name)
         for name in ("start_session", "Failed"):
             self.assertTrue(hasattr(c, name), name)
-        self.assertIs(getattr(t, "longshot_bridge", c), c)   # the tour catches the client's own Failed
+        self.assertIs(getattr(t, "relink_bridge", c), c)   # the tour catches the client's own Failed
 
 
 if __name__ == "__main__":

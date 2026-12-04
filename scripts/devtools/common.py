@@ -29,7 +29,7 @@ SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(SCRIPTS)
 GB = float(1 << 30)
 # (the game's program in a game folder, build_core::game_layout::program_name: started by the builder, never by a player)
-GAME_EXE = "longshot-game.exe" if WINDOWS else "longshot-game"
+GAME_EXE = "relink-game.exe" if WINDOWS else "relink-game"
 
 
 def say(who, text, err=False):
@@ -78,13 +78,13 @@ def old_places():
     dev_home(), and until then dev_path reads it there. The old development folder (bases/, builder/) only while
     RELINK_DEV_HOME is unset: when set, it was and is that folder"""
     if WINDOWS:
-        local = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Longshot")
-        conf = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "Longshot")
+        local = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "ReLink")
+        conf = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "ReLink")
         old = {"": os.path.join(local, "dev"), "queue": os.path.join(local, "queue")}
     else:
         cache = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
         conf = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config"),
-                            "longshot")
+                            "relink")
         old = {"": os.path.join(cache, "relink-dev"), "queue": os.path.join(cache, "relink-queue")}
     # (these two files only: Tooling's sign-in and chat files share that folder and stay in it)
     for name in ("job_queue.json", "dev_build.json"):
@@ -109,7 +109,7 @@ def dev_path(rel):
 
 
 def work_dir(tree, windows=None):
-    """A checkout's own work folder for `mise run build`, `dev.py builder` and `dev.py rt` (longshot-builder's --work): work/<checkout>
+    """A checkout's own work folder for `mise run build`, `dev.py builder` and `dev.py rt` (relink-builder's --work): work/<checkout>
     (work-windows/ for the Windows game built on Linux, RX_TARGET=windows), keyed by the checkout's folder, so two checkouts
     (two agents) never build in one"""
     if windows is None:
@@ -223,15 +223,15 @@ def copy_tree(src, dst, skip=()):
 
 
 def organized_game(game):
-    """Whether game is a folder longshot-builder organized (its data/image.bin): its logs and traces are then in
+    """Whether game is a folder relink-builder organized (its data/image.bin): its logs and traces are then in
     diagnostics/logs/ and its crash records in diagnostics/bug-reports/ (gpu/vk/vk_paths.h organized_game and log_path,
-    game/crates/longshot-game/src/layout.rs); a folder it did not organize keeps them in logs/ and bug-reports/"""
+    game/crates/relink-game/src/layout.rs); a folder it did not organize keeps them in logs/ and bug-reports/"""
     return os.path.isfile(os.path.join(game, "data", "image.bin"))
 
 
 def game_diagnostics(game, rel):
     """<game>/<rel> where the game writes rel ("logs", "bug-reports", or a path under them): under diagnostics/ in a folder
-    longshot-builder organized"""
+    relink-builder organized"""
     parts = rel.split("/")
     return os.path.join(game, "diagnostics", *parts) if organized_game(game) else os.path.join(game, *parts)
 

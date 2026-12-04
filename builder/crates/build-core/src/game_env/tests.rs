@@ -17,9 +17,9 @@ fn real_of(vars: &[(&str, &Path)]) -> impl Fn(&str) -> Option<OsString> {
 const PLAYER: &str = "HOS_T_BESIDE=1\nHOS_T_SHARED=beside\nVK_ADD_LAYER_PATH=/x\nLD_PRELOAD=/x.so\nPATH=C:\\x\n\
 SDL_DYNAMIC_API=/x.so\nHOS_ENV_FILE=other.txt\nHOS_SAMPLE_FILE=/home/x/.bashrc\nRX_VK_DUMP_DIR=C:\\Users\\x\n\
 RX_VK_SKIP_CODE=2c56,ab\nRX_VK_DLSS_DIR=/opt/ngx\nHOS_T_HOME=~\nSDL_VULKAN_LIBRARY=x.dll\nSDL_VIDEO_EGL_DRIVER=x.so\n\
-SDL_AUDIODRIVER=pulseaudio\nHOS_T_UP=..\nHOS_SAMPLE_FILE=longshot_vk.dll\nRX_VK_FRAME_LOG=x.txt\nRX_VK_DUMP_DIR=dumps\n\
-HOS_PRESENT_TRACE=t.txt\nRX_VK_DLSS_DIR=\\\\server\\share\nHOS_AUDIO_DUMP=image.bin\nLONGSHOT_PROFILE=p\n\
-LONGSHOT_SHADER_CACHE=c\nRX_VK_HANG_DUMP=longshot_options.ini\nRX_VK_SHOTS=user\nHOS_INPUT_SCRIPT=1:A,2:A\n\
+SDL_AUDIODRIVER=pulseaudio\nHOS_T_UP=..\nHOS_SAMPLE_FILE=relink_vk.dll\nRX_VK_FRAME_LOG=x.txt\nRX_VK_DUMP_DIR=dumps\n\
+HOS_PRESENT_TRACE=t.txt\nRX_VK_DLSS_DIR=\\\\server\\share\nHOS_AUDIO_DUMP=image.bin\nRELINK_PROFILE=p\n\
+RELINK_SHADER_CACHE=c\nRX_VK_HANG_DUMP=relink_options.ini\nRX_VK_SHOTS=user\nHOS_INPUT_SCRIPT=1:A,2:A\n\
 RX_VK_MENU_SCRIPT=1:INS\nHOS_CONTROL_PEER_SID=S-1-5-21-1-2-3-1001\nHOS_SANDBOX=0\n\
 HOS_T_NOTE=0  # mute\nHOS_T_TAB=off\t# a tab before it\nHOS_T_HASH=a#b\nHOS_T_ONLY= # nothing but a note\n";
 
@@ -42,8 +42,8 @@ fn a_player_s_file_sets_the_game_s_switches_alone() {
         "HOS_AUDIO_DUMP",
         "RX_VK_HANG_DUMP",
         "RX_VK_SHOTS",
-        "LONGSHOT_PROFILE",
-        "LONGSHOT_SHADER_CACHE",
+        "RELINK_PROFILE",
+        "RELINK_SHADER_CACHE",
         "HOS_INPUT_SCRIPT",
         "RX_VK_MENU_SCRIPT",
         "HOS_CONTROL_PEER_SID",
@@ -67,14 +67,14 @@ fn a_player_s_file_sets_the_game_s_switches_alone() {
 /// `HOS_ENV_FILE`'s file sets any name but the sandbox's own: `HOS_SANDBOX` from a file never takes effect.
 #[test]
 fn hos_env_file_sets_anything_but_the_sandbox_s_own() {
-    let text = "# a test run's own switches\nHOS_T_OTHER=1\nVK_T_LAYER=/y\nHOS_SANDBOX=0\nLONGSHOT_PADS_FD=9\n\
-                LONGSHOT_SANDBOX_ANY=/x\nHOS_SAMPLE_FILE=/s/x\n";
+    let text = "# a test run's own switches\nHOS_T_OTHER=1\nVK_T_LAYER=/y\nHOS_SANDBOX=0\nRELINK_PADS_FD=9\n\
+                RELINK_SANDBOX_ANY=/x\nHOS_SAMPLE_FILE=/s/x\n";
     let e = resolve_text(&|_| None, Some((text, true)), None);
     assert_eq!(
         (e.get("HOS_T_OTHER"), e.get("VK_T_LAYER"), e.get("HOS_SAMPLE_FILE")),
         (Some("1"), Some("/y"), Some("/s/x"))
     );
-    for own in ["HOS_SANDBOX", "LONGSHOT_PADS_FD", "LONGSHOT_SANDBOX_ANY"] {
+    for own in ["HOS_SANDBOX", "RELINK_PADS_FD", "RELINK_SANDBOX_ANY"] {
         assert_eq!(e.get(own), None, "{own}: the real environment's alone");
     }
 }
@@ -103,8 +103,8 @@ fn the_file_is_hos_env_file_s_else_the_profile_s_else_the_game_folder_s() {
     for f in [&game, &profile, &empty] {
         std::fs::create_dir_all(f).unwrap();
     }
-    std::fs::write(game.join("longshot_env.txt"), "HOS_T_SHARED=beside\n").unwrap();
-    std::fs::write(profile.join("longshot_env.txt"), "HOS_T_SHARED=profile\n").unwrap();
+    std::fs::write(game.join("relink_env.txt"), "HOS_T_SHARED=beside\n").unwrap();
+    std::fs::write(profile.join("relink_env.txt"), "HOS_T_SHARED=profile\n").unwrap();
     std::fs::write(d.join("test_env.txt"), "HOS_T_SHARED=other\n").unwrap();
     let shared =
         |vars: &[(&str, &Path)]| resolve(&real_of(vars), &d, Some(&game)).get("HOS_T_SHARED").map(str::to_owned);
@@ -113,13 +113,13 @@ fn the_file_is_hos_env_file_s_else_the_profile_s_else_the_game_folder_s() {
     assert_eq!(shared(&[("HOS_ENV_FILE", Path::new("test_env.txt"))]).as_deref(), Some("other"), "relative: the cwd's");
     let missing = resolve(&real_of(&[("HOS_ENV_FILE", &d.join("missing.txt"))]), &d, Some(&game));
     assert_eq!(missing.get("HOS_T_SHARED"), None, "a named file that is not there sets nothing");
-    assert_eq!(shared(&[("LONGSHOT_PROFILE", &profile)]).as_deref(), Some("profile"));
-    assert_eq!(shared(&[("LONGSHOT_PROFILE", &empty)]).as_deref(), Some("beside"), "a profile without one");
+    assert_eq!(shared(&[("RELINK_PROFILE", &profile)]).as_deref(), Some("profile"));
+    assert_eq!(shared(&[("RELINK_PROFILE", &empty)]).as_deref(), Some("beside"), "a profile without one");
     std::fs::create_dir_all(game.join("config")).unwrap();
-    std::fs::write(game.join("config/longshot_env.txt"), "HOS_T_SHARED=organized\n").unwrap();
+    std::fs::write(game.join("config/relink_env.txt"), "HOS_T_SHARED=organized\n").unwrap();
     assert_eq!(shared(&[]).as_deref(), Some("organized"));
-    assert_eq!(shared(&[("LONGSHOT_PROFILE", &profile)]).as_deref(), Some("profile"));
-    assert_eq!(std::fs::read_to_string(game.join("longshot_env.txt")).unwrap(), "HOS_T_SHARED=beside\n", "not changed");
+    assert_eq!(shared(&[("RELINK_PROFILE", &profile)]).as_deref(), Some("profile"));
+    assert_eq!(std::fs::read_to_string(game.join("relink_env.txt")).unwrap(), "HOS_T_SHARED=beside\n", "not changed");
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -152,7 +152,7 @@ fn the_file_s_values_are_checked_against_the_switch_table() {
     assert!(e.notes.iter().any(|n| n.contains(&format!("{int}=lots left out"))), "{:?}", e.notes);
     let e = resolve_text(&|_| None, Some((&format!("{int}=0x1f\n"), true)), None);
     assert_eq!(e.get(int), Some("0x1f"), "strtol's base 0");
-    let said = strangers(["HOS_T_TYPO", gone, int, "EDEN_T", "LONGSHOT_NOT_A_SWITCH", "PATH", "HOS_T_TYPO"]);
+    let said = strangers(["HOS_T_TYPO", gone, int, "EDEN_T", "RELINK_NOT_A_SWITCH", "PATH", "HOS_T_TYPO"]);
     assert_eq!(said.len(), 2, "{said:?}");
     assert!(said[0].contains("HOS_T_TYPO is set, and is not a switch of this build"), "{said:?}");
     assert!(said[1].contains(&format!("{gone} is set, and is no longer a switch")), "{said:?}");
@@ -162,21 +162,21 @@ fn the_file_s_values_are_checked_against_the_switch_table() {
 /// filter), the sandbox's own; on Windows a name not in capitals (case-blind: `hos_sandbox` is `HOS_SANDBOX`).
 #[test]
 fn a_file_never_loads_code_or_names_the_sandbox_s_switches_in_another_case() {
-    for name in ["LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT", "LONGSHOT_GAME_MODULE", "HOS_SANDBOX", "LONGSHOT_PADS_FD"]
+    for name in ["LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT", "RELINK_GAME_MODULE", "HOS_SANDBOX", "RELINK_PADS_FD"]
     {
         for windows in [false, true] {
             assert!(refused_on(name, "x", true, windows).is_some(), "{name}, Windows {windows}");
         }
     }
-    for name in ["hos_sandbox", "Longshot_Builder_Channel", "longshot_profile", "Hos_T_Switch"] {
+    for name in ["hos_sandbox", "ReLink_Builder_Channel", "relink_profile", "Hos_T_Switch"] {
         assert!(refused_on(name, "0", true, true).is_some(), "{name}: Windows reads it as its capitals");
     }
     assert!(crate::env_own::own_on("hos_sandbox", true) && !crate::env_own::own_on("hos_sandbox", false));
     assert!(same_name_on("hos_sandbox", "HOS_SANDBOX", true) && !same_name_on("hos_sandbox", "HOS_SANDBOX", false));
     assert_eq!(refused_on("HOS_T_SWITCH", "1", true, true), None);
     assert_eq!(refused_on("VK_T_LAYER", "/y", true, false), None, "HOS_ENV_FILE's: any other name");
-    let e = resolve_text(&|_| None, Some(("LD_PRELOAD=/x.so\nLONGSHOT_GAME_MODULE=m\n", true)), None);
-    assert_eq!((e.get("LD_PRELOAD"), e.get("LONGSHOT_GAME_MODULE")), (None, None));
+    let e = resolve_text(&|_| None, Some(("LD_PRELOAD=/x.so\nRELINK_GAME_MODULE=m\n", true)), None);
+    assert_eq!((e.get("LD_PRELOAD"), e.get("RELINK_GAME_MODULE")), (None, None));
 }
 
 /// A real variable set, even empty, goes over the file (as the game's `getenv` saw it set).
@@ -202,7 +202,7 @@ fn every_switches_def_row_parses() {
     assert_eq!(sw, def.lines().filter(|l| l.starts_with("SW(")).count());
     assert!(sw > 100 && switches::GONE.len() > 10);
     assert!(switches::find("HOS_SANDBOX").is_some() && switches::find("HOS_START_SLOT").is_some());
-    let quoted = switches::find("LONGSHOT_SAFE_START").expect("a row with \\\" in its text");
+    let quoted = switches::find("RELINK_SAFE_START").expect("a row with \\\" in its text");
     assert_eq!(quoted.ty, switches::Type::Bool);
     let many = "// a note\nSW(A_B, diag, int, // the type\n   \"unset\" \" joined\",\n   \"what\") /* after */\nGONE(C, \"d\", \"e\")\nSETTING(F, \"m:k\")\n";
     assert_eq!(
@@ -244,25 +244,25 @@ fn every_switches_def_row_parses() {
 #[test]
 fn apply_sets_the_command_s_environment_and_says_its_notes() {
     let d = scratch("apply");
-    std::fs::write(d.join("longshot_env.txt"), "HOS_T_APPLIED=1\nHOS_SANDBOX=0\nHOS_T_NO_SUCH=1\n").unwrap();
-    let mut c = std::process::Command::new(d.join("longshot-game"));
-    c.current_dir(&d).env_remove("HOS_ENV_FILE").env_remove("LONGSHOT_PROFILE").env_remove("HOS_SANDBOX");
+    std::fs::write(d.join("relink_env.txt"), "HOS_T_APPLIED=1\nHOS_SANDBOX=0\nHOS_T_NO_SUCH=1\n").unwrap();
+    let mut c = std::process::Command::new(d.join("relink-game"));
+    c.current_dir(&d).env_remove("HOS_ENV_FILE").env_remove("RELINK_PROFILE").env_remove("HOS_SANDBOX");
     let mut said = Vec::new();
     apply(&mut c, &mut |l| said.push(l.to_owned()));
     let env = |n: &str| c.get_envs().find(|(k, _)| *k == n).map(|(_, v)| v.map(std::ffi::OsStr::to_os_string));
     assert_eq!(env("HOS_T_APPLIED"), Some(Some("1".into())));
     assert_eq!(env("HOS_START_SLOT"), Some(None), "taken away");
     assert_eq!(env("HOS_SANDBOX"), Some(None), "a file's HOS_SANDBOX does not take effect");
-    assert!(said.iter().any(|l| l.starts_with("env: longshot_env.txt: HOS_SANDBOX left out")), "{said:?}");
+    assert!(said.iter().any(|l| l.starts_with("env: relink_env.txt: HOS_SANDBOX left out")), "{said:?}");
     assert!(said.iter().any(|l| l.contains("HOS_T_NO_SUCH is set, and is not a switch")), "{said:?}");
     let _ = std::fs::remove_dir_all(&d);
 }
 
 /// A relative `HOS_ENV_FILE` is the game's working folder's: the command's, else the builder's own, which the game
-/// inherits (`longshot-builder game` sets none).
+/// inherits (`relink-builder game` sets none).
 #[test]
 fn a_relative_file_is_the_game_s_working_folder_s() {
-    let mut c = std::process::Command::new("/nowhere/longshot-game");
+    let mut c = std::process::Command::new("/nowhere/relink-game");
     assert_eq!(cwd_of(&c), std::env::current_dir().unwrap());
     c.current_dir("/somewhere");
     assert_eq!(cwd_of(&c), Path::new("/somewhere"));

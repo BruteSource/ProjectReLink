@@ -1,4 +1,4 @@
-//! A checked manifest as JSON, the one shape every tool shows it in (`Longshot.exe mod installed`'s `manifest`, `mod
+//! A checked manifest as JSON, the one shape every tool shows it in (`ReLink.exe mod installed`'s `manifest`, `mod
 //! settings`' settings): what the game's reader made of `mod.toml` ([`super::parse`]), every default filled in and
 //! every field in one form, so a launcher reads it and never parses `mod.toml` itself.
 //!

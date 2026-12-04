@@ -1,7 +1,7 @@
 // Scanlines' tests, against the fake game: game.gfx.effects is what the renderer would draw, an output effect with its
 // passes, each pass's image, inputs, params and the params the renderer fills.
 
-import type { Tests } from "longshot/testing";
+import type { Tests } from "relink/testing";
 
 export default {
   "it is an output effect of two passes, the raster at 240 lines capped at half the output": async (game, assert) => {

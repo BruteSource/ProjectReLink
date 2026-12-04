@@ -1,6 +1,6 @@
 //! The host's C files the game compiles ([`host_sources`]): any C of the game's, game/ beside host/, among them, on both
 //! OSes, and any C++ of the game's, game/*.cpp alone, compiled as C++ with the host's flags and [`GAME_CXX`]
-//! ([`plan_host`]). The checkout's own game/ has none: the game side is Rust (game/crates, linked as liblongshot_rs.a).
+//! ([`plan_host`]). The checkout's own game/ has none: the game side is Rust (game/crates, linked as librelink_rs.a).
 
 use super::*;
 use crate::options::Settings;

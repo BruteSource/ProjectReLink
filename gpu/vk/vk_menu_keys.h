@@ -111,7 +111,7 @@ struct PromptOpens {
     }
 };
 
-/// (longshot) A held key's or button's repeats on the hosted page: the first after 0.35 s, then 12 a second, 30 a second
+/// (relink) A held key's or button's repeats on the hosted page: the first after 0.35 s, then 12 a second, 30 a second
 /// once held 1.5 s. Only a hold whose press was taken repeats: one already down as the menu opens, or one the keyboard
 /// row refused, does not.
 struct HeldRepeats {

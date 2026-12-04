@@ -2,9 +2,9 @@
 // what hit him and who threw it. A rule's `where.source` names a hit's source by type: `type` what hit (a projectile,
 // or the attacker itself), `owner` who threw or shot it, as the game links a projectile to its creator.
 
-import { damaged } from "longshot/actors";
-import log from "longshot/log";
-import { damageTaken } from "longshot/rules";
+import { damaged } from "relink/actors";
+import log from "relink/log";
+import { damageTaken } from "relink/rules";
 
 damageTaken.add({ scale: 0.5, where: { source: { owner: "Enemy_Octorok" } } });
 

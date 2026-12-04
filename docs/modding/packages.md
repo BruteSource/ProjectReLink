@@ -2,7 +2,7 @@
 
 A mod can reach players as one file: a **package**, `<owner>.<name>_<version>.lsmod` (or a `.zip` with `mod.toml` at
 its root, read the same way). It is an ordinary zip archive. A mod shared from a git repository needs none
-([sources](publishing.md#the-kinds-of-source)). This page says how to make one that Longshot takes, every rule the
+([sources](publishing.md#the-kinds-of-source)). This page says how to make one that ReLink takes, every rule the
 archive reader checks (with the exact message it gives when it refuses), and where an unpacked mod goes.
 
 What goes in `mod.toml` is in [manifest.md](manifest.md).
@@ -13,16 +13,16 @@ What goes in `mod.toml` is in [manifest.md](manifest.md).
 - [Every refusal, and what to do about it](#every-refusal-and-what-to-do-about-it)
 - [Where unpacked mods go](#where-unpacked-mods-go)
 
-> **Where this stands.** The archive reader is in Longshot's source, and the scan of the profile's `mods` folder reads packages
+> **Where this stands.** The archive reader is in ReLink's source, and the scan of the profile's `mods` folder reads packages
 > with it. The launcher's **Add a .zip…** still checks a zip
 > with its own first version of these rules, until this reader is shared with it.
 
 ## What a profile's mods folder can hold
 
-| What | How Longshot recognises it | Its id |
+| What | How ReLink recognises it | Its id |
 |---|---|---|
 | A **package** `something.lsmod` | a zip with `mod.toml` at its root | the manifest's |
-| A **folder mod** | a folder with `mod.toml`: directly in `mods/`, or at `<owner>/<name>/` of its id as the launcher installs it ([Ids](manifest.md#ids)) | the manifest's. The folder at `<owner>/<name>/` of its id wins over every other copy of that id (a folder directly in `mods/`, a package) (while developing, `Longshot.exe mod run` links your folder in, in place of every copy). With none there, copies of one id in two places (two folders, or a folder and a package) load neither: the Mods tab names both, remove one. A mod's grants and storage are its id's, so no other copy can take them |
+| A **folder mod** | a folder with `mod.toml`: directly in `mods/`, or at `<owner>/<name>/` of its id as the launcher installs it ([Ids](manifest.md#ids)) | the manifest's. The folder at `<owner>/<name>/` of its id wins over every other copy of that id (a folder directly in `mods/`, a package) (while developing, `ReLink.exe mod run` links your folder in, in place of every copy). With none there, copies of one id in two places (two folders, or a folder and a package) load neither: the Mods tab names both, remove one. A mod's grants and storage are its id's, so no other copy can take them |
 | An **emulator mod** | a folder with `romfs/`, `exefs/` or `cheats/` in it, one to four levels down, and no `mod.toml` | `local/<folder name>`, the name in lower case with each run of other characters written `-` |
 
 A `.zip` with no `mod.toml` at its root is not read by the game: unpack an emulator mod's `.zip` into a folder of
@@ -33,7 +33,7 @@ the mod as a file, or host release files for a source or a repo.
 
 ## Making a package
 
-**With `Longshot.exe mod pack`** ([the tools](tools.md#pack)), in the mod's folder: it checks the mod as `mod check`
+**With `ReLink.exe mod pack`** ([the tools](tools.md#pack)), in the mod's folder: it checks the mod as `mod check`
 does, packs `mod.toml`, `src/`, `vendor/` and the mod's other files (not tests, `types/`, `node_modules/`, dot files or
 the npm and TypeScript project files), reads the package back with the game's own reader (the rules below), and writes
 `<owner>.<name>_<version>.lsmod`. By hand, or from another tool, as follows.
@@ -51,7 +51,7 @@ heart-tracker/            <- your mod's folder (not in the archive)
 A TypeScript mod's package holds what the game loads: its sources, `src/` (`src/main.ts`, named by `mod.toml`'s
 `entry`), which the game compiles as it loads them. Nothing is built before packing.
 
-Name it `<owner>.<name>_<version>.lsmod`: `mooki.heart-tracker_1.2.0.lsmod`. (Longshot reads the id and the version
+Name it `<owner>.<name>_<version>.lsmod`: `mooki.heart-tracker_1.2.0.lsmod`. (ReLink reads the id and the version
 from `mod.toml`, not from the name; the name is for people.)
 
 **Linux and macOS**, from inside the folder:
@@ -63,7 +63,7 @@ zip -r -X ../mooki.heart-tracker_1.2.0.lsmod .
 
 `-X` leaves out extra file attributes. Do **not** use `-y` (it stores symbolic links as links, which are refused);
 without it, zip stores the file a link points to. On macOS, prefer this over Finder's **Compress**, which adds a
-`__MACOSX/` folder of `._` files to the archive (allowed, but useless to Longshot).
+`__MACOSX/` folder of `._` files to the archive (allowed, but useless to ReLink).
 
 **Windows**: open the mod's folder, select everything in it, then **Send to > Compressed (zipped) folder**, and rename
 the result to `.lsmod`. With 7-Zip, choose the **zip** format and the **Deflate** method (not Deflate64, BZip2, LZMA or
@@ -88,7 +88,7 @@ The game loads only a mod's own files: it has no `node_modules/` and never fetch
 
 ```sh
 npm install left-pad            # or pnpm, yarn, bun: anything that fills node_modules/
-Longshot.exe mod vendor         # vendor/left-pad@1.3.0/..., the mod's imports rewritten to it
+ReLink.exe mod vendor         # vendor/left-pad@1.3.0/..., the mod's imports rewritten to it
 ```
 
 `mod vendor` ([the tools](tools.md#vendor)) reads `node_modules/` and changes the mod so it no longer needs it:
@@ -99,7 +99,7 @@ Longshot.exe mod vendor         # vendor/left-pad@1.3.0/..., the mod's imports r
   and its TypeScript declarations;
 - the import is rewritten to the copied file (`../vendor/left-pad@1.3.0/index.js`), which the game loads as any file of
   the mod;
-- `vendor/longshot-vendor.json` records each package (name, version, licence, content hash, files) and what each
+- `vendor/relink-vendor.json` records each package (name, version, licence, content hash, files) and what each
   rewritten import was: run `mod vendor` again after an update in `node_modules/` and it updates `vendor/`, and removes a
   package no longer imported.
 

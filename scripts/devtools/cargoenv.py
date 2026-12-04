@@ -11,9 +11,9 @@ cargos at once safe, never that. What checkouts do share is the compiler cache: 
 the PC (their paths are the same in every checkout); the workspace's own crates are compiled per checkout. Each target
 folder holds every profile cargo builds (dev, release, test) side by side, as cargo keeps them.
 
-The variables: CARGO_TARGET_DIR (LONGSHOT_CARGO_TARGET_ROOT/<checkout>-<hash>, the root by default the development
+The variables: CARGO_TARGET_DIR (RELINK_CARGO_TARGET_ROOT/<checkout>-<hash>, the root by default the development
 folder's target-shared/), and with sccache RUSTC_WRAPPER, SCCACHE_DIR (the development folder's sccache/) and
-CARGO_INCREMENTAL=0 (sccache caches no incremental build). LONGSHOT_SCCACHE=0 turns the cache off.
+CARGO_INCREMENTAL=0 (sccache caches no incremental build). RELINK_SCCACHE=0 turns the cache off.
 """
 import hashlib
 import os
@@ -22,7 +22,7 @@ import shutil
 
 from . import common
 
-ROOT_VAR = "LONGSHOT_CARGO_TARGET_ROOT"
+ROOT_VAR = "RELINK_CARGO_TARGET_ROOT"
 
 
 def target_root(environ=None):
@@ -39,9 +39,9 @@ def target_dir(tree, environ=None):
 
 
 def sccache(environ=None):
-    """The sccache program, or None (not installed, or LONGSHOT_SCCACHE=0); LONGSHOT_SCCACHE=<program> names it"""
+    """The sccache program, or None (not installed, or RELINK_SCCACHE=0); RELINK_SCCACHE=<program> names it"""
     env = os.environ if environ is None else environ
-    named = env.get("LONGSHOT_SCCACHE", "")
+    named = env.get("RELINK_SCCACHE", "")
     if named == "0":
         return None
     if named:

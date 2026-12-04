@@ -4,7 +4,7 @@ Each enemy's name over its head in the world, with its health as a bar, for the 
 
 What it shows:
 
-- `<World>` of `longshot/ui` ([World](../../ui.md#world-labels-over-the-world)): a label placed over a
+- `<World>` of `relink/ui` ([World](../../ui.md#world-labels-over-the-world)): a label placed over a
   point of the world. `at={enemy.actor}` follows the actor: the game reads its position and places the label each
   frame, with no script running, and hides it behind the camera, off the screen, past `maxDistance` (40 m here, faded
   over its last 8) or once the actor is gone;
@@ -13,7 +13,7 @@ What it shows:
   enemies only move sends nothing;
 - a readable name made from the actor's type, `Enemy_Peahat_Larva` as "Peahat Larva", `Enemy_DekuBaba` as "Deku Baba",
   with a small table for the few that read better otherwise (no text of the game's);
-- `list({ typePrefix: "Enemy_", near: { position, within: 25 }, nearest: true, limit: 32 })` of `longshot/actors` once a
+- `list({ typePrefix: "Enemy_", near: { position, within: 25 }, nearest: true, limit: 32 })` of `relink/actors` once a
   frame, with `player.state()` for where Link is: the host chooses the 32 nearest enemies before any object is made;
 - a line in the log when what it sees changes (looked at once a second), `enemies: listed 3, near 1, labels 1` (the
   enemies the list had, from a `list({ typePrefix: "Enemy_" })` made only then, those within 25 m of Link, the labels
@@ -32,12 +32,12 @@ page.
 
 Its tests ([test/names.test.ts](test/names.test.ts)) place enemies with the fake game's `setActor`, move and hit them,
 and read each label's place with `game.ui.worlds()` (the fake camera's projection), and open and close the debug page
-as the player would (`game.ui.openDebug()`, `closeDebug()`). Run them from the root of a Longshot
-checkout (no game needed: they run headless on the game's own engine over a fake game; or `Longshot.exe mod test` in
+as the player would (`game.ui.openDebug()`, `closeDebug()`). Run them from the root of a ReLink
+checkout (no game needed: they run headless on the game's own engine over a fake game; or `ReLink.exe mod test` in
 this folder):
 
 ```sh
-Longshot.exe mod test docs/modding/examples/enemy-names
+ReLink.exe mod test docs/modding/examples/enemy-names
 ```
 
 It is TSX, laid out as [the guide](../../scripting.md#getting-started) says:

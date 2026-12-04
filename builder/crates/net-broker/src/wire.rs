@@ -119,7 +119,7 @@ pub enum Kind {
     Fetch = 0,
     /// A WebSocket (`wss:`).
     WebSocket = 1,
-    /// A local endpoint (`longshot/ipc`): a Unix socket or a Windows named pipe.
+    /// A local endpoint (`relink/ipc`): a Unix socket or a Windows named pipe.
     Ipc = 2,
 }
 

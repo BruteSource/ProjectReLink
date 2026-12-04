@@ -1,5 +1,5 @@
 #version 450
-// (longshot) The mods' output effects' light in nits (Rec. 2020, an RGBA16F image: gpu/vk/vk_effects.cpp, over what
+// (relink) The mods' output effects' light in nits (Rec. 2020, an RGBA16F image: gpu/vk/vk_effects.cpp, over what
 // hdr_encode.comp's HDR_NITS variant made) encoded to HDR10 as hdr_encode.comp encodes its own: PQ of the light, below 0
 // none.
 layout(local_size_x = 8, local_size_y = 8) in;

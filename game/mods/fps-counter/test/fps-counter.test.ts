@@ -1,10 +1,10 @@
-// FPS counter's tests, on the fake game (Longshot.exe mod test game/mods/fps-counter): Off draws and asks nothing, each
+// FPS counter's tests, on the fake game (ReLink.exe mod test game/mods/fps-counter): Off draws and asks nothing, each
 // level asks the renderer for its detail and draws its lines, the corner and the footer follow the settings, the graph,
-// its lines kept in longshot_options.ini under the renderer's old keys, and the script's cost.
+// its lines kept in relink_options.ini under the renderer's old keys, and the script's cost.
 
-import type { FakeGame, FakeStats, Tests, UiDraw } from "longshot/testing";
-import log from "longshot/log";
-import { now } from "longshot/time";
+import type { FakeGame, FakeStats, Tests, UiDraw } from "relink/testing";
+import log from "relink/log";
+import { now } from "relink/time";
 import { baseText, lowText, msText, rateGrade, steadyRate, Steady } from "../src/counter.ts";
 import { graphTop } from "../src/graph.ts";
 
@@ -36,7 +36,7 @@ const STATS: FakeStats = {
   columns: Array.from({ length: 64 }, (_, i) => ({ ms: i % 2 ? 7 : 0, id: i + 1, parts: [4, 1, 0, 2, 0, 0, 0],
     renderThread: [2, 1, 4], marked: i === 63 })),
   dev: ["5.2 of 7.8 GB", "1843, 2.1 GB", "2481", "120", "40", "0", "12.3 MB/s", "2190", "0.10 ms", "0.40 ms", "1.5 MB"],
-  vramOver: false, version: "Longshot v2.0.5", cpu: "AMD Ryzen 5 5600X", gpu: "NVIDIA GeForce RTX 3090",
+  vramOver: false, version: "ReLink v2.0.5", cpu: "AMD Ryzen 5 5600X", gpu: "NVIDIA GeForce RTX 3090",
   driver: "NVIDIA 580.0", render: ["Render 2560x1440", "DLSS Quality, DLAA"],
 };
 
@@ -79,7 +79,7 @@ export default {
     game.frameStats({ ...STATS, frameGeneration: false, detail: "fps" });
     game.setSetting("fps_counter", 1);
     await game.frames(16);
-    assert.equal(game.optionsLine("fps_counter"), "1", "kept as fps_counter= in longshot_options.ini");
+    assert.equal(game.optionsLine("fps_counter"), "1", "kept as fps_counter= in relink_options.ini");
     assert.equal(huds(game).length, 1);
     assert.deepEqual(game.frameStatsAsked, { detail: "fps", render: false });
     const t = texts(game);
@@ -145,7 +145,7 @@ export default {
     }
     assert.ok(asked.has(JSON.stringify({ detail: "dev", render: true })), [...asked].join(" "));
     const t = texts(game);
-    for (const want of ["VRAM", "5.2 of 7.8 GB", "Write-backs", "Longshot v2.0.5", "NVIDIA GeForce RTX 3090",
+    for (const want of ["VRAM", "5.2 of 7.8 GB", "Write-backs", "ReLink v2.0.5", "NVIDIA GeForce RTX 3090",
       "Render 2560x1440"])
       assert.ok(t.includes(want), want + ": " + JSON.stringify(t));
     assert.ok(!t.includes("2481"), "the Draws line turned off");
@@ -183,7 +183,7 @@ export default {
     game.setSetting("cpu_and_gpu_lines", false);
     await game.frames(16);
     const t = texts(game);
-    assert.ok(t.includes("Longshot v2.0.5") && !t.includes("AMD Ryzen 5 5600X"), JSON.stringify(t));
+    assert.ok(t.includes("ReLink v2.0.5") && !t.includes("AMD Ryzen 5 5600X"), JSON.stringify(t));
   },
 
   "the corner and back to Off": async (game, assert) => {

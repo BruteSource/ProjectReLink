@@ -2,7 +2,7 @@
 
 A mod declares its settings in `mod.toml`, and the game draws them in the mod's page of the Mods tab, with the menu's
 own rows: the player changes them there (or in the launcher, with the game closed), and the mod reads them with
-`longshot/settings`. There is no settings file to write and no menu to draw; a mod that wants a page of its own mounts a
+`relink/settings`. There is no settings file to write and no menu to draw; a mod that wants a page of its own mounts a
 `SettingsPage` ([Surfaces](ui.md#surfaces-mount)) and the Mods tab shows it under the declared ones (`<SettingRow id>` puts
 a declared setting on it as its standard row); one that wants a page
 for testing mounts a `DebugPage` ([A debug page](ui.md#a-debug-page)), which the Mods tab opens from its Debug line.
@@ -81,10 +81,10 @@ At most 64 settings. Every setting has:
 | `label` | yes | Its row's name, 1 to 128 bytes, no control character |
 | `help` | no | What the help box says when its row is selected, up to 1024 bytes |
 | `scope` | no | Where its value is kept: `global`, `profile` (the default) or `save` ([Scopes](#scopes)) |
-| `store` | no | In place of `scope`: `"options"`, kept in the profile's `settings.toml` under its id, as Longshot's own settings are ([The options file](#the-options-file)); `"run"`, kept for the run alone (its default at every start) |
+| `store` | no | In place of `scope`: `"options"`, kept in the profile's `settings.toml` under its id, as ReLink's own settings are ([The options file](#the-options-file)); `"run"`, kept for the run alone (its default at every start) |
 | `restart` | no | `true`: it applies at the next start, and its row says so (the mod still reads the new value at once) |
 | `default` | no | Its value until the player changes it (each type's below) |
-| `place` | no | Its row in the Insert menu, beside Longshot's own ([Rows in the Insert menu](#rows-in-the-insert-menu)): `{"tab": "gameplay", "before": "bug_report", "order": 500}` (`tab` required, a tab's or page's id; `section` a heading's id, the tab's untitled top when not given; one of `after` and `before`, the key of a row or link on that tab, which puts the row next to it whatever its `section`; `order` a whole number, lower first among the rows at the same anchor or section end, 0 when not given). Without one it is on the mod's page of the Mods tab alone |
+| `place` | no | Its row in the Insert menu, beside ReLink's own ([Rows in the Insert menu](#rows-in-the-insert-menu)): `{"tab": "gameplay", "before": "bug_report", "order": 500}` (`tab` required, a tab's or page's id; `section` a heading's id, the tab's untitled top when not given; one of `after` and `before`, the key of a row or link on that tab, which puts the row next to it whatever its `section`; `order` a whole number, lower first among the rows at the same anchor or section end, 0 when not given). Without one it is on the mod's page of the Mods tab alone |
 | `presetExempt` | no | `true`: the Quality presets leave its row alone |
 | `shownIf` | no | Its row shows only while this setting is on (not `0` or `false`): one of the mod's own by its id, or another mod's as `"<mod id>:<setting id>"` (`"system/crt:crt_filter"`) |
 | `lockedBy` | no | Its row locked while another setting is on (not `0` or `false`): `{ setting = <a setting, as shownIf names one>, why = <text>, value = <a value of this setting> }`. While locked the Insert menu shows the row greyed out with `why` under its help and with `value` (its own without one), and takes no change of the player's; the value kept is left as it is, and the mod itself still sets it. Without `why`, or with a `value` this setting does not take, the manifest is refused ([Locked by another setting](#locked-by-another-setting)) |
@@ -92,8 +92,8 @@ At most 64 settings. Every setting has:
 | `defaultText` | no | (slider, number) its row's text at its default, over the number: `"100% (original)"` |
 | `displayScale` | no | (slider, number) its row shows the value times this, with as many decimals as it has (at most 4): `0.1` with `unit = "x"` shows a multiplier kept in tenths, `10`, as `1.0x`. The value kept, read and set stays the unscaled one |
 | `renamedFrom` | no | Its old id, or a list of them (newest first), after a rename: a value saved under an old id, and none under its id, is read as this setting's, then saved under its id |
-| `legacyId` | no | (Longshot's own system mods only, until input movies name settings by key) its old option number, which an input movie recorded before holds |
-| `abi`, `needs`, `choiceNeeds`, `choicesFrom`, `codec`, `first`, `shownIn`, `verb`, `confirm`, `stopsAtEnds`, `wraps`, `commitOnRelease` | no | (Longshot's own area mods only: [The engine's settings](#the-engines-settings)) a player's mod that gives one is refused |
+| `legacyId` | no | (ReLink's own system mods only, until input movies name settings by key) its old option number, which an input movie recorded before holds |
+| `abi`, `needs`, `choiceNeeds`, `choicesFrom`, `codec`, `first`, `shownIn`, `verb`, `confirm`, `stopsAtEnds`, `wraps`, `commitOnRelease` | no | (ReLink's own area mods only: [The engine's settings](#the-engines-settings)) a player's mod that gives one is refused |
 
 and the fields of its type (a field of another type is refused, so a typo does not go unnoticed; fields the reader does
 not know are kept for later versions):
@@ -113,22 +113,22 @@ A default must be one of its setting's values, or the manifest is refused and th
 ### The options file
 
 A setting with `store = "options"` is kept in the profile's settings file, `settings.toml`, under the mod's id as a
-key of its own, `<id> = <value>`, read and written as Longshot's own settings are
+key of its own, `<id> = <value>`, read and written as ReLink's own settings are
 ([the settings file](../dev/reference/profiles.md#the-settings-file)): the player's file keeps it across updates, and
 a value already there is its value. Its id is the key, so it may hold a `-`, and it never changes once players have
 it. A key belongs to one mod: a mod
-whose options key another mod's setting holds, or one of Longshot's own rows, does not start, and the Mods tab says
+whose options key another mod's setting holds, or one of ReLink's own rows, does not start, and the Mods tab says
 why. `scope` is not given with it: the file is one for the PC.
 
 ### Rows in the Insert menu
 
-A setting with a `place` is also a row of the Insert menu, in that tab and section, beside Longshot's own, with its
+A setting with a `place` is also a row of the Insert menu, in that tab and section, beside ReLink's own, with its
 `label`, `help`, `hints` and `defaultText`; `shownIf` hides it while another setting is off, `lockedBy` locks it while
 another is on, and `presetExempt` keeps the Quality presets off it. The player's change there is the same change as in the Mods tab: kept where the setting is
-kept, and told to the mod by `changed` (by `"player"`). The row goes when the mod stops. Longshot's own built-in mods
+kept, and told to the mod by `changed` (by `"player"`). The row goes when the mod stops. ReLink's own built-in mods
 declare their rows the same way (their keys are in `tests/test_menu_ini_keys.py`).
 
-Where in the tab the row goes, by its `place` (Longshot's own rows go by the same rule):
+Where in the tab the row goes, by its `place` (ReLink's own rows go by the same rule):
 
 - with `after` or `before`: next to that row or link, in its section (several at one anchor by their `order`, then as
   declared);
@@ -139,13 +139,13 @@ Where in the tab the row goes, by its `place` (Longshot's own rows go by the sam
 Some of a tab's sections are pages of their own (Graphics' `hdr`, `post_processing`, `detail`, `accessibility` and
 `gpu`, Debug's `developer`): name the tab and the section as before, and the row is on that page.
 
-The ids of Longshot's tabs, pages and headings are in the menu mod's `game/mods/menu/src/layout.ts`, its rows' in its
+The ids of ReLink's tabs, pages and headings are in the menu mod's `game/mods/menu/src/layout.ts`, its rows' in its
 system mods' `game/mods/<name>/mod.toml`.
 
 ### The engine's settings
 
 The renderer's and the host's settings (the Graphics tab's, the Audio tab's, the controls', the menu's own, the Debug
-tab's) are declared the same way, by Longshot's own **area mods**: `system/graphics`, `system/audio`,
+tab's) are declared the same way, by ReLink's own **area mods**: `system/graphics`, `system/audio`,
 `system/controls`, `system/interface`, `system/gameplay` and `system/developer` (`game/mods/<area>`, Rust system mods
 with no code). The game owns their values as it owns every mod's; the renderer and the host read them as a typed
 snapshot, `LsSettings` (`game/settings_abi.h`, made by `cargo run -p schema-gen` from these files). Their keys are the
@@ -185,7 +185,7 @@ settings.setHints("crt_filter", gfx.renderer().nativeHdr ? BYPASSED : null);
 
 ### Locked by another setting
 
-A setting's `lockedBy` locks its row while another setting is on, as Longshot's Pause in background does to Mute in
+A setting's `lockedBy` locks its row while another setting is on, as ReLink's Pause in background does to Mute in
 background (on) and Controller in background (off):
 
 ```toml
@@ -221,7 +221,7 @@ A native (Rust) system mod does the same with `cx.settings().set_locked(key, why
 table, the `key-names` crate). A `Keybind` listening takes the next key or mouse button pressed (Shift, Ctrl, Alt and
 Caps Lock too); Esc or Back stops it, Delete clears it (its value `""`: no key). **Buttons**: `A`, `B`, `X`, `Y`, `L`, `R`, `ZL`, `ZR`, `Plus`, `Minus`, `Up`, `Down`, `Left`,
 `Right`, `LStick`, `RStick`. The game does not act on a keybind by itself: the mod reads it, or turns it into an action
-with `input.action(id)` of `longshot/input`, which is held while its key or its buttons are down ([Input](input.md)).
+with `input.action(id)` of `relink/input`, which is held while its key or its buttons are down ([Input](input.md)).
 
 **Secrets**: a `text` with `secret: true` is shown as stars, and the game never writes its value to the log. It is still
 kept in the mod's settings file on this PC, as any setting is: a password is better not kept at all.
@@ -229,10 +229,10 @@ kept in the mod's settings file on this PC, as any setting is: a password is bet
 ## Reading and changing them
 
 ```ts
-import settings, { changed } from "longshot/settings";
-import { update } from "longshot/game";
-import player from "longshot/player";
-import log from "longshot/log";
+import settings, { changed } from "relink/settings";
+import { update } from "relink/game";
+import player from "relink/player";
+import log from "relink/log";
 
 update.on(() => {
   const rupees = player.state()?.rupees ?? 0;
@@ -270,7 +270,7 @@ Settings need no permission: they are the mod's own.
 ### Another mod's setting: `reads`
 
 A mod may read, never change, a setting of another mod it names in `mod.toml`'s `reads`, with the permission
-`settings.read` (low risk; the permission prompt and the Mods tab list each setting named, and `Longshot.exe mod check`
+`settings.read` (low risk; the permission prompt and the Mods tab list each setting named, and `ReLink.exe mod check`
 prints them):
 
 ```toml
@@ -285,21 +285,21 @@ that mod declares it, `value` the new value as `get` reads it (`changed` never t
 mod's game (a system mod named in `reads` is in the game, as one named in `dependencies` is), and its `setSetting` is
 what the mod reads.
 
-In a UI, `useSetting(id)` of `longshot/ui` is the same `get`, `set`
+In a UI, `useSetting(id)` of `relink/ui` is the same `get`, `set`
 and `changed` as a hook ([Mods' UI](ui.md#hooks)).
 
 ### Types
 
-`Longshot.exe mod types` (and `check --types`, which writes it too) writes `types/longshot-env.d.ts` from `mod.toml`,
+`ReLink.exe mod types` (and `check --types`, which writes it too) writes `types/relink-env.d.ts` from `mod.toml`,
 with each setting's id and the type of its value:
 
 ```ts
-declare module "longshot" {
+declare module "relink" {
   interface ModSettings {
     "enabled": boolean;
     "threshold": number;
     "style": 0 | 1;
-    "mute": import("longshot").KeybindValue;
+    "mute": import("relink").KeybindValue;
   }
 }
 ```
@@ -340,7 +340,7 @@ row changed from its default is marked. Its help box shows `help`, the scope and
 has one more row after its own, the game's: **Sound volume** (0 to 100%), how loud its sounds are
 ([Audio](audio.md#options)); the mod does not declare it and cannot read it. A mod with a debug page mounted has one
 more, the game's too: **Open debug page**, a keybind with no key until the player sets one, kept in the mod's settings
-store as `$debugKey` (not longshot_options.ini; for a mod that asks for `ui.settings`), which opens the page in play; the
+store as `$debugKey` (not relink_options.ini; for a mod that asks for `ui.settings`), which opens the page in play; the
 mod cannot read it either. Then its own settings page, when it mounts one, and "About": its version and author, its
 state, its files and notes, **Start again** for a mod stopped by its faults or whose start failed, **Move in the list**,
 and last, while it has a debug page mounted, **Debug**, which opens it. A mod's cheats are on its page, under Cheats, before About (a folder of the emulators' layout: a mod with

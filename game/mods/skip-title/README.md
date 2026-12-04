@@ -29,7 +29,7 @@ slot and why. The engine's log lines all begin `skip title:`.
   there is no save it can start in, or the pick failed.
 - `skip_opening` (toggle, off; Gameplay tab; legacy id 52).
 
-Both are kept in `longshot_options.ini`. No keys.
+Both are kept in `relink_options.ini`. No keys.
 
 ## For tests and development
 
@@ -40,15 +40,15 @@ every run). A slot with no save the list can load leaves the title screen, with 
 ## API and permissions
 
 - `system.titleSkip` in `mod.toml` (system mods only): the engine's title skip, armed by its toggle.
-- `longshot/storage`'s `saves.titleSkip()` and `saves.start()` (**`state.read`**).
-- `longshot/rules`'s `skips`, under **`state.write`**: the opening's two events skipped.
-- `longshot/settings`, `longshot/log`.
+- `relink/storage`'s `saves.titleSkip()` and `saves.start()` (**`state.read`**).
+- `relink/rules`'s `skips`, under **`state.write`**: the opening's two events skipped.
+- `relink/settings`, `relink/log`.
 
 ## Testing
 
 ```sh
-Longshot.exe mod test game/mods/skip-title
-Longshot.exe mod check game/mods/skip-title
+ReLink.exe mod test game/mods/skip-title
+ReLink.exe mod check game/mods/skip-title
 ```
 
 The engine's parts have their own tests: `cargo test -p content ainb::title`, `cargo test -p api title_skip`.

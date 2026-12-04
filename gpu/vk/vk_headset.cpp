@@ -1,4 +1,4 @@
-// (longshot) The headset (vk_headset.h, docs/dev/reference/headset.md): the OpenXR loader and the runtime's session on the
+// (relink) The headset (vk_headset.h, docs/dev/reference/headset.md): the OpenXR loader and the runtime's session on the
 // renderer's device, and the thread that runs it. The game's picture is shown on a screen set in the room: the newest one the GPU
 // has done (vk_headset_picture.cpp) copied into the screen's swapchain when it is another than the one there, and a frame ended
 // each time the runtime asks for one, whatever the game's own rate.
@@ -145,7 +145,7 @@ void say_no_process() {
 
 /// The Headset row as the run started (the game's snapshot), before the menu is loaded.
 bool asked() {
-    if (env_on("LONGSHOT_PREPARE_ONLY")) return false;   // (the Builder's shader preparation: no game)
+    if (env_on("RELINK_PREPARE_ONLY")) return false;   // (the Builder's shader preparation: no game)
     return settings_start().headset != 0;
 }
 
@@ -173,8 +173,8 @@ bool connect() {
 #endif
     const char* const ext = XR_KHR_VULKAN_ENABLE_EXTENSION_NAME;
     XrInstanceCreateInfo ci{XR_TYPE_INSTANCE_CREATE_INFO};
-    std::strcpy(ci.applicationInfo.applicationName, "Longshot");
-    std::strcpy(ci.applicationInfo.engineName, "Longshot");
+    std::strcpy(ci.applicationInfo.applicationName, "ReLink");
+    std::strcpy(ci.applicationInfo.engineName, "ReLink");
     ci.applicationInfo.apiVersion = XR_MAKE_VERSION(1, 0, 0);
     ci.enabledExtensionCount = 1;
     ci.enabledExtensionNames = &ext;

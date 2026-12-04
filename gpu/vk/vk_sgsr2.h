@@ -1,4 +1,4 @@
-// (longshot) Snapdragon Game Super Resolution 2 (Qualcomm's temporal upscaler, 3-pass compute) as an engine of the
+// (relink) Snapdragon Game Super Resolution 2 (Qualcomm's temporal upscaler, 3-pass compute) as an engine of the
 // temporal chain (vk_temporal.h): a much lighter upscaler than AMD FSR 3.1, on any GPU with push descriptors. Its passes
 // are shaders/sgsr2_*.comp (BSD-3-Clause, shaders/sgsr2.LICENSE).
 #pragma once

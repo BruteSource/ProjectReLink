@@ -1,12 +1,12 @@
 //! Where a build reads and writes: the builder's tree, the work folder, the stores.
 //!
 //! ```text
-//! <cache>/                         LONGSHOT_CACHE, else the per-user builder cache:
-//!                                  Linux: ${XDG_CACHE_HOME:-~/.cache}/longshot/longshot-builder
-//!                                  Windows: %LOCALAPPDATA%\Longshot\cache\longshot-builder
+//! <cache>/                         RELINK_CACHE, else the per-user builder cache:
+//!                                  Linux: ${XDG_CACHE_HOME:-~/.cache}/relink/relink-builder
+//!                                  Windows: %LOCALAPPDATA%\ReLink\cache\relink-builder
 //!                                  Populated legacy caches are preserved.
 //!   work/<game folder's id>/       a game folder's work folder (--work names another)
-//!     longshot-builder.lock          one build at a time (build_core::lock)
+//!     relink-builder.lock          one build at a time (build_core::lock)
 //!     exefs/                       the game's code modules as read (made again by every build)
 //!     image/                       image.bin, image.json: the read stage's
 //!     gen/                         the lift's (docs/dev/reference/builder.md, "The gen/ folder")
@@ -14,7 +14,7 @@
 //!     build_times.json             the builds' times
 //!     build.log                    the last build's log
 //!     game_folder.txt              the game folder it builds: a work folder whose game folder is gone is let go
-//!   store/                         shared by every work folder (--store or LONGSHOT_STORE names another)
+//!   store/                         shared by every work folder (--store or RELINK_STORE names another)
 //!     compile/v1/objects, manifests  the object store (build_compile::store, its layout's version), by key
 //!     lifts/<key>/                 whole lifts by key, hard-linked (the lift's own store)
 //!   sources/<hash>/                a release's carried tree, unpacked (crate::sources), its tools linked in
@@ -33,7 +33,7 @@
 use build_core::{Error, Result};
 use std::path::{Path, PathBuf};
 
-/// The per-user cache: `LONGSHOT_CACHE`, else the installed launcher's builder cache. `get` gives each
+/// The per-user cache: `RELINK_CACHE`, else the installed launcher's builder cache. `get` gives each
 /// variable as the system has it ([`crate::env_os`]: a home folder whose name is not Unicode is still one).
 pub fn cache_root<S: Into<std::ffi::OsString>>(get: impl Fn(&str) -> Option<S>) -> PathBuf {
     cache_root_for(cfg!(windows), get)
@@ -43,13 +43,13 @@ pub(crate) fn cache_root_for<S: Into<std::ffi::OsString>>(windows: bool, get: im
     let set = |k: &str| {
         let v: std::ffi::OsString = get(k)?.into();
         let v = match v.to_str() {
-            Some(s) if windows && k == "LONGSHOT_CACHE" && s.starts_with(r"\\?\") => v,
+            Some(s) if windows && k == "RELINK_CACHE" && s.starts_with(r"\\?\") => v,
             Some(s) => s.trim().into(),
             None => v,
         };
         (!v.is_empty()).then(|| PathBuf::from(v))
     };
-    if let Some(p) = set("LONGSHOT_CACHE") {
+    if let Some(p) = set("RELINK_CACHE") {
         return if windows { plain(p) } else { p };
     }
     if windows {
@@ -58,19 +58,19 @@ pub(crate) fn cache_root_for<S: Into<std::ffi::OsString>>(windows: bool, get: im
             .or_else(|| set("USERPROFILE").filter(|p| p.is_absolute()).map(|h| h.join("AppData/Local")))
             .unwrap_or_else(|| PathBuf::from("."));
         return existing_or(
-            [base.join("LongshotLauncher/work/longshot-builder"), base.join("Longshot/Builder")],
-            base.join("Longshot/cache/longshot-builder"),
+            [base.join("ReLinkLauncher/work/relink-builder"), base.join("ReLink/Builder")],
+            base.join("ReLink/cache/relink-builder"),
         );
     }
     let base = set("XDG_CACHE_HOME")
         .filter(|p| p.is_absolute())
         .or_else(|| set("HOME").filter(|p| p.is_absolute()).map(|h| h.join(".cache")))
         .unwrap_or_else(|| PathBuf::from("."));
-    let previous = base.join("longshot-builder");
+    let previous = base.join("relink-builder");
     if cfg!(target_os = "linux") {
         existing_or(
-            [base.join("longshot/launcher/work/longshot-builder"), previous],
-            base.join("longshot/longshot-builder"),
+            [base.join("relink/launcher/work/relink-builder"), previous],
+            base.join("relink/relink-builder"),
         )
     } else {
         previous
@@ -133,7 +133,7 @@ pub fn portable_launcher_folders(version: &Path) -> Option<(&Path, PathBuf)> {
         Some(container) if data.file_name().is_some_and(|name| name == "data") => container.join("cache"),
         _ => data.join("work"),
     };
-    Some((data, cache.join("longshot-builder")))
+    Some((data, cache.join("relink-builder")))
 }
 
 /// A folder holding existing user state, including one we lack permission to inspect.
@@ -177,7 +177,7 @@ pub fn default_work(cache: &Path, out: &Path) -> PathBuf {
 
 /// [`default_work`], on Windows (`windows`) one name however the game folder's case is typed: its hash and its
 /// readable part both in lower case. The name is in every link's command, so a readable part as typed
-/// (`LONGSHOT-<hash>` for `c:\games\LONGSHOT`, `Longshot-<hash>` for `C:\Games\Longshot`: one folder there) changed
+/// (`RELINK-<hash>` for `c:\games\RELINK`, `ReLink-<hash>` for `C:\Games\ReLink`: one folder there) changed
 /// the link's key: both links ran again, the renderer came out with other bytes, and the shaders were prepared again.
 fn work_of(cache: &Path, out: &Path, windows: bool) -> PathBuf {
     let abs = std::path::absolute(out).unwrap_or_else(|_| out.to_path_buf());
@@ -239,16 +239,16 @@ pub const GONE: &str = ".gone-";
 
 /// What the builders before this one left in the per-user cache folders, by name only (nothing else is looked at):
 /// the Python builder's work beside the cache's own folders on Linux (`sa/`, `objcache/`, `exefs/`, `image/` in
-/// `cache`), its Windows builder's caches (`<cache's parent>/longshot-builder-windows` on Linux; `%LOCALAPPDATA%\
-/// LongshotBuilder` on Windows), removed: each one's place and size.
+/// `cache`), its Windows builder's caches (`<cache's parent>/relink-builder-windows` on Linux; `%LOCALAPPDATA%\
+/// ReLinkBuilder` on Windows), removed: each one's place and size.
 pub fn sweep_old_builders(cache: &Path, get: impl Fn(&str) -> Option<std::ffi::OsString>) -> Vec<(PathBuf, u64)> {
     let mut places: Vec<PathBuf> = ["sa", "objcache", "exefs", "image"].iter().map(|n| cache.join(n)).collect();
     if cfg!(windows) {
         if let Some(local) = get("LOCALAPPDATA").filter(|v| !v.is_empty()) {
-            places.push(PathBuf::from(local).join("LongshotBuilder"));
+            places.push(PathBuf::from(local).join("ReLinkBuilder"));
         }
     } else if let Some(parent) = cache.parent() {
-        places.push(parent.join("longshot-builder-windows"));
+        places.push(parent.join("relink-builder-windows"));
     }
     let size = |p: &Path| {
         build_core::fsx::files_under(p)
@@ -265,11 +265,11 @@ pub fn sweep_old_builders(cache: &Path, get: impl Fn(&str) -> Option<std::ffi::O
         .collect()
 }
 
-/// The stores' folder: `given`, else `LONGSHOT_STORE`, else the cache's `store/`.
+/// The stores' folder: `given`, else `RELINK_STORE`, else the cache's `store/`.
 pub fn store_root(given: Option<&Path>, cache: &Path, get: impl Fn(&str) -> Option<String>) -> PathBuf {
     given
         .map(Path::to_path_buf)
-        .or_else(|| get("LONGSHOT_STORE").map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).map(PathBuf::from))
+        .or_else(|| get("RELINK_STORE").map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).map(PathBuf::from))
         .unwrap_or_else(|| cache.join("store"))
 }
 
@@ -341,13 +341,13 @@ pub fn is_tree(dir: &Path) -> bool {
     ["host", "game", "gpu/vk", "third_party", "assets"].iter().all(|d| dir.join(d).is_dir())
 }
 
-/// The builder's tree: `given`, else `LONGSHOT_ROOT`, else the sources the program carries, unpacked into the cache
+/// The builder's tree: `given`, else `RELINK_ROOT`, else the sources the program carries, unpacked into the cache
 /// (a release's: crate::sources), else the first folder at or above the program's own that is one (a checkout's
 /// program is under `target/<profile>/`).
 pub fn tree_root(given: Option<&Path>, get: impl Fn(&str) -> Option<String>) -> Result<PathBuf> {
     let named = given
         .map(Path::to_path_buf)
-        .or_else(|| get("LONGSHOT_ROOT").map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).map(PathBuf::from));
+        .or_else(|| get("RELINK_ROOT").map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).map(PathBuf::from));
     if let Some(dir) = named {
         if is_tree(&dir) {
             return Ok(std::path::absolute(&dir).unwrap_or(dir));
@@ -355,7 +355,7 @@ pub fn tree_root(given: Option<&Path>, get: impl Fn(&str) -> Option<String>) -> 
         return Err(Error::player(
             "tools_incomplete",
             format!(
-                "{} is not Longshot's tools (no host/, game/, gpu/vk/, third_party/ and assets/ in it).",
+                "{} is not ReLink's tools (no host/, game/, gpu/vk/, third_party/ and assets/ in it).",
                 dir.display()
             ),
         ));
@@ -369,8 +369,8 @@ pub fn tree_root(given: Option<&Path>, get: impl Fn(&str) -> Option<String>) -> 
     }
     Err(Error::player(
         "tools_incomplete",
-        "This longshot-builder carries no sources (a developer's build): name a checkout of Longshot with --root or \
-         LONGSHOT_ROOT, or get a release's longshot-builder.",
+        "This relink-builder carries no sources (a developer's build): name a checkout of ReLink with --root or \
+         RELINK_ROOT, or get a release's relink-builder.",
     ))
 }
 
@@ -382,8 +382,8 @@ mod tests {
     fn windows_installed_cache_preserves_populated_previous_locations() {
         let dir = crate::scratch("windows-cache-folders");
         let get = |key: &str| (key == "LOCALAPPDATA").then(|| dir.as_os_str().to_owned());
-        assert_eq!(cache_root_for(true, get), dir.join("Longshot/cache/longshot-builder"));
-        for old in [dir.join("Longshot/Builder"), dir.join("LongshotLauncher/work/longshot-builder")] {
+        assert_eq!(cache_root_for(true, get), dir.join("ReLink/cache/relink-builder"));
+        for old in [dir.join("ReLink/Builder"), dir.join("ReLinkLauncher/work/relink-builder")] {
             std::fs::create_dir_all(&old).unwrap();
             std::fs::write(old.join("existing"), b"keep").unwrap();
             assert_eq!(cache_root_for(true, get), old);
@@ -401,10 +401,10 @@ mod tests {
             "HOME" => Some(dir.as_os_str().to_owned()),
             _ => None,
         };
-        assert_eq!(cache_root(relative), dir.join(".cache/longshot/longshot-builder"));
-        let old = dir.join("longshot-builder");
+        assert_eq!(cache_root(relative), dir.join(".cache/relink/relink-builder"));
+        let old = dir.join("relink-builder");
         std::fs::create_dir_all(&old).unwrap();
-        assert_eq!(cache_root(get), dir.join("longshot/longshot-builder"));
+        assert_eq!(cache_root(get), dir.join("relink/relink-builder"));
         std::fs::write(old.join("existing"), b"keep").unwrap();
         assert_eq!(cache_root(get), old);
         std::fs::remove_dir_all(dir).unwrap();
@@ -439,13 +439,13 @@ mod tests {
     #[test]
     fn the_old_builders_leftovers_go_by_name_only() {
         let d = crate::scratch("layout-old-builders");
-        let cache = d.join("cache/longshot-builder");
+        let cache = d.join("cache/relink-builder");
         for f in ["sa/x.o", "objcache/a", "exefs/main", "image/image.bin", "work/w/build.log", "store/k"] {
             std::fs::create_dir_all(cache.join(f).parent().unwrap()).unwrap();
             std::fs::write(cache.join(f), b"12345").unwrap();
         }
-        std::fs::create_dir_all(d.join("cache/longshot-builder-windows/obj")).unwrap();
-        std::fs::write(d.join("cache/longshot-builder-windows/obj/a"), b"1").unwrap();
+        std::fs::create_dir_all(d.join("cache/relink-builder-windows/obj")).unwrap();
+        std::fs::write(d.join("cache/relink-builder-windows/obj/a"), b"1").unwrap();
         let gone = sweep_old_builders(&cache, |_| None);
         let mut names: Vec<String> =
             gone.iter().map(|(p, _)| p.strip_prefix(&d).unwrap().to_string_lossy().into_owned()).collect();
@@ -456,11 +456,11 @@ mod tests {
             assert_eq!(
                 names,
                 [
-                    "cache/longshot-builder-windows",
-                    "cache/longshot-builder/exefs",
-                    "cache/longshot-builder/image",
-                    "cache/longshot-builder/objcache",
-                    "cache/longshot-builder/sa"
+                    "cache/relink-builder-windows",
+                    "cache/relink-builder/exefs",
+                    "cache/relink-builder/image",
+                    "cache/relink-builder/objcache",
+                    "cache/relink-builder/sa"
                 ]
             );
         }
@@ -477,26 +477,26 @@ mod tests {
             assert_eq!(
                 cache,
                 Path::new(if cfg!(target_os = "linux") {
-                    "/home/p/.cache/longshot/longshot-builder"
+                    "/home/p/.cache/relink/relink-builder"
                 } else {
-                    "/home/p/.cache/longshot-builder"
+                    "/home/p/.cache/relink-builder"
                 })
             );
         }
-        let a = default_work(&cache, Path::new("/games/Longshot"));
-        let b = default_work(&cache, Path::new("/games/Longshot2"));
+        let a = default_work(&cache, Path::new("/games/ReLink"));
+        let b = default_work(&cache, Path::new("/games/ReLink2"));
         assert_ne!(a, b);
-        assert_eq!(a, default_work(&cache, Path::new("/games/Longshot/")));
+        assert_eq!(a, default_work(&cache, Path::new("/games/ReLink/")));
         let name = a.file_name().unwrap().to_string_lossy().to_lowercase();
-        assert!(a.starts_with(cache.join("work")) && name.starts_with("longshot-"));
+        assert!(a.starts_with(cache.join("work")) && name.starts_with("relink-"));
         // (Windows: one folder however its case is typed, so the links' commands, which name it, are the same)
         let typed = |p: &str| work_of(&cache, Path::new(p), true);
-        assert_eq!(typed(r"C:\Games\Jösé\Longshot"), typed(r"c:\GAMES\Jösé\LONGSHOT"));
+        assert_eq!(typed(r"C:\Games\Jösé\ReLink"), typed(r"c:\GAMES\Jösé\RELINK"));
         let unix = |p: &str| work_of(&cache, Path::new(p), false);
-        assert_ne!(unix("/games/Longshot"), unix("/games/LONGSHOT"), "two folders elsewhere");
+        assert_ne!(unix("/games/ReLink"), unix("/games/RELINK"), "two folders elsewhere");
         assert_eq!(store_root(None, &cache, |_| None), cache.join("store"));
         assert_eq!(store_root(None, &cache, |_| Some("/s".into())), Path::new("/s"));
-        assert_eq!(cache_root(|k| (k == "LONGSHOT_CACHE").then(|| "/c".to_string())), Path::new("/c"));
+        assert_eq!(cache_root(|k| (k == "RELINK_CACHE").then(|| "/c".to_string())), Path::new("/c"));
         #[cfg(unix)]
         {
             use std::os::unix::ffi::OsStringExt;
@@ -506,9 +506,9 @@ mod tests {
             assert_eq!(
                 cache,
                 Path::new(&home).join(if cfg!(target_os = "linux") {
-                    ".cache/longshot/longshot-builder"
+                    ".cache/relink/relink-builder"
                 } else {
-                    ".cache/longshot-builder"
+                    ".cache/relink-builder"
                 })
             );
         }
@@ -518,10 +518,10 @@ mod tests {
     fn a_verbatim_cache_is_taken_in_its_plain_spelling() {
         // (a launcher saved its build files folder as fs::canonicalize gives it on Windows, \\?\X:\...: clang finds no
         // header from a source or an include folder spelt so, and every compile of the unpacked sources failed,
-        // https://git.magicbean.dev/MagicBeanDev/LongshotLauncher/issues/297)
+        // https://github.com/pixl27/ProjectReLink)
         let cache =
-            |windows: bool, v: &str| cache_root_for(windows, |k| (k == "LONGSHOT_CACHE").then(|| v.to_string()));
-        assert_eq!(cache(true, r"\\?\X:\Games\Build\longshot-builder"), Path::new(r"X:\Games\Build\longshot-builder"));
+            |windows: bool, v: &str| cache_root_for(windows, |k| (k == "RELINK_CACHE").then(|| v.to_string()));
+        assert_eq!(cache(true, r"\\?\X:\Games\Build\relink-builder"), Path::new(r"X:\Games\Build\relink-builder"));
         assert_eq!(cache(true, r"\\?\UNC\server\share\cache"), Path::new(r"\\server\share\cache"));
         assert_eq!(cache(true, r"X:\Games\Build"), Path::new(r"X:\Games\Build"));
         // (a verbatim name that is no drive's or share's, a device's, is left as it is)

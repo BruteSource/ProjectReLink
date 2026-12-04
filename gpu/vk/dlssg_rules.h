@@ -1,4 +1,4 @@
-// (longshot) NVIDIA DLSS Frame Generation through NVIDIA Streamline (vk_dlssg.cpp): what is decided from the player's rows
+// (relink) NVIDIA DLSS Frame Generation through NVIDIA Streamline (vk_dlssg.cpp): what is decided from the player's rows
 // and the run's switches alone. Streamline's loader takes vulkan-1.dll's place before Vulkan is loaded, so whether it runs
 // is settled at the start, from the rows as saved: a change of them that needs it, or no longer does, applies at the next
 // start. Nothing of Vulkan or of Streamline here: tests/dlssg_rules_test.cpp checks it.
@@ -25,9 +25,9 @@ inline bool layer_manifest_names(const std::string& text, const std::string& dll
 
 /// What decides it: the rows (as saved at the start, as they are later) and the run's switches
 struct Start {
-    bool built = false;            // a build with Streamline's SDK (LONGSHOT_SL: Windows)
+    bool built = false;            // a build with Streamline's SDK (RELINK_SL: Windows)
     bool killed = false;           // RX_VK_DLSSG=0
-    bool prepare_only = false;     // longshot --prepare-shaders (LONGSHOT_PREPARE_ONLY): no window, nothing to make frames for
+    bool prepare_only = false;     // relink --prepare-shaders (RELINK_PREPARE_ONLY): no window, nothing to make frames for
     bool dlss_fg_off = false;      // RX_VK_DLSS=0 or RX_VK_DLSS_FG=0: no DLSS Frame Generation in this run
     bool framegen_off = false;     // RX_VK_FRAMEGEN=0: no frame generation in this run
     bool dlss_fg_forced = false;   // RX_VK_DLSS_FG=1: DLSS FG whatever the Frame generation by row says
@@ -144,7 +144,7 @@ inline bool upscaler_keeps_out(Run run, bool could, const Start& s) {
 inline int through_saved(int row, bool ngx_runtime) { return row == kThroughNgx && ngx_runtime ? kThroughNgx : kThroughStreamline; }
 
 /// Whether a run not started with Streamline could start it at the next start (the restarts' could). streamline_files:
-/// its files beside longshot.exe pass dlssg_load's checks, on an NVIDIA GPU. fg_runs: DLSS FG runs here as far as NGX
+/// its files beside relink.exe pass dlssg_load's checks, on an NVIDIA GPU. fg_runs: DLSS FG runs here as far as NGX
 /// knows (its DLSS-G not refused). dlss_runs: DLSS itself runs here (an RTX GPU). Where the run started at NGX
 /// (start_through), NGX's no to its own DLSS-G says nothing of Streamline's, which has its own runtime: DLSS running is
 /// enough, so the row can bring Streamline back
@@ -161,7 +161,7 @@ inline bool through_offered(bool streamline_files, bool fg_runs, bool dlss_runs,
 }
 
 /// What the DLSS FG through row shows (LsRendererStatus.fg_through, read by its declaration in the graphics mod). offered: the run could make DLSS FG's frames both ways, as far
-/// as is known: Streamline's files beside longshot.exe pass dlssg_load's checks on an NVIDIA GPU that runs DLSS FG, and
+/// as is known: Streamline's files beside relink.exe pass dlssg_load's checks on an NVIDIA GPU that runs DLSS FG, and
 /// NGX's DLSS-G runtime (nvngx_dlssg.dll) is in a folder NGX looks in. s: the rows as they are now, the run's switches
 enum ThroughRow {
     THROUGH_HIDDEN,     // nothing to choose: not offered, a switch with no DLSS FG or no frame generation for the run,

@@ -1,4 +1,4 @@
-/* (longshot) Mods' network engine and the game's link to it: what host/net_engine.h promises, docs/dev/reference/net-engine.md explains.
+/* (relink) Mods' network engine and the game's link to it: what host/net_engine.h promises, docs/dev/reference/net-engine.md explains.
 
    One engine serves one channel: the game's link. It reads the game's messages (host/net_frame.h) on one thread,
    keeps each mod's grant, and runs every connection on a thread of its own, which does the connection's I/O with the
@@ -325,7 +325,7 @@ void bnet_rate_roll(uint64_t *window, uint64_t used[2], uint64_t now) {
 
 int bnet_send_allowed(uint64_t used, size_t n) { return used + n <= (uint64_t)BNET_RATE * BNET_SEND_SLACK; }
 
-/* ---- longshot/ipc: local endpoints (host/ipc_endpoint.h) ---- */
+/* ---- relink/ipc: local endpoints (host/ipc_endpoint.h) ---- */
 
 #ifdef _WIN32
 #define IPC_PATH_MAX 300u
@@ -904,7 +904,7 @@ typedef struct Grant {
     char **origins;
     uint64_t window;        /* the rate's second, its start */
     uint64_t used[2];       /* bytes in it, RX and TX */
-    char **ipc;             /* (longshot/ipc) its local endpoints' patterns (host/ipc_endpoint.h) */
+    char **ipc;             /* (relink/ipc) its local endpoints' patterns (host/ipc_endpoint.h) */
     int nipc;
     uint64_t ipc_window, ipc_used[2];            /* the local connections' own rate (BNET_IPC_RATE) */
     uint64_t attempts[BNET_IPC_CONNECTS];        /* the times of its last connect attempts, a ring */
@@ -966,7 +966,7 @@ static void grant_free(Grant *g) {
     free(g);
 }
 
-/* (longshot/ipc) the rate of a mod's local connections: how long before it may receive more (0 now), and bytes counted */
+/* (relink/ipc) the rate of a mod's local connections: how long before it may receive more (0 now), and bytes counted */
 static unsigned ipc_rate_wait(Engine *e, uint32_t mod, int dir);
 static void ipc_rate_add(Engine *e, uint32_t mod, int dir, size_t n);
 
@@ -1286,7 +1286,7 @@ static int engine_probe(void) {
 }
 
 /* libcurl there and speaking https and wss: what the link's hello says. Nothing initialised: a game whose mods only use
-   longshot/ipc (a system mod's local socket, in every game) never starts the TLS library, and so never races the
+   relink/ipc (a system mod's local socket, in every game) never starts the TLS library, and so never races the
    process's exit with OpenSSL's start on this thread */
 static int engine_usable(void) {
     static int done, ok;
@@ -1842,7 +1842,7 @@ static HINTERNET win_request(HINTERNET session, const char *url, const char *hos
 }
 
 static HINTERNET win_session(uint32_t timeout_ms) {
-    HINTERNET s = WinHttpOpen(L"Longshot", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    HINTERNET s = WinHttpOpen(L"ReLink", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (s) {
         const int t = (int)(timeout_ms ? timeout_ms : 30000);
         WinHttpSetTimeouts(s, t, t, t, t);
@@ -2077,7 +2077,7 @@ static void ws_main(void *arg) {
 }
 #endif   /* _WIN32 */
 
-/* ---- longshot/ipc: a local connection's thread (BNET_IPC) ----
+/* ---- relink/ipc: a local connection's thread (BNET_IPC) ----
    One thread a connection: it resolves the endpoint (bnet_ipc_resolve), connects within the open's timeout, then moves
    bytes both ways until either end closes: what the game queued (SEND, in order) is written, what comes is sent back as
    DATA of at most BNET_IPC_MESSAGE_MAX, within the mod's BNET_IPC_RATE. CLOSED: BNET_OK when the other end ended it or
@@ -2669,7 +2669,7 @@ BNetLink *bnet_link_open(void) {
         return NULL;
 #endif
     }
-    /* (no TLS library: the engine still starts, for longshot/ipc's local connections; a fetch or a WebSocket is then
+    /* (no TLS library: the engine still starts, for relink/ipc's local connections; a fetch or a WebSocket is then
        refused "unavailable" at its open) */
     Pipe *p = pipe_new(-1, 2);
     Engine *e = p ? engine_new(p) : NULL;

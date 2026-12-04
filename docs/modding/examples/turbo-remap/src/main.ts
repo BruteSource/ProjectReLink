@@ -1,4 +1,4 @@
-// Turbo Remap: three things a controller mod does, each with longshot/input (docs/modding/input.md).
+// Turbo Remap: three things a controller mod does, each with relink/input (docs/modding/input.md).
 //
 //  - L and R together are ZL (a remap, in a filter: the game reads the pad as the filter leaves it);
 //  - the left stick is flipped left to right while the D-pad's down is held (a filter changing a stick);
@@ -7,9 +7,9 @@
 //
 // TypeScript, compiled by the game as it loads it.
 
-import input, { action, pad, press, rumble } from "longshot/input";
-import log from "longshot/log";
-import { frame } from "longshot/game";   // (frame needs no permission: turbo keeps time, it reads no state)
+import input, { action, pad, press, rumble } from "relink/input";
+import log from "relink/log";
+import { frame } from "relink/game";   // (frame needs no permission: turbo keeps time, it reads no state)
 
 pad.intercept((draft) => {
   if (draft.buttons.l && draft.buttons.r) {

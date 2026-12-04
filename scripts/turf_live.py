@@ -9,7 +9,7 @@ from pathlib import Path
 from time import monotonic
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from longshot_bridge import Bridge, Failed, check
+from relink_bridge import Bridge, Failed, check
 
 
 SETTINGS = {
@@ -20,7 +20,7 @@ SETTINGS = {
 PRESET_KEY = "sim_turf_actor_preset"
 PRESET_NAMES = ("Off", "Low", "Default", "High", "Max")
 RENDERER_KEY = "sim_turf_actor_renderer"
-RENDERER_NAMES = ("Game's", "Longshot")
+RENDERER_NAMES = ("Game's", "ReLink")
 
 
 def tune(socket, changes, timeout=5, *, read_all=True, read_usage=False):
@@ -31,17 +31,17 @@ def tune(socket, changes, timeout=5, *, read_all=True, read_usage=False):
         preset = changes.get("preset")
         changes_controls = preset is not None or any(changes.get(name) is not None for name in SETTINGS)
         if renderer == 0 and changes_controls:
-            raise Failed("Select Longshot to change its turf preset or sliders")
+            raise Failed("Select ReLink to change its turf preset or sliders")
         if renderer is not None:
             reply = check(bridge.request("option_set", name=RENDERER_KEY, value=renderer))
             result["renderer"] = reply["option"]["value"]
         elif read_all or changes:
             reply = bridge.request("option_get", name=RENDERER_KEY)
-            if reply.get("error") != "not_found":  # Older prototype builds expose only the Longshot controls.
+            if reply.get("error") != "not_found":  # Older prototype builds expose only the ReLink controls.
                 result["renderer"] = check(reply)["option"]["value"]
         if result.get("renderer") == 0:
             if changes_controls:
-                raise Failed("Select Longshot to change its turf preset or sliders")
+                raise Failed("Select ReLink to change its turf preset or sliders")
         else:
             if preset is not None:
                 check(bridge.request("option_set", name=PRESET_KEY, value=preset))
@@ -67,7 +67,7 @@ def control_window(socket):
     from tkinter import ttk
 
     window = tk.Tk()
-    window.title("Longshot actor turf")
+    window.title("ReLink actor turf")
     page = ttk.Frame(window, padding=14)
     page.grid(sticky="nsew")
     window.columnconfigure(0, weight=1)
@@ -255,7 +255,7 @@ def control_window(socket):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--socket", default=os.environ.get("HOS_CONTROL", "longshot-actor-turf"))
+    parser.add_argument("--socket", default=os.environ.get("HOS_CONTROL", "relink-actor-turf"))
     parser.add_argument("--gui", action="store_true", help="open the live settings window")
     parser.add_argument("--renderer", type=str.capitalize, choices=RENDERER_NAMES)
     parser.add_argument("--preset", type=str.capitalize, choices=PRESET_NAMES)

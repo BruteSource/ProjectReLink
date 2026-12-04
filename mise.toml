@@ -17,14 +17,14 @@ node = "22.23.5"
 "pypi:ruff" = "0.12.0"   # (ruff.toml; pre-commit runs it on changed Python)
 "github:rhysd/actionlint" = "1.7.12"
 "github:koalaman/shellcheck" = "0.10.0"
-"npm:@typescript/native-preview" = "7.0.0-dev.20260707.2"   # (tsgo: `longshot mod check --types` on the TypeScript mods)
+"npm:@typescript/native-preview" = "7.0.0-dev.20260707.2"   # (tsgo: `relink mod check --types` on the TypeScript mods)
 # (.pre-commit-config.yaml's gitleaks-system hook runs it: the prebuilt release, not a Go toolchain building it)
 "github:gitleaks/gitleaks" = "8.22.1"
-# (longshot-builder's and the lifter's: docs/dev/reference/builder.md, "Building and checking the builder";
+# (relink-builder's and the lifter's: docs/dev/reference/builder.md, "Building and checking the builder";
 # tools.lock's rust, a release's and a source build's, is the same version: tests/test_mise_build.py; the Windows target
 # checks the builder for Windows: `cargo clippy --target x86_64-pc-windows-gnullvm`, and is the game's Rust on Windows,
 # build-compile's rust.rs, which a developer's llvm-mingw build compiles. The release's Linux program is this system's own target, x86_64-unknown-linux-gnu, linked
-# against glibc 2.35: scripts/longshot_builder.py)
+# against glibc 2.35: scripts/relink_builder.py)
 rust = { version = "1.99.1", components = "rustfmt,clippy", targets = "x86_64-pc-windows-gnullvm" }
 
 [tasks.test-deps]
@@ -47,17 +47,17 @@ python3 -m pip install --disable-pip-version-check --no-deps \
 
 [tasks.shaders]
 hide = true   # (run by dev.py, the tests and the builder's tasks themselves)
-description = "Longshot's own shaders compiled into gen/shaders/ (builder/crates/gen-shaders, with the pinned glslang): the renderer's SPIR-V headers and the built-in mods' effects; nothing compiled is checked in. dev.py and the builder's tasks run it themselves"
+description = "ReLink's own shaders compiled into gen/shaders/ (builder/crates/gen-shaders, with the pinned glslang): the renderer's SPIR-V headers and the built-in mods' effects; nothing compiled is checked in. dev.py and the builder's tasks run it themselves"
 shell = "bash -c"
 depends = ["tools"]
 run = "cargo run -q --locked -p gen-shaders -- all --pinned"
 
 [tasks.build]
-description = "Build a game folder from your own dump with this checkout's longshot-builder, through the PC's job queue (its arguments: dev build --game <.nup> --out <folder> ...; work folder: this checkout's in the development folder's work/ unless --work)"
+description = "Build a game folder from your own dump with this checkout's relink-builder, through the PC's job queue (its arguments: dev build --game <.nup> --out <folder> ...; work folder: this checkout's in the development folder's work/ unless --work)"
 shell = "bash -c"
 # (`dev.py builder` gives relink-builder this checkout's work folder in the development folder's work/ when no --work
 # is given, and the development folder's builder-cache/ as its cache: not a player's work folder or cache,
-# ~/.cache/relink-builder or %LOCALAPPDATA%\\Longshot\\Builder. It runs as a job of the PC's queue. mise puts the task's
+# ~/.cache/relink-builder or %LOCALAPPDATA%\\ReLink\\Builder. It runs as a job of the PC's queue. mise puts the task's
 # arguments after the line)
 run = "python3 -I scripts/dev.py builder --"
 
@@ -67,7 +67,7 @@ shell = "bash -c"
 run = "python3 -I scripts/dev.py builder -- compile"
 
 [tasks.tools]
-description = "tools.lock's tools for this system but Rust (mise's), installed once into the PC's shared tools-store and linked from this checkout's tools/ and toolchain/ (dev.py tools), where longshot-builder and its compile take them"
+description = "tools.lock's tools for this system but Rust (mise's), installed once into the PC's shared tools-store and linked from this checkout's tools/ and toolchain/ (dev.py tools), where relink-builder and its compile take them"
 shell = "bash -c"
 run = "python3 -I scripts/dev.py tools"
 

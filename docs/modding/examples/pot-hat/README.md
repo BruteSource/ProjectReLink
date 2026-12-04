@@ -27,10 +27,10 @@ bone of that name. What a run must confirm is in
 [docs/dev/reference/actors.md](../../../../docs/dev/reference/actors.md#what-a-game-run-has-to-confirm).
 
 Its tests ([test/hat.test.ts](test/hat.test.ts)) read what is attached from the fake game's `attached`. Run them from
-the root of a Longshot checkout:
+the root of a ReLink checkout:
 
 ```sh
-Longshot.exe mod test docs/modding/examples/pot-hat
+ReLink.exe mod test docs/modding/examples/pot-hat
 ```
 
 Nothing is built: the game compiles `src/` as it loads the mod (`entry = "src/main.ts"`), as the fake game does.

@@ -3,7 +3,7 @@
 //!
 //! Windows gives this controller no driver a program can use: it is a HID device that reports nothing until it is told
 //! to start, over a second, vendor-specific interface (bulk endpoints; Windows binds WinUSB to it by the controller's own
-//! descriptors). SDL's driver for it needs libusb, which the SDL Longshot ships is built without. So the builder opens
+//! descriptors). SDL's driver for it needs libusb, which the SDL ReLink ships is built without. So the builder opens
 //! the vendor interface with WinUSB, starts the controller and reads its calibration (commands as the community has
 //! documented them: github.com/ndeadly/switch2_controller_research, and SDL's driver), reads its reports from the HID
 //! interface, and gives it to its own SDL3 as a virtual gamepad with a gyroscope and an accelerometer: the builder's

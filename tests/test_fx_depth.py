@@ -56,7 +56,7 @@ def main():
     if not cxx:
         raise SystemExit("C++ compiler not found: " + args.cxx)
     problems = check_sources()
-    with tempfile.TemporaryDirectory(prefix="longshot-fx-depth-") as folder:
+    with tempfile.TemporaryDirectory(prefix="relink-fx-depth-") as folder:
         exe = Path(folder) / "t"
         r = subprocess.run([cxx, "-std=c++17", "-O0", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT / "gpu/vk"),
                             str(ROOT / "tests" / "fx_depth_test.cpp"), "-o", str(exe)],

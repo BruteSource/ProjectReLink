@@ -2,10 +2,10 @@
 // they change, and shows them on the HUD, in red at the number of hearts the player chooses in its settings.
 // TypeScript with a TSX HUD, compiled by the game as it loads it.
 
-import { update } from "longshot/game";
-import player from "longshot/player";
-import log from "longshot/log";
-import { Text, mount, styles, useGame, useSetting } from "longshot/ui";
+import { update } from "relink/game";
+import player from "relink/player";
+import log from "relink/log";
+import { Text, mount, styles, useGame, useSetting } from "relink/ui";
 
 // The HUD's looks, made once: a style is a set of properties with a name (docs/modding/ui.md, Styles).
 const s = styles({

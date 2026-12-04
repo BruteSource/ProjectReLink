@@ -7,7 +7,7 @@ Safe to run again: each step does only what is missing, then a summary says what
       is left alone
     - the pre-commit and commit-msg hooks (pre-commit install)
     - Claude Code's magicbean plugin, when Claude Code is installed: the commands to install it when it is missing
-    - Rust, which a build compiles longshot-builder with
+    - Rust, which a build compiles relink-builder with
     - tools.lock's build tools behind the checkout's tools/: `mise run tools` when they are missing (one install in the
       PC's shared tools-store, which dev.py's builds use too; tools/ links to it)
 
@@ -109,11 +109,11 @@ def plugin(done, todo):
                     "      /plugin install %s" % (PLUGIN, TOOLING_URL, PLUGIN))
 
 
-RUST = "1.99"   # (mise.toml's: longshot-builder and the lifter, docs/dev/reference/builder.md)
+RUST = "1.99"   # (mise.toml's: relink-builder and the lifter, docs/dev/reference/builder.md)
 
 
 def toolchain(done, todo):
-    """What a game build needs here: Rust, to compile longshot-builder (dev.py does, and installs tools.lock's build tools
+    """What a game build needs here: Rust, to compile relink-builder (dev.py does, and installs tools.lock's build tools
     itself, the ones players' builders use)"""
     cargo = shutil.which("cargo")
     if not cargo:

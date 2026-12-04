@@ -42,7 +42,7 @@ def main():
     if not cxx:
         raise SystemExit("C++ compiler not found: " + args.cxx)
     vk = ROOT / "gpu" / "vk"
-    with tempfile.TemporaryDirectory(prefix="longshot-texture-decode-") as folder:
+    with tempfile.TemporaryDirectory(prefix="relink-texture-decode-") as folder:
         exe = Path(folder) / "t"
         r = subprocess.run([cxx, "-std=c++20", "-O1", "-Wall", "-Wextra", "-Werror", "-I", str(vk), "-I", str(ROOT / "host" / "posix"),
                             str(ROOT / "tests" / "test_texture_decode.cpp"), str(vk / "texture_decode.cpp"),

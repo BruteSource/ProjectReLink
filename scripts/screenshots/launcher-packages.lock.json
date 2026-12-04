@@ -220,17 +220,17 @@
         "resolved": "0.94.1",
         "contentHash": "11YMr7FnAbL83bQmVxlhbIKHvSLxjO81D12Ej0QMSGXMDTxNA9MTOa4MQxx43nv5el/efuPHwzyrj6a5ha2gug=="
       },
-      "longshotlauncher": {
+      "relinklauncher": {
         "type": "Project",
         "dependencies": {
           "Avalonia": "[12.1.6, 12.1.6]",
           "Avalonia.Desktop": "[12.1.6, 12.1.6]",
           "Avalonia.Themes.Fluent": "[12.1.6, 12.1.6]",
           "Avalonia.Wayland": "[12.1.6, 12.1.6]",
-          "LongshotLauncher.Core": "[1.0.0, )"
+          "ReLinkLauncher.Core": "[1.0.0, )"
         }
       },
-      "longshotlauncher.core": {
+      "relinklauncher.core": {
         "type": "Project"
       }
     }

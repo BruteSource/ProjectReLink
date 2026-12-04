@@ -47,7 +47,7 @@ cargo test -p sem
 
 The unit tests are structural: every word the decoder accepts (and every SIMD word) lowers to IR the verifier
 accepts or says why not; a few forms are checked by what they read and write. What the IR computes is checked against
-Unicorn by `tests/test_lifter_semantics.py` (game-free: every word generated, each lifted through `longshot-builder
+Unicorn by `tests/test_lifter_semantics.py` (game-free: every word generated, each lifted through `relink-builder
 dev words`, compiled and run beside Unicorn; it needs unicorn, cargo and clang++). On a shared PC it goes through the job
 queue ([share a PC](../../../docs/dev/developing.md#share-a-pc-the-job-queue)):
 

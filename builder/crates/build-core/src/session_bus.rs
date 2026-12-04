@@ -219,7 +219,7 @@ impl Playing {
                 "/org/freedesktop/ScreenSaver",
                 "org.freedesktop.ScreenSaver",
                 "Inhibit",
-                &[Arg::Str("Longshot"), Arg::Str("Playing")],
+                &[Arg::Str("ReLink"), Arg::Str("Playing")],
             );
         }
         bus.call(

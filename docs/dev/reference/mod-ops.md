@@ -11,9 +11,9 @@ implementation. This page is the contract between them: every operation, its arg
 
 | Front end | Transport | Who it is |
 |---|---|---|
-| The game | The builder's channel: an inherited pipe named in `LONGSHOT_BUILDER_CHANNEL` | Untrusted ([the game's limits](#what-the-game-may-not-do)) |
-| The launcher | `Longshot.exe mod serve`: the same JSON lines over stdin and stdout, one long-lived process | The player's |
-| A person, a script | `Longshot.exe mod <command> ... [--output json]`: one operation per run | The player's |
+| The game | The builder's channel: an inherited pipe named in `RELINK_BUILDER_CHANNEL` | Untrusted ([the game's limits](#what-the-game-may-not-do)) |
+| The launcher | `ReLink.exe mod serve`: the same JSON lines over stdin and stdout, one long-lived process | The player's |
+| A person, a script | `ReLink.exe mod <command> ... [--output json]`: one operation per run | The player's |
 
 All three reach the same dispatcher (`modtool::modhook::perform`). A command line is parsed into the same operation;
 with `--output json` it prints one document, `{"ok": true, "command": ..., "result": ..., "notes": [...]}` or
@@ -32,7 +32,7 @@ The channel starts with `{"op": "hello", "v": 1}`. A line over 1 MiB closes the 
 cap the answer is `busy`. An op nobody knows is `unknown_op`; arguments an op does not take are `bad_args`.
 
 The builder (#2286) answers `hello`, `profile`, `restart` (`args.build`: [build.md](build.md#building-again-for-the-game)), `cancel` and what it does for the confined game (`open`, `trust`, `perf_send`, `save_download`, `bug_report`, `mods_watch`, `net_channel`, `reconnect`, `settings_write`, `message_box`, `clip_cursor`: [sandbox.md](sandbox.md#what-the-builder-does-for-the-game)) itself, and holds the profile's edit
-lock (`<profile>/.longshot-edit.lock`): every write below is made under it.
+lock (`<profile>/.relink-edit.lock`): every write below is made under it.
 
 ### Events
 
@@ -56,9 +56,9 @@ Arguments in *italics* are optional. "Game" says whether the game may send the o
 | `source_order` | `urls` (every source once) | the new `sources` list | no |
 | `source_refresh` | *`url`* (none: every source) | the `sources` list (only the one named) | no |
 
-A source is a git URL (a repo with `longshot-repo.json` at its root, or a single mod with `mod.toml` at its root or at
-`path`) or an HTTPS URL (a `longshot-repo.json`, or an `.lsmod`). A repo's file is signed
-(`longshot-repo.json.sig`, Ed25519 over its bytes); a changed key is refused (`key_changed`) until `source_add` is sent
+A source is a git URL (a repo with `relink-repo.json` at its root, or a single mod with `mod.toml` at its root or at
+`path`) or an HTTPS URL (a `relink-repo.json`, or an `.lsmod`). A repo's file is signed
+(`relink-repo.json.sig`, Ed25519 over its bytes); a changed key is refused (`key_changed`) until `source_add` is sent
 again with `accept_key`. The repo format is in the modding spec's chapter 15.
 
 ### Browsing
@@ -119,7 +119,7 @@ blobs have no names.
   newest, and nothing in the profile is deleted. The layout is in [the mod store](mod-store.md).
 - **Manual mods** are the profile's own: `<profile>/mods/<folder or .lsmod>`, edited by hand, read by path, hashed at
   load for trust, never in the cache and never collected. `add_file` and `import` copy into it; a dev folder is
-  linked for a run by `mod run` (the play's `extra_mod_dirs`, the game's `LONGSHOT_DEV_MODS`), not copied: the loader
+  linked for a run by `mod run` (the play's `extra_mod_dirs`, the game's `RELINK_DEV_MODS`), not copied: the loader
   reads it where it is, on, in place of a mod of the same id, its scripts watched there for hot reload; the sandbox
   reads it too.
 - **A profile only points.** `profile.json`'s `mods` entries are `{"id", "version", "hash", "on"}` for a mod from a
@@ -156,7 +156,7 @@ Accept"); only Accept writes it, an unsafe one into `trust.json`'s `granted`, a 
 
 ## The game's side
 
-The game holds its channel for the whole run ([`builder_link`](../../../game/crates/longshot-game/src/builder_link.rs)):
+The game holds its channel for the whole run ([`builder_link`](../../../game/crates/relink-game/src/builder_link.rs)):
 the host claims the ends at the start (`bc_claim`) and hands them to that one client (`bc_take`), which says `hello`
 and sends every op below, the builder's `restart` included. It keeps the game's limits itself first, so a
 refusal is shown at once: only the ops marked "Game", never a URL, and `install`/`update` only of a release (`id`,
@@ -166,7 +166,7 @@ refusal is shown at once: only the ops marked "Game", never a URL, and `install`
   and `request_trust` when the player accepts a mod's code warning or switches a permission on (with `permissions`):
   the builder's window asks, the game never records
   trust.
-- **Get mods** ([`mods_store`](../../../game/crates/longshot-game/src/mods_store.rs)): the page's model, its view to
+- **Get mods** ([`mods_store`](../../../game/crates/relink-game/src/mods_store.rs)): the page's model, its view to
   come on the mods' UI. `search` lists what the sources offer; install or update by the listed release; remove. On
   `profile_changed` it asks again and offers Restart to apply: a build first (`restart` with `build`) when `code_changed`
   or a result's `code` says so. A refusal's text is its status. Icons are the builder's local files; the game fetches

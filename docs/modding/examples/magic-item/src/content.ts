@@ -2,8 +2,8 @@
 // copy of the game's bomb with a name and description of its own, placed in Kokiri Forest, whose every copy runs the
 // mod's scripted component "magic-item.Shockwave" (src/shockwave.ts). Nothing of the game is in this file.
 
-import { item, place } from "longshot/content";
-import log from "longshot/log";
+import { item, place } from "relink/content";
+import log from "relink/log";
 
 const stone = item({
   id: "ShockStone",

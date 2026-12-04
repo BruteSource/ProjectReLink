@@ -5,10 +5,10 @@
 // one can come without the other. A place the game resets by itself (a pot, grass, an enemy) is counted apart and not
 // logged, so the log stays far below its 100 lines a second. TypeScript, compiled by the game as it loads it.
 
-import { has } from "longshot";
-import { state, update } from "longshot/game";
-import { checked, granted, held } from "longshot/items";
-import log from "longshot/log";
+import { has } from "relink";
+import { state, update } from "relink/game";
+import { checked, granted, held } from "relink/items";
+import log from "relink/log";
 
 // Items to report at the start, by the game's own actor names (docs/dev/reference/items.md).
 const WATCH = ["Item_Bomb", "Item_Arrow_Normal", "Item_DekuNut", "Item_Melody_SariaSong"];

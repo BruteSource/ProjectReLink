@@ -10,7 +10,7 @@
 //! [`Services::frame`] steps them all once a phase, firing the events in their order. Every write to the game's state
 //! goes through the undo journal: a flag, an item, memory, a placement as a [`Write`], and whatever lives while the mod
 //! runs (a rule, an effect, a shape, a sound, a hook) as a [`Live`] effect undone at its stop. What the services need
-//! of the host and of `longshot-game` (the renderer's post-process passes and world layer, the game's memory, the
+//! of the host and of `relink-game` (the renderer's post-process passes and world layer, the game's memory, the
 //! audio output and decoder, the reader of the game's data) are the traits of [`host`], given by
 //! [`Services::set_hosts`]; with one missing, its feature is off.
 //!
@@ -61,7 +61,7 @@ pub mod images;
 pub mod input;
 pub mod inspect;
 pub mod items;
-pub mod longshot;
+pub mod relink;
 pub mod memory;
 pub mod menu_flow;
 pub mod models;
@@ -87,7 +87,7 @@ pub mod ui;
 pub mod world;
 pub mod writes;
 
-pub use longshot::LogLevel;
+pub use relink::LogLevel;
 
 /// What the services are made with.
 pub struct ServicesConfig {
@@ -104,9 +104,9 @@ pub struct ServicesConfig {
     pub mods_list: Option<String>,
     /// The save folder's last part, `None` before the game mounted its saves.
     pub save_user: Box<dyn Fn() -> Option<String> + Send + Sync>,
-    /// `longshot_options.ini`'s lines.
+    /// `relink_options.ini`'s lines.
     pub options: Arc<dyn OptionsFile>,
-    /// A mod's setting set for this run (a mod test's, `LONGSHOT_SET`'s).
+    /// A mod's setting set for this run (a mod test's, `RELINK_SET`'s).
     pub setting_switch: SettingSwitch,
 }
 
@@ -142,7 +142,7 @@ pub struct Services {
     pub settings: RefCell<Settings>,
     manifests: RefCell<BTreeMap<ModId, Arc<ModManifest>>>,
     running: RefCell<BTreeMap<ModId, bool>>,
-    log: RefCell<longshot::LogState>,
+    log: RefCell<relink::LogState>,
     /// The running mods in the order they started (the load order): timers and events go in it. Shared, so that a
     /// step that walks it while it calls the mods (who may start or stop one) takes it for one count, not a copy.
     load_order: RefCell<Rc<Vec<ModId>>>,
@@ -177,7 +177,7 @@ pub struct Services {
     together: RefCell<together::TogetherService>,
     shared: RefCell<shared::SharedService>,
     net: RefCell<net::NetService>,
-    /// UI (`longshot/ui`'s channel).
+    /// UI (`relink/ui`'s channel).
     pub(crate) ui: RefCell<ui::UiService>,
     /// The inspector's view and asks.
     pub(crate) inspect: RefCell<inspect::InspectState>,
@@ -337,7 +337,7 @@ impl Services {
         self.running.borrow().keys().cloned().collect()
     }
 
-    /// Whether a running mod is one of Longshot's system mods.
+    /// Whether a running mod is one of ReLink's system mods.
     #[must_use]
     pub fn is_system(&self, id: &ModId) -> bool {
         self.running.borrow().get(id).copied().unwrap_or(false)

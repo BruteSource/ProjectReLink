@@ -719,7 +719,7 @@ mod tests {
         }
     }
     fn dir(name: &str) -> Dir {
-        let d = std::env::temp_dir().join(format!("longshot-files-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("relink-files-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join("game").join("cache")).unwrap();
         std::fs::create_dir_all(d.join("outside")).unwrap();

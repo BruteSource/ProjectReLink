@@ -1,7 +1,7 @@
 //! The builder's file service for the confined game on Linux (`FILE` on the files' connection, docs/dev/reference/
 //! sandbox.md, "The files slot"): the game's open, list, make, remove or rename of a path under one of the sandbox's
 //! roots, done here as the player and handed back as a descriptor beside the reply, when Landlock refused the game's
-//! own call (host/hos_file_linux.c asks; its client game/crates/longshot-game/src/builder_link/files.rs). Its rules are
+//! own call (host/hos_file_linux.c asks; its client game/crates/relink-game/src/builder_link/files.rs). Its rules are
 //! [`crate::files_rules`]'s (its POSIX front [`posix`]); this is the opening.
 //!
 //! How a path is reached, so that nothing the confined game does between the check and the open can move it out of its

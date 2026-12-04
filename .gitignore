@@ -40,7 +40,7 @@ __pycache__/
 # ---- Linux builds ----
 build-linux/
 
-# ---- tools.lock's build tools in a checkout (mise run tools: longshot-builder --root . takes them) ----
+# ---- tools.lock's build tools in a checkout (mise run tools: relink-builder --root . takes them) ----
 /tools
 /toolchain
 /.tools
@@ -78,7 +78,7 @@ CppProperties.json
 # (the workspace at the root: game/DESIGN.md)
 /target/
 
-# (Longshot's compiled shaders, builder/crates/gen-shaders': nothing compiled is checked in)
+# (ReLink's compiled shaders, builder/crates/gen-shaders': nothing compiled is checked in)
 game/mods/**/*.glsl.spv
 gpu/vk/shaders/*_spv.h
 gpu/vk/host_shaders/*_spv.h

@@ -1,6 +1,6 @@
-//! `longshot/mods-host`: the Mods tab's data and edits, for the system mod that draws the tab (`system/mods-tab`,
+//! `relink/mods-host`: the Mods tab's data and edits, for the system mod that draws the tab (`system/mods-tab`,
 //! TypeScript), over the loader's tab ([`crate::loader::TabSnapshot`], its edits) through the host part
-//! [`ModsTabHost`] that `longshot-game` gives. Data only: the mod draws everything. Its permission, `mods.host`, is a
+//! [`ModsTabHost`] that `relink-game` gives. Data only: the mod draws everything. Its permission, `mods.host`, is a
 //! system mod's alone.
 //!
 //! An edit is queued for the loader and its Promise settles at once (the engine hands it to the mod at the next

@@ -2,7 +2,7 @@
 // bulk commands) only when they change, the game sliding them by the present clock with no script a frame, and the
 // cost of a redraw.
 
-import type { FakeGame, Tests } from "longshot/testing";
+import type { FakeGame, Tests } from "relink/testing";
 
 const columns = (n: number) => Array.from({ length: 64 }, (_, i) => ({ ms: 10 + ((n + i) % 5), id: n + i + 1 }));
 type Op = { op: string; points?: number[][]; stroke?: unknown; closed?: boolean };

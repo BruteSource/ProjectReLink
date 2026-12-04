@@ -52,7 +52,7 @@ def prune_profile(profile: Path, packages: set[str], crates: set[str]) -> int:
         if (profile / sub).exists():
             shutil.rmtree(profile / sub)
             n += 1
-    # (the uplifted programs and libraries, longshot-builder, liblongshot_rs.a, and their .d files)
+    # (the uplifted programs and libraries, relink-builder, librelink_rs.a, and their .d files)
     for f in profile.iterdir():
         if f.is_file():
             remove(f)

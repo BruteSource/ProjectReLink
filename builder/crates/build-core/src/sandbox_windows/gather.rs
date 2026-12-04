@@ -65,9 +65,9 @@ fn prepare_file(path: Option<&str>, text: &str) {
     }
 }
 
-/// `<profile>\<name>` (host/longshot_profile.h `longshot_profile_path`, made whole): `None` without a profile.
+/// `<profile>\<name>` (host/relink_profile.h `relink_profile_path`, made whole): `None` without a profile.
 fn profile_part(env: &Env, name: &str, cwd: &Path) -> Option<String> {
-    let p = env.get("LONGSHOT_PROFILE")?;
+    let p = env.get("RELINK_PROFILE")?;
     let mut n = p.len();
     while n > 1 && matches!(p.as_bytes()[n - 1], b'\\' | b'/') {
         n -= 1;
@@ -137,7 +137,7 @@ fn args_of(args: &[String]) -> Args {
 /// The profile's saves folder made and tried (host/save_dir.h `hos_save_dir_check_from`): `None` when there is no
 /// profile or it cannot be used (the game then refuses to start, and says why).
 fn saves_of(env: &Env) -> Option<String> {
-    let p = env.get("LONGSHOT_PROFILE")?;
+    let p = env.get("RELINK_PROFILE")?;
     let mut n = p.len();
     while n > 1 && matches!(p.as_bytes()[n - 1], b'\\' | b'/') {
         n -= 1;
@@ -151,7 +151,7 @@ fn saves_of(env: &Env) -> Option<String> {
     for sub in ["save", "save-work", "modstore"] {
         std::fs::create_dir_all(Path::new(&value).join(sub)).ok()?;
     }
-    let probe = Path::new(&value).join("save\\.longshot-write-test");
+    let probe = Path::new(&value).join("save\\.relink-write-test");
     let wrote = std::fs::write(&probe, "ok").is_ok();
     let _ = std::fs::remove_file(&probe);
     wrote.then_some(value)
@@ -210,9 +210,9 @@ fn nup_of(image: Option<&str>, game: &str, cwd: &Path) -> Option<String> {
         Some(im) => &im[..im.rfind(['\\', '/'])?],
         None => game,
     };
-    let mut index = format!("{dir}\\longshot_romfs.idx");
+    let mut index = format!("{dir}\\relink_romfs.idx");
     if !exists(&index) && image.is_none() {
-        index = format!("{dir}\\data\\longshot_romfs.idx"); // (an organized folder's, #2708)
+        index = format!("{dir}\\data\\relink_romfs.idx"); // (an organized folder's, #2708)
     }
     exists(&index).then(|| nup_named(Path::new(&index))).flatten().and_then(|n| whole(Some(&n), cwd))
 }
@@ -270,18 +270,18 @@ fn never_of(env: &Env) -> Vec<String> {
     .collect()
 }
 
-/// The folder beside the renderer, and the file in it, that tell the Vulkan loader of Longshot's layer under Streamline
+/// The folder beside the renderer, and the file in it, that tell the Vulkan loader of ReLink's layer under Streamline
 /// (gpu/vk/vk_dlssg_layer.cpp `dlssg_layer_prepare`, which writes them itself when it is not confined).
-const LAYER_DIR: &str = "longshot_vk_layer";
-const LAYER_FILE: &str = "VkLayer_longshot_streamline.json";
+const LAYER_DIR: &str = "relink_vk_layer";
+const LAYER_FILE: &str = "VkLayer_relink_streamline.json";
 
 /// The manifest's text for the renderer at `dll`, as `dlssg_layer_prepare` writes it.
 fn layer_manifest(dll: &str) -> String {
     let dll = dll.replace('\\', "\\\\");
     format!(
-        "{{\n  \"file_format_version\": \"1.2.0\",\n  \"layer\": {{\n    \"name\": \"VK_LAYER_LONGSHOT_streamline\",\n    \
+        "{{\n  \"file_format_version\": \"1.2.0\",\n  \"layer\": {{\n    \"name\": \"VK_LAYER_RELINK_streamline\",\n    \
          \"type\": \"GLOBAL\",\n    \"library_path\": \"{dll}\",\n    \"api_version\": \"1.4.0\",\n    \
-         \"implementation_version\": \"1\",\n    \"description\": \"Longshot: reads when NVIDIA DLSS Frame Generation's \
+         \"implementation_version\": \"1\",\n    \"description\": \"ReLink: reads when NVIDIA DLSS Frame Generation's \
          presents reach the screen\"\n  }}\n}}\n"
     )
 }
@@ -293,9 +293,9 @@ fn layer_manifest(dll: &str) -> String {
 /// Best effort: without it the game starts without the layer, and says so.
 fn prepare_layer(program_dir: &str, resolve: impl Fn(&str, bool) -> Result<String, &'static str>) -> Option<PathBuf> {
     let program = path_norm(program_dir)?;
-    let dll = format!("{program}\\longshot_vk.dll");
+    let dll = format!("{program}\\relink_vk.dll");
     let real_program = path_norm(&resolve(&program, true).ok()?)?;
-    if !is_dir(Some(&real_program)) || !exists(&format!("{real_program}\\longshot_vk.dll")) {
+    if !is_dir(Some(&real_program)) || !exists(&format!("{real_program}\\relink_vk.dll")) {
         return None;
     }
     let dir = format!("{real_program}\\{LAYER_DIR}");
@@ -353,7 +353,7 @@ pub(crate) fn plan_for(cmd: &std::process::Command, settings: Option<&Path>) -> 
 
     // (the files the game writes at the top of folders it may not write, made first: the settings, the profile's
     // profile.json, the items journal; and the profile's trust.json, which it reads)
-    // (settings.toml made empty: the game reads an empty one as none, and an older Longshot's file beside it into it)
+    // (settings.toml made empty: the game reads an empty one as none, and an older ReLink's file beside it into it)
     prepare_file(settings.and_then(Path::to_str), "");
     let mods_list = profile_part(&env, "profile.json", &cwd);
     let trust = profile_part(&env, "trust.json", &cwd);
@@ -375,9 +375,9 @@ pub(crate) fn plan_for(cmd: &std::process::Command, settings: Option<&Path>) -> 
     let local = env.get("LOCALAPPDATA").map(str::to_owned);
     let settings_dir = settings.and_then(settings_folder_of).filter(|d| is_dir(Some(d)));
     let mods_dir = profile_part(&env, "mods", &cwd).filter(|d| is_dir(Some(d)));
-    let dev_list = env.get("LONGSHOT_DEV_MODS"); // (the development mods' folders, read: four at most)
+    let dev_list = env.get("RELINK_DEV_MODS"); // (the development mods' folders, read: four at most)
     // (the test mode's folder, `--mod-tests` else HOS_MOD_TESTS, as the game reads it (mod_tests.rs start): the game
-    // names its mods in LONGSHOT_DEV_MODS only once started, past this plan, so the folder that holds them is read)
+    // names its mods in RELINK_DEV_MODS only once started, past this plan, so the folder that holds them is read)
     let tests = a.mod_tests.as_deref().filter(|t| !t.is_empty()).or_else(|| env.get("HOS_MOD_TESTS"));
     // (first, so the four kept hold it)
     let dev_mods = tests
@@ -389,16 +389,16 @@ pub(crate) fn plan_for(cmd: &std::process::Command, settings: Option<&Path>) -> 
         .filter(|d| is_dir(Some(d)))
         .take(4)
         .collect();
-    let store = whole(env.get("LONGSHOT_MOD_STORE"), &cwd);
+    let store = whole(env.get("RELINK_MOD_STORE"), &cwd);
     let mod_store = ["blobs", "versions"]
         .iter()
         .filter_map(|s| store.as_ref().map(|d| format!("{d}\\{s}")))
         .filter(|d| is_dir(Some(d)))
         .collect();
-    let shader_store = match env.get("LONGSHOT_SHADER_STORE") {
+    let shader_store = match env.get("RELINK_SHADER_STORE") {
         Some("0") => None,
         Some(s) => whole(Some(s), &cwd),
-        None => local.as_ref().map(|l| format!("{l}\\Longshot\\shaders")),
+        None => local.as_ref().map(|l| format!("{l}\\ReLink\\shaders")),
     };
     let shader_cache = whole(env.get(crate::files_rules::SHADER_CACHE), &cwd);
     // (the diagnostic switches' folders, and the folders of the files they name: the plan guards them as the store)
@@ -408,11 +408,11 @@ pub(crate) fn plan_for(cmd: &std::process::Command, settings: Option<&Path>) -> 
         let parent = whole(env.get(v), &cwd).and_then(|f| Some(f.rsplit_once('\\')?.0.to_owned()));
         switch_dirs.extend(parent.filter(|d| !switch_dirs.contains(d)));
     }
-    let nfc_dir = match env.get("LONGSHOT_NFC_DIR") {
+    let nfc_dir = match env.get("RELINK_NFC_DIR") {
         Some(d) => whole(Some(d), &cwd),
-        None => whole(Some(&format!("{}\\Longshot\\nfc", local.as_deref().unwrap_or("."))), &cwd),
+        None => whole(Some(&format!("{}\\ReLink\\nfc", local.as_deref().unwrap_or("."))), &cwd),
     };
-    let ngx = local.as_ref().map(|l| format!("{l}\\Longshot\\ngx"));
+    let ngx = local.as_ref().map(|l| format!("{l}\\ReLink\\ngx"));
     let dlss = whole(env.get("RX_VK_DLSS_DIR"), &cwd);
     let portable = crate::portable::data_of(&get, Path::new(cmd.get_program()));
     let record = super::record_path_for(portable.as_deref().and_then(Path::to_str), local.as_deref());
@@ -616,7 +616,7 @@ mod tests {
         let own = |p: &str, _: bool| Ok(p.to_owned());
         assert_eq!(prepare_layer(game, own), None, "no renderer");
         assert!(!root.join(LAYER_DIR).exists(), "and nothing made");
-        std::fs::write(root.join("longshot_vk.dll"), "x").unwrap();
+        std::fs::write(root.join("relink_vk.dll"), "x").unwrap();
         assert_eq!(prepare_layer(game, |_, _| Err("a link")), None);
         assert_eq!(
             prepare_layer(game, |p, follow| if follow { Ok(p.to_owned()) } else { Ok(r"D:\elsewhere".into()) }),
@@ -626,7 +626,7 @@ mod tests {
         let file = prepare_layer(game, own).unwrap();
         let read = || std::fs::read_to_string(&file).unwrap();
         let v: serde_json::Value = serde_json::from_str(&read()).unwrap();
-        let dll = format!("{}\\longshot_vk.dll", path_norm(game).unwrap());
+        let dll = format!("{}\\relink_vk.dll", path_norm(game).unwrap());
         assert_eq!(v["layer"]["library_path"], dll.as_str());
         let renderer = include_str!("../../../../../gpu/vk/vk_dlssg_layer.cpp");
         assert!(renderer.contains(&format!("kLayerName = {};", v["layer"]["name"])), "the renderer's name for it");
@@ -642,7 +642,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("l-sbx-layer-junction-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("longshot_vk.dll"), "x").unwrap();
+        std::fs::write(root.join("relink_vk.dll"), "x").unwrap();
         let real = path_norm(root.to_str().unwrap()).unwrap();
         let junction = format!("{real}-junction");
         let resolve = |p: &str, follow: bool| match (p == junction, follow) {
@@ -653,7 +653,7 @@ mod tests {
         let file = prepare_layer(&junction, resolve).unwrap();
         assert_eq!(file, root.join(LAYER_DIR).join(LAYER_FILE));
         let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
-        assert_eq!(v["layer"]["library_path"], format!("{junction}\\longshot_vk.dll"));
+        assert_eq!(v["layer"]["library_path"], format!("{junction}\\relink_vk.dll"));
         assert_eq!(
             prepare_layer(&junction, |p, follow| {
                 if follow {
@@ -681,7 +681,7 @@ mod tests {
         }
         let manifest = |extra: &str| {
             format!(
-                r#"{{"layer":{{"name":"VK_LAYER_LONGSHOT_TEST","library_path":".\\layer.dll",{extra}
+                r#"{{"layer":{{"name":"VK_LAYER_RELINK_TEST","library_path":".\\layer.dll",{extra}
                     "disable_environment":{{"NO_LS_TEST":"1"}}}}}}"#
             )
         };
@@ -697,7 +697,7 @@ mod tests {
         assert_eq!(has(&off), None, "no layer on there: not listed");
         // (more manifests than the plan takes places: the folder first, or the loader would find none of them)
         for k in 0..40 {
-            std::fs::write(on.join(format!("m{k}.json")), manifest("").replace("LONGSHOT_TEST", &format!("T{k}")))
+            std::fs::write(on.join(format!("m{k}.json")), manifest("").replace("RELINK_TEST", &format!("T{k}")))
                 .unwrap();
         }
         let (places, _, _) = addons(&env);

@@ -1,4 +1,4 @@
-/* (longshot) The walks hot reload makes of the mods' folders: host/mod_watch.h has the rules. */
+/* (relink) The walks hot reload makes of the mods' folders: host/mod_watch.h has the rules. */
 #if !defined(_WIN32) && !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
 #endif

@@ -25,7 +25,7 @@ turns into mid IR.
 ## Used by / uses
 
 Used by `edits`, `lift`, `build-driver` (its `clashes.rs` refuses the mods' ExeFS patches where they would stop a
-site) `modtool` and `longshot-builder` (`dev sites`). Uses `a64`, `cfg`, `image`, `site-table`, thiserror and toml.
+site) `modtool` and `relink-builder` (`dev sites`). Uses `a64`, `cfg`, `image`, `site-table`, thiserror and toml.
 
 ## Rules it keeps
 
@@ -50,7 +50,7 @@ cargo test -p sites
 [`src/tests.rs`](src/tests.rs) and site-table's tests cover the reader's rules, the resolver, the anchors, the fingerprints and each form's
 placement on made-up code. [`tests/repository.rs`](tests/repository.rs) reads the repository's own tables: every
 build's locations with its definitions, every site with its host line. On a work folder,
-`longshot-builder dev sites --image <dir>/image --tables game` places them without a lift.
+`relink-builder dev sites --image <dir>/image --tables game` places them without a lift.
 
 See [how a site is placed](../../../docs/dev/reference/hooks.md#how-a-site-is-placed),
 [the format](../../../docs/dev/reference/hooks.md#the-format) and [adding a site](../../../docs/dev/reference/hooks.md#adding-a-site).

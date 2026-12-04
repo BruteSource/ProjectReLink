@@ -197,7 +197,7 @@ fn exefs(m: &ModDir, report: &mut Report) {
     }
 }
 
-/// The mod's translations, `strings/<lang>.json` (`longshot/i18n`): each named by a language code and a JSON object of
+/// The mod's translations, `strings/<lang>.json` (`relink/i18n`): each named by a language code and a JSON object of
 /// texts, as the game reads them (a file that is not is left out there).
 fn strings(m: &ModDir, report: &mut Report) {
     use api::services::i18n;
@@ -349,13 +349,13 @@ fn declarations(m: &ModDir, report: &mut Report) {
         Ok(Ok(_)) => report.error(
             "declarations.stale",
             Some(file),
-            "not what the exports' types say now: run Longshot.exe mod types --lib",
+            "not what the exports' types say now: run ReLink.exe mod types --lib",
         ),
         Ok(Err(problems)) => report.error(
             "declarations.stale",
             Some(file),
             format!(
-                "cannot be made again from the exports ({}): fix them, then run Longshot.exe mod types --lib",
+                "cannot be made again from the exports ({}): fix them, then run ReLink.exe mod types --lib",
                 problems.join("; ")
             ),
         ),
@@ -447,12 +447,12 @@ fn link(m: &ModDir, shipped: &[Shipped], start: &str, content: bool, report: &mu
             let spec = imp.specifier.as_str();
             let at = scan.pos(imp.at);
             let mut refuse = |text: String| report.at(Severity::Error, "link", &rel, at, text);
-            if spec == "longshot" || spec.starts_with("longshot/") {
+            if spec == "relink" || spec.starts_with("relink/") {
                 if content && lint::api_module(spec) && !script::modules::content_module(spec) {
                     refuse(format!(
                         "imports \"{spec}\" in the content module: it runs before the game, with no game API; it \
-                         imports \"longshot\", \"longshot/log\", \"longshot/content\", \"longshot/settings\", \
-                         \"longshot/files\" and its mod's own files (spec 6.2)"
+                         imports \"relink\", \"relink/log\", \"relink/content\", \"relink/settings\", \
+                         \"relink/files\" and its mod's own files (spec 6.2)"
                     ));
                 }
                 continue;
@@ -468,7 +468,7 @@ fn link(m: &ModDir, shipped: &[Shipped], start: &str, content: bool, report: &mu
             }
             if !spec.starts_with("./") && !spec.starts_with("../") {
                 refuse(format!(
-                    "imports \"{spec}\": a mod imports the API's modules (\"longshot/game\"), its own files by relative \
+                    "imports \"{spec}\": a mod imports the API's modules (\"relink/game\"), its own files by relative \
                      path (\"./x.js\"), and nothing else (spec 7.2): copy an npm package into the mod first (mod \
                      vendor)"
                 ));
@@ -834,10 +834,10 @@ mod tests {
                     "import { a } from \"./a.js\";\nimport x from \"lodash\";\nimport { b } from \"./gone.js\";\nimport \"./view.js\";\nexport { a, x, b };\n",
                 ),
                 ("src/a.ts", "export const a: number = 1;\n"),
-                ("src/view.tsx", "import { Text } from \"longshot/ui\";\nexport const v = <Text>hi</Text>;\n"),
+                ("src/view.tsx", "import { Text } from \"relink/ui\";\nexport const v = <Text>hi</Text>;\n"),
                 (
                     "src/content.ts",
-                    "import game from \"longshot/game\";\nimport log from \"longshot/log\";\nlog.info(String(game));\n",
+                    "import game from \"relink/game\";\nimport log from \"relink/log\";\nlog.info(String(game));\n",
                 ),
             ],
         );
@@ -956,7 +956,7 @@ mod tests {
 
     #[test]
     fn json_output_lists_the_problems_and_types_says_when_tsgo_is_missing() {
-        let s = test_mod("check-json", json!({}), &[("main.js", "import x from \"longshot/nothing\";\n")]);
+        let s = test_mod("check-json", json!({}), &[("main.js", "import x from \"relink/nothing\";\n")]);
         let mut b = FakeBuilder::new("check-json");
         b.output = OutputMode::Json;
         let dir = s.path().to_string_lossy().into_owned();
@@ -972,7 +972,7 @@ mod tests {
         let ok = test_mod("check-types", json!({}), &[]);
         let dir = ok.path().to_string_lossy().into_owned();
         let (r, text) = b.run(&["check", &dir, "--types"]);
-        assert!(ok.path().join("types/longshot.d.ts").is_file());
+        assert!(ok.path().join("types/relink.d.ts").is_file());
         if find_tsgo(ok.path()).is_none() {
             assert!(matches!(r, Err(Error::Missing(_))), "{text}");
             let doc: serde_json::Value = serde_json::from_str(text.trim()).expect("one document");

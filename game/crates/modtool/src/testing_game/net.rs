@@ -1,5 +1,5 @@
 //! The fake game's network: the network engine's side (the builder's net-broker, or `host/net_engine.c`) played over the stand-in
-//! host's engine (`host_sys::fake::net`), under the API's own `longshot/net` service. A test's servers
+//! host's engine (`host_sys::fake::net`), under the API's own `relink/net` service. A test's servers
 //! (`game.net.server(origin)`, fake.js) are scripted in the test: after each frame they are given what the mods opened,
 //! sent and closed, and what they answer is the engine's events at the next frame's poll. What the builder decides
 //! itself is decided here, in its words: an origin with no server cannot be resolved, and a server on the player's own

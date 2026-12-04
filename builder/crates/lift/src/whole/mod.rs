@@ -92,9 +92,9 @@ pub struct LiftOptions {
     /// The guest state's reads and writes left as the semantics made them.
     pub no_simplify: bool,
     /// The float operations' slow paths with a middle path where a NaN lane and no subnormal lane is why they were
-    /// taken ([`sem::nan_mid`]; on by default, `LONGSHOT_FP_NAN_MID=0` turns it off), in the hot units' functions
+    /// taken ([`sem::nan_mid`]; on by default, `RELINK_FP_NAN_MID=0` turns it off), in the hot units' functions
     /// (where the profile says the time goes; inline, it is code of every slow path that has it), except those of
-    /// these entries (`LONGSHOT_FP_NAN_MID_SKIP`, to find a function it changes by halves). The default: on, none left
+    /// these entries (`RELINK_FP_NAN_MID_SKIP`, to find a function it changes by halves). The default: on, none left
     /// out. None: off, the IR and every key as before the option. On, it is in the hot units' keys (with the entries
     /// left out among each one's functions) and in the lift's whole key, not in the other units' keys: their IR is the
     /// same.
@@ -115,7 +115,7 @@ pub struct LiftOptions {
     pub keep_text: bool,
     /// The hot units made for LLVM's hot-cold splitting ([`llvm::Module::split_cold`]): None, off; Some(skip), on,
     /// except for the functions at these entries (and the edited ones), which get no new zero weights. None here; the
-    /// build sets it from `LONGSHOT_HOT_SPLIT`, on unless `0` (build_driver::stages::lift_options), as `dev lift` does.
+    /// build sets it from `RELINK_HOT_SPLIT`, on unless `0` (build_driver::stages::lift_options), as `dev lift` does.
     pub hot_split: Option<BTreeSet<u64>>,
 }
 
@@ -637,7 +637,7 @@ impl Session {
             (sums.0, sums.1.len())
         };
         Some(format!(
-            "lift: LONGSHOT_FP_NAN_MID, in the {} units made now (not those kept from before): {} of the {} float fast \
+            "lift: RELINK_FP_NAN_MID, in the {} units made now (not those kept from before): {} of the {} float fast \
              paths of the functions given it (the hot units', but those of the {} entries on the skip list) with a middle \
              path ({:.1} %)",
             units,

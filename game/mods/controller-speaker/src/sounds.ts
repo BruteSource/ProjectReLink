@@ -6,7 +6,7 @@
 // before it, so the asset patterns start with "*". Where two routes match a sound, the one made first has it: the list
 // is in that order (Z-targeting before Navi's other sounds, the pick-ups of the interface's archive before the menu's).
 
-import type { SettingId } from "longshot";
+import type { SettingId } from "relink";
 
 /** Where the rows' values play: 0 Off, 1 Controller only, 2 Controller + TV. */
 export type Mode = "tv" | "pad" | "both";

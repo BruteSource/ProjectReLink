@@ -1419,7 +1419,7 @@ int GetSystemMetrics(int index) {
 }
 /* (the focus, set on the window's thread, display_sdl.c, read on the game's: an atomic load) */
 HWND GetForegroundWindow(void) { return __atomic_load_n(&window_state()[0], __ATOMIC_ACQUIRE) ? (HWND)(uintptr_t)1 : NULL; }
-/* (longshot) whether a key the control bridge pushed is held now (display_sdl.c's hos_posix_bridge_held): game_host.c's
+/* (relink) whether a key the control bridge pushed is held now (display_sdl.c's hos_posix_bridge_held): game_host.c's
    hos_input_taken counts the game's window as in front then, so a scripted run's keys reach what reads held keys */
 int hos_bridge_key_held(void) {
     static volatile int none;
@@ -1447,14 +1447,14 @@ DWORD GetWindowThreadProcessId(HWND w, DWORD *pid) {
     if (pid) *pid = w ? (DWORD)getpid() : 0;
     return w ? GetCurrentThreadId() : 0;
 }
-/* (longshot) game/crates/longshot-game/src/builder_link.rs: the builder shows it (1 shown, 0 not, -1 no builder); weak, as
+/* (relink) game/crates/relink-game/src/builder_link.rs: the builder shows it (1 shown, 0 not, -1 no builder); weak, as
    the Vulkan back end has this file without the game side */
 int game_builder_message_box(const char *title, const char *text) __attribute__((weak));
 int MessageBoxA(HWND w, LPCSTR text, LPCSTR caption, UINT type) {
     (void)w, (void)type;
-    fprintf(stderr, "%s: %s\n", caption ? caption : "Longshot", text ? text : "");
+    fprintf(stderr, "%s: %s\n", caption ? caption : "ReLink", text ? text : "");
     /* (the builder's, when one serves the game: the sandboxed game runs no program, and SDL's box on Wayland is zenity's) */
-    if (game_builder_message_box && game_builder_message_box(caption ? caption : "Longshot", text ? text : "") >= 0)
+    if (game_builder_message_box && game_builder_message_box(caption ? caption : "ReLink", text ? text : "") >= 0)
         return 1;
     typedef int (*ShowFn)(uint32_t, const char *, const char *, void *);   /* (SDL3's and SDL2's alike; its result unread) */
     void *sdl = dlopen("libSDL3.so.0", RTLD_NOW | RTLD_NOLOAD);

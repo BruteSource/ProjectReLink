@@ -2,7 +2,7 @@
 //!
 //! - [`rust`]: the Rust bindings `api`'s `build.rs` writes into `$OUT_DIR` (generate.py's C header, redone for Rust);
 //! - [`system_mods_rust`]: the system mods' table, from their folders (generate.py's `system_mods.h`, in Rust);
-//! - [`dts`]: the TypeScript declarations, `longshot.d.ts`, which `api`'s `build.rs` writes into `$OUT_DIR` for the
+//! - [`dts`]: the TypeScript declarations, `relink.d.ts`, which `api`'s `build.rs` writes into `$OUT_DIR` for the
 //!   mod tools (no copy is checked in);
 //! - [`outputs`]: every file of the repository made from the schema, which `schema-gen` writes or checks: the
 //!   reference ([`reference`]), the permission table ([`permissions`]) and the author's guide with its generated

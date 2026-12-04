@@ -1,14 +1,14 @@
 # Workers
 
 A mod that has heavy work to do (generating a seed, pathfinding, parsing a big file) can start a worker: another
-interpreter of the same mod, on a thread of Longshot's, that computes and answers by messages while the game goes on.
-The module is `longshot/worker`. The design is the
-[Modding API Spec](https://git.magicbean.dev/MagicBeanDev/Longshot/wiki/Modding-API-Spec), section 7.4.
+interpreter of the same mod, on a thread of ReLink's, that computes and answers by messages while the game goes on.
+The module is `relink/worker`. The design is the
+[Modding API Spec](https://github.com/pixl27/ProjectReLink/wiki/Modding-API-Spec), section 7.4.
 
 ```ts
 // src/main.ts: the mod
-import { start } from "longshot/worker";
-import log from "longshot/log";
+import { start } from "relink/worker";
+import log from "relink/log";
 
 const gen = start("src/generate.ts");
 gen.message.on((m) => {
@@ -21,7 +21,7 @@ gen.post({ seed: 1234 });
 
 ```ts
 // src/generate.ts: the worker
-import { parent } from "longshot/worker";
+import { parent } from "relink/worker";
 import { shuffle } from "./shuffle.ts";   // the mod's own src/shuffle.ts
 
 parent.message.on((m) => {
@@ -35,11 +35,11 @@ parent.message.on((m) => {
 
 - **Its own interpreter**, with its own globals: nothing is shared with the mod but messages. Its memory counts against
   the mod's 64 MB.
-- **No game API.** A worker imports `longshot` (the version, `has()`, the error classes), `longshot/log`,
-  `longshot/worker` and `longshot/files` (the mod's own files, read at the call: `files.textSync`,
-  [a mod's own files](data-files.md)), and the mod's own files, JSON ones too; importing anything else (`longshot/game`, `longshot/ui`, another mod's
-  `mod:` exports) is refused, and the worker does not start. So it cannot race the game. `longshot/mods`,
-  `longshot/net` and `longshot/ipc` throw `ContextError` in a worker: its mod does that. A worker starts no workers.
+- **No game API.** A worker imports `relink` (the version, `has()`, the error classes), `relink/log`,
+  `relink/worker` and `relink/files` (the mod's own files, read at the call: `files.textSync`,
+  [a mod's own files](data-files.md)), and the mod's own files, JSON ones too; importing anything else (`relink/game`, `relink/ui`, another mod's
+  `mod:` exports) is refused, and the worker does not start. So it cannot race the game. `relink/mods`,
+  `relink/net` and `relink/ipc` throw `ContextError` in a worker: its mod does that. A worker starts no workers.
 - **Messages are copied** as the API's structured values (JSON's data), at most 1 MB each. A message is a `Value`:
   say its shape in TypeScript (`m as { seed: number }`), or check it. While they wait, they count
   against the mod's heap. A worker's message reaches its
@@ -48,7 +48,7 @@ parent.message.on((m) => {
   entry module 1 second, so do the heavy work in a message, not at the top of the module.
 - **Faults** count as a mod's do: a throw, running out of time or memory. The mod hears each on `error`; at 3 in a
   minute the worker is stopped (`error` with `stopped: true`) and `running` turns false.
-- **Threads.** Workers run on a small pool of low-priority threads Longshot sizes itself (two), not one each, because the
+- **Threads.** Workers run on a small pool of low-priority threads ReLink sizes itself (two), not one each, because the
   CPU is what this game runs out of first.
 
 ## Limits
@@ -60,7 +60,7 @@ parent.message.on((m) => {
 | Messages waiting, each way | 64, and 8 MB | `post()` throws `LimitError` |
 | One message's handling | 10 s | interrupted; a fault |
 
-`limits` of `longshot/worker` says them.
+`limits` of `relink/worker` says them.
 
 ## Starting and stopping
 

@@ -1,4 +1,4 @@
-//! The mods beside the tested one (`game.addMod`, `game.fakeMod`) and what a system mod's `longshot/mods` reads of
+//! The mods beside the tested one (`game.addMod`, `game.fakeMod`) and what a system mod's `relink/mods` reads of
 //! them all (`inspect()`, `logs()`) and asks (`restart`, `setEnabled`, `reload`), as the game's loader has them.
 //!
 //! An added mod is a real mod from its folder, run by the engine as the loader runs a player's. A stand-in is a mod

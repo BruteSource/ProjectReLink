@@ -1,4 +1,4 @@
-//! `longshot/audio` (audio.c, ported from untested C): a mod's sounds of its own folder, played plain, at a point of
+//! `relink/audio` (audio.c, ported from untested C): a mod's sounds of its own folder, played plain, at a point of
 //! the world, or on an actor (each placed voice's gain and side from the camera every frame), and the game's own sound
 //! groups (`setGroupVolume` under the claim `audio.groups`, `duck`). The mix is [`Mixer`]'s, which the host's mixer
 //! thread runs ([`Services::audio_mixer`]). A sound loaded `{ stream: true }` is an Ogg Vorbis file kept as it is,
@@ -50,7 +50,7 @@ pub(crate) struct AudioService {
 }
 
 impl Services {
-    /// A mod's sounds and voices as the mixer holds them, for a fake game's `game.audio` (`Longshot.exe mod test`):
+    /// A mod's sounds and voices as the mixer holds them, for a fake game's `game.audio` (`ReLink.exe mod test`):
     /// `{ sounds: [{ path, state, duration, failure }], voices: [{ id, sound, volume, pan, pitch, loop, gain, side,
     /// waiting, at, actor }] }`; `actor` is a placed voice's actor's address, `at` its point.
     pub fn audio_of(&self, main: &MainThread, id: &ModId) -> serde_json::Value {

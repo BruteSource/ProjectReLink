@@ -1,12 +1,12 @@
 """`dev.py game-tests` (scripts/devtools/gametests.py), its parts that need no game, build or queue: which mods a target holds
 (a mod, a folder of mods), the plan (the runtime, the save, the switches the game's test mode is started with, the queue's
 description, the test files it runs as they are), `--dry-run`, the arguments it refuses, and the results printed as
-`Longshot.exe mod test` prints a fake-game run. The run itself is the game's: asked for, never made here; its start is one job
+`ReLink.exe mod test` prints a fake-game run. The run itself is the game's: asked for, never made here; its start is one job
 of the PC's queue in shared mode. With the control bridge stood in for (its start_session plays the game's part: it writes the reports, or
 not, and the game exits with a code), what a run takes as its results: the reports of its own folder alone (HOS_MOD_TESTS_OUT,
 a folder each run), only whole (results.json and junit.xml, both read) and only when the game's exit code is the one they
 say; a stale report of an earlier run in the runtime is never taken; and the game switches of the caller's shell (HOS_,
-RX_, A64_, GAME_, LONGSHOT_ but the queue's and the development folder's) left out of the run, said, and given back.
+RX_, A64_, GAME_, RELINK_ but the queue's and the development folder's) left out of the run, said, and given back.
 
     python -I -B tests/test_dev_game_tests.py
 """
@@ -38,7 +38,7 @@ def make_mod(folder, mod_id):
 
 class GameTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix="longshot-game-tests-")
+        self.tmp = tempfile.TemporaryDirectory(prefix="relink-game-tests-")
         self.dir = self.tmp.name
 
     def tearDown(self):
@@ -148,7 +148,7 @@ class GameTests(unittest.TestCase):
 
 PASSED = {"where": "game", "passed": 1, "failed": 0, "skipped": 0, "exit": 0,
           "mods": [{"mod": "a/m", "tests": [{"file": "test/a.test.ts", "name": "x", "status": "passed"}]}]}
-JUNIT = ('<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="longshot mod tests (the game)" tests="1" failures="0">\n'
+JUNIT = ('<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="relink mod tests (the game)" tests="1" failures="0">\n'
          '  <testsuite name="a/m" tests="1" failures="0" errors="0" skipped="0">\n'
          '    <testcase classname="a/m.test/a.test" name="x"/>\n  </testsuite>\n</testsuites>\n')
 
@@ -173,11 +173,11 @@ class Run(unittest.TestCase):
     """cmd_game_tests with the control bridge stood in for: no queue, no game"""
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix="longshot-game-tests-run-")
+        self.tmp = tempfile.TemporaryDirectory(prefix="relink-game-tests-run-")
         self.dir = self.tmp.name
         self.rt = os.path.join(self.dir, "rt")
         os.makedirs(self.rt)
-        open(gametests.longshot_exe(self.rt), "w").close()
+        open(gametests.relink_exe(self.rt), "w").close()
         self.mod = make_mod(os.path.join(self.dir, "m"), "a/m")
         self.sessions = []
 
@@ -188,7 +188,7 @@ class Run(unittest.TestCase):
         """The run, the bridge's start_session standing in for the queue and the game: game(kw) plays the game's part
         (writes its reports, or not), and the game then exits with exit_code. (its code, its stdout, its stderr)"""
         test = self
-        bridge = types.ModuleType("longshot_bridge")
+        bridge = types.ModuleType("relink_bridge")
 
         class Failed(Exception):
             pass
@@ -210,9 +210,9 @@ class Run(unittest.TestCase):
         bridge.Failed, bridge.start_session = Failed, start_session
         a = SimpleNamespace(target=self.mod, runtime=self.rt, save="kokiri-start", window=window, timeout=900, json=True,
                             dry_run=False)
-        env = dict(environ or {}, LONGSHOT_DEV_HOME=os.path.join(self.dir, "home"))
+        env = dict(environ or {}, RELINK_DEV_HOME=os.path.join(self.dir, "home"))
         out, err = io.StringIO(), io.StringIO()
-        with mock.patch.dict(sys.modules, {"longshot_bridge": bridge}), mock.patch.dict(os.environ, env), \
+        with mock.patch.dict(sys.modules, {"relink_bridge": bridge}), mock.patch.dict(os.environ, env), \
                 redirect_stdout(out), redirect_stderr(err):
             code = gametests.cmd_game_tests(a)
             self.after = dict(os.environ)   # (the caller's environment once the run is over)
@@ -275,14 +275,14 @@ class Run(unittest.TestCase):
         # (a shell's game switches reach the run only as the run declares them: HOS_NO_MODS would leave the
         # suite out, HOS_HEADLESS defeat --window. The queue's settings and the development folder's stay)
         shell = {"HOS_HEADLESS": "1", "HOS_NO_MODS": "1", "HOS_MOD_TESTS_OUT": "/elsewhere",
-                 "RX_VK_NO_STATE_LIST": "1", "A64_HOT_CHUNK": "0", "GAME_WORK": "/w", "LONGSHOT_TRACY": "1",
-                 "LONGSHOT_QUEUE_GPU_SHARED": "2"}
+                 "RX_VK_NO_STATE_LIST": "1", "A64_HOT_CHUNK": "0", "GAME_WORK": "/w", "RELINK_TRACY": "1",
+                 "RELINK_QUEUE_GPU_SHARED": "2"}
         code, _, err = self.run_tests(self.reports, environ=shell, window=True)
         self.assertEqual(code, 0, err)
         s = self.sessions[0]
-        self.assertEqual(sorted(k for k in shell if k in s["environ"]), ["LONGSHOT_QUEUE_GPU_SHARED"],
+        self.assertEqual(sorted(k for k in shell if k in s["environ"]), ["RELINK_QUEUE_GPU_SHARED"],
                          "the shell's game switches reached the run")
-        self.assertIn("LONGSHOT_DEV_HOME", s["environ"])
+        self.assertIn("RELINK_DEV_HOME", s["environ"])
         self.assertFalse(s["kw"]["headless"], "--window")
         self.assertNotIn("HOS_HEADLESS", s["kw"]["env"])
         self.assertEqual(s["kw"]["env"]["HOS_MOD_TESTS"], os.path.abspath(self.mod))

@@ -1,5 +1,5 @@
 //! The mod operations, defined once: what the game asks the builder over its channel (`modhook::serve`) and what the
-//! CLI's commands do (`Longshot.exe mod <command> --output json` answers with the same result types).
+//! CLI's commands do (`ReLink.exe mod <command> --output json` answers with the same result types).
 //!
 //! The builder's channel (#2286) carries JSON lines: the game sends `{"id": N, "op": "...", "args": {...}}`, the
 //! builder answers `{"id": N, "ok": true, "result": ...}` or `{"id": N, "ok": false, "code": "...", "text": "..."}`
@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 /// Who asks: the player (at a terminal, or through the launcher) or the game over its channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Caller {
-    /// The player's own: `Longshot.exe mod ...`, and the launcher over `mod serve`. May add and remove sources and
+    /// The player's own: `ReLink.exe mod ...`, and the launcher over `mod serve`. May add and remove sources and
     /// name a URL.
     Cli,
     /// The game over the builder's channel: only what the module doc allows.
@@ -135,7 +135,7 @@ pub struct SourcesArgs {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SourceAdd {
-    /// The source's URL: a git repository, a `longshot-repo.json` or an `.lsmod` (HTTPS).
+    /// The source's URL: a git repository, a `relink-repo.json` or an `.lsmod` (HTTPS).
     pub url: String,
     /// A single mod's folder inside a git repository (or `?path=` in the URL).
     #[serde(default)]

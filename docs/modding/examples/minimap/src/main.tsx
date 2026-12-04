@@ -5,10 +5,10 @@
 // The map is drawn again only when what it shows moved by a pixel or more: useGame's selector returns the dots already
 // placed, and its equality compares them, so a still scene costs nothing a frame.
 
-import { list } from "longshot/actors";
-import player from "longshot/player";
-import { Canvas, Icon, Image, Text, mount, styles, useGame } from "longshot/ui";
-import { Column, Row } from "longshot/ui/kit";
+import { list } from "relink/actors";
+import player from "relink/player";
+import { Canvas, Icon, Image, Text, mount, styles, useGame } from "relink/ui";
+import { Column, Row } from "relink/ui/kit";
 
 const SIZE = 200;              // the map's side, virtual px
 const RANGE = 30;              // metres from Link to the map's edge

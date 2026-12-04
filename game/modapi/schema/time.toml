@@ -1,4 +1,4 @@
-# The module "longshot/time": real-time timers (game time is longshot/game's after). Game side: api::services::time; the fake game:
+# The module "relink/time": real-time timers (game time is relink/game's after). Game side: api::services::time; the fake game:
 # game/crates/modtool/src/testing_game/.
 
 [namespace]
@@ -42,7 +42,7 @@ since = "0.1"
 permission = "none"
 contexts = ["mod"]
 doc = """The present clock, in ms: monotonic, the clock the UI animates by (a style's `drift` `since`) and the frame \
-statistics are stamped with (`longshot/stats` `history`). It runs on in menus and while paused; its zero is no date: \
+statistics are stamped with (`relink/stats` `history`). It runs on in menus and while paused; its zero is no date: \
 only differences of it mean something."""
 returns = { type = "number", doc = "Milliseconds, fractional." }
 

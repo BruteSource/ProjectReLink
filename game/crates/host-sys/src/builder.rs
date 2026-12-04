@@ -25,7 +25,7 @@ pub fn fake_adopted() -> Vec<isize> {
 #[cfg(feature = "fake")]
 static FAKE_ADOPTED: std::sync::Mutex<Vec<isize>> = std::sync::Mutex::new(Vec::new());
 
-/// The channel's ends, handed over once to their one owner (`longshot-game`'s `builder_link`, which says hello and
+/// The channel's ends, handed over once to their one owner (`relink-game`'s `builder_link`, which says hello and
 /// holds the channel for the run): the read end and the write end, Linux the one SOCK_SEQPACKET socket's descriptor
 /// in both (one to close), Windows two pipes' handle values, the caller's to close. `None` when the game has no
 /// channel, or they were taken.

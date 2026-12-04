@@ -9,12 +9,12 @@ Write `cloth_skin.cpp`, the host kernel for one part of the game's Havok cloth (
 vertices, each a 16-bit position blended by 1 to 4 bone matrices with 8-bit weights, in single precision), from the
 specification in this folder. TIME BOX: 45 minutes; at 45 minutes stop and report where you are.
 
-You may read ONLY these files in `C:\Repos\Longshot-work\longshot-dev\cloth-spec\skin\`: `SPEC.md`, `INTERFACE.md`,
+You may read ONLY these files in `C:\Repos\ReLink-work\relink-dev\cloth-spec\skin\`: `SPEC.md`, `INTERFACE.md`,
 `HARNESS.md`, `cloth_skin.h`, `cloth_wlane.hpp`, `cloth_common.hpp`. Do NOT open or search anything else: not
 `check.py`'s source or the `harness` folder (run `check.py`, do not read it), not the folder
-`longshot-dev\cloth-rewrite-tools`, not any Longshot repository or worktree (`C:\Repos\Longshot*`, `G:\Longshot*`) or its
+`relink-dev\cloth-rewrite-tools`, not any ReLink repository or worktree (`C:\Repos\ReLink*`, `G:\ReLink*`) or its
 git history, not the translated game code (`build-hookshot\...\gen`), not the game image, not other folders under
-`longshot-dev`, `build-native` or `G:\agent-runs`, not notes. Your only feedback is `check.py`'s output (pass or fail, and
+`relink-dev`, `build-native` or `G:\agent-runs`, not notes. Your only feedback is `check.py`'s output (pass or fail, and
 for a mismatch the case's inputs, the expected bytes and yours).
 
 Write one file, `G:\agent-runs\cloth-spec\skin\cloth_skin.cpp`, in your own structure and names, implementing
@@ -28,10 +28,10 @@ within measurement noise, for the game's float state and the clean one. Use SSE 
 5 says when host arithmetic gives the Arm's bits) and the lane-by-lane rules only where they are needed. If it stays
 slower, report which part and why.
 
-Check with (from `C:\Repos\Longshot-work`; `check.py` puts the compiler's folder on PATH itself):
+Check with (from `C:\Repos\ReLink-work`; `check.py` puts the compiler's folder on PATH itself):
 
 ```
-venv\Scripts\python.exe -I longshot-dev\cloth-spec\skin\check.py G:\agent-runs\cloth-spec\skin\cloth_skin.cpp
+venv\Scripts\python.exe -I relink-dev\cloth-spec\skin\check.py G:\agent-runs\cloth-spec\skin\cloth_skin.cpp
 ```
 
 then the same with `--bench --no-exact` for the speed (`--cases 2000 --seeds 11` is a quick exactness run while you

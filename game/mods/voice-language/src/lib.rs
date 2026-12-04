@@ -7,7 +7,7 @@
 //!
 //! The site, `options.voiceWritten`, is the mod's own (its `sites.toml`, its row naming its engine callback) and an
 //! outcome site (a replace site on a worker thread): nothing may set a handler on it at run time. Its engine callback is the mod's
-//! ([`hooks::ENGINE_CALLBACKS`]), installed by `longshot-game` at start beside the core's, and reads [`FOLLOW`]. So
+//! ([`hooks::ENGINE_CALLBACKS`]), installed by `relink-game` at start beside the core's, and reads [`FOLLOW`]. So
 //! this mod has no handler and no setting: while it runs [`FOLLOW`] is on, and its stop sets it back off (the game as
 //! shipped) through the undo journal. Turning the mod off keeps the game as shipped.
 

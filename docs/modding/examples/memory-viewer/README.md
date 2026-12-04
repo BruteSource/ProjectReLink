@@ -5,18 +5,18 @@ move, Back and On to page. The example of [the unsafe tier](../../unsafe.md).
 
 What it shows:
 
-- `read(address, length)` and `regions()` of `longshot/memory`, behind `memory.read`: a read is a frozen ArrayBuffer
-  copy, and a range the game was not given (or Longshot's own) is refused with `MemoryError` and its `reason`;
+- `read(address, length)` and `regions()` of `relink/memory`, behind `memory.read`: a read is a frozen ArrayBuffer
+  copy, and a range the game was not given (or ReLink's own) is refused with `MemoryError` and its `reason`;
 - that a mod holding raw game data (`memory.read`, `romfs.read`) holds no network permission: the manifest would be
   refused;
 - the Mods tab marks it **Unsafe**.
 
 Its tests ([test/viewer.test.ts](test/viewer.test.ts)) map made-up memory in the fake game (`game.memory.map`, `poke`).
-Run them from the root of a Longshot checkout (no game needed: they run headless on the game's own engine over a fake
-game; or `Longshot.exe mod test` in this folder):
+Run them from the root of a ReLink checkout (no game needed: they run headless on the game's own engine over a fake
+game; or `ReLink.exe mod test` in this folder):
 
 ```sh
-Longshot.exe mod test docs/modding/examples/memory-viewer
+ReLink.exe mod test docs/modding/examples/memory-viewer
 ```
 
 It is TSX, laid out as [the guide](../../scripting.md#getting-started) says:

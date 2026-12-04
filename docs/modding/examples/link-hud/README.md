@@ -9,7 +9,7 @@ it with its close box or Esc (or F7 while the game has the input).
 
 What it shows:
 
-- TSX with `"jsx": "react-jsx"` and `"jsxImportSource": "longshot/ui"` ([tsconfig.json](tsconfig.json));
+- TSX with `"jsx": "react-jsx"` and `"jsxImportSource": "relink/ui"` ([tsconfig.json](tsconfig.json));
   [src/main.tsx](src/main.tsx) is the file the game runs (mod.toml's `entry`): the game compiles the TSX as it loads it,
   so there is nothing to build;
 - a custom hook over `useGame`, which reads `player.state()` at each `update` and renders again only when the hearts or
@@ -19,11 +19,11 @@ What it shows:
   false`: its tree renders and keeps its state, so changes made while it is closed are listed), `useState`, `useRef`,
   `useEffect`, a `List` with `itemSize`, `keyOf`, `render` and `onPress`, the kit's `Row`, `Column`, `Badge` and
   `Button`, and `styles()` with the theme's tokens (`$danger`, `$muted`);
-- a keybind setting (`"rupee_log"`, F7) and `longshot/input`'s `action()` (permission `input.read`) that opens and
+- a keybind setting (`"rupee_log"`, F7) and `relink/input`'s `action()` (permission `input.read`) that opens and
   closes the window by its handle (`isOpen`, `open()`, `close()`); the window has no `focus: true`, so opening it never
   takes the input from the game, the title screen or the game's menus;
 - `onClose` as a notice: the player's close has hidden the window already, and the handle says closed;
-- `requires` for the four fields it reads and the action, and `types/longshot-env.d.ts` (`Longshot.exe mod types`) so their
+- `requires` for the four fields it reads and the action, and `types/relink-env.d.ts` (`ReLink.exe mod types`) so their
   types drop `null`.
 
 Its tests ([test/hud.test.ts](test/hud.test.ts)) read the HUD, the World label and the window from the fake game's UI
@@ -32,9 +32,9 @@ the window by its key (`game.input.holdKey("F7")`), check that it takes the inpu
 (`game.ui.click`, `focused()`) and gives it back on a click outside (`game.ui.clickOutside`), press the window's
 button and the list's rows, and close the window as the player (`game.ui.close`; then the key opens it again).
 
-Run them from the root of a Longshot checkout (no game needed: they run headless on the game's own engine over a fake
-game; or `Longshot.exe mod test` in this folder):
+Run them from the root of a ReLink checkout (no game needed: they run headless on the game's own engine over a fake
+game; or `ReLink.exe mod test` in this folder):
 
 ```sh
-Longshot.exe mod test docs/modding/examples/link-hud
+ReLink.exe mod test docs/modding/examples/link-hud
 ```

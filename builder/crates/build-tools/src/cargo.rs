@@ -1,4 +1,4 @@
-//! A commit's `longshot-builder` compiled as the release compiles one (scripts/longshot_builder.py's `build`), with what
+//! A commit's `relink-builder` compiled as the release compiles one (scripts/relink_builder.py's `build`), with what
 //! the commit pins alone: tools.lock's Rust, the crates its Cargo.lock pins (cargo checks each against the lock's
 //! SHA-256) in a cargo home of the cache's, and tools.lock's C and C++ compiler, linker and archiver (Linux: clang and
 //! lld against the sysroot, glibc 2.35, libstdc++ linked in; Windows: llvm-mingw, the C runtime and libc++ linked in).
@@ -111,7 +111,7 @@ impl Toolchain {
             // (the C++ runtime is linked in by name, flags(): the cc crate's own -lstdc++ or -lc++ is turned off)
             .env(format!("CXXSTDLIB_{under}"), "")
             .env("SHADERC_LIB_DIR", &self.shaderc)
-            .env("LONGSHOT_GLSLANG", &self.glslang);
+            .env("RELINK_GLSLANG", &self.glslang);
         c
     }
 
@@ -122,10 +122,10 @@ impl Toolchain {
         c
     }
 
-    /// `cargo tree`, whose output [`units`] counts: what a build of `longshot-builder` compiles.
+    /// `cargo tree`, whose output [`units`] counts: what a build of `relink-builder` compiles.
     pub fn tree(&self, dir: &Path) -> Command {
         let mut c = self.cargo(dir, &[]);
-        c.args(["tree", "--locked", "--offline", "-p", "longshot-builder", "-e", "normal,build", "--prefix", "none"])
+        c.args(["tree", "--locked", "--offline", "-p", "relink-builder", "-e", "normal,build", "--prefix", "none"])
             .args(["--target", TRIPLE]);
         c
     }
@@ -141,9 +141,9 @@ impl Toolchain {
         c
     }
 
-    /// The `cargo build` of the source at `src`'s `longshot-builder`, the release's, and the program it makes.
+    /// The `cargo build` of the source at `src`'s `relink-builder`, the release's, and the program it makes.
     pub fn builder(&self, src: &Path, jobs: usize, target: &Path) -> (Command, PathBuf) {
-        let args = ["--profile", PROFILE, "-p", "longshot-builder", "--bin", "longshot-builder"];
+        let args = ["--profile", PROFILE, "-p", "relink-builder", "--bin", "relink-builder"];
         let program = out_dir(target, PROFILE).join(program_name());
         (self.build(src, &args, &builder_flags(src, &self.home), jobs, target), program)
     }
@@ -164,7 +164,7 @@ fn not_passed_on(k: &str) -> bool {
 
 /// The program cargo makes.
 pub fn program_name() -> &'static str {
-    if cfg!(windows) { "longshot-builder.exe" } else { "longshot-builder" }
+    if cfg!(windows) { "relink-builder.exe" } else { "relink-builder" }
 }
 
 /// `--remap-path-prefix=<from>=<to>`: one flag, whatever `from` holds.
@@ -186,7 +186,7 @@ pub fn target_flags() -> Vec<String> {
 /// path of this PC in it), [`target_flags`], and the C++ runtime linked in by name, so it loads none a PC may lack.
 pub fn builder_flags(src: &Path, home: &Path) -> Vec<String> {
     let mut f = vec![
-        remap(src, "longshot"),
+        remap(src, "relink"),
         remap(&src.join("builder"), "rust"),
         remap(&home.join("registry").join("src"), "crates"),
     ];
@@ -389,7 +389,7 @@ mod tests {
         {
             assert!(not_passed_on(k), "{k}");
         }
-        assert!(!not_passed_on("PATH") && !not_passed_on("HOME") && !not_passed_on("LONGSHOT_CACHE"));
+        assert!(!not_passed_on("PATH") && !not_passed_on("HOME") && !not_passed_on("RELINK_CACHE"));
         #[cfg(unix)]
         {
             let text = std::fs::read_to_string(&t.cxx).unwrap();
@@ -407,7 +407,7 @@ mod tests {
         let (src, home) = (Path::new("/c/fs/src"), Path::new("/c/cargo"));
         let f = builder_flags(src, home);
         let has = |s: &str| f.iter().any(|x| x == s);
-        assert!(has(&format!("--remap-path-prefix={}=longshot", src.display())), "{f:?}");
+        assert!(has(&format!("--remap-path-prefix={}=relink", src.display())), "{f:?}");
         assert!(has(&format!("--remap-path-prefix={}=crates", home.join("registry").join("src").display())), "{f:?}");
         assert!(has(if cfg!(windows) { "target-feature=+crt-static" } else { "link-arg=-l:libstdc++.a" }), "{f:?}");
         let (c, program) = t.builder(src, 3, &d.join("target"));

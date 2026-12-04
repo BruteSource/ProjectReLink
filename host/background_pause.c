@@ -1,4 +1,4 @@
-/* (longshot) Pause in background: the Gameplay tab's row, system/gameplay's pause_in_background (game/mods/gameplay
+/* (relink) Pause in background: the Gameplay tab's row, system/gameplay's pause_in_background (game/mods/gameplay
    mod.toml), read from the game's settings (host/game_settings.h); off by default.
    While another window has the focus, or the game's window is minimised, the game holds at the start of its next frame and
    stays held until its window is in front again, or the player asks to quit (hos_background_close_asked): no game logic,

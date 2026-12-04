@@ -44,7 +44,7 @@ fn main() {
         "prompts" => {
             let sources = build_assets::prompts::Sources::in_checkout(&extra.expect(usage));
             let options = build_assets::prompts::Options {
-                jobs: build_core::jobs::chosen(None, std::env::var("LONGSHOT_JOBS").ok().as_deref()).unwrap_or(1),
+                jobs: build_core::jobs::chosen(None, std::env::var("RELINK_JOBS").ok().as_deref()).unwrap_or(1),
                 dump: std::env::var_os("PROMPTS_DUMP").map(PathBuf::from),
                 ..Default::default()
             };

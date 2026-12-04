@@ -288,7 +288,7 @@ int movie_reader_frame(MovieReader *r, uint8_t *dst, int64_t *time_us);
 void movie_reader_close(MovieReader *r);
 uint32_t movie_reader_codec(MovieReader *r);   /* the stream's FourCC: 'VP90', 'VP80', 'H264', ... */
 
-/* ---- (longshot) for the game side (game/crates/host-sys) where the host had no function of its own */
+/* ---- (relink) for the game side (game/crates/host-sys) where the host had no function of its own */
 double hos_input_movie_clock(void);   /* (input_movie.c) the game clock in 60ths while a recording runs, else -1 */
 int hos_mouse_left_held(void);        /* (display.c) the left mouse button held now */
 void hos_note_slept(int64_t ns);      /* (hos_thread.c) a guest sleep the host did not make, for the FPS counter's Breakdown */

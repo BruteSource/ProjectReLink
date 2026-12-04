@@ -138,14 +138,14 @@ fn lifted(img: &Image, p: &Plan, e: &Edits, entry: u64) -> Lifted {
     l
 }
 
-/// The clang the tests compile and run with; a test fails without one, unless `LONGSHOT_NO_CLANG=1` says to pass over
+/// The clang the tests compile and run with; a test fails without one, unless `RELINK_NO_CLANG=1` says to pass over
 /// what needs it.
 fn clang() -> Option<&'static str> {
     let found = ["clang", "clang-23"]
         .into_iter()
         .find(|c| std::process::Command::new(c).arg("--version").output().is_ok_and(|o| o.status.success()));
-    if found.is_none() && std::env::var("LONGSHOT_NO_CLANG").as_deref() != Ok("1") {
-        panic!("no clang to compile the lifted IR with (LONGSHOT_NO_CLANG=1 passes over these checks)");
+    if found.is_none() && std::env::var("RELINK_NO_CLANG").as_deref() != Ok("1") {
+        panic!("no clang to compile the lifted IR with (RELINK_NO_CLANG=1 passes over these checks)");
     }
     found
 }
@@ -156,7 +156,7 @@ fn compiles(text: &str) {
     // (a folder of each call's own: tests run at once)
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("longshot-builder-edits-{}-{n}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("relink-builder-edits-{}-{n}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let ll = dir.join("t.ll");
     std::fs::write(&ll, text).unwrap();
@@ -628,7 +628,7 @@ fn the_hooks_behave_as_the_old_c_did() {
             m.add(g, llvm::Runs::default());
         }
     }
-    let dir = std::env::temp_dir().join(format!("longshot-builder-run-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("relink-builder-run-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("f.ll"), m.finish()).unwrap();
     std::fs::write(dir.join("h.c"), HARNESS).unwrap();
@@ -712,7 +712,7 @@ fn a_split_function_runs_as_the_whole_one() {
     if !(cfg!(target_arch = "x86_64") && cfg!(target_os = "linux")) {
         return;
     }
-    let dir = std::env::temp_dir().join(format!("longshot-builder-split-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("relink-builder-split-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("f.ll"), text).unwrap();
     std::fs::write(dir.join("h.c"), harness).unwrap();
@@ -860,7 +860,7 @@ fn more_sites_behave_as_their_contracts_say() {
             m.add(g, llvm::Runs::default());
         }
     }
-    let dir = std::env::temp_dir().join(format!("longshot-builder-more-sites-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("relink-builder-more-sites-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("f.ll"), m.finish()).unwrap();
     std::fs::write(dir.join("h.c"), MORE_HARNESS).unwrap();

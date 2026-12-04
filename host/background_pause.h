@@ -1,7 +1,7 @@
-/* (longshot) Pause in background (host/background_pause.c): the game held while its window is behind another one or
+/* (relink) Pause in background (host/background_pause.c): the game held while its window is behind another one or
    minimised, when the Insert menu's row asks for it */
-#ifndef LONGSHOT_BACKGROUND_PAUSE_H
-#define LONGSHOT_BACKGROUND_PAUSE_H
+#ifndef RELINK_BACKGROUND_PAUSE_H
+#define RELINK_BACKGROUND_PAUSE_H
 
 #include <stdint.h>
 

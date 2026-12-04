@@ -1,4 +1,4 @@
-/* (longshot) The game's channel to its builder: builder_channel.h. The ends the builder passed, claimed and handed over. */
+/* (relink) The game's channel to its builder: builder_channel.h. The ends the builder passed, claimed and handed over. */
 #include "builder_channel.h"
 
 #include <stdint.h>
@@ -30,15 +30,15 @@ static int bc_claimed;
 static long long bc_claimed_rd = -1, bc_claimed_wr = -1;
 
 int bc_claim(void) {
-    const char *value = getenv(LONGSHOT_BUILDER_CHANNEL);
+    const char *value = getenv(RELINK_BUILDER_CHANNEL);
     long long rd, wr;
     if (!value || !value[0]) return bc_claimed;
     bc_claimed = bc_parse_env(value, &rd, &wr) == BC_ENDS && bc_private(rd) && (rd == wr || bc_private(wr)) ? 1 : -1;
     if (bc_claimed == 1) bc_claimed_rd = rd, bc_claimed_wr = wr;
 #ifdef _WIN32
-    _putenv_s(LONGSHOT_BUILDER_CHANNEL, "");
+    _putenv_s(RELINK_BUILDER_CHANNEL, "");
 #else
-    unsetenv(LONGSHOT_BUILDER_CHANNEL);
+    unsetenv(RELINK_BUILDER_CHANNEL);
 #endif
     return bc_claimed;
 }

@@ -3,11 +3,11 @@
 // example of docs/modding/ui.md, in TSX: src/main.tsx is the file the game runs: it compiles the TSX itself as it
 // loads it.
 
-import { List, Text, Window, World, mount, styles, useEffect, useGame, useRef, useState } from "longshot/ui";
-import { Badge, Button, Column, Row } from "longshot/ui/kit";
-import { action } from "longshot/input";
-import player from "longshot/player";
-import log from "longshot/log";
+import { List, Text, Window, World, mount, styles, useEffect, useGame, useRef, useState } from "relink/ui";
+import { Badge, Button, Column, Row } from "relink/ui/kit";
+import { action } from "relink/input";
+import player from "relink/player";
+import log from "relink/log";
 
 const s = styles({
   ink: { color: "$ink" },

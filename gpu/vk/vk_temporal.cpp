@@ -86,10 +86,10 @@
 #include "xess_rules.h"
 #include "vk_menu.h"
 #include "vk_texture.h"
-#include "vk_world_depth.h"   // (longshot: the mods' World roots tested against the scene's depth, temporal_world_depth)
-#include "vk_world_layer.h"   // (longshot: the mods' world layer, world_layer_any and temporal_world_scene)
-#include "vk_sharpen.h"       // (longshot: sharpen_depth_wanted)
-#include "vk_effects.h"       // (longshot: fx_depth_wanted, the mods' screen effects that sample the scene's depth)
+#include "vk_world_depth.h"   // (relink: the mods' World roots tested against the scene's depth, temporal_world_depth)
+#include "vk_world_layer.h"   // (relink: the mods' world layer, world_layer_any and temporal_world_scene)
+#include "vk_sharpen.h"       // (relink: sharpen_depth_wanted)
+#include "vk_effects.h"       // (relink: fx_depth_wanted, the mods' screen effects that sample the scene's depth)
 
 #include "vk_builtin_spv.h"   // (RX_VK_SHADER_DIR)
 #include "shaders/dlss_actor_frag_spv.h"
@@ -253,7 +253,7 @@ struct State {
     VkFormat history_input = VK_FORMAT_UNDEFINED;
     Camera cam;               // (this frame's, since the last upscale)
     SceneDepth reshade_depth; // The upscale consumes the camera before the post-processing pass can use its depth.
-    // (longshot) the frame's scene camera for the mods' world layer (temporal_world_scene), the largest of the frame as cam:
+    // (relink) the frame's scene camera for the mods' world layer (temporal_world_scene), the largest of the frame as cam:
     // the world layer draws on the picture after the upscale wrote it, and every upscaler takes cam as it draws (valid
     // false), so it reads this one, which none of them takes
     Camera world_cam;
@@ -1636,7 +1636,7 @@ bool route_told(State& s, const TemporalEngine* e, bool pre) {
     return changed && (changes++ < 20 || changes % 600 == 0);
 }
 
-/// (longshot) A change of place, before the bloom or at the network, in the log: whether that frame's motion was kept from the
+/// (relink) A change of place, before the bloom or at the network, in the log: whether that frame's motion was kept from the
 /// engine's frame at the other place (moved, draw_engine), the actors drawn over it, and whether AMD FSR 3.1's frame
 /// interpolation took it (vk_fsr3_inputs.h take_motion: its inputs are made at the game's upscale, so DLAA run before the
 /// bloom comes ahead of them, and FSR keeps its own, the camera's). The first 20 changes, then every 600th, as route_told
@@ -1749,7 +1749,7 @@ bool draw_engine(VkCommandBuffer cmd, State& s, int mode, const Camera& cam, uin
     const bool rgba = pre ? in->format == VK_FORMAT_R16G16B16A16_SFLOAT
                           : rgba_scene && in->format == VK_FORMAT_R16G16B16A16_SFLOAT &&
                                 out->format == VK_FORMAT_R16G16B16A16_SFLOAT;
-    const uint64_t drawn = s.last_frame;   // (longshot: the engine's frame before, ahead of this frame's changes: moved)
+    const uint64_t drawn = s.last_frame;   // (relink: the engine's frame before, ahead of this frame's changes: moved)
     if (s.rgba_last != rgba_scene || s.history_input != in->format) {
         if (rgba_scene || s.rgba_last || s.history_input == VK_FORMAT_R16G16B16A16_SFLOAT)
             logf("vk: RGBA16F scene %s: %s route; scene format %u, network input %u, output %u",
@@ -1905,7 +1905,7 @@ bool draw_engine(VkCommandBuffer cmd, State& s, int mode, const Camera& cam, uin
         engine.failed = true;
         return false;   // (the network writes its output over whatever the evaluation did)
     }
-    // (longshot) DLSS 5 over the upscaler's picture, before the HUD (vk_dlss.cpp dlss_nr_chain, its own barriers): its picture
+    // (relink) DLSS 5 over the upscaler's picture, before the HUD (vk_dlss.cpp dlss_nr_chain, its own barriers): its picture
     // shown instead
     f.nr_scale = dlss_nr_scale();
     TemporalImage final_picture = f.output, nr_picture;
@@ -1932,7 +1932,7 @@ bool draw_engine(VkCommandBuffer cmd, State& s, int mode, const Camera& cam, uin
     const bool fsr_wanted = fsr3fi::frames_wanted();
     const bool fsr_took = motion && fsr_wanted && fsr3_inputs::take_motion(cmd, f.motion.image, rw, rh);
     if (placed) place_told(name_of(mode), pre, now, ready == 2, moved, motion, actors, fsr_wanted, fsr_took);
-    // (longshot) and NVIDIA DLSS Frame Generation through Streamline (vk_dlssg.cpp): the same inputs. Nothing without it
+    // (relink) and NVIDIA DLSS Frame Generation through Streamline (vk_dlssg.cpp): the same inputs. Nothing without it
     dlssg_inputs(cmd, f, cam.projection, cam.current, cam.jitter, motion);
     s.last_frame = now;
     s.drawn_mode = draw_mode;

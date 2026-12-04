@@ -1,6 +1,6 @@
 # UI cases
 
-**A test mod, never to be published.** It holds one small UI tree per rule of `longshot/ui`'s reconciler
+**A test mod, never to be published.** It holds one small UI tree per rule of `relink/ui`'s reconciler
 ([Mods' UI](../../ui.md)), picked by its setting `case`, which each test sets before the mod starts
 (`game.setSetting("case", "keys")`).
 
@@ -17,11 +17,11 @@ is a fault and nothing of it is kept; a `Canvas` draws when it renders and sends
 whose file is not there fails and keeps its place, and an `Icon` name that is no icon is refused; HUD roots mounted
 from an effect (one with `hideWithGame: false`); `project()`'s `behind`; `memo`.
 
-Run them from the root of a Longshot checkout (no game needed: they run headless on the game's own engine over a fake
-game; or `Longshot.exe mod test` in this folder):
+Run them from the root of a ReLink checkout (no game needed: they run headless on the game's own engine over a fake
+game; or `ReLink.exe mod test` in this folder):
 
 ```sh
-Longshot.exe mod test docs/modding/examples/ui-cases
+ReLink.exe mod test docs/modding/examples/ui-cases
 ```
 
 It is TSX, laid out as [the guide](../../scripting.md#getting-started) says:

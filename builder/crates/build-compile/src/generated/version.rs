@@ -1,8 +1,8 @@
-//! Which Longshot a build is: the release it came from and a fingerprint of its sources, given to
+//! Which ReLink a build is: the release it came from and a fingerprint of its sources, given to
 //! `host/version.c` and `gpu/vk/vk_version.cpp` alone (two one-line files: a new version compiles them and nothing
 //! else). The game prints it first in its log and in the Insert menu, so a report says what was run.
 //!
-//! The release: `LONGSHOT_VERSION`, else a `VERSION` or `version.txt` file at the root (a release's tools have no
+//! The release: `RELINK_VERSION`, else a `VERSION` or `version.txt` file at the root (a release's tools have no
 //! history), else `git describe` of version tags in a checkout. The fingerprint hashes the game's sources and the
 //! builder's own (`host/`, `gpu/`, `builder/crates/`: the new builder's lifter changes the game's code as much as `host/`
 //! does), line ends aside, so even an "unknown" build can be traced to the tree it came from.
@@ -90,14 +90,14 @@ pub fn describe(root: &Path, env: Option<&str>) -> String {
 
 /// The define the two version files are compiled with.
 pub fn define(description: &str) -> String {
-    format!("-DLONGSHOT_VERSION=\"{description}\"")
+    format!("-DRELINK_VERSION=\"{description}\"")
 }
 
-/// The build stamp's define for `host/version.c` (`LONGSHOT_BUILD_STAMP`): the stamp with what a C string or the
+/// The build stamp's define for `host/version.c` (`RELINK_BUILD_STAMP`): the stamp with what a C string or the
 /// channel's JSON can't hold as it is (quotes, backslashes, control characters) left out.
 pub fn stamp_define(stamp: &str) -> String {
     let clean: String = stamp.chars().filter(|c| !matches!(c, '"' | '\\') && !c.is_control()).collect();
-    format!("-DLONGSHOT_BUILD_STAMP=\"{clean}\"")
+    format!("-DRELINK_BUILD_STAMP=\"{clean}\"")
 }
 
 #[cfg(test)]
@@ -114,6 +114,6 @@ mod tests {
         assert_eq!(fingerprint(&d), one, "line ends aside");
         let text = describe(&d, Some("v1.2 \"x\""));
         assert_eq!(text, format!("v1.2 _x_ (source {one})"));
-        assert_eq!(define("v"), "-DLONGSHOT_VERSION=\"v\"");
+        assert_eq!(define("v"), "-DRELINK_VERSION=\"v\"");
     }
 }

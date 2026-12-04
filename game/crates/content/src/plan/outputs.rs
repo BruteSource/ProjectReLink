@@ -1040,7 +1040,7 @@ impl Content {
         // (a changed game actor: its name and from the same, the pack builder's sign to change it in place)
         let from =
             if e.kind == Kind::ChangeActor { e.name.as_str() } else { str_field(&e.json, "from").unwrap_or_default() };
-        let mut spec = format!("longshot content pack 1\nname {}\nfrom {from}\n", e.name);
+        let mut spec = format!("relink content pack 1\nname {}\nfrom {from}\n", e.name);
         let model = self.model_of_decl(o, &e.json);
         let skin = e.json.get("skin").and_then(Json::as_object);
         let (mi, trees) = self.component_patches(o, e, &mut spec, model.is_some() || skin.is_some());
@@ -1996,7 +1996,7 @@ mod tests {
         assert_eq!(
             spec,
             format!(
-                "longshot content pack 1\nname {actor}\nfrom Npc_Villager\ncomponent AIScheduleRef \
+                "relink content pack 1\nname {actor}\nfrom Npc_Villager\ncomponent AIScheduleRef \
                  packs/{actor}/AIScheduleRef.json\n"
             )
         );

@@ -17,7 +17,7 @@ comment says what is hooked, what is declined and what check mode compares.
 
 ## Used by / uses
 
-Used by `game-core` (its engine callbacks) and `longshot-game` (`end()` at `game_shutdown`). Uses `host-sys` (guest
+Used by `game-core` (its engine callbacks) and `relink-game` (`end()` at `game_shutdown`). Uses `host-sys` (guest
 memory, the log, the switches, `HOS_AB`) and `game-sites` (the sites, `occ.raster` and `occ.rasterEnd` in
 `game/sites/sites.toml`).
 

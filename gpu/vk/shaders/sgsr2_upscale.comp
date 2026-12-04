@@ -1,6 +1,6 @@
 #version 320 es
 //
-// (longshot) Qualcomm's sgsr/v2/include/glsl_3_pass_cs/sgsr2_upscale.comp, github.com/SnapdragonStudios/snapdragon-gsr at
+// (relink) Qualcomm's sgsr/v2/include/glsl_3_pass_cs/sgsr2_upscale.comp, github.com/SnapdragonStudios/snapdragon-gsr at
 // d926f074bcb9 (BSD-3-Clause, sgsr2.LICENSE beside this file), changed: the parameters are push constants; the texel right and below is kept inside the render size; a history pixel
 // that is not a number is replaced, so one cannot stay; invocations past the display size leave at once.
 

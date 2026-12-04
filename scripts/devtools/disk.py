@@ -5,14 +5,14 @@ safe to remove. Python's standard library only; Linux and Windows.
                                                     folders and work folders, the checkouts' runtimes beside this one,
                                                     runs/; a total and the disk's free space
     dev.py disk --prune [--older-than DAYS] [--yes] what is safe to remove and why (a dry run); --yes removes it, then
-                                                    has longshot-builder keep the stores within their budget
+                                                    has relink-builder keep the stores within their budget
 
 Sizes are apparent sizes from a walk of each folder, a hard-linked file counted once in the whole listing (where it is
 listed first): a runtime's files hard-linked from its base count in the base. On btrfs, copy-on-write clones share their
 blocks, so a clone counts in full in each folder; --btrfs adds what `btrfs filesystem du -s` says is each folder's own
 (its exclusive bytes: what removing it frees, snapshots aside). A folder's last use is the newest time of it and its files.
 
-What --prune removes (never a store: longshot-builder's `dev storage --prune` keeps those within the cache's budget, run
+What --prune removes (never a store: relink-builder's `dev storage --prune` keeps those within the cache's budget, run
 by --yes as its last step; never runs/; never anything outside the development folder and the checkouts' build-linux/ or
 build-windows/):
   - what this dev.py reads no more, unused for --older-than days (a checkout of an older dev.py may still read it): the
@@ -70,20 +70,20 @@ def old_data():
     found = [(os.path.join(home, "builder"), "the build tools before tools-store/"),
              (os.path.join(home, "stores"), "the compiled objects, lifts and shader cache before store/")]
     if common.WINDOWS:
-        local = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Longshot")
+        local = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "ReLink")
         found += [(os.path.join(local, "objects"), "the compiled objects of dev.py before the development folder"),
                   (os.path.join(local, "lifts"), "the lifts of dev.py before the development folder")]
     else:
         cache = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
-        found += [(os.path.join(cache, "longshot-objects"), "the compiled objects of dev.py before the development folder"),
-                  (os.path.join(cache, "longshot-lifts"), "the lifts of dev.py before the development folder")]
+        found += [(os.path.join(cache, "relink-objects"), "the compiled objects of dev.py before the development folder"),
+                  (os.path.join(cache, "relink-lifts"), "the lifts of dev.py before the development folder")]
     return [(p, what) for p, what in found if os.path.isdir(p) and not os.path.islink(p)]
 
 
 # ---- the checkouts ----
 
 def is_checkout(d):
-    """A Longshot checkout: its Cargo.toml and scripts/dev.py, under jj or git"""
+    """A ReLink checkout: its Cargo.toml and scripts/dev.py, under jj or git"""
     return (os.path.isfile(os.path.join(d, "scripts", "dev.py")) and os.path.isfile(os.path.join(d, "Cargo.toml"))
             and (os.path.exists(os.path.join(d, ".jj")) or os.path.exists(os.path.join(d, ".git"))))
 
@@ -169,7 +169,7 @@ def found():
                     continue
                 out.append(entry(p, "base", "the base of %s" % b.get("commit", "?")[:12], base=b))
             elif kind == "store":
-                out.append(entry(p, "store", "longshot-builder's cache: %s" % n))
+                out.append(entry(p, "store", "relink-builder's cache: %s" % n))
             else:
                 tree = by_key.get(n)
                 out.append(entry(p, kind, "of %s" % tree if tree else "of a checkout not here any more", checkout=tree,
@@ -178,7 +178,7 @@ def found():
         p = common.dev_path(part)
         done.add(os.path.normcase(os.path.abspath(p)))
         if os.path.isdir(p):
-            out.append(entry(p, kind, "longshot-builder's stores" if kind == "store" else "game runs' output"))
+            out.append(entry(p, kind, "relink-builder's stores" if kind == "store" else "game runs' output"))
     old = old_data()
     done |= {os.path.normcase(os.path.abspath(p)) for p, _ in old}
     out += [entry(p, "old", what) for p, what in old]
@@ -320,12 +320,12 @@ def remove(e):
 
 
 def storage_prune():
-    """longshot-builder's own pruning of its stores to their budget (`dev storage --prune`), through `dev.py builder`"""
+    """relink-builder's own pruning of its stores to their budget (`dev storage --prune`), through `dev.py builder`"""
     cmd = [sys.executable, "-I", os.path.join(common.SCRIPTS, "dev.py"), "builder", "--", "dev", "storage", "--prune",
            "--store", packs.store()]
     say("the stores: %s" % " ".join(cmd))
     if subprocess.call(cmd):
-        say("longshot-builder dev storage --prune failed: the stores are left as they are")
+        say("relink-builder dev storage --prune failed: the stores are left as they are")
 
 
 # ---- the command ----
@@ -365,7 +365,7 @@ def cmd_disk(a):
         print("%s  %s  %s" % (gb(e["size"]), e["path"], why))
     freed = sum(e["size"] for e, _ in gone)
     if not a.yes:
-        print("%s to remove: `dev.py disk --prune --yes` removes it (the stores: longshot-builder's own `dev storage "
+        print("%s to remove: `dev.py disk --prune --yes` removes it (the stores: relink-builder's own `dev storage "
               "--prune`)" % gb(freed).strip() if gone else "nothing to remove")
         return 0
     qdir = jobqueue.queue_dir(jobqueue.settings())

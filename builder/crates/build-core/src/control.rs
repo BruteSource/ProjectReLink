@@ -428,7 +428,7 @@ mod pipe_tests {
 
     #[test]
     fn the_pipe_is_the_builder_s_and_this_user_s_alone() {
-        let name = format!(r"\\.\pipe\longshot-control-test-{}", std::process::id());
+        let name = format!(r"\\.\pipe\relink-control-test-{}", std::process::id());
         let (tx, rx) = std::sync::mpsc::channel();
         let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let s = stop.clone();
@@ -573,20 +573,20 @@ mod tests {
         let d = std::env::temp_dir().join(format!("build-core-take-over-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join("profile")).unwrap();
-        std::fs::write(d.join("profile/longshot_env.txt"), "HOS_CONTROL=ctl\n").unwrap();
+        std::fs::write(d.join("profile/relink_env.txt"), "HOS_CONTROL=ctl\n").unwrap();
         let env = |c: &std::process::Command, n: &str| {
             c.get_envs().find(|(k, _)| *k == n).and_then(|(_, v)| v.map(std::ffi::OsStr::to_os_string))
         };
         let mut c = std::process::Command::new(d.join("game"));
         c.current_dir(&d)
-            .env("LONGSHOT_PROFILE", d.join("profile"))
+            .env("RELINK_PROFILE", d.join("profile"))
             .env_remove("HOS_CONTROL")
             .env_remove("HOS_ENV_FILE");
         crate::game_env::apply(&mut c, &mut |_| {});
         assert_eq!(take_over(&mut c), Some(d.join("ctl")));
         assert_eq!(env(&c, "HOS_CONTROL"), Some(d.join("ctl").into()));
         let mut c = std::process::Command::new(d.join("game"));
-        c.current_dir(&d).env("LONGSHOT_PROFILE", d.join("profile")).env("HOS_CONTROL", "0");
+        c.current_dir(&d).env("RELINK_PROFILE", d.join("profile")).env("HOS_CONTROL", "0");
         assert_eq!(take_over(&mut c), None);
         assert!(c.get_envs().any(|(k, v)| k == "HOS_CONTROL" && v.is_none()), "off: the game is not told one");
         let _ = std::fs::remove_dir_all(&d);

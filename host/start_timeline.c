@@ -1,4 +1,4 @@
-/* (longshot) The start-up timeline: host/start_timeline.h. The process's start is the system's (Linux: /proc/self/stat's
+/* (relink) The start-up timeline: host/start_timeline.h. The process's start is the system's (Linux: /proc/self/stat's
    start time against CLOCK_BOOTTIME; Windows: GetProcessTimes' creation time), so the time the loader took to map the
    executable and its libraries is in the first stage. */
 #include "start_timeline.h"

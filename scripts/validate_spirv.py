@@ -5,12 +5,12 @@ invocations and its workgroup memory (the mesh fallback keeps a mesh program's o
 shared memory). A stage that fails is written to --out as <key>_<n>_<stage>.spv, its disassembly (.spvasm, spirv-dis) and
 the reasons (.txt); the summary groups the validator's errors by message.
 
-python -I scripts/validate_spirv.py "D:\\Games\\Longshot\\cache\\relink_programs.bin"    (the mesh-as-compute programs)
+python -I scripts/validate_spirv.py "D:\\Games\\ReLink\\cache\\relink_programs.bin"    (the mesh-as-compute programs)
 python -I scripts/validate_spirv.py <file> --all                                        (every program)
 python -I scripts/validate_spirv.py <file> --key a5da9f84b72d1471                       (the programs whose key starts so)
 
 A stage whose SPIR-V is in the shader store (gpu/vk/spirv_pack.h) is read from it: --store names its folder, else the
-player's (RELINK_SHADER_STORE, then %LOCALAPPDATA%\\Longshot\\shaders or ~/.cache/longshot/shaders). The store must be
+player's (RELINK_SHADER_STORE, then %LOCALAPPDATA%\\ReLink\\shaders or ~/.cache/relink/shaders). The store must be
 the one the cache's head names, and each stage the store does not give (another blob at its place, or none) is a failure:
 a run that could not read the stages it found does not pass.
 
@@ -73,9 +73,9 @@ def store_dir():
     if s:
         return "" if s == "0" else s
     if os.name == "nt":
-        return os.path.join(os.environ["LOCALAPPDATA"], "Longshot", "shaders") if os.environ.get("LOCALAPPDATA") else ""
+        return os.path.join(os.environ["LOCALAPPDATA"], "ReLink", "shaders") if os.environ.get("LOCALAPPDATA") else ""
     x = os.environ.get("XDG_CACHE_HOME", "")
-    return os.path.join(x if x.startswith("/") else os.path.expanduser("~/.cache"), "longshot", "shaders")
+    return os.path.join(x if x.startswith("/") else os.path.expanduser("~/.cache"), "relink", "shaders")
 
 
 def cache_store(path):

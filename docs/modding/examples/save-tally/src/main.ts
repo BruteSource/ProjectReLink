@@ -12,12 +12,12 @@
 // frames (data version 2). A save from 0.1.0 is moved to the new shape when 0.2.0 first sees it: when the mod starts
 // with a slot loaded, and each time `save.loaded` fires. TypeScript, compiled by the game as it loads it.
 
-import type { Value } from "longshot";
-import { flags, state, update } from "longshot/game";
-import { global, profile, save } from "longshot/storage";
-import log from "longshot/log";
+import type { Value } from "relink";
+import { flags, state, update } from "relink/game";
+import { global, profile, save } from "relink/storage";
+import log from "relink/log";
 
-// Made-up names, as in flag-tracker: a real mod takes them from Longshot's flag name list (spec 9.2).
+// Made-up names, as in flag-tracker: a real mod takes them from ReLink's flag name list (spec 9.2).
 const GOALS = ["example.first-goal", "example.second-goal", "example.third-goal"];
 const DATA_VERSION = 2;
 

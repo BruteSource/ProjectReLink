@@ -7,5 +7,5 @@ texts in place of the game's; every other language, English (US) included, stays
 
 Its two labels are made up, so no text of the game's changes: a run's log names each label the game's file does not
 have. A real language's labels are the ones you read from your own game's message files. It has no script, so no `mod
-test`: `Longshot.exe mod check docs/modding/examples/new-language` checks the manifest and each texts file as the game
+test`: `ReLink.exe mod check docs/modding/examples/new-language` checks the manifest and each texts file as the game
 reads them.

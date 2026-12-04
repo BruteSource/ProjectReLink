@@ -1,8 +1,8 @@
-//! What a release's longshot-builder carries: everything a player's PC builds the game with. The sources the compile
+//! What a release's relink-builder carries: everything a player's PC builds the game with. The sources the compile
 //! reads (host/, gpu/, the third-party code and assets the build reads, the release's name), the prebuilt third-party
-//! objects, and the build tools, as one pack appended to the program after it is linked (`longshot-packager release
+//! objects, and the build tools, as one pack appended to the program after it is linked (`relink-packager release
 //! sources` makes it, with [`write`] here; `release attach` appends it, with [`attach`]). A developer's build carries
-//! none and builds from a checkout (`--root`, `LONGSHOT_ROOT`, or the checkout the program is in).
+//! none and builds from a checkout (`--root`, `RELINK_ROOT`, or the checkout the program is in).
 //!
 //! The pack is made of members, each a zstd frame of its own, so that a release whose tools (or most of whose sources)
 //! did not change has the same bytes for those members, and a delta from the last release (`zstd --patch-from`) is
@@ -93,7 +93,7 @@ pub fn embedded() -> &'static [u8] {
 }
 
 /// The pack the running program carries, found at the end of its own file (std::env::current_exe), mapped, not read:
-/// the longshot-builder binary calls this first thing. Ok with nothing carried for a program with no trailer and nothing
+/// the relink-builder binary calls this first thing. Ok with nothing carried for a program with no trailer and nothing
 /// past its image (a developer's build); an error (`tools_incomplete`) for a file cut short or damaged.
 pub fn load_carried() -> Result<()> {
     if CARRIED.get().is_some() {
@@ -143,7 +143,7 @@ pub fn trailer(offset: u64, pack: &[u8]) -> [u8; TRAILER_LEN] {
     t
 }
 
-/// `program` (a linked longshot-builder that carries none) with `pack` appended and its trailer after it. Refused for a
+/// `program` (a linked relink-builder that carries none) with `pack` appended and its trailer after it. Refused for a
 /// program that carries something past its image already, or whose headers this does not read.
 pub fn attach(program: &[u8], pack: &[u8]) -> std::result::Result<Vec<u8>, String> {
     if pack.get(..8) != Some(&PACK_MAGIC[..]) {
@@ -324,10 +324,10 @@ pub fn unpack_embedded(cache: &Path) -> Result<Unpacked> {
 }
 
 /// Where the tree a release carries holds the game's Rust built from it for `target`'s platform:
-/// `longshot-rs/prebuilt/<platform>/<library>` (the release adds it to the pack: `longshot-packager release sources
+/// `relink-rs/prebuilt/<platform>/<library>` (the release adds it to the pack: `relink-packager release sources
 /// --add`). A checkout never has it.
 pub fn carried_rust_path(target: build_compile::rust::Target) -> PathBuf {
-    Path::new("longshot-rs").join("prebuilt").join(target.platform()).join(target.library())
+    Path::new("relink-rs").join("prebuilt").join(target.platform()).join(target.library())
 }
 
 /// The game's Rust the program carries, for a compile of `root`: when `root` is the tree the program carries
@@ -373,7 +373,7 @@ fn bad(why: impl Into<String>) -> Error {
     Error::player(
         "tools_incomplete",
         format!(
-            "What this longshot-builder carries could not be unpacked ({}). Download longshot-builder again.",
+            "What this relink-builder carries could not be unpacked ({}). Download relink-builder again.",
             why.into()
         ),
     )
@@ -691,7 +691,7 @@ fn write_files(m: &Member<'_>, dir: &Path) -> Result<u64> {
     }
 }
 
-// ---- the writer (`longshot-packager release sources`, `unpack`): the one that makes what the reader above reads ----
+// ---- the writer (`relink-packager release sources`, `unpack`): the one that makes what the reader above reads ----
 
 /// The tree a player's build reads, as tracked: the game's sources (`host/`, `game/`, `gpu/`, and the game's Rust, whose
 /// library the program carries beside the pack: [`carried_rust`]), the
@@ -700,7 +700,7 @@ fn write_files(m: &Member<'_>, dir: &Path) -> Result<u64> {
 pub const TREE: [&str; 18] = [
     "Cargo.toml",
     "Cargo.lock",
-    "longshot-rs",
+    "relink-rs",
     "host",
     "game",
     "gpu",
@@ -708,11 +708,11 @@ pub const TREE: [&str; 18] = [
     "assets/profiles",
     "assets/pipeline_states",
     "assets/prompt_faces",
-    "assets/longshot.png",
-    "assets/longshot.ico",
-    "assets/longshot-window.png",
-    "assets/longshot-window.ico",
-    "assets/longshot-desktop.ico",
+    "assets/relink.png",
+    "assets/relink.ico",
+    "assets/relink-window.png",
+    "assets/relink-window.ico",
+    "assets/relink-desktop.ico",
     "assets/addresses.ini",
     "LICENSE",
     "tools.lock",
@@ -733,7 +733,7 @@ pub const LEFT_OUT: [&str; 8] = [
 /// The zstd program's arguments for a member: one thread and its checksum, so the same files give the same bytes.
 pub const MEMBER_ZSTD: [&str; 5] = ["-19", "-T1", "-q", "-c", "--check"];
 /// The member that holds the game's Rust: one large library that most releases change in places.
-pub const RSYNCABLE_MEMBER: &str = "tree/longshot-rs";
+pub const RSYNCABLE_MEMBER: &str = "tree/relink-rs";
 /// What [`RSYNCABLE_MEMBER`] is compressed with besides [`MEMBER_ZSTD`]: the frame cut into blocks where the content
 /// says, not every so many bytes (`--rsyncable`; still one frame, which every reader takes), so a change leaves the
 /// compressed bytes of what is far from it as they were, and a delta between releases resends less of the member: for
@@ -829,7 +829,7 @@ fn executable_file(p: &Path) -> bool {
 
 /// The tree's files, sorted: `tracked` (the checkout's tracked files under [`TREE`], at `root`) but [`LEFT_OUT`],
 /// `VERSION` (the release's name), `BUILD_ORIGIN` (`release`: build-compile's `toolchain::ORIGIN_FILE`, which a
-/// release's build on a CPU without x86-64-v3 is refused by), the third-party objects at `third_party_objects/` (`longshot-builder compile
+/// release's build on a CPU without x86-64-v3 is refused by), the third-party objects at `third_party_objects/` (`relink-builder compile
 /// --third-party-objects`'s folder, its `set.json` in it) and each of `add` (`<path in the tree>=<file>`, over a tracked
 /// file of that path). A tree with no pipeline state list is refused: a release ships them.
 pub fn tree_entries(
@@ -846,7 +846,7 @@ pub fn tree_entries(
 pub const GEN_SHADERS: &str = "gen/shaders";
 
 /// `root`'s compiled shaders as (path in the tree, file), untracked and in every pack, since a player's PC compiles
-/// none of Longshot's shaders: [`GEN_SHADERS`]' files and each output its `STAMP` names (`out  <path>`: the renderer's
+/// none of ReLink's shaders: [`GEN_SHADERS`]' files and each output its `STAMP` names (`out  <path>`: the renderer's
 /// SPIR-V headers). A tree with no `STAMP` is refused, unless it still tracks its headers (`tracked` holds
 /// `gpu/vk/shaders/clear_vert_spv.h`: a source from before they were compiled at build time).
 pub fn generated_shaders(root: &Path, tracked: &[String]) -> std::result::Result<Vec<(String, PathBuf)>, String> {
@@ -907,7 +907,7 @@ pub fn tree_entries_leaving(
     if let Some(objects) = objects {
         if !objects.join("set.json").is_file() {
             return Err(format!(
-                "{} has no set.json (longshot-builder compile --third-party-objects makes it)",
+                "{} has no set.json (relink-builder compile --third-party-objects makes it)",
                 objects.display()
             ));
         }
@@ -1084,7 +1084,7 @@ pub const KEY_FRAME_LEN: usize = 40;
 /// same way: the same frame.
 pub fn member_key(raw: &[u8], settings: &str) -> [u8; 32] {
     let mut h = Sha256::new();
-    h.update(b"longshot pack member key 1\0");
+    h.update(b"relink pack member key 1\0");
     h.update(settings.as_bytes());
     h.update(b"\0");
     h.update(Sha256::digest(raw));
@@ -1319,10 +1319,10 @@ mod tests {
         std::fs::write(&lib, b"the library").unwrap();
         let c = carried_rust_of(lin, Some(&tree), &tree).expect("the carried tree");
         assert_eq!((c.target, &c.library), (lin, &lib));
-        assert_eq!(lib, tree.join("longshot-rs/prebuilt/linux-x64/liblongshot_rs.a"));
+        assert_eq!(lib, tree.join("relink-rs/prebuilt/linux-x64/librelink_rs.a"));
         // (another platform's library is not there; any other tree, or a program that carries none: cargo builds it)
         assert_eq!(carried_rust_of(gnu, Some(&tree), &tree), None, "another platform");
-        std::fs::create_dir_all(other.join("longshot-rs/prebuilt/linux-x64")).unwrap();
+        std::fs::create_dir_all(other.join("relink-rs/prebuilt/linux-x64")).unwrap();
         std::fs::write(other.join(carried_rust_path(lin)), b"stale").unwrap();
         assert_eq!(carried_rust_of(lin, Some(&tree), &other), None, "a checkout");
         assert_eq!(carried_rust_of(lin, None, &tree), None, "no carried tree");
@@ -1564,7 +1564,7 @@ mod tests {
         assert_eq!(group("third_party/stb/a.h"), "tree/third_party-stb");
         assert_eq!(group("third_party/LICENSE"), "tree/third_party");
         assert_eq!(group("gpu/vk/x.cpp"), "tree/gpu-vk");
-        assert_eq!(group("assets/longshot.png"), "tree/assets");
+        assert_eq!(group("assets/relink.png"), "tree/assets");
         assert_eq!(group("third_party_objects/set.json"), "tree/third_party_objects");
     }
 
@@ -1749,7 +1749,7 @@ mod tests {
                 b"abcdefghijklmnop"[(x >> 28) as usize]
             })
             .collect();
-        let tree = entries(&[("longshot-rs/prebuilt/linux-x64/liblongshot_rs.a", &library)]);
+        let tree = entries(&[("relink-rs/prebuilt/linux-x64/librelink_rs.a", &library)]);
         assert_eq!(group(&tree[0].path), RSYNCABLE_MEMBER);
         let pack = |name: &str| {
             let out = d.join(name);
@@ -1856,7 +1856,7 @@ mod tests {
         let last = file.len() - TRAILER_LEN - 1;
         file[last] ^= 0xff;
         let e = verify(&file).unwrap_err().to_string();
-        assert!(e.contains("SHA-256") && e.contains("Download longshot-builder again"), "{e}");
+        assert!(e.contains("SHA-256") && e.contains("Download relink-builder again"), "{e}");
     }
 
     #[test]
@@ -1906,7 +1906,7 @@ mod tests {
         f[0x8C..0x90].copy_from_slice(&0x400u32.to_le_bytes()); // (PointerToSymbolTable)
         f[0x90..0x94].copy_from_slice(&2u32.to_le_bytes()); // (NumberOfSymbols: 36 bytes)
         f[0x424..0x428].copy_from_slice(&13u32.to_le_bytes()); // (the string table's size, with these 4 bytes)
-        f[0x428..0x431].copy_from_slice(b"longshot\0");
+        f[0x428..0x431].copy_from_slice(b"relink\0");
         f
     }
 

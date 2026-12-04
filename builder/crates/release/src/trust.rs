@@ -1,11 +1,11 @@
-//! The release key and a release's signed `SHA256SUMS` (docs/dev/reference/releases.md, "Signing"; the Longshot
+//! The release key and a release's signed `SHA256SUMS` (docs/dev/reference/releases.md, "Signing"; the ReLink
 //! Launcher's Core/ReleaseTrust.cs, ported).
 //!
 //! CI signs `SHA256SUMS` (`<64 hex>  <name>` lines, sha256sum's format) with the release key, ECDSA P-256:
 //! `SHA256SUMS.sig` is the base64 of the DER signature of its exact bytes. One signature by a trusted key is enough;
 //! the names it gives are then each file's SHA-256, which every download is checked against. The keys trusted are
-//! scripts/release_keys.json's (built in), and one more from a PEM file named by `LONGSHOT_LAUNCHER_TRUST` (or
-//! `LONGSHOT_TRUST`), for trying a release signed with a test key: never set for players.
+//! scripts/release_keys.json's (built in), and one more from a PEM file named by `RELINK_LAUNCHER_TRUST` (or
+//! `RELINK_TRUST`), for trying a release signed with a test key: never set for players.
 
 use p256::ecdsa::signature::Verifier;
 use p256::ecdsa::{Signature, VerifyingKey};
@@ -16,7 +16,7 @@ pub const MAX_SUMS: u64 = 1 << 20;
 /// The largest `SHA256SUMS.sig` read.
 pub const MAX_SIG: u64 = 4096;
 /// The variables naming one more trusted key's PEM file (the launcher's, then the builder's own).
-pub const TRUST_VARIABLES: [&str; 2] = ["LONGSHOT_LAUNCHER_TRUST", "LONGSHOT_TRUST"];
+pub const TRUST_VARIABLES: [&str; 2] = ["RELINK_LAUNCHER_TRUST", "RELINK_TRUST"];
 
 /// scripts/release_keys.json, as the builder is built with it.
 const BUILT_IN: &str = include_str!("../../../../scripts/release_keys.json");

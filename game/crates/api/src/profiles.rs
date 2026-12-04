@@ -22,7 +22,7 @@
 //!
 //! The mods' own per-save data (`storage.save`) is never kept in that tree: there is one per-save store,
 //! `<saves>/modstore/save/<uid>/slot_NN/`, and a profile's slot NN is its `slot_NN/.profiles/<profile>/` there
-//! (`storage::StorageConfig::save_profile`). Data an older Longshot kept in `<saves>/save/.profiles/<profile>/modstore/save/`
+//! (`storage::StorageConfig::save_profile`). Data an older ReLink kept in `<saves>/save/.profiles/<profile>/modstore/save/`
 //! is moved there once, at the start that plays the profile ([`move_mod_saves`]).
 //!
 //! The choice is made once, at `game_init` ([`choose`]), from the mods that load, before the game reads a save: the
@@ -115,7 +115,7 @@ impl Profile {
     }
 }
 
-/// The run's profile and where its files are: what `longshot/storage`'s `saves` reads and writes.
+/// The run's profile and where its files are: what `relink/storage`'s `saves` reads and writes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Run {
     /// The saves' folder the run started with (a launcher profile's `saves/`, else the user folder), `None`
@@ -311,7 +311,7 @@ pub fn changes(before: &BTreeMap<String, String>, mods: &[ProfileMod]) -> Vec<St
     out
 }
 
-/// The mods' per-save data an older Longshot kept in the profile's own tree (`<saves>/save/.profiles/<profile>/
+/// The mods' per-save data an older ReLink kept in the profile's own tree (`<saves>/save/.profiles/<profile>/
 /// modstore/save/<uid>/slot_NN/<file>`) moved into the one per-save store at `store` (`<store>/save/<uid>/slot_NN/
 /// .profiles/<profile>/<file>`), once: each file written there and then deleted where it was; a file the store has
 /// already is left where it was, never overwritten; a file that cannot be read or written stays. Emptied folders are

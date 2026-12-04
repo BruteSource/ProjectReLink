@@ -7,7 +7,7 @@
 //!                                         "@ <key>" then "<sha1> <named header>" a line
 //! ```
 //!
-//! One store may serve every work folder on the PC (`LONGSHOT_OBJ_STORE`), or be the work folder's own (`<work>/objects`).
+//! One store may serve every work folder on the PC (`RELINK_OBJ_STORE`), or be the work folder's own (`<work>/objects`).
 //! The keys name no folder, so another work folder's object of the same key is the one this build would make.
 //!
 //! Safe against a stopped run and builds side by side: nothing is written in place. A file is written beside its place

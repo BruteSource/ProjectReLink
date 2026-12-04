@@ -1,5 +1,5 @@
 //! The cloth kernels (`kernels/*.cpp`, C++ written from the specs in docs/dev/reference/native-cloth/) compiled into
-//! this crate, so they reach the game inside `liblongshot_rs.a` with the Rust that calls them.
+//! this crate, so they reach the game inside `librelink_rs.a` with the Rust that calls them.
 //!
 //! C++ that needs nothing of the C++ runtime: no exceptions, no RTTI, no standard library linked (the game is linked by
 //! the C driver). No contraction of products into sums (the kernels' pragmas say so too: `-ffp-contract=fast` would
@@ -73,7 +73,7 @@ fn target_cpu() -> String {
 fn refuse_msvc() {
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
         panic!(
-            "the cloth's kernels need clang or GCC, not MSVC's compiler: Longshot is built for x86_64-pc-windows-gnullvm with tools.lock's \
+            "the cloth's kernels need clang or GCC, not MSVC's compiler: ReLink is built for x86_64-pc-windows-gnullvm with tools.lock's \
              llvm-mingw, which `python -I scripts/dev.py cargo -- ...` gives cargo (docs/dev/setup.md, \"Windows\")"
         );
     }

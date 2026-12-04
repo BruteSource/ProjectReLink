@@ -51,7 +51,7 @@ impl Places {
         let work = o.work.clone().unwrap_or_else(|| layout::default_work(&cache, &out));
         let work = Work::at(std::path::absolute(&work).unwrap_or(work));
         let stores = Stores { root: layout::store_root(o.store.as_deref(), &cache, env) };
-        let jobs = build_core::jobs::chosen(o.jobs, env("LONGSHOT_JOBS").as_deref())?;
+        let jobs = build_core::jobs::chosen(o.jobs, env("RELINK_JOBS").as_deref())?;
         before_tools(&work, jobs);
         let root = layout::tree_root(o.root.as_deref(), env)?;
         Ok(Places { root, out, work, stores, jobs })
@@ -85,10 +85,10 @@ fn disk_warnings(st: &Stages, p: &Places, r: &Reporter) {
             ),
         );
     }
-    // (a first build writes the objects and the executable, ~2 GB, and with LONGSHOT_KEEP_IR=1 the lift's texts, ~6 GB;
+    // (a first build writes the objects and the executable, ~2 GB, and with RELINK_KEEP_IR=1 the lift's texts, ~6 GB;
     // a rebuild writes what changed; the game folder takes the game, ~0.6 GB, and the romfs's index, 16 MB)
     let first = !p.work.gen_dir.join("units.txt").is_file();
-    let texts = if env("LONGSHOT_KEEP_IR").as_deref() == Some("1") { 6 * GB } else { 0 };
+    let texts = if env("RELINK_KEEP_IR").as_deref() == Some("1") { 6 * GB } else { 0 };
     for (dir, need) in [(work, if first { 3 * GB + texts } else { 2 * GB }), (out, GB)] {
         if let Some(free) = st.game.disk(dir).free.filter(|&f| f < need) {
             r.warn(
@@ -124,7 +124,7 @@ fn language(o: &BuildOptions, out: &Path) -> Result<&'static str> {
 }
 
 /// The compile's options for a player's build: the builder's own tools (crate::tools); `ngx`: the DLSS SDK the
-/// runtimes' step put together (crate::runtimes), else `LONGSHOT_NGX_SDK`'s.
+/// runtimes' step put together (crate::runtimes), else `RELINK_NGX_SDK`'s.
 pub fn compile_options(p: &Places, upscalers: &[Upscaler], ngx: Option<&Path>) -> Result<build_compile::Options> {
     let mut c = build_compile::Options::new(&p.root, &p.work.dir);
     c.settings = ToolVars::of_tree(&p.root).settings();
@@ -146,14 +146,14 @@ pub fn compile_options(p: &Places, upscalers: &[Upscaler], ngx: Option<&Path>) -
 }
 
 /// The NVIDIA SDKs the compile takes: DLSS's, which a build with DLSS must have, and a developer's Streamline SDK
-/// (`LONGSHOT_SL_SDK`, DLSS Frame Generation through Streamline) beside it; neither for a build without DLSS.
+/// (`RELINK_SL_SDK`, DLSS Frame Generation through Streamline) beside it; neither for a build without DLSS.
 fn asked_sdks(s: &mut build_compile::Settings, upscalers: &[Upscaler]) -> Result<()> {
     if upscalers.contains(&Upscaler::Dlss) {
         if s.ngx_sdk.is_none() {
             return Err(Error::player(
                 "dlss_sdk_missing",
                 "NVIDIA DLSS needs NVIDIA's DLSS SDK: download it under NVIDIA's license and name its folder in \
-                 LONGSHOT_NGX_SDK, or build without --upscaler dlss.",
+                 RELINK_NGX_SDK, or build without --upscaler dlss.",
             ));
         }
     } else {
@@ -164,8 +164,8 @@ fn asked_sdks(s: &mut build_compile::Settings, upscalers: &[Upscaler]) -> Result
     Ok(())
 }
 
-/// The places of a one-stage command (`longshot-builder image | lift | compile`, `longshot-packager compile`): the tree
-/// (`root`, else `LONGSHOT_ROOT`, else the carried one), the work folder `work` with its output (`out`, else its
+/// The places of a one-stage command (`relink-builder image | lift | compile`, `relink-packager compile`): the tree
+/// (`root`, else `RELINK_ROOT`, else the carried one), the work folder `work` with its output (`out`, else its
 /// `folder`), the stores and the jobs.
 pub fn stage_places(
     root: Option<&Path>,
@@ -179,7 +179,7 @@ pub fn stage_places(
     let work = work.map(Path::to_path_buf).unwrap_or_default();
     let work = Work::at(std::path::absolute(&work).unwrap_or(work));
     let stores = Stores { root: layout::store_root(store, &cache, env) };
-    let jobs = build_core::jobs::chosen(jobs, env("LONGSHOT_JOBS").as_deref())?;
+    let jobs = build_core::jobs::chosen(jobs, env("RELINK_JOBS").as_deref())?;
     Ok(Places { root, out: out.map_or_else(|| work.dir.join("folder"), Path::to_path_buf), work, stores, jobs })
 }
 
@@ -371,7 +371,7 @@ impl Clock {
 pub fn report_plan(o: &BuildOptions, work: &Work, jobs: usize, launching: bool, r: &Reporter) -> bool {
     let carried = crate::sources::embedded();
     let unpack = o.root.is_none()
-        && env("LONGSHOT_ROOT").is_none_or(|root| root.trim().is_empty())
+        && env("RELINK_ROOT").is_none_or(|root| root.trim().is_empty())
         && !carried.is_empty()
         && crate::sources::unpacks_now(carried, &layout::cache_root(crate::env_os));
     let windows = cfg!(windows) || env("RX_TARGET").is_some_and(|target| target.eq_ignore_ascii_case("windows"));
@@ -521,9 +521,9 @@ pub fn build(o: &BuildOptions, p: &Places, st: &Stages, r: &Reporter) -> Result<
     let windows = compile_opts.settings.windows;
     if windows {
         // (the game's own name, as the read stage kept it, as the name Windows shows for the exe: the compile links
-        // `<work>/longshot_game.res` beside Longshot's icon; none, and the exe is named Longshot)
+        // `<work>/relink_game.res` beside ReLink's icon; none, and the exe is named ReLink)
         let (title, _) = crate::read::title_of(&p.work.finish(), &p.out);
-        build_assets::title_res(&p.work.dir.join("longshot_game.res"), title.as_deref())?;
+        build_assets::title_res(&p.work.dir.join("relink_game.res"), title.as_deref())?;
     }
     // (the shaders prepared beside the compile, from the renderer's early link, when the folder's caches are made
     // from nothing: shaders.rs Early)
@@ -642,7 +642,7 @@ pub fn build(o: &BuildOptions, p: &Places, st: &Stages, r: &Reporter) -> Result<
             clock.done("compile");
             Ok(((patches, mod_list), lifted, compiled))
         })();
-        // (a panic there ends the process (longshot-builder's hook, an internal_error): join returns its result)
+        // (a panic there ends the process (relink-builder's hook, an internal_error): join returns its result)
         let (placed, romfs_seconds, made) = romfs.join().expect("the romfs's thread returns or the process ends");
         let ((patches, mod_list), lifted, compiled) = rest?;
         let placed = placed?;
@@ -773,7 +773,7 @@ pub fn build(o: &BuildOptions, p: &Places, st: &Stages, r: &Reporter) -> Result<
     } else {
         fsx::write_if_changed(&table, patches.switches.as_bytes())?;
     }
-    // (what became of the mods' own sites, for the game's Mods tab and longshot/hooks)
+    // (what became of the mods' own sites, for the game's Mods tab and relink/hooks)
     let sites_list = p.out.join(sites::modsites::LIST_NAME);
     match &mod_list {
         Some(text) => fsx::write_if_changed(&sites_list, text.as_bytes()).map(|_| ())?,
@@ -835,15 +835,15 @@ pub fn build(o: &BuildOptions, p: &Places, st: &Stages, r: &Reporter) -> Result<
     if let Some(level) = o.compile_shaders {
         folder::write_compile_shaders(&p.out, level)?;
     }
-    let release = build_compile::generated::version::release(&p.root, env("LONGSHOT_VERSION").as_deref());
-    let describe = build_compile::generated::version::describe(&p.root, env("LONGSHOT_VERSION").as_deref());
+    let release = build_compile::generated::version::release(&p.root, env("RELINK_VERSION").as_deref());
+    let describe = build_compile::generated::version::describe(&p.root, env("RELINK_VERSION").as_deref());
     // (where the game sends reports: only from packaged tools, whose release is in their VERSION or version.txt; a
-    // checkout's build, or one named by LONGSHOT_VERSION, sends nothing on its own)
+    // checkout's build, or one named by RELINK_VERSION, sends nothing on its own)
     let packaged = ["VERSION", "version.txt"].iter().any(|f| p.root.join(f).is_file());
     let addresses =
         if packaged { folder::read_addresses(&p.root.join("assets/addresses.ini")) } else { Default::default() };
-    // (and the stamps a launcher keys the game folder's shader caches by: `longshot-builder stamps`)
-    let mut version = folder::version_text(&release, &describe, env("LONGSHOT_BUILDER_EXE").as_deref(), &addresses);
+    // (and the stamps a launcher keys the game folder's shader caches by: `relink-builder stamps`)
+    let mut version = folder::version_text(&release, &describe, env("RELINK_BUILDER_EXE").as_deref(), &addresses);
     if let Ok((compiler, translator)) = crate::tools::stamps(&p.root) {
         version.push_str(&format!("compiler_stamp={compiler}\ntranslator_stamp={translator}\n"));
     }
@@ -852,13 +852,13 @@ pub fn build(o: &BuildOptions, p: &Places, st: &Stages, r: &Reporter) -> Result<
         version.push_str(&format!("program_cache_format={format}\n"));
     }
     // (what the game built from this tree can do that a launcher may ask: game/features.txt, in the record, which
-    // `longshot-builder info` says)
+    // `relink-builder info` says)
     let features = std::fs::read_to_string(p.root.join("game/features.txt")).unwrap_or_default();
     // (and the mods API's version, which `mod check` checks a mod's "api" against)
     version.push_str(&folder::mods_api_line(
         &std::fs::read_to_string(p.root.join("game/modapi/schema/api.toml")).unwrap_or_default(),
     ));
-    fsx::write_if_changed(&p.out.join("longshot_version.txt"), version.as_bytes())?;
+    fsx::write_if_changed(&p.out.join("relink_version.txt"), version.as_bytes())?;
     // (the two the finish wrote itself, in the note beside what the swap put in: `verify` checks them too)
     if let Err(why) = folder::note_written(&p.out, &folder::WRITTEN) {
         r.log(format!("the note of what the builder put in the game folder could not be written ({why})"));
@@ -876,8 +876,8 @@ pub fn build(o: &BuildOptions, p: &Places, st: &Stages, r: &Reporter) -> Result<
     let compile_seconds = clock.stages.get("compile").copied().unwrap_or(0.0);
     // (the rest of the per-user folders' clean-up: what this build's own folders do not need, nothing it reads)
     let cache = layout::cache_root(crate::env_os);
-    // (only in the builder's own cache: a launcher's own folder (LONGSHOT_CACHE, --cache) may hold anything)
-    let own_cache = crate::env_os("LONGSHOT_CACHE").is_none_or(|c| c.is_empty());
+    // (only in the builder's own cache: a launcher's own folder (RELINK_CACHE, --cache) may hold anything)
+    let own_cache = crate::env_os("RELINK_CACHE").is_none_or(|c| c.is_empty());
     let swept = if own_cache { layout::sweep_old_builders(&cache, crate::env_os) } else { Vec::new() };
     if !swept.is_empty() {
         let freed: u64 = swept.iter().map(|s| s.1).sum();
@@ -1032,7 +1032,7 @@ pub fn read_only(
     Ok(())
 }
 
-/// The romfs's index alone, into the game folder `out` (`longshot-builder index`): also what points a game folder at
+/// The romfs's index alone, into the game folder `out` (`relink-builder index`): also what points a game folder at
 /// its .nup moved elsewhere (`nup_moved`). The .nup given must then be the one the folder's index was made from (its
 /// size and its TOC's SHA-256, `not_the_same_nup` otherwise): the index is made again for its new place, and the
 /// folder's record names it, so `update` builds from it.
@@ -1154,7 +1154,7 @@ pub fn compile_only(
                 return Err(Error::player(
                     "tools_incomplete",
                     format!(
-                        "Longshot's tools are incomplete: {} files the compile reads are missing, {} among them.",
+                        "ReLink's tools are incomplete: {} files the compile reads are missing, {} among them.",
                         missing.len(),
                         first.display()
                     ),
@@ -1188,14 +1188,14 @@ mod tests {
         let exe = out.join(build_core::game_layout::program_name_here());
         std::fs::create_dir_all(profile.join("settings")).unwrap();
         std::fs::write(profile.join("settings/settings.ini"), "hdr=2\nhdr_tone_mapper=1\n").unwrap();
-        std::fs::write(out.join("longshot_options.ini"), "hdr=0\n").unwrap();
+        std::fs::write(out.join("relink_options.ini"), "hdr=0\n").unwrap();
         std::fs::write(
             &exe,
             r#"#!/bin/sh
-if [ -n "$LONGSHOT_PROFILE" ]; then
-    cat "$LONGSHOT_PROFILE/settings/settings.ini" > settings-seen || exit 1
+if [ -n "$RELINK_PROFILE" ]; then
+    cat "$RELINK_PROFILE/settings/settings.ini" > settings-seen || exit 1
 else
-    cat longshot_options.ini > settings-seen || exit 1
+    cat relink_options.ini > settings-seen || exit 1
 fi
 echo '@@done shaders'
 "#,
@@ -1222,8 +1222,8 @@ echo '@@done shaders'
     fn the_nvidia_sdks_set_on_the_pc_are_taken_only_by_a_build_with_dlss() {
         let vars = |ngx: bool| {
             move |n: &str| match n {
-                "LONGSHOT_NGX_SDK" if ngx => Some("ngx".to_string()),
-                "LONGSHOT_SL_SDK" => Some("sl".to_string()),
+                "RELINK_NGX_SDK" if ngx => Some("ngx".to_string()),
+                "RELINK_SL_SDK" => Some("sl".to_string()),
                 _ => None,
             }
         };
@@ -1244,7 +1244,7 @@ echo '@@done shaders'
         assert!(objects_at_fault("ld.lld: error: duplicate symbol: f_80000020"));
         assert!(objects_at_fault("obj/a.o: multiple definition of `f_80000020'; obj/b.o: first defined here"));
         assert!(!objects_at_fault("clang: error: unable to execute command: Killed"));
-        assert!(!objects_at_fault("ld.lld: error: failed to write output 'longshot': No space left on device"));
+        assert!(!objects_at_fault("ld.lld: error: failed to write output 'relink': No space left on device"));
         assert!(!objects_at_fault("clang: error: linker command failed due to signal (use -v to see invocation)"));
     }
 }

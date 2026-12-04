@@ -1,5 +1,5 @@
 // Discord's side of the status (system/discord, docs/modding/system-mods.md#the-discord-status): the local RPC's frames
-// and the SET_ACTIVITY Discord takes. Plain functions, no API: main.ts sends what these make over longshot/ipc. This
+// and the SET_ACTIVITY Discord takes. Plain functions, no API: main.ts sends what these make over relink/ipc. This
 // was the engine's own C (host/discord_rpc.c's frames, host/discord_activity.c's rules) until the status became wholly
 // this mod; the rules are the same.
 //
@@ -75,7 +75,7 @@ export function line(s: string): string {
   return text(b.slice(0, n));
 }
 
-/** A picture Discord takes from Longshot: an art asset's key of the application (1 to 32 letters, digits, _ and -).
+/** A picture Discord takes from ReLink: an art asset's key of the application (1 to 32 letters, digits, _ and -).
  *  Never a link: Discord's media proxy fetches a link itself, so a link would be a way off the PC that no net: grant
  *  covers, and a mod's data could ride in it (the large picture's setting, the player's own, holds to the same rule) */
 export function imageOk(s: string): boolean {
@@ -84,7 +84,7 @@ export function imageOk(s: string): boolean {
 }
 
 /** What Discord shows: the activity with Discord's rules applied (each line cut to 128 bytes and left out under 2, a
- *  picture Discord takes or "longshot"), as SET_ACTIVITY's args.activity */
+ *  picture Discord takes or "relink"), as SET_ACTIVITY's args.activity */
 export interface DiscordActivity {
   details?: string;
   state?: string;
@@ -93,12 +93,12 @@ export interface DiscordActivity {
 }
 
 export function discordActivity(a: Activity): DiscordActivity {
-  const out: DiscordActivity = { assets: { large_image: "longshot" } };
+  const out: DiscordActivity = { assets: { large_image: "relink" } };
   const details = line(a.details), state = line(a.state), largeText = line(a.largeText);
   if (utf8(details).length >= 2) out.details = details;
   if (utf8(state).length >= 2) out.state = state;
   if (Number.isFinite(a.startTimestamp)) out.timestamps = { start: a.startTimestamp };
-  out.assets = { large_image: imageOk(a.largeImage) ? a.largeImage : "longshot" };
+  out.assets = { large_image: imageOk(a.largeImage) ? a.largeImage : "relink" };
   if (utf8(largeText).length >= 2) out.assets.large_text = largeText;
   if (a.smallImage && imageOk(a.smallImage)) {   // (another mod's slot: its small picture, and its text with it)
     out.assets.small_image = a.smallImage;

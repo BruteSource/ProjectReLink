@@ -1,9 +1,9 @@
-// The CRT filter's tests, on the fake game (Longshot.exe mod test game/mods/crt; cargo test -p modtool runs them too):
+// The CRT filter's tests, on the fake game (ReLink.exe mod test game/mods/crt; cargo test -p modtool runs them too):
 // the output effect it makes for each filter and raster, what the Rust mod it replaced made (the same passes, formats,
-// inputs and params), its rows in the Insert menu and their lines in longshot_options.ini, and the hints while the
+// inputs and params), its rows in the Insert menu and their lines in relink_options.ini, and the hints while the
 // game presents its own HDR. The pixels are tests/test_output_fx_parity.py's (the same shaders on a Vulkan device).
 
-import type { FakeGame, Tests } from "longshot/testing";
+import type { FakeGame, Tests } from "relink/testing";
 import { BYPASSED_HINTS, FILTERS, ORDER, RASTER_LINES, options, wanted } from "../src/crt.ts";
 
 /** Each filter's second pass, as the Rust mod made it: its shader and how it samples the raster. */
@@ -36,7 +36,7 @@ export default {
     assert.equal(filter!.hints.length, FILTERS.length);
     game.setSetting("crt_filter", 2);
     await game.frames(1);
-    assert.equal(game.optionsLine("crt_filter"), "2", "kept as crt_filter= in longshot_options.ini");
+    assert.equal(game.optionsLine("crt_filter"), "2", "kept as crt_filter= in relink_options.ini");
     assert.equal(game.menuRow("crt_lines")!.shown, true);
   },
 

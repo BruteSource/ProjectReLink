@@ -4,7 +4,7 @@ the container (hos_file_test_force: Wine has no AppContainer) and the builder re
 The log says the path and the DLL, once a path; the program's own refusal is never said (its modules are the game's).
 Streamline's DLLs (sl.*.dll) are beside the program and are NVIDIA's, not the game's: said too (#3109).
 
-    python -I -B tests/test_sandbox_refusals_wine.py     (needs LONGSHOT_MINGW, llvm-mingw's folder, and wine)
+    python -I -B tests/test_sandbox_refusals_wine.py     (needs RELINK_MINGW, llvm-mingw's folder, and wine)
 """
 import os
 import shutil
@@ -79,11 +79,11 @@ int main(void) {
 
 
 def main():
-    mingw = os.environ.get("LONGSHOT_MINGW")
+    mingw = os.environ.get("RELINK_MINGW")
     clang = Path(mingw, "bin", "x86_64-w64-mingw32-clang") if mingw else None
     wine = shutil.which("wine")
     if not clang or not clang.exists():
-        print("SKIP: needs LONGSHOT_MINGW (llvm-mingw's folder, with bin/x86_64-w64-mingw32-clang)")
+        print("SKIP: needs RELINK_MINGW (llvm-mingw's folder, with bin/x86_64-w64-mingw32-clang)")
         return 0
     if not wine:
         print("SKIP: needs wine on PATH")

@@ -9,14 +9,14 @@ mod's) comes after it.
 
 ## Settings and keys
 
-- `damage_taken` (choice, Normal; Debug tab): kept in `longshot_options.ini` (legacy id 55). It works only while the Cheats mod's `debug_tools` is on, and is Normal otherwise.
+- `damage_taken` (choice, Normal; Debug tab): kept in `relink_options.ini` (legacy id 55). It works only while the Cheats mod's `debug_tools` is on, and is Normal otherwise.
 
 No keys.
 
 ## API and permissions
 
-- `longshot/rules`'s `damageTaken`, under **`state.write`**: the rule changes what a hit takes from Link's life.
-- `longshot/settings`, reading `system/cheats:debug_tools` (mod.toml's `reads`), under **`settings.read`**: the Debug
+- `relink/rules`'s `damageTaken`, under **`state.write`**: the rule changes what a hit takes from Link's life.
+- `relink/settings`, reading `system/cheats:debug_tools` (mod.toml's `reads`), under **`settings.read`**: the Debug
   tools switch it follows.
 
 ## Sites and hooks
@@ -26,7 +26,7 @@ None: the rule is applied at the game's own damage sites, with no script running
 ## Testing
 
 ```sh
-Longshot.exe mod test game/mods/damage
+ReLink.exe mod test game/mods/damage
 ```
 
 ## Why it is built in

@@ -4,8 +4,8 @@
 // scripted component "custom-enemy.Flee" (src/flee.ts) on every one. Nothing of the game is in this file: the actor it
 // copies is named, and its pack, on the player's PC, is what the new one is made of.
 
-import { actor, text, tree } from "longshot/content";
-import log from "longshot/log";
+import { actor, text, tree } from "relink/content";
+import log from "relink/log";
 
 // Its behaviour tree: a copy of the Octorok's main one, the copy's own file in the new pack. A change names a node and a
 // parameter of the tree, which are the game's data: they are not written in this repository, so TWEAKS is empty here and

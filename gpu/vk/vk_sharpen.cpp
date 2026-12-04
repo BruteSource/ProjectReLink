@@ -1,4 +1,4 @@
-// (longshot) The Sharpness row over the 3D scene: what it does is vk_sharpen.h, its math shaders/sharpen.comp. The picture is
+// (relink) The Sharpness row over the 3D scene: what it does is vk_sharpen.h, its math shaders/sharpen.comp. The picture is
 // copied (RCAS reads each pixel's neighbours) and the sharpened one written over it, in its own format.
 #include "vk_sharpen.h"
 

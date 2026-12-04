@@ -1,4 +1,4 @@
-// (longshot) The painter (vk_paint.h): the overlays over the window's image, at the window's size, after the game's picture,
+// (relink) The painter (vk_paint.h): the overlays over the window's image, at the window's size, after the game's picture,
 // its scaling and frame generation, in present_image. A pipeline of the renderer's own (shaders/paint.vert, paint.frag; paint_gradient.frag for gradients)
 // a target format, alpha blended as the overlays always were (colour: src alpha, 1 - src alpha; alpha: 1, 1 - src alpha).
 // It takes no input: the menu keeps its keys, gamepad and mouse (vk_menu.cpp menu_tick), UI its own (vk_ui.cpp ui_tick).

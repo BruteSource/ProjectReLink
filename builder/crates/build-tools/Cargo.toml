@@ -1,6 +1,6 @@
 [package]
 name = "build-tools"
-description = "What builds Longshot and its builder: tools.lock read and its tools installed, a commit's source unpacked, and the commit's longshot-builder compiled. Used by longshot-builder, the Longshot Launcher (which holds a copy of this folder) and developers"
+description = "What builds ReLink and its builder: tools.lock read and its tools installed, a commit's source unpacked, and the commit's relink-builder compiled. Used by relink-builder, the ReLink Launcher (which holds a copy of this folder) and developers"
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
@@ -20,7 +20,7 @@ default = ["pack"]
 # (without it: the path rules and tools.lock's reader alone, what build-core and the game need)
 install = ["dep:sha2", "dep:flate2", "dep:lzma-rs", "dep:ruzstd", "dep:zip"]
 
-# (who makes our archives: this program, longshot-packager)
+# (who makes our archives: this program, relink-packager)
 pack = ["install"]
 
 [[bin]]

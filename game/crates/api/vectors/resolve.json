@@ -1,9 +1,9 @@
 {
- "about": "Shared test vectors for mod.json and the dependency resolver (docs/modding/manifest.md). host/mod_manifest.c and host/mod_resolve.c pass them (tests/test_mod_manifest.py); the launcher's C# resolver must pass the same file. A manifest case is valid, or refused naming the top-level field at fault (\"\" for the file itself). A resolve case lists the mods that load, in load order, as id@version, and every enabled mod that does not, in the list's order, with its reason code and the mod, feature, build or claim it names (null for none). longshot and api are this Longshot's release and API version; game_build null and features null are not checked. A case's \"system\" lists the build's system mods (system/<name>, docs/modding/system-mods.md): installed as the rest are, from the game folder's system_mods/ (the game) or the build's table (the launcher), never fetched; the list gives each its switch (mods.json's entry, else its manifest's default).",
+ "about": "Shared test vectors for mod.json and the dependency resolver (docs/modding/manifest.md). host/mod_manifest.c and host/mod_resolve.c pass them (tests/test_mod_manifest.py); the launcher's C# resolver must pass the same file. A manifest case is valid, or refused naming the top-level field at fault (\"\" for the file itself). A resolve case lists the mods that load, in load order, as id@version, and every enabled mod that does not, in the list's order, with its reason code and the mod, feature, build or claim it names (null for none). relink and api are this ReLink's release and API version; game_build null and features null are not checked. A case's \"system\" lists the build's system mods (system/<name>, docs/modding/system-mods.md): installed as the rest are, from the game folder's system_mods/ (the game) or the build's table (the launcher), never fetched; the list gives each its switch (mods.json's entry, else its manifest's default).",
  "cases": [
   {
    "name": "dependencies first, then the list's order",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -50,7 +50,7 @@
   },
   {
    "name": "the list's order where nothing depends",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -94,7 +94,7 @@
   },
   {
    "name": "a chain keeps the list's order around it",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -141,7 +141,7 @@
   },
   {
    "name": "a required mod that is not there",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -172,7 +172,7 @@
   },
   {
    "name": "a required mod there, not in the list",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -208,7 +208,7 @@
   },
   {
    "name": "a required mod there and off",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -248,7 +248,7 @@
   },
   {
    "name": "a required mod at a version it does not take",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -290,7 +290,7 @@
   },
   {
    "name": "a required mod that does not load itself",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -338,7 +338,7 @@
   },
   {
    "name": "an optional mod that is not there",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -365,7 +365,7 @@
   },
   {
    "name": "an optional mod at a version it does not take",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -407,7 +407,7 @@
   },
   {
    "name": "an optional mod that is there and off is no reason",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -443,7 +443,7 @@
   },
   {
    "name": "an optional mod loads first",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -480,7 +480,7 @@
   },
   {
    "name": "a hidden optional mod loads first",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -517,7 +517,7 @@
   },
   {
    "name": "~ requires without ordering, and breaks a cycle",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -557,7 +557,7 @@
   },
   {
    "name": "~ still requires",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -588,7 +588,7 @@
   },
   {
    "name": "a cycle, and what depends on it",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -664,7 +664,7 @@
   },
   {
    "name": "a cycle through an optional dependency",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -712,7 +712,7 @@
   },
   {
    "name": "a cycle of optional dependencies only",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -771,7 +771,7 @@
   },
   {
    "name": "a mod off for a conflict stays off when the other goes off too",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -830,7 +830,7 @@
   },
   {
    "name": "the mod that names another incompatible stays off",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -872,7 +872,7 @@
   },
   {
    "name": "two mods that name each other incompatible",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -920,7 +920,7 @@
   },
   {
    "name": "an incompatible mod that does not load is no conflict",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -965,7 +965,7 @@
   },
   {
    "name": "an incompatible mod that is off is no conflict",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -1001,7 +1001,7 @@
   },
   {
    "name": "what depends on a mod off for a conflict",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -1060,7 +1060,7 @@
   },
   {
    "name": "two mods with one claim are both off",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -1123,7 +1123,7 @@
   },
   {
    "name": "the newest version installed",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -1157,7 +1157,7 @@
   },
   {
    "name": "a pinned version",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -1187,7 +1187,7 @@
   },
   {
    "name": "a pinned version that is not there",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -1216,7 +1216,7 @@
   },
   {
    "name": "a pinned version of a mod that is not there",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -1239,7 +1239,7 @@
   },
   {
    "name": "a mod that is not there",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -1261,7 +1261,7 @@
   },
   {
    "name": "a dependency's version, pinned below what it needs",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -1309,7 +1309,7 @@
   },
   {
    "name": "an id twice in the list: the first entry counts",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -1353,7 +1353,7 @@
   },
   {
    "name": "API 0.x: the same minor only",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -1419,7 +1419,7 @@
   },
   {
    "name": "API 1.x: the same major, this minor or older",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "1.3",
    "game_build": null,
    "features": null,
@@ -1500,8 +1500,8 @@
    ]
   },
   {
-   "name": "a newer Longshot needed",
-   "longshot": "0.9.0",
+   "name": "a newer ReLink needed",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -1511,7 +1511,7 @@
      "name": "a",
      "version": "1.0.0",
      "dependencies": [
-      "longshot >= 1.0.0"
+      "relink >= 1.0.0"
      ]
     },
     {
@@ -1519,7 +1519,7 @@
      "name": "b",
      "version": "1.0.0",
      "dependencies": [
-      "longshot >= 0.9.0"
+      "relink >= 0.9.0"
      ]
     }
    ],
@@ -1539,14 +1539,14 @@
    "off": [
     {
      "id": "x/a",
-     "reason": "longshot",
-     "other": "longshot"
+     "reason": "relink",
+     "other": "relink"
     }
    ]
   },
   {
    "name": "another game build",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": "deadbeef",
    "features": null,
@@ -1606,7 +1606,7 @@
   },
   {
    "name": "the game build unknown: not checked",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -1635,7 +1635,7 @@
   },
   {
    "name": "an API feature the game lacks",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": [
@@ -1684,7 +1684,7 @@
   },
   {
    "name": "< and = ranges",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -1769,7 +1769,7 @@
   },
   {
    "name": "installed and not enabled: nothing to say",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -1796,7 +1796,7 @@
   },
   {
    "name": "example lib-and-dependent: the library loads first, whatever the list's order",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.1",
    "game_build": null,
    "features": null,
@@ -1861,7 +1861,7 @@
   },
   {
    "name": "example lib-and-dependent: a library older than the range is refused",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.1",
    "game_build": null,
    "features": null,
@@ -1928,7 +1928,7 @@
   },
   {
    "name": "example lib-and-dependent: the list pins the library below the range",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.1",
    "game_build": null,
    "features": null,
@@ -2014,7 +2014,7 @@
   },
   {
    "name": "example lib-and-dependent: the library not installed",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.1",
    "game_build": null,
    "features": null,
@@ -2069,7 +2069,7 @@
   },
   {
    "name": "example lib-and-dependent: the library installed and off",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.1",
    "game_build": null,
    "features": null,
@@ -2137,7 +2137,7 @@
   },
   {
    "name": "example lib-and-dependent: an optional dependency missing is no reason",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.1",
    "game_build": null,
    "features": null,
@@ -2179,7 +2179,7 @@
   },
   {
    "name": "example lib-and-dependent: an optional dependency that is there loads first",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.1",
    "game_build": null,
    "features": null,
@@ -2244,7 +2244,7 @@
   },
   {
    "name": "example lib-and-dependent: an optional dependency at a version it does not take",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.1",
    "game_build": null,
    "features": null,
@@ -2311,7 +2311,7 @@
   },
   {
    "name": "example lib-and-dependent: an incompatible pair: the mod that names the other stays off",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.1",
    "game_build": null,
    "features": null,
@@ -2395,7 +2395,7 @@
   },
   {
    "name": "example lib-and-dependent: a cycle: both off",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.1",
    "game_build": null,
    "features": null,
@@ -2468,7 +2468,7 @@
   },
   {
    "name": "example lib-and-dependent: a cycle broken with ~",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.1",
    "game_build": null,
    "features": null,
@@ -2533,7 +2533,7 @@
   },
   {
    "name": "system mods: a dependency on a system mod that is on: it loads first, as any library",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -2579,7 +2579,7 @@
   },
   {
    "name": "system mods: a required dependency on a system mod the player switched off: the dependent does not load",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -2628,7 +2628,7 @@
   },
   {
    "name": "system mods: an optional dependency on a system mod switched off is no reason",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -2673,7 +2673,7 @@
   },
   {
    "name": "system mods: a range is against the system mod's own version",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,
@@ -2737,7 +2737,7 @@
   },
   {
    "name": "system mods: one this build does not ship is missing, never fetched",
-   "longshot": "0.9.0",
+   "relink": "0.9.0",
    "api": "0.3",
    "game_build": null,
    "features": null,

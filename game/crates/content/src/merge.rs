@@ -55,7 +55,7 @@ pub const FILES_DIR: &str = "files";
 /// The record of which game packs carry which members, in `modcache/`.
 pub const MEMBERS_FILE: &str = "members.txt";
 /// The record's first line.
-const MEMBERS_RECORD: &str = "longshot pack members 1";
+const MEMBERS_RECORD: &str = "relink pack members 1";
 /// Bytes of a file read (an archive, a member file, a pack): the game's largest pack is 24 MiB.
 pub const PART_MAX: usize = 256 << 20;
 /// Bytes of a patch file read (it must be shorter than [`crate::patch::MAX`]).
@@ -65,7 +65,7 @@ const PACK_DEPTH: usize = 8;
 /// Lines of conflicts and failures logged, at most.
 const LINES: usize = 32;
 /// The first line of the record beside an archive made of several mods' copies.
-const ARCHIVE_RECORD: &str = "longshot archive merge 1";
+const ARCHIVE_RECORD: &str = "relink archive merge 1";
 /// Members several mods changed that the log names, an archive.
 const CLASH_LINES: usize = 16;
 
@@ -204,7 +204,7 @@ pub struct PatchFile {
     pub name: String,
     /// The file on this PC.
     pub host: PathBuf,
-    /// Its text when Longshot made it rather than read it from `host` (a mod's game language's texts,
+    /// Its text when ReLink made it rather than read it from `host` (a mod's game language's texts,
     /// api::loader's `language_patches`).
     pub text: Option<Vec<u8>>,
 }
@@ -1039,7 +1039,7 @@ impl Step<'_, '_, '_> {
             return;
         }
         let Some(made) = self.apply(target, &base, &kept, parts) else { return };
-        let mut key = mix_str(mix(SEED, b"longshot merged file 1"), target);
+        let mut key = mix_str(mix(SEED, b"relink merged file 1"), target);
         key = mix(key, &mix(SEED, &base).to_le_bytes());
         for r in &kept {
             key = mix(key, &r.text);
@@ -1123,7 +1123,7 @@ impl Step<'_, '_, '_> {
                 }
             }
             let Some(archive) = out.archive else { continue };
-            let mut key = mix_str(mix(SEED, b"longshot pack put 1"), &pack);
+            let mut key = mix_str(mix(SEED, b"relink pack put 1"), &pack);
             key = mix(key, &mix(SEED, &base).to_le_bytes());
             for q in &list {
                 key = mix(mix_str(key, q.name), &mix(SEED, q.data).to_le_bytes());
@@ -1183,7 +1183,7 @@ impl Step<'_, '_, '_> {
             };
             let rel = format!("Pack/Actor/{name}.pack.zs");
             // (the pack's key: its bytes, and the model and animations it is checked against, by what serves them)
-            let mut key = mix(mix_str(mix(SEED, b"longshot content pack 1"), &rel), &pack);
+            let mut key = mix(mix_str(mix(SEED, b"relink content pack 1"), &rel), &pack);
             let model = model_of(&spec);
             if let Some((model_rel, _)) = &model {
                 key = mix(key, &self.identity(model_rel).to_le_bytes());
@@ -1392,7 +1392,7 @@ impl Step<'_, '_, '_> {
             return;
         }
         // (the key: the spec, the model as served, each image's bytes and each game texture as served)
-        let mut key = mix(mix_str(mix(SEED, b"longshot content skin 1"), &fmdb), spec);
+        let mut key = mix(mix_str(mix(SEED, b"relink content skin 1"), &fmdb), spec);
         key = mix(key, &self.identity(&model_rel).to_le_bytes());
         for t in &sk.textures {
             let image = if rel_ok(&t.file) { self.rom.host(&np.dir.join(&t.file), false) } else { None };
@@ -1487,7 +1487,7 @@ fn rel_ok(rel: &str) -> bool {
 }
 
 /// The first line of the record beside a new pack: what its checks said when it was made.
-const CHECK_RECORD: &str = "longshot content pack check 1";
+const CHECK_RECORD: &str = "relink content pack check 1";
 
 /// A new pack's record's note ("" none), `None` when it is not one.
 fn check_note(text: &[u8]) -> Option<String> {
@@ -1645,10 +1645,10 @@ pub fn ainb_schema(rom: &dyn Rom, cache_dir: &Path) -> bool {
     files.sort();
     let key = files
         .iter()
-        .fold(mix_str(SEED, "longshot ainb schema 1"), |h, (rel, size)| mix(mix_str(h, rel), &size.to_le_bytes()));
+        .fold(mix_str(SEED, "relink ainb schema 1"), |h, (rel, size)| mix(mix_str(h, rel), &size.to_le_bytes()));
     let key = format!("{key:016x}");
     let path = cache_dir.join(crate::ainb::add::SCHEMA_FILE);
-    let want = format!("longshot ainb schema 1\nkey {key}\n");
+    let want = format!("relink ainb schema 1\nkey {key}\n");
     if rom.host(&path, false).is_some_and(|old| old.starts_with(want.as_bytes())) {
         return true;
     }
@@ -1961,7 +1961,7 @@ mod tests {
         }
         assert_eq!(served[2], None, "a pack that does not carry it is the game's");
         let record = rom.host(Path::new("/g/modcache/members.txt"), false).expect("the record is kept");
-        assert!(String::from_utf8(record).unwrap().starts_with("longshot pack members 1\n"));
+        assert!(String::from_utf8(record).unwrap().starts_with("relink pack members 1\n"));
         // (the record is read at the next start: the packs are not looked into again)
         let writes = rom.writes.get();
         run(&rom, &parts, &[], &packs);
@@ -2289,7 +2289,7 @@ mod tests {
     fn a_new_actors_skin_is_made_and_served() {
         let rom = actor_game();
         rom.put("/g/stage/skins/n/0.png", &crate::assets::png::make::rgba(1, 1, &[255, 0, 0, 255]));
-        let spec = "longshot content pack 1\nname Obj_N\nfrom Obj_A\nskin-model M_W\nskin Tex_A rgba8 skins/n/0.png\n";
+        let spec = "relink content pack 1\nname Obj_N\nfrom Obj_A\nskin-model M_W\nskin Tex_A rgba8 skins/n/0.png\n";
         let (out, served) = stage_pack(&rom, spec, &[]);
         assert_eq!(out.counts[&1].packs, 1);
         let model = served[1].as_ref().expect("the skinned model is served under the skin's project");
@@ -2310,7 +2310,7 @@ mod tests {
     #[test]
     fn a_mods_model_is_checked_against_its_actor() {
         let mut rom = actor_game();
-        let spec = "longshot content pack 1\nname Obj_N\nfrom Obj_A\nmodel Mine Body\n";
+        let spec = "relink content pack 1\nname Obj_N\nfrom Obj_A\nmodel Mine Body\n";
         let mine = ("Model/Mine.Body.bfres.zs", 1, "/mods/1/romfs/Model/Mine.Body.bfres.zs");
         rom.put(mine.2, &crate::assets::bfres::make::bfres("Body", "Mine.Body", &["Tex_X"], &["Root"], 0));
         let (out, served) = stage_pack(&rom, spec, &[mine]);
@@ -2353,7 +2353,7 @@ mod tests {
         rom.game.insert("Pack/Actor/X.pack.zs".into(), sarc::build(&[("AI/X.ainb", b"not a tree")]).unwrap());
         assert!(ainb_schema(&rom, Path::new("/g/modcache")));
         let text = rom.host(Path::new("/g/modcache/ainb-schema.txt"), false).expect("written in modcache/");
-        assert!(text.starts_with(b"longshot ainb schema 1\nkey "));
+        assert!(text.starts_with(b"relink ainb schema 1\nkey "));
         assert!(ainb_schema(&rom, Path::new("/g/modcache")));
         assert_eq!(rom.writes.get(), 1, "made of the same files: kept");
         rom.game.insert("AI/Y.ainb".into(), b"another".to_vec());

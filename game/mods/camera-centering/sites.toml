@@ -5,7 +5,7 @@
 # mod out, and the game holds it back with why.
 #
 # camera.followYaw is an outcome site (a jump site on a worker thread): no handler may be set there at run time. Its
-# engine callback is this mod's (src/hooks.rs), installed by longshot-game at start beside the core's (NATIVE_ENGINE),
+# engine callback is this mod's (src/hooks.rs), installed by relink-game at start beside the core's (NATIVE_ENGINE),
 # and it reads the mod's setting, published while the mod runs.
 format = 1
 

@@ -17,7 +17,7 @@ pub struct Schema {
     pub version: String,
     /// The SHA-256 of the schema's files, hex: what every output names (see [`crate::schema_hash`]).
     pub hash: String,
-    /// The modules a script imports, `longshot` first.
+    /// The modules a script imports, `relink` first.
     pub modules: Vec<Module>,
     /// Where a mod's code runs (`mod`, `worker`, `content`).
     pub contexts: Vec<Named>,
@@ -164,15 +164,15 @@ pub struct Phase {
 /// A module a script imports.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Module {
-    /// Its specifier (`longshot/game`).
+    /// Its specifier (`relink/game`).
     pub name: String,
     /// What it holds.
     pub doc: String,
     /// A name kept for a later version: importing it is refused.
     pub reserved: bool,
-    /// JavaScript Longshot ships for it: its source, as the schema names it (`modapi/ui/runtime.js`, under `game/`).
+    /// JavaScript ReLink ships for it: its source, as the schema names it (`modapi/ui/runtime.js`, under `game/`).
     pub js: Option<String>,
-    /// Its hand-written declarations (`modapi/ui/longshot-ui.d.ts`, under `game/`).
+    /// Its hand-written declarations (`modapi/ui/relink-ui.d.ts`, under `game/`).
     pub types: Option<String>,
     /// The page of `docs/modding/` that explains it.
     pub guide: Option<String>,
@@ -254,7 +254,7 @@ pub struct Permission {
     pub since: String,
     /// The host code that checks it, for a permission no schema member needs.
     pub host: Option<String>,
-    /// Only Longshot's own system mods may hold it.
+    /// Only ReLink's own system mods may hold it.
     pub system: bool,
     /// A way off the PC (never held with raw game data).
     pub off_pc: bool,
@@ -387,7 +387,7 @@ pub struct UnknownName {
 pub struct Function {
     /// Its name.
     pub name: String,
-    /// Its path (`game.flags.get`; `has` in the module `longshot`; `actor.info` for a handle's own).
+    /// Its path (`game.flags.get`; `has` in the module `relink`; `actor.info` for a handle's own).
     pub path: String,
     /// The API version it arrived in.
     pub since: String,
@@ -403,7 +403,7 @@ pub struct Function {
     pub returns: Option<Returns>,
     /// Every error class it throws, in code order.
     pub throws: Vec<String>,
-    /// Its feature (its path), none in the module `longshot` and for a handle's own.
+    /// Its feature (its path), none in the module `relink` and for a handle's own.
     pub feature: Option<String>,
     /// Whether its result is frozen and the same within a frame (`cache = "frame"`).
     pub cache_frame: bool,

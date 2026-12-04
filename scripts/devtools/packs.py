@@ -1,5 +1,5 @@
 """A development build as a base and packs over it, in a base folder you name, without the job queue (`dev.py packs`):
-each step one `longshot-builder dev runtime` (docs/dev/reference/build.md, *A runtime for development*), which builds
+each step one `relink-builder dev runtime` (docs/dev/reference/build.md, *A runtime for development*), which builds
 incrementally in its work folder, hard-links what a pack's build shares with the base's game folder, seeds the shader
 caches from the base and the PC's shared shader cache and prepares only when they hold nothing. This keeps only the
 policy: which folders, the busy lock, the builder's compile and the JSON the Test Farm reads. `dev.py base` and `rt`
@@ -29,14 +29,14 @@ policy: which folders, the busy lock, the builder's compile and the JSON the Tes
         to the base's game folder and the PC's shared shader cache (`dev runtime --give-back`) and delete the runtime:
         every later runtime starts warm for those scenes.
 
-longshot-builder: LONGSHOT_BUILD names a program to use for every step; else each step compiles the tree's own (cargo
-build --release -p longshot-builder in its builder/, a cargo target folder per checkout in the development folder) and
-keeps a copy beside what it built (DIR/longshot-builder, DIR/packs/NAME/longshot-builder). Its settings go to it as flags
-(--store, --root, --upscaler, --accept-licenses; LONGSHOT_NGX_SDK as --ngx-sdk). base, pack, rt and warm hold
+relink-builder: RELINK_BUILD names a program to use for every step; else each step compiles the tree's own (cargo
+build --release -p relink-builder in its builder/, a cargo target folder per checkout in the development folder) and
+keeps a copy beside what it built (DIR/relink-builder, DIR/packs/NAME/relink-builder). Its settings go to it as flags
+(--store, --root, --upscaler, --accept-licenses; RELINK_NGX_SDK as --ngx-sdk). base, pack, rt and warm hold
 DIR/dev_packs.busy while they run, so a second job on a base is refused. base.json, pack.json and a runtime's
 dev_packs.json are read by the Test Farm too.
 
---json (before the subcommand: dev.py packs --json base ...), or LONGSHOT_BUILD_JSON=1: longshot-builder's event lines
+--json (before the subcommand: dev.py packs --json base ...), or RELINK_BUILD_JSON=1: relink-builder's event lines
 (docs/dev/reference/build-events.md: an error's code among them) are this command's stdout as it wrote them; this
 script's own lines and cargo's go to stderr. Without it, their texts are said as they come: never a window or a message
 box (docs/dev/reference/build.md, "Output").
@@ -63,15 +63,15 @@ LANGUAGE = "en-US"
 OWN_WORK = "pack-work.d"   # (a base's per-pack work folders, `packs pack --own-work`: <base>/pack-work.d/<name>/work)
 # (the game folder's program by this tree's name and an older one's: a seed that has one is a game folder, whose loose
 # files are the game's, not caches)
-GAME_PROGRAMS = ("relink-game", "relink-game.exe", "longshot", "relink-game.exe")
+GAME_PROGRAMS = ("relink-game", "relink-game.exe", "relink", "relink-game.exe")
 
 
 def store():
-    """The stores every base and pack on this PC shares (longshot-builder's --store: compile/ and lifts/), unless
-    LONGSHOT_STORE names another: a new base compiles and lifts only what no earlier one did. In the development folder,
-    beside the bases; on another drive than the bases its objects are copied instead of linked, so set LONGSHOT_STORE to a
+    """The stores every base and pack on this PC shares (relink-builder's --store: compile/ and lifts/), unless
+    RELINK_STORE names another: a new base compiles and lifts only what no earlier one did. In the development folder,
+    beside the bases; on another drive than the bases its objects are copied instead of linked, so set RELINK_STORE to a
     folder on theirs"""
-    return os.environ.get("LONGSHOT_STORE") or common.dev_path("store")
+    return os.environ.get("RELINK_STORE") or common.dev_path("store")
 
 
 def head(tree):
@@ -79,14 +79,14 @@ def head(tree):
     return vcs.commit(tree)[0]
 
 
-# ---- longshot-builder of a checkout ----
+# ---- relink-builder of a checkout ----
 
 def cargo():
-    """cargo, to build longshot-builder with: LONGSHOT_CARGO, else the PATH's (mise.toml pins Rust)"""
-    c = os.environ.get("LONGSHOT_CARGO") or shutil.which("cargo")
+    """cargo, to build relink-builder with: RELINK_CARGO, else the PATH's (mise.toml pins Rust)"""
+    c = os.environ.get("RELINK_CARGO") or shutil.which("cargo")
     if not c:
-        sys.exit("no cargo to build longshot-builder with: `mise install` (mise.toml pins Rust), or set LONGSHOT_CARGO, or "
-                 "LONGSHOT_BUILD to a longshot-builder program")
+        sys.exit("no cargo to build relink-builder with: `mise install` (mise.toml pins Rust), or set RELINK_CARGO, or "
+                 "RELINK_BUILD to a relink-builder program")
     return c
 
 
@@ -114,7 +114,7 @@ NOT_INSTALLED = ("rust",)
 def install_tools(tree):
     """tree's tools.lock's tools for this system but Rust, installed once into the PC's tools-store (the build-tools
     program of the checkout, downloaded on first use, each archive checked by its size and SHA-256): the folder, whose
-    tools/ a build of the game takes and toolchain/ a build of longshot-builder"""
+    tools/ a build of the game takes and toolchain/ a build of relink-builder"""
     b = tools_dir(tree)
     with open(os.path.join(tree, "tools.lock"), encoding="utf-8") as f:
         names = sorted({l.split()[1] for l in f if l.startswith("tool ") and " %s " % system() in l} - set(NOT_INSTALLED))
@@ -151,14 +151,14 @@ def windows_cargo_env(root):
 
 
 def toolchain_env(tree):
-    """The variables a cargo of longshot-builder's takes tools.lock's glslang and shaderc by, and on Windows its llvm-mingw
+    """The variables a cargo of relink-builder's takes tools.lock's glslang and shaderc by, and on Windows its llvm-mingw
     (windows_cargo_env). A variable set already wins; with both of the first two set, nothing is installed but on Windows"""
-    named = {k: os.environ.get(k) for k in ("LONGSHOT_GLSLANG", "SHADERC_LIB_DIR")}
+    named = {k: os.environ.get(k) for k in ("RELINK_GLSLANG", "SHADERC_LIB_DIR")}
     if all(named.values()) and not common.WINDOWS:
         return named
     root = install_tools(tree)
     chain = os.path.join(root, "toolchain")
-    env = {"LONGSHOT_GLSLANG": os.path.join(chain, "glslang", "bin", "glslangValidator" + EXE),
+    env = {"RELINK_GLSLANG": os.path.join(chain, "glslang", "bin", "glslangValidator" + EXE),
            "SHADERC_LIB_DIR": os.path.join(chain, "shaderc", "lib")}
     if common.WINDOWS:
         env.update(windows_cargo_env(root))
@@ -421,17 +421,17 @@ def setting_flags(environ, args=()):
 
 
 def build_args(b):
-    """longshot-builder's flags for a build of base b's game, language and upscalers (with their licenses): every pack and
+    """relink-builder's flags for a build of base b's game, language and upscalers (with their licenses): every pack and
     runtime of a base is built as the base was, so what they share is hard-linked"""
     licenses = b.get("licenses") or []
     return (["--game", b["game_source"], "--language", LANGUAGE, "--upscaler", ",".join(b.get("upscalers") or []) or "none"]
             + (["--accept-licenses", ",".join(licenses)] if licenses else []))
 
 
-# ---- `longshot-builder dev runtime` ----
+# ---- `relink-builder dev runtime` ----
 
 def runtime_cmd(program, folder, base=None, b=None, work=None, tree=None, prepare=True, give_back=False):
-    """`longshot-builder dev runtime folder`: a build of tree in work with base b's settings when b is given (over the game
+    """`relink-builder dev runtime folder`: a build of tree in work with base b's settings when b is given (over the game
     folder base, when given), else a copy of base; give_back: folder's grown caches given back to base"""
     cmd = [program, "dev", "runtime", folder]
     if base:
@@ -497,7 +497,7 @@ def seed_caches(seed, game):
     """A base's game folder given the shader caches of seed before its build: the files of seed/cache/, and, when seed is
     no game folder (no game program in it), the files beside its cache/ too (the Test Farm keeps a GPU's caches so); a
     file the game folder has already is kept. Every regular file is copied: which are the game's caches is
-    longshot-builder's to say (it keeps the ones it knows of a translator, the game checks each one's stamps). Returns
+    relink-builder's to say (it keeps the ones it knows of a translator, the game checks each one's stamps). Returns
     how many were copied"""
     dst = os.path.join(game, "cache")
     loose = not any(os.path.isfile(os.path.join(seed, p)) for p in GAME_PROGRAMS)
@@ -618,7 +618,7 @@ def cmd_rt(a):
             sys.exit("%s overlaps %s: a runtime goes in a folder of its own" % (rt, f))
     program = runtime_builder(d, a.packs)
     dev_runtime(runtime_cmd(program, rt, base=src), d, refused=(
-        "%s is not a copy longshot-builder can refresh: if an older dev.py made it, delete it (its caches, saves and "
+        "%s is not a copy relink-builder can refresh: if an older dev.py made it, delete it (its caches, saves and "
         "settings go with it) or name another folder" % rt) if os.path.isdir(rt) else None)
     write_json(os.path.join(rt, "dev_packs.json"), {"base": b["commit"], "packs": a.packs, "builder": os.path.abspath(program)})
     say("%s: the base %s%s" % (rt, b["commit"][:8], " with pack %s" % a.packs[0] if a.packs else ""))
@@ -690,11 +690,11 @@ def add_commands(sub):
     ap = sub.add_parser("packs", help="a base folder you name and its packs (the Test Farm's: its builds run directly there)",
                         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--json", action="store_true",
-                    help="longshot-builder's events as JSON lines on stdout (the Test Farm's), this script's own lines on "
-                         "stderr; also LONGSHOT_BUILD_JSON=1")
+                    help="relink-builder's events as JSON lines on stdout (the Test Farm's), this script's own lines on "
+                         "stderr; also RELINK_BUILD_JSON=1")
     ap.add_argument("--no-queue", action="store_true",
-                    help="longshot-builder's compile runs directly, not as a job of the PC's queue; also LONGSHOT_QUEUE=0. "
-                         "Directly anyway inside a job, for the Test Farm (LONGSHOT_BUILD with LONGSHOT_BUILD_JSON=1) and "
+                    help="relink-builder's compile runs directly, not as a job of the PC's queue; also RELINK_QUEUE=0. "
+                         "Directly anyway inside a job, for the Test Farm (RELINK_BUILD with RELINK_BUILD_JSON=1) and "
                          "where the queue can't be written")
     ps = ap.add_subparsers(dest="what", required=True)
     s = ps.add_parser("base", help="build a checkout's commit as a base")
@@ -703,8 +703,8 @@ def add_commands(sub):
     s.add_argument("--tree", default=ROOT)
     s.add_argument("--seed", help="an earlier game folder (or a folder of cache files with a cache/) whose shader caches the "
                    "base starts from")
-    s.add_argument("--upscaler", default="", help="longshot-builder's --upscaler for the base and its packs (dlss,fsr4,xess); "
-                   "default: the environment's (LONGSHOT_NGX_SDK, LONGSHOT_FSR, LONGSHOT_XESS_SDK)")
+    s.add_argument("--upscaler", default="", help="relink-builder's --upscaler for the base and its packs (dlss,fsr4,xess); "
+                   "default: the environment's (RELINK_NGX_SDK, RELINK_FSR, RELINK_XESS_SDK)")
     s = ps.add_parser("pack", help="a checkout built into a pack over the base")
     s.add_argument("dir")
     s.add_argument("name")
@@ -728,9 +728,9 @@ def command(a):
     global JSON, NO_QUEUE
     JSON = json_wanted(a)
     NO_QUEUE = bool(getattr(a, "no_queue", False))
-    # (longshot-builder's per-user cache, where its shared shader cache is: the development folder's, never the player's
-    # ~/.cache/longshot-builder; the Test Farm sets its own)
-    os.environ.setdefault("LONGSHOT_CACHE", common.dev_path("builder-cache"))
+    # (relink-builder's per-user cache, where its shared shader cache is: the development folder's, never the player's
+    # ~/.cache/relink-builder; the Test Farm sets its own)
+    os.environ.setdefault("RELINK_CACHE", common.dev_path("builder-cache"))
     if a.what == "builder":
         compile_builder(os.path.abspath(a.tree), os.path.abspath(a.keep))
         return 0

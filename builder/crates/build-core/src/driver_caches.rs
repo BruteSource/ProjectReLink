@@ -1,5 +1,5 @@
 //! The GPU drivers' shader caches of the game's own (Linux): the builder names them in the game's environment before
-//! it starts the game, so the drivers inside the sandbox write under `$XDG_CACHE_HOME/longshot/` (`mesa/`, `nvidia/`)
+//! it starts the game, so the drivers inside the sandbox write under `$XDG_CACHE_HOME/relink/` (`mesa/`, `nvidia/`)
 //! and never the shared `~/.cache/mesa_shader_cache` or `~/.cache/nvidia`, which the compositor's and the browsers'
 //! drivers read too (a game taken over could plant an entry there for them). A folder the player or Steam named
 //! (`MESA_SHADER_CACHE_DIR`, `MESA_GLSL_CACHE_DIR`, `__GL_SHADER_DISK_CACHE_PATH`) is kept. A portable launcher's
@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 /// The variables to set for a game started with `get`'s environment: (name, folder) for each cache the player named
 /// none of, under the cache home (`XDG_CACHE_HOME` when it is a whole path, else `HOME/.cache`). NVIDIA's only when
 /// `nvidia` (its driver is loaded: `/dev/nvidiactl`). `portable`: a portable launcher's folder for them, in place of
-/// the cache home's `longshot/`.
+/// the cache home's `relink/`.
 #[must_use]
 pub fn plan(
     get: impl Fn(&str) -> Option<OsString>,
@@ -24,7 +24,7 @@ pub fn plan(
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
         .or_else(|| get("HOME").map(PathBuf::from).filter(|p| p.is_absolute()).map(|h| h.join(".cache")));
-    let own = portable.map(Path::to_path_buf).or_else(|| home.map(|h| h.join("longshot")));
+    let own = portable.map(Path::to_path_buf).or_else(|| home.map(|h| h.join("relink")));
     let Some(own) = own else { return Vec::new() };
     let mut out = Vec::new();
     if !set("MESA_SHADER_CACHE_DIR") && !set("MESA_GLSL_CACHE_DIR") {
@@ -44,7 +44,7 @@ pub fn apply(cmd: &mut std::process::Command) {
     }
     // (the launcher's cache, as it names it; a builder started directly in a portable copy: the data folder)
     let portable = crate::portable::own_data().map(|data| {
-        let cache = std::env::var_os("LONGSHOT_CACHE").map(PathBuf::from).filter(|p| p.is_absolute());
+        let cache = std::env::var_os("RELINK_CACHE").map(PathBuf::from).filter(|p| p.is_absolute());
         cache.unwrap_or(data).join("driver-cache")
     });
     for (name, dir) in plan(|k| std::env::var_os(k), Path::new("/dev/nvidiactl").exists(), portable.as_deref()) {
@@ -63,7 +63,7 @@ mod tests {
     }
 
     #[test]
-    fn the_caches_are_longshots_own_unless_one_is_named() {
+    fn the_caches_are_relinks_own_unless_one_is_named() {
         // (whole paths where the check runs: /h, or C:/h on Windows, where a path from / alone is not whole)
         let root = if cfg!(windows) { "C:" } else { "" };
         let (h, c) = (format!("{root}/h"), format!("{root}/c"));
@@ -71,17 +71,17 @@ mod tests {
         assert_eq!(
             p,
             vec![
-                ("MESA_SHADER_CACHE_DIR", PathBuf::from(format!("{h}/.cache/longshot/mesa"))),
-                ("__GL_SHADER_DISK_CACHE_PATH", PathBuf::from(format!("{h}/.cache/longshot/nvidia"))),
+                ("MESA_SHADER_CACHE_DIR", PathBuf::from(format!("{h}/.cache/relink/mesa"))),
+                ("__GL_SHADER_DISK_CACHE_PATH", PathBuf::from(format!("{h}/.cache/relink/nvidia"))),
             ]
         );
         assert_eq!(
             plan(env(&[("HOME", &h), ("XDG_CACHE_HOME", &c)]), false, None)[0].1,
-            PathBuf::from(format!("{c}/longshot/mesa"))
+            PathBuf::from(format!("{c}/relink/mesa"))
         );
         assert_eq!(
             plan(env(&[("HOME", &h), ("XDG_CACHE_HOME", "rel")]), false, None)[0].1,
-            PathBuf::from(format!("{h}/.cache/longshot/mesa"))
+            PathBuf::from(format!("{h}/.cache/relink/mesa"))
         );
         assert!(
             plan(

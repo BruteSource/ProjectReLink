@@ -102,7 +102,7 @@ pub(super) fn config(disk: &Arc<MemDisk>, native: &'static [NativeMod]) -> Loade
         profile: Some("/p".into()),
         dev_mods: Vec::new(),
         cache_dir: "/g/modcache".into(),
-        longshot: Some(Version::new(0, 9, 0)),
+        relink: Some(Version::new(0, 9, 0)),
         api: (0, 3),
         game_build: None,
         features: Vec::new(),
@@ -256,7 +256,7 @@ fn a_switch_in_the_tab_keeps_what_the_file_holds() {
     assert_eq!(l.tab().snapshot(false).edits, 1);
 }
 
-/// A profile's list (`LONGSHOT_PROFILE`'s `profile.json`): the tab's switch is written under `"on"`, every other key
+/// A profile's list (`RELINK_PROFILE`'s `profile.json`): the tab's switch is written under `"on"`, every other key
 /// of the profile kept in its place, a manual mod new to it with its `"path"`; its trust file is `trust.json` beside it.
 #[test]
 fn the_mods_tab_writes_a_profiles_mods() {
@@ -811,18 +811,18 @@ fn the_scan_needs_no_services_and_the_start_prepares_what_it_chose() {
 
 #[test]
 fn the_old_list_is_never_read() {
-    // (the profile's list is the only one: the game folder's mods.json and longshot_mods.txt, the lists before it, are
+    // (the profile's list is the only one: the game folder's mods.json and relink_mods.txt, the lists before it, are
     // read by neither the game nor the build, and left as they are)
     let disk = Arc::new(MemDisk::new());
     files_mod(&disk, "a");
-    disk.put("/g/longshot_mods.txt", "off a\n");
+    disk.put("/g/relink_mods.txt", "off a\n");
     disk.put("/g/mods.json", "{\"mods\":[{\"id\":\"local/a\",\"enabled\":false}]}");
     disk.put("/g/mods-trust.json", "{\"mods\":[]}");
     let mut l = Loader::new(config(&disk, &[]));
     l.scan();
     assert!(l.rows()[0].enabled);
     assert!(disk.get("/p/profile.json").is_none());
-    assert!(disk.get("/g/longshot_mods.txt").is_some() && disk.get("/g/mods.json").is_some());
+    assert!(disk.get("/g/relink_mods.txt").is_some() && disk.get("/g/mods.json").is_some());
     assert_eq!(l.trust_path.as_deref(), Some(Path::new("/p/trust.json")), "never the game folder's trust file");
 }
 
@@ -1020,7 +1020,7 @@ fn one_mod_tested(name: &str) -> Option<String> {
     (name == "HOS_MOD_TESTS").then(|| "/t/hud".into())
 }
 
-/// The test mode's mods are the development mods it was given (`LONGSHOT_DEV_MODS`): each on and granted, the
+/// The test mode's mods are the development mods it was given (`RELINK_DEV_MODS`): each on and granted, the
 /// profile's own mods not looked at, its list neither read nor written.
 #[test]
 fn a_test_run_tests_its_development_mods_alone_on_and_granted() {
@@ -1048,7 +1048,7 @@ fn a_test_run_tests_its_development_mods_alone_on_and_granted() {
 
 // ---- the profile's mods
 
-/// No profile (`LONGSHOT_PROFILE` unset): the system mods alone, nothing read or written.
+/// No profile (`RELINK_PROFILE` unset): the system mods alone, nothing read or written.
 #[test]
 fn no_profile_has_no_players_mods() {
     let disk = Arc::new(MemDisk::new());
@@ -1062,7 +1062,7 @@ fn no_profile_has_no_players_mods() {
     assert_eq!((l.cfg.list_path(), l.cfg.trust_path(), l.cfg.mods_dir()), (None, None, None));
 }
 
-/// A development mod (`LONGSHOT_DEV_MODS`, `mod run`'s) loads beside the profile's mods, on, and a switch of it is
+/// A development mod (`RELINK_DEV_MODS`, `mod run`'s) loads beside the profile's mods, on, and a switch of it is
 /// never written into the profile's list.
 #[test]
 fn a_development_mod_loads_and_is_never_the_profiles() {
@@ -1090,7 +1090,7 @@ fn a_development_mod_loads_and_is_never_the_profiles() {
     assert!(text.contains("\"on\": false") && !text.contains("a/hud"), "{text}");
 }
 
-/// Without the builder's mod store (`LONGSHOT_MOD_STORE`) there are no source mods: one is left out, its entry kept,
+/// Without the builder's mod store (`RELINK_MOD_STORE`) there are no source mods: one is left out, its entry kept,
 /// and nothing is unpacked or read for it.
 #[test]
 fn without_the_store_a_source_mod_is_left_out() {
@@ -1792,11 +1792,11 @@ fn a_size_table_that_cannot_be_checked_holds_every_changed_file() {
 #[cfg(windows)]
 #[test]
 fn a_folder_is_the_same_path_with_either_separator_on_windows() {
-    let row = Path::new(r"C:\Users\p\Longshot\profile\mods\mooki\boots");
-    assert!(same_path(row, Path::new("C:/Users/p/Longshot/profile/mods/mooki/boots")), "the watch's form");
-    assert!(same_path(row, Path::new(r"c:\users\p\longshot\Profile\MODS\mooki\boots")), "another case");
+    let row = Path::new(r"C:\Users\p\ReLink\profile\mods\mooki\boots");
+    assert!(same_path(row, Path::new("C:/Users/p/ReLink/profile/mods/mooki/boots")), "the watch's form");
+    assert!(same_path(row, Path::new(r"c:\users\p\relink\Profile\MODS\mooki\boots")), "another case");
     assert!(same_path(Path::new("/p/mods\\mooki\\boots"), Path::new("/p/mods/mooki/boots")), "the tests' form");
-    assert!(!same_path(row, Path::new("C:/Users/p/Longshot/profile/mods/mooki/boot")), "another folder");
+    assert!(!same_path(row, Path::new("C:/Users/p/ReLink/profile/mods/mooki/boot")), "another folder");
 }
 
 #[test]
@@ -2434,7 +2434,7 @@ fn a_built_in_mod_stopped_by_its_faults_starts_again_once_after_a_pause_then_sta
     assert_eq!(l.rows()[i].state, State::Running, "{}", l.rows()[i].why);
     let fault_out = |s: &mut Scripts| {
         s.faulted.push("system/menu".into());
-        s.reap.push((ModId::new("system/menu"), faults_stop("longshot/ui flush", "it ran 5.7 ms of CPU")));
+        s.reap.push((ModId::new("system/menu"), faults_stop("relink/ui flush", "it ran 5.7 ms of CPU")));
     };
     // (its faults stop it: stopped, and started again by itself once the pause is over, not before)
     fault_out(&mut s);
@@ -2464,7 +2464,7 @@ fn a_built_in_mod_stopped_by_its_faults_starts_again_once_after_a_pause_then_sta
     }
     assert_eq!(l.rows()[i].state, State::Stopped);
     assert!(l.rows()[i].why.starts_with("stopped after 3 faults"), "{}", l.rows()[i].why);
-    assert_eq!(l.rows()[i].fault_stop.as_ref().map(|f| (f.count, f.at.as_str())), Some((3, "longshot/ui flush")));
+    assert_eq!(l.rows()[i].fault_stop.as_ref().map(|f| (f.count, f.at.as_str())), Some((3, "relink/ui flush")));
     assert_eq!(s.started.len(), 2, "started again once only");
 }
 
@@ -3270,7 +3270,7 @@ fn an_emulator_mod_copied_in_while_the_game_runs_starts_as_a_start_would() {
 #[test]
 fn an_unreadable_reshade_folder_is_an_error_not_an_empty_one() {
     use std::os::unix::fs::PermissionsExt as _;
-    let root = std::env::temp_dir().join(format!("longshot-reshade-unreadable-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("relink-reshade-unreadable-{}", std::process::id()));
     let presets = root.join("reshade/presets");
     std::fs::create_dir_all(&presets).unwrap();
     std::fs::write(presets.join("a.ini"), "x").unwrap();

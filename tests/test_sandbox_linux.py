@@ -21,9 +21,9 @@ kernel call:
 - host/hos_main.c tells the game side whether a player's script may start (game_set_confined: files and the network both
   confined, never one of the two, and on Linux the local services out of reach: Landlock ABI 9 or later, or the private
   folders below it; else held with the log saying why, a restart's too), and the game side's own reading of HOS_SANDBOX
-  (game/crates/longshot-game/src/runtime.rs) takes the words host/sandbox_plan.h's sbx_mode_of takes as off, and no other;
+  (game/crates/relink-game/src/runtime.rs) takes the words host/sandbox_plan.h's sbx_mode_of takes as off, and no other;
 - in the source: the broker's main before the mod tool in main(), the user folder chosen and the
-  sandbox started before SDL's first thread, HOS_SANDBOX refused from longshot_env.txt, its row in gpu/vk/switches.def.
+  sandbox started before SDL's first thread, HOS_SANDBOX refused from relink_env.txt, its row in gpu/vk/switches.def.
 
     python -I -B tests/test_sandbox_linux.py [--cc gcc]
 """
@@ -72,7 +72,7 @@ int main(int argc, char **argv) {
         memset(&p, 0, sizeof p);
         p.status = atoi(argv[2]), p.err = atoi(argv[3]), p.apparmor_restrict = atoi(argv[4]), p.userns_clone = atoi(argv[5]);
         p.max_userns = atol(argv[6]), p.flatpak = atoi(argv[7]), p.threads = atoi(argv[8]);
-        p.step = "tmpfs on /run", p.exe = "/home/p/Games/Longshot/bin/longshot";
+        p.step = "tmpfs on /run", p.exe = "/home/p/Games/ReLink/bin/relink";
         char out[2048];
         sbx_private_why(&p, 7, out, sizeof out);
         printf("why %s\n", out);
@@ -416,7 +416,7 @@ def test_private_plan(exe, tmp):
     USERNS, STEP, THREADS, BUS_ELSEWHERE, BUS_ABSTRACT, ROOT, RESTART = 6, 7, 5, 2, 3, 4, 10
     t = why(USERNS, apparmor=1)
     check("AppArmor" in t and "apparmor_restrict_unprivileged_userns" in t and "userns," in t and
-          "/home/p/Games/Longshot/bin/longshot" in t, "Ubuntu's AppArmor restriction named, with its profile and the sysctl: %s" % t)
+          "/home/p/Games/ReLink/bin/relink" in t, "Ubuntu's AppArmor restriction named, with its profile and the sysctl: %s" % t)
     t = why(STEP, err=1, apparmor=1)
     check("AppArmor" in t, "AppArmor's refusal at a mount (unshare allowed, no capability in it) named too: %s" % t)
     t = why(USERNS, clone=0)
@@ -438,11 +438,11 @@ def test_private_plan(exe, tmp):
     info = tmp / "mountinfo"
     info.write_text("22 1 0:21 / /run rw,nosuid,nodev shared:5 - tmpfs tmpfs rw,mode=755\n"
                     "23 1 0:22 / /tmp rw shared:6 - tmpfs tmpfs rw\n"
-                    "90 22 0:50 / /run rw,nosuid,nodev - tmpfs longshot-private rw,mode=755,uid=1000\n"
-                    "91 23 0:51 / /tmp rw - tmpfs longshot-private rw\n"
+                    "90 22 0:50 / /run rw,nosuid,nodev - tmpfs relink-private rw,mode=755,uid=1000\n"
+                    "91 23 0:51 / /tmp rw - tmpfs relink-private rw\n"
                     "92 91 0:52 / /tmp rw - tmpfs other rw\n"
-                    "93 1 0:53 / /mnt/with\\040space rw - tmpfs longshot-private rw\n"
-                    "94 1 0:54 / /srv rw - ext4 longshot-private rw\n", encoding="utf-8")
+                    "93 1 0:53 / /mnt/with\\040space rw - tmpfs relink-private rw\n"
+                    "94 1 0:54 / /srv rw - ext4 relink-private rw\n", encoding="utf-8")
     got = {line.split(" ", 2)[2]: int(line.split(" ", 2)[1])
            for line in run(exe, "mountinfo", info, "/run", "/tmp", "/mnt/with space", "/srv", "/opt")}
     check(got == {"/run": 1, "/tmp": 0, "/mnt/with space": 1, "/srv": 0, "/opt": 0},
@@ -503,18 +503,18 @@ def test_bpf(exe):
 
 
 def profile_of(home):
-    """The layout's profile (LONGSHOT_PROFILE)"""
-    return home / ".local/share/longshot-launcher/profiles/ana"
+    """The layout's profile (RELINK_PROFILE)"""
+    return home / ".local/share/relink-launcher/profiles/ana"
 
 
 def layout(tmp, trust=False, nup=False, headset=None, organized=False):
-    """A launcher's layout: ~/.local/share/longshot (the launcher's launcher/ and the game's user folder), an installed game
-    folder with bin/longshot, and a profile with a mod (whatever mods are on, every run is confined). nup: the game's files
+    """A launcher's layout: ~/.local/share/relink (the launcher's launcher/ and the game's user folder), an installed game
+    folder with bin/relink, and a profile with a mod (whatever mods are on, every run is confined). nup: the game's files
     read in place from a .nup in ~/Downloads, which the game folder's index names. trust: the profile's trust.json there
     already, as the run before a restart made it. headset: "1" for the Headset row on, "0" for off. organized: #2708's layout
     (the image in data/)"""
     home = tmp / "home"
-    user = home / ".local/share/longshot"
+    user = home / ".local/share/relink"
     (user / "launcher/work").mkdir(parents=True, exist_ok=True)
     (user / "launcher/settings.json").write_text("{}", encoding="utf-8")
     (profile_of(home) / "settings").mkdir(parents=True, exist_ok=True)   # (the settings' own folder: host/options_path.c)
@@ -528,7 +528,7 @@ def layout(tmp, trust=False, nup=False, headset=None, organized=False):
         (game / sub).mkdir(parents=True, exist_ok=True)
     if organized:
         (game / "data").mkdir()
-    for f in ("data/image.bin" if organized else "image.bin", "bin/longshot", "longshot_env.txt", "longshot_version.txt"):
+    for f in ("data/image.bin" if organized else "image.bin", "bin/relink", "relink_env.txt", "relink_version.txt"):
         (game / f).write_text("x", encoding="utf-8")
     profile = profile_of(home)
     (profile / "mods/heart").mkdir(parents=True, exist_ok=True)
@@ -542,7 +542,7 @@ def layout(tmp, trust=False, nup=False, headset=None, organized=False):
         head[0:4] = b"LSRI"
         head[4:8] = struct.pack("<I", 1)
         head[0x38:0x3c] = struct.pack("<I", len(path))
-        (game / "longshot_romfs.idx").write_bytes(bytes(head) + path)
+        (game / "relink_romfs.idx").write_bytes(bytes(head) + path)
     else:
         (game / "romfs").mkdir(exist_ok=True)
     run_dir = tmp / "run"
@@ -556,18 +556,18 @@ def layout(tmp, trust=False, nup=False, headset=None, organized=False):
 
 def apply(exe, tmp, abi=9, sandbox="1", extra=None, no_user=False, no_profile=False, **kw):
     home, user, game, run_dir = layout(tmp, **kw)
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("HOS_", "RX_", "LONGSHOT_", "XDG_", "VK_", "LD_", "MESA_",
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("HOS_", "RX_", "RELINK_", "XDG_", "VK_", "LD_", "MESA_",
                                                                        "__GL_", "Steam", "STEAM_", "WAYLAND", "PULSE", "PIPEWIRE",
                                                                        "DBUS_", "T_", "XR_"))}
-    env.update(HOME=str(home), XDG_RUNTIME_DIR=str(run_dir), WAYLAND_DISPLAY="wayland-0", T_EXE=str(game / "bin/longshot"),
+    env.update(HOME=str(home), XDG_RUNTIME_DIR=str(run_dir), WAYLAND_DISPLAY="wayland-0", T_EXE=str(game / "bin/relink"),
                T_GAME=str(game), T_OPTIONS=str(profile_of(home) / "settings/settings.toml"), T_ABI=str(abi))
     if not no_profile:
-        env["LONGSHOT_PROFILE"] = str(profile_of(home))
+        env["RELINK_PROFILE"] = str(profile_of(home))
     if sandbox is not None:
         env["HOS_SANDBOX"] = sandbox
     # (the builder names the drivers' caches of the game's own before it starts the game: build_core::driver_caches)
-    (home / ".cache/longshot/mesa").mkdir(parents=True, exist_ok=True)
-    env["MESA_SHADER_CACHE_DIR"] = str(home / ".cache/longshot/mesa")
+    (home / ".cache/relink/mesa").mkdir(parents=True, exist_ok=True)
+    env["MESA_SHADER_CACHE_DIR"] = str(home / ".cache/relink/mesa")
     env.update(extra or {})
     out = run(exe, *(() if no_user else ("--user", str(user))), env=env)
     rules, said, info = [], [], {"restrict": [], "seccomp": [], "builder": [], "dbus": [], "trust": [], "scripts": [], "mesa": [],
@@ -626,7 +626,7 @@ def test_apply(cc, tmp_root):
           "ABI 8 without the private folders: confined, a player's script held with the builder's reason (%r)" % info["held"])
     tmp = fresh()
     home, user, game, run_dir = layout(tmp, trust=True)
-    lines = "".join("%d 1 0:%d / %s rw - tmpfs longshot-private rw\n" % (30 + i, 40 + i, d)
+    lines = "".join("%d 1 0:%d / %s rw - tmpfs relink-private rw\n" % (30 + i, 40 + i, d)
                     for i, d in enumerate(("/run", "/tmp", str(run_dir))))
     (tmp / "mountinfo").write_text(lines, encoding="utf-8")
     rules, said, info, _ = apply(exe, tmp, abi=8, trust=True, extra=dict(by, T_SAID_LANDLOCK="8", T_SAID_PRIVATE="0 0",
@@ -643,7 +643,7 @@ def test_apply(cc, tmp_root):
 
 def test_game_told():
     """host/hos_main.c tells the game side what the sandbox did, once its log is open: files and the network both confined
-    (never one of the two). And the game side's own reading of HOS_SANDBOX (game/crates/longshot-game/src/runtime.rs confined) takes
+    (never one of the two). And the game side's own reading of HOS_SANDBOX (game/crates/relink-game/src/runtime.rs confined) takes
     as on exactly the words host/sandbox_plan.h sbx_mode_of takes as on: a word the host confines for must never let a
     player's script start unconfined"""
     main = (ROOT / "host/hos_main.c").read_text(encoding="utf-8")
@@ -664,7 +664,7 @@ def test_game_told():
     plan = (ROOT / "host/sandbox_plan.h").read_text(encoding="utf-8")
     mode_of = block(plan, "static inline int sbx_mode_of(const char *v) {")
     host_on = set(re.findall(r'!strcmp\(low, "([a-z0-9]+)"\)', mode_of))
-    runtime = (ROOT / "game/crates/longshot-game/src/runtime.rs").read_text(encoding="utf-8")
+    runtime = (ROOT / "game/crates/relink-game/src/runtime.rs").read_text(encoding="utf-8")
     confined = block(runtime, "fn confined() -> bool {")
     game_on = set(re.findall(r'"([a-z0-9]+)"', between(confined, "HOS_SANDBOX", "eq_ignore_ascii_case")))
     check(host_on == {"1", "on", "true", "yes", "strict"} and game_on == host_on,
@@ -686,15 +686,15 @@ def test_source():
     linux_src = (ROOT / "host/sandbox_linux.c").read_text(encoding="utf-8")
     own = (src / "env_own.rs").read_text(encoding="utf-8")   # (the list build_core::game_env never takes from a file)
     game_env = (src / "game_env.rs").read_text(encoding="utf-8")
-    for name in ("HOS_SANDBOX", "LONGSHOT_BUILDER_PIPES", "LONGSHOT_PADS_FD", "LONGSHOT_FILES_FD", "LONGSHOT_CRASH_BLOCK"):
-        check('"%s",' % name in own, "%s is refused from longshot_env.txt and HOS_ENV_FILE's file" % name)
-    check('pub const OWN_PREFIX: &str = "LONGSHOT_SANDBOX_";' in own, "and every LONGSHOT_SANDBOX_ name, the sandbox's switches")
+    for name in ("HOS_SANDBOX", "RELINK_BUILDER_PIPES", "RELINK_PADS_FD", "RELINK_FILES_FD", "RELINK_CRASH_BLOCK"):
+        check('"%s",' % name in own, "%s is refused from relink_env.txt and HOS_ENV_FILE's file" % name)
+    check('pub const OWN_PREFIX: &str = "RELINK_SANDBOX_";' in own, "and every RELINK_SANDBOX_ name, the sandbox's switches")
     # (what the builder decided is said in its channel's hello, never handed in the environment: build_core::channel::Start)
-    for gone in ("LONGSHOT_SANDBOX_BY_BUILDER", "LONGSHOT_SANDBOX_PRIVATE"):
+    for gone in ("RELINK_SANDBOX_BY_BUILDER", "RELINK_SANDBOX_PRIVATE"):
         check(gone not in linux_src and gone not in (src / "sandbox_linux.rs").read_text(encoding="utf-8"),
               "%s is gone: the ABI and the private folders' status are hello's (game_builder_said)" % gone)
-    check("if crate::env_own::own_on(name, case_blind) {" in game_env and "load_longshot_env" not in main,
-          "the sandbox's switches come from the real environment only, never longshot_env.txt or HOS_ENV_FILE's file")
+    check("if crate::env_own::own_on(name, case_blind) {" in game_env and "load_relink_env" not in main,
+          "the sandbox's switches come from the real environment only, never relink_env.txt or HOS_ENV_FILE's file")
     linux = linux_src
     check("landlock_add_rule" not in linux and "landlock_restrict_self" not in linux and "unshare(" not in linux,
           "the game never confines its own files nor makes the private folders: the builder does (build_core::sandbox_linux)")

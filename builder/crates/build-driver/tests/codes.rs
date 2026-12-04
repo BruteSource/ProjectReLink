@@ -53,7 +53,7 @@ fn said(text: &str, out: &mut BTreeSet<String>) {
 fn every_code_said_is_in_build_events_md_and_every_code_there_is_said() {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let mut files = Vec::new();
-    for c in ["build-core", "build-driver", "build-compile", "build-assets", "game-files", "longshot-builder", "lift"] {
+    for c in ["build-core", "build-driver", "build-compile", "build-assets", "game-files", "relink-builder", "lift"] {
         sources(&crates.join(c).join("src"), &mut files);
     }
     let mut code = BTreeSet::new();

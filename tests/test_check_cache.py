@@ -211,7 +211,7 @@ class CompileCache(unittest.TestCase):
         self.assertEqual(self.words(), ["pass"] * 4)
 
     def test_turned_off(self):
-        env = dict(os.environ, LONGSHOT_CHECK_CACHE="0", LONGSHOT_CHECK_CACHE_STATS=self.stats)
+        env = dict(os.environ, RELINK_CHECK_CACHE="0", RELINK_CHECK_CACHE_STATS=self.stats)
         sys.path.insert(0, HERE)
         try:
             import check_cache
@@ -229,7 +229,7 @@ class CompileCache(unittest.TestCase):
             f.write("import subprocess, sys\n"
                     "subprocess.run([sys.argv[1], '-std=c++17', sys.argv[2], '-o', sys.argv[3]], check=True)\n"
                     "print(subprocess.run([sys.argv[3]], stdout=subprocess.PIPE, check=True).stdout.decode().strip())\n")
-        env = dict(os.environ, LONGSHOT_CHECK_CACHE=self.cache, LONGSHOT_CHECK_CACHE_STATS=self.stats)
+        env = dict(os.environ, RELINK_CHECK_CACHE=self.cache, RELINK_CHECK_CACHE_STATS=self.stats)
         outs = []
         for name in ("one.exe", "two.exe"):
             r = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "check_cache_boot.py"), check, CXX[0],

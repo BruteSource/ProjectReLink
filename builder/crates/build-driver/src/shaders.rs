@@ -1,5 +1,5 @@
 //! The shaders prepared now, under the builder's progress bar, not at the game's first start behind a black window
-//! (minutes on some GPUs): `longshot --prepare-shaders` (host/hos_main.c, gpu/vk/vk_main.cpp), the same work as that
+//! (minutes on some GPUs): `relink --prepare-shaders` (host/hos_main.c, gpu/vk/vk_main.cpp), the same work as that
 //! first start, in the game's folder and environment. It never fails a build: a PC whose Vulkan can't, a run silent
 //! for 15 minutes (then stopped), or any other failure leaves the work to the first start, said as a warning. A run
 //! that dies or hangs inside the driver's compiler is started again without that shader ([`crate::supervisor`]).
@@ -30,12 +30,12 @@ pub(crate) use shader_receipt::{preparation_lease, preparation_lock_path};
 pub const SILENCE: Duration = Duration::from_secs(15 * 60);
 
 /// The variable the game is told its shader cache folder in (gpu/vk/vk_paths.h cache_path; the switch's row in
-/// gpu/vk/switches.def): set for the game play starts and for the preparation, never read from longshot_env.txt.
-pub const SHADER_CACHE_VAR: &str = "LONGSHOT_SHADER_CACHE";
+/// gpu/vk/switches.def): set for the game play starts and for the preparation, never read from relink_env.txt.
+pub const SHADER_CACHE_VAR: &str = "RELINK_SHADER_CACHE";
 /// The shader cache folders' folder in the builder's cache: `<cache>/shaders/<translator stamp>/<driver>/`.
 pub const SHADERS: &str = "shaders";
 
-/// The shader cache folder of the translator of stamp `translator` (`longshot-builder stamps`' second, the game folder's
+/// The shader cache folder of the translator of stamp `translator` (`relink-builder stamps`' second, the game folder's
 /// `translator_stamp=`) on drivers `driver` ([`driver_id`]) in the builder's cache `cache`: `<cache>/shaders/<translator
 /// stamp>/<the drivers' key>/`. What the caches in it are made from and for: a new translator or another driver (an
 /// update, another GPU) is another folder, the old one let go by the cache's budget (crate::storage). `None` for a stamp
@@ -45,16 +45,16 @@ pub fn cache_dir(cache: &Path, translator: &str, driver: &str) -> Option<PathBuf
     ok.then(|| cache.join(SHADERS).join(translator).join(&build_core::key::sha1_hex(driver.as_bytes())[..16]))
 }
 
-/// The translator stamp a build wrote in game folder `folder`'s `longshot_version.txt` (`translator_stamp=`).
+/// The translator stamp a build wrote in game folder `folder`'s `relink_version.txt` (`translator_stamp=`).
 pub fn translator_of(folder: &Path) -> Option<String> {
-    let text = std::fs::read_to_string(folder.join("longshot_version.txt")).ok()?;
+    let text = std::fs::read_to_string(folder.join("relink_version.txt")).ok()?;
     text.lines().find_map(|l| l.trim().strip_prefix("translator_stamp=")).map(|v| v.trim().to_string())
 }
 
-/// The program cache format a build wrote in game folder `folder`'s `longshot_version.txt` (`program_cache_format=`,
+/// The program cache format a build wrote in game folder `folder`'s `relink_version.txt` (`program_cache_format=`,
 /// crate::tools::program_cache_format): `None` for a folder built before it was written, or from a tree without one.
 pub fn program_cache_format_of(folder: &Path) -> Option<u32> {
-    let text = std::fs::read_to_string(folder.join("longshot_version.txt")).ok()?;
+    let text = std::fs::read_to_string(folder.join("relink_version.txt")).ok()?;
     text.lines().find_map(|l| l.trim().strip_prefix("program_cache_format=")).and_then(|v| v.trim().parse().ok())
 }
 
@@ -80,8 +80,8 @@ pub fn skipped(asked: bool, windows_game: bool, get: impl Fn(&str) -> Option<Str
     if !asked {
         return Some("not asked for (--no-prepare-shaders)");
     }
-    if get("LONGSHOT_NO_PREPARE").is_some_and(|v| v != "0") {
-        return Some("LONGSHOT_NO_PREPARE is set");
+    if get("RELINK_NO_PREPARE").is_some_and(|v| v != "0") {
+        return Some("RELINK_NO_PREPARE is set");
     }
     if windows_game && !cfg!(windows) {
         // (it can't run here, and under Wine it would prepare for this PC's GPU, not the one that plays it)
@@ -97,24 +97,24 @@ pub fn configure_store(cmd: &mut Command) {
         let selected = shader_store(cfg!(windows), crate::env_os);
         let path =
             if selected == Path::new("0") { selected } else { std::path::absolute(&selected).unwrap_or(selected) };
-        cmd.env("LONGSHOT_SHADER_STORE", path);
+        cmd.env("RELINK_SHADER_STORE", path);
     }
     #[cfg(not(any(target_os = "linux", windows)))]
     let _ = cmd;
 }
 
 pub(crate) fn shader_store(windows: bool, get: impl Fn(&str) -> Option<std::ffi::OsString>) -> PathBuf {
-    if let Some(selected) = get("LONGSHOT_SHADER_STORE").filter(|s| !s.is_empty()) {
+    if let Some(selected) = get("RELINK_SHADER_STORE").filter(|s| !s.is_empty()) {
         return PathBuf::from(selected);
     }
     let absolute = |key| get(key).map(PathBuf::from).filter(|p| p.is_absolute());
-    if get("LONGSHOT_CACHE").is_none_or(|s| s.is_empty()) {
+    if get("RELINK_CACHE").is_none_or(|s| s.is_empty()) {
         let old = if windows {
-            absolute("LOCALAPPDATA").map(|p| p.join("Longshot/shaders"))
+            absolute("LOCALAPPDATA").map(|p| p.join("ReLink/shaders"))
         } else {
             absolute("XDG_CACHE_HOME")
                 .or_else(|| absolute("HOME").map(|p| p.join(".cache")))
-                .map(|p| p.join("longshot/shaders"))
+                .map(|p| p.join("relink/shaders"))
         };
         if let Some(previous) =
             old.filter(|p| ["spirv.zpack", "spirv.zidx", "spirv.pack", "spirv.idx"].iter().any(|n| p.join(n).is_file()))
@@ -130,10 +130,10 @@ pub(crate) fn shader_store(windows: bool, get: impl Fn(&str) -> Option<std::ffi:
 /// switches), so it loads its own SDL and the system's Vulkan, as when the player starts it. The shader store's
 /// switch stays: prepared in one store and played with another, the game folder's cache would start over.
 pub fn game_env(cmd: &mut Command) {
-    const DROP: [&str; 6] = ["LONGSHOT_", "PYTHON", "APPDIR", "APPIMAGE", "ARGV0", "OWD"];
+    const DROP: [&str; 6] = ["RELINK_", "PYTHON", "APPDIR", "APPIMAGE", "ARGV0", "OWD"];
     for (k, _) in std::env::vars_os() {
         let k = k.to_string_lossy().into_owned();
-        if k == "LD_LIBRARY_PATH" || (k != "LONGSHOT_SHADER_STORE" && DROP.iter().any(|d| k.starts_with(d))) {
+        if k == "LD_LIBRARY_PATH" || (k != "RELINK_SHADER_STORE" && DROP.iter().any(|d| k.starts_with(d))) {
             cmd.env_remove(&k);
         }
     }
@@ -161,9 +161,9 @@ fn said(r: &Reporter, stream: Option<&'static str>, line: &str) {
 }
 
 /// The preparation, run: the game at `exe` in `folder`, on at most `jobs` CPUs' worth of its pools (its own
-/// `LONGSHOT_JOBS`), supervised ([`crate::supervisor`]): a run that dies or hangs
+/// `RELINK_JOBS`), supervised ([`crate::supervisor`]): a run that dies or hangs
 /// inside the driver's compiler is started again without that shader, which a crash also puts in the game's list of
-/// programs that driver is not asked for (`cache/longshot_driver_faults.txt`). Whether the shaders were prepared.
+/// programs that driver is not asked for (`cache/relink_driver_faults.txt`). Whether the shaders were prepared.
 pub fn prepare(exe: &Path, folder: &Path, level: CompileShaders, jobs: usize, r: &Reporter) -> bool {
     let cache = cache_of(folder, crate::env);
     let _lock = if cache != folder.join("cache") {
@@ -224,7 +224,7 @@ fn supervised(
     let cache_unavailable = std::cell::Cell::new(false);
     let report = |stream, message: &str| {
         if message.contains("vk: program cache ")
-            && (message.contains("another Longshot is using it: this one runs without it")
+            && (message.contains("another ReLink is using it: this one runs without it")
                 || message.contains("did not open: this run without the cache"))
         {
             cache_unavailable.set(true);
@@ -283,7 +283,7 @@ fn run_once(
     if let Some(profile) = profile {
         cmd.env(crate::play::PROFILE_VAR, profile);
     }
-    cmd.env("LONGSHOT_JOBS", jobs.to_string());
+    cmd.env("RELINK_JOBS", jobs.to_string());
     if let Some(dir) = shared {
         cmd.env(SHADER_CACHE_VAR, dir);
     }
@@ -350,7 +350,7 @@ fn run_once(
 /// The preparation started early, beside the game's compile: as soon as the renderer and the preparation's driver are
 /// linked (build_compile's [`RendererReady`](build_compile::RendererReady)) and the finish's assets are made, in a
 /// staging folder of the work folder (`<work>/prepare/`: the assets, the renderer, fetched files and the driver named
-/// as the game, `longshot`, linked in), once the build's one memory gate has its room beside the compile's jobs. Its
+/// as the game, `relink`, linked in), once the build's one memory gate has its room beside the compile's jobs. Its
 /// lines wait in a channel until the build reaches its shader step ([`Early::finish`]), so its progress never shows as
 /// the compile's; from there they are said as they come, and its output is moved into the game folder once it ends. A
 /// build that stops before its shader step stops it too ([`Early::stop`]). Only for a game folder whose caches the
@@ -375,7 +375,7 @@ pub struct Early {
     root: PathBuf,
     level: CompileShaders,
     jobs: usize,
-    /// The build's memory gate, the compile's too: one `LONGSHOT_MEM_LIMIT_GB` holds both.
+    /// The build's memory gate, the compile's too: one `RELINK_MEM_LIMIT_GB` holds both.
     gate: std::sync::Arc<build_core::memory::Gate>,
     stopped: std::sync::atomic::AtomicBool,
     assets: (std::sync::Mutex<Option<bool>>, std::sync::Condvar),
@@ -403,7 +403,7 @@ impl Early {
     /// An early preparation for game folder `out` (its assets made in `finish`; its caches in `shared`, the shared
     /// shader cache folder, or its own `cache/`), staged in `staging`, let in by the build's memory `gate`, or `None`
     /// when the preparation is not for now ([`skipped`]), is not from nothing (the caches have their program cache),
-    /// the game is Windows' (its driver is not linked early yet), or `LONGSHOT_PREPARE_EARLY=0` (after the finish, as
+    /// the game is Windows' (its driver is not linked early yet), or `RELINK_PREPARE_EARLY=0` (after the finish, as
     /// before).
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -421,9 +421,9 @@ impl Early {
         jobs: usize,
         gate: &std::sync::Arc<build_core::memory::Gate>,
     ) -> Option<std::sync::Arc<Early>> {
-        let off = get("LONGSHOT_PREPARE_EARLY").is_some_and(|v| v == "0");
+        let off = get("RELINK_PREPARE_EARLY").is_some_and(|v| v == "0");
         let caches = shared.map_or_else(|| out.join("cache"), Path::to_path_buf);
-        if off || windows || skipped(asked, windows, &get).is_some() || caches.join("longshot_programs.bin").exists() {
+        if off || windows || skipped(asked, windows, &get).is_some() || caches.join("relink_programs.bin").exists() {
             return None;
         }
         let cache_lock = match shared {
@@ -796,7 +796,7 @@ fn scene_preparation_mode(
         }
         return Some(enabled && hdr == 2 && tone == 1);
     }
-    let old = ["settings.ini", "longshot_options.ini"].map(|n| dir.join(n));
+    let old = ["settings.ini", "relink_options.ini"].map(|n| dir.join(n));
     let bytes = match old.iter().find(|p| p.is_file()) {
         Some(p) => read(p)?,
         None => None,
@@ -851,7 +851,7 @@ pub fn would_prepare(
 }
 
 /// The key of the last preparation that failed in a game folder ([`note_failed`]), beside [`PREPARED_KEY`].
-pub const FAILED_KEY: &str = "cache/longshot_prepare_failed_key.txt";
+pub const FAILED_KEY: &str = "cache/relink_prepare_failed_key.txt";
 
 /// Whether game folder `folder`'s last preparation failed for `key`.
 fn failed_before(folder: &Path, key: &str) -> bool {
@@ -1014,19 +1014,19 @@ impl Preparation {
 
 /// The record of the last preparation that got to its end, in the game folder's cache (deleted with the caches it
 /// describes): the key it was made for.
-pub const PREPARED_KEY: &str = "cache/longshot_prepared_key.txt";
+pub const PREPARED_KEY: &str = "cache/relink_prepared_key.txt";
 
 /// What the preparation's output is made from, in the game folder of a Windows game (`windows`) or a Linux one: the
-/// renderer (it does all the work: no game code runs), `longshot_vk.dll` or `longshot_vk.so`, the shader list and the
+/// renderer (it does all the work: no game code runs), `relink_vk.dll` or `relink_vk.so`, the shader list and the
 /// shipped pipeline states.
 pub fn key_files(windows: bool) -> [&'static str; 3] {
-    let renderer = if windows { "longshot_vk.dll" } else { "longshot_vk.so" };
-    [renderer, "longshot_shaders.bin", "longshot_pipeline_states_shipped.bin"]
+    let renderer = if windows { "relink_vk.dll" } else { "relink_vk.so" };
+    [renderer, "relink_shaders.bin", "relink_pipeline_states_shipped.bin"]
 }
 
 /// The caches a preparation leaves in the shader cache folder ([`cache_of`]; gpu/vk: the program cache and its record,
 /// the pipeline cache): with one of them gone, the record says nothing.
-pub(crate) const LEFT: [&str; 3] = ["longshot_prepared.bin", "longshot_programs.bin", "longshot_vk_pipelines.bin"];
+pub(crate) const LEFT: [&str; 3] = ["relink_prepared.bin", "relink_programs.bin", "relink_vk_pipelines.bin"];
 
 /// Whether shader cache folder `cache` holds what a preparation leaves there ([`LEFT`]).
 pub fn has_prepared_outputs(cache: &Path) -> bool {
@@ -1059,7 +1059,7 @@ impl Record {
         // Invalidate enabled receipts made when the key could describe legacy settings the child did not read.
         k.text("level", level.name()).text("driver", driver).text("scene rgba16f", if scene { "on-v2" } else { "off" });
         for name in key_files(windows) {
-            let path = if name.starts_with("longshot_vk.") {
+            let path = if name.starts_with("relink_vk.") {
                 folder.join(name)
             } else {
                 build_core::game_layout::data(folder).join(name)
@@ -1180,8 +1180,8 @@ fn linux_drivers(get: &impl Fn(&str) -> Option<String>) -> String {
     }
     // Disabling the store embeds SPIR-V in program records. Moving an enabled
     // store preserves its format and generation; its path is not a driver input.
-    if get("LONGSHOT_SHADER_STORE").as_deref() == Some("0") {
-        id.push_str("LONGSHOT_SHADER_STORE=0\n");
+    if get("RELINK_SHADER_STORE").as_deref() == Some("0") {
+        id.push_str("RELINK_SHADER_STORE=0\n");
     }
     id
 }
@@ -1233,8 +1233,8 @@ fn windows_drivers(
             id.push_str(&format!("{vendor}/{cache} true\n"));
         }
     }
-    if get("LONGSHOT_SHADER_STORE").as_deref() == Some("0") {
-        id.push_str("LONGSHOT_SHADER_STORE=0\n");
+    if get("RELINK_SHADER_STORE").as_deref() == Some("0") {
+        id.push_str("RELINK_SHADER_STORE=0\n");
     }
     id
 }
@@ -1301,7 +1301,7 @@ mod tests {
         let profile = d.join("profile");
         std::fs::create_dir_all(profile.join("settings")).unwrap();
         std::fs::create_dir_all(d.join("settings")).unwrap();
-        std::fs::write(d.join("settings/longshot_options.ini"), "hdr=2\nhdr_tone_mapper=1\n").unwrap();
+        std::fs::write(d.join("settings/relink_options.ini"), "hdr=2\nhdr_tone_mapper=1\n").unwrap();
         let mode = |get: &dyn Fn(&str) -> Option<String>| scene_preparation_mode(&d, Some(&profile), &get);
         assert_eq!(mode(&|_| None), Some(false), "preparation uses defaults when the selected profile has no settings");
         assert_eq!(
@@ -1320,10 +1320,10 @@ mod tests {
         assert_eq!(mode(&|_| None), Some(true));
         std::fs::remove_file(profile.join("settings/settings.toml")).unwrap();
         std::fs::write(profile.join("settings/settings.ini"), "hdr=2\nhdr_tone_mapper=1\n").unwrap();
-        std::fs::write(profile.join("longshot_env.txt"), "HOS_SCENE_RGBA16F=off # disabled\n").unwrap();
+        std::fs::write(profile.join("relink_env.txt"), "HOS_SCENE_RGBA16F=off # disabled\n").unwrap();
         assert_eq!(mode(&|_| None), Some(false));
         assert_eq!(mode(&|k| (k == "HOS_SCENE_RGBA16F").then(|| "on".into())), Some(true));
-        std::fs::write(profile.join("longshot_env.txt"), "HOS_SCENE_RGBA16F=on\n").unwrap();
+        std::fs::write(profile.join("relink_env.txt"), "HOS_SCENE_RGBA16F=on\n").unwrap();
         assert_eq!(mode(&|_| None), Some(true));
         std::fs::remove_dir_all(d).unwrap();
     }
@@ -1351,15 +1351,15 @@ mod tests {
     fn linux_shader_store_reuses_existing_indices_and_respects_explicit_choices() {
         let d = crate::scratch("xdg-shader-store");
         let get = |key: &str| (key == "XDG_CACHE_HOME").then(|| d.as_os_str().to_owned());
-        assert_eq!(shader_store(false, get), d.join("longshot/longshot-builder/shader-store"));
-        let earlier = d.join("longshot/shaders");
+        assert_eq!(shader_store(false, get), d.join("relink/relink-builder/shader-store"));
+        let earlier = d.join("relink/shaders");
         std::fs::create_dir_all(&earlier).unwrap();
         std::fs::write(earlier.join("spirv.idx"), b"fixture").unwrap();
         assert_eq!(shader_store(false, get), earlier);
         let isolated = d.join("my portable cache");
-        let paths = |k: &str| if k == "LONGSHOT_CACHE" { Some(isolated.as_os_str().to_owned()) } else { get(k) };
+        let paths = |k: &str| if k == "RELINK_CACHE" { Some(isolated.as_os_str().to_owned()) } else { get(k) };
         assert_eq!(shader_store(false, paths), isolated.join("shader-store"), "portable cache owns its shader store");
-        assert_eq!(shader_store(false, |k| (k == "LONGSHOT_SHADER_STORE").then(|| "0".into())), Path::new("0"));
+        assert_eq!(shader_store(false, |k| (k == "RELINK_SHADER_STORE").then(|| "0".into())), Path::new("0"));
         std::fs::remove_dir_all(d).unwrap();
     }
 
@@ -1376,7 +1376,7 @@ mod tests {
         let game = crate::GameSource::Nup(d.join("g.nup"));
         let mut rec = crate::folder::Record::new("v1", &game, &[]);
         rec.write(&d).unwrap();
-        std::fs::write(d.join("longshot_version.txt"), "version=v1\ntranslator_stamp=abc123\n").unwrap();
+        std::fs::write(d.join("relink_version.txt"), "version=v1\ntranslator_stamp=abc123\n").unwrap();
         assert_eq!(translator_of(&d).as_deref(), Some("abc123"));
         assert_eq!(shared_dir(&d, |_| None), None, "built for no profile");
         assert_eq!(cache_of(&d, |_| None), d.join("cache"));
@@ -1399,8 +1399,8 @@ mod tests {
     fn when_the_preparation_is_left_to_the_game() {
         assert_eq!(skipped(true, cfg!(windows), |_| None), None);
         assert!(skipped(false, false, |_| None).is_some());
-        assert!(skipped(true, false, |k| (k == "LONGSHOT_NO_PREPARE").then(|| "1".into())).is_some());
-        assert_eq!(skipped(true, false, |k| (k == "LONGSHOT_NO_PREPARE").then(|| "0".into())), None);
+        assert!(skipped(true, false, |k| (k == "RELINK_NO_PREPARE").then(|| "1".into())).is_some());
+        assert_eq!(skipped(true, false, |k| (k == "RELINK_NO_PREPARE").then(|| "0".into())), None);
     }
 
     /// A game folder (a Windows game's: `windows`) with the key files and the caches a preparation leaves.
@@ -1421,7 +1421,7 @@ mod tests {
 
     #[test]
     fn a_preparation_is_kept_only_while_its_inputs_and_drivers_and_caches_are_the_same() {
-        for (windows, renderer) in [(false, "longshot_vk.so"), (true, "longshot_vk.dll")] {
+        for (windows, renderer) in [(false, "relink_vk.so"), (true, "relink_vk.dll")] {
             let d = prepared_folder(&format!("shaders-key-{windows}"), windows);
             let none = Record::default();
             let first = Record::of(&d, windows, CompileShaders::Most, "driver 1", false, &none).unwrap();
@@ -1443,7 +1443,7 @@ mod tests {
             // (a renderer of other bytes, though the record's size and time may be the same: written again, its time
             // moves)
             std::thread::sleep(std::time::Duration::from_millis(20));
-            std::fs::write(d.join(renderer), b"longshot_vk.sx").unwrap();
+            std::fs::write(d.join(renderer), b"relink_vk.sx").unwrap();
             assert_ne!(of(CompileShaders::Most, "driver 1").unwrap().key, first.key);
         }
         let d = prepared_folder("shaders-key", false);
@@ -1451,12 +1451,12 @@ mod tests {
         first.write(&d);
         let read = Record::read(&d, &d.join("cache"));
         // (a key file missing: no key)
-        std::fs::remove_file(d.join("longshot_shaders.bin")).unwrap();
+        std::fs::remove_file(d.join("relink_shaders.bin")).unwrap();
         assert_eq!(Record::of(&d, false, CompileShaders::Most, "driver 1", false, &read), None);
         // (a cache it made gone, or the record forgotten: nothing kept)
-        std::fs::remove_file(d.join("cache/longshot_vk_pipelines.bin")).unwrap();
+        std::fs::remove_file(d.join("cache/relink_vk_pipelines.bin")).unwrap();
         assert_eq!(Record::read(&d, &d.join("cache")), Record::default());
-        std::fs::write(d.join("cache/longshot_vk_pipelines.bin"), b"made").unwrap();
+        std::fs::write(d.join("cache/relink_vk_pipelines.bin"), b"made").unwrap();
         assert_eq!(Record::read(&d, &d.join("cache")), first);
         Record::forget(&d);
         assert_eq!(Record::read(&d, &d.join("cache")).key, "");
@@ -1477,18 +1477,18 @@ mod tests {
         let (out, finish) = (d.join("game"), d.join("work/finish"));
         std::fs::create_dir_all(finish.join("cache")).unwrap();
         std::fs::create_dir_all(&out).unwrap();
-        std::fs::write(finish.join("longshot_shaders.bin"), b"shaders").unwrap();
-        std::fs::write(finish.join("cache/longshot_pipelines.bin"), b"notes").unwrap();
-        let module = d.join("build/longshot_vk.so");
+        std::fs::write(finish.join("relink_shaders.bin"), b"shaders").unwrap();
+        std::fs::write(finish.join("cache/relink_pipelines.bin"), b"notes").unwrap();
+        let module = d.join("build/relink_vk.so");
         std::fs::create_dir_all(module.parent().unwrap()).unwrap();
         std::fs::write(&module, b"renderer").unwrap();
-        let driver = d.join("build/prepare/longshot");
+        let driver = d.join("build/prepare/relink");
         std::fs::create_dir_all(driver.parent().unwrap()).unwrap();
         std::fs::write(
             &driver,
             format!(
-                "#!/bin/sh\n[ \"$(basename \"$0\")\" = longshot-game ] && [ -f longshot_vk.so ] && [ -f longshot_shaders.bin ] || exit 9\n\
-                 echo '@@progress 0.5'\necho made > cache/longshot_programs.bin\necho ' more' >> cache/longshot_pipelines.bin\n\
+                "#!/bin/sh\n[ \"$(basename \"$0\")\" = relink-game ] && [ -f relink_vk.so ] && [ -f relink_shaders.bin ] || exit 9\n\
+                 echo '@@progress 0.5'\necho made > cache/relink_programs.bin\necho ' more' >> cache/relink_pipelines.bin\n\
                  echo '@@done shaders'\nexit {exit}\n"
             ),
         )
@@ -1506,8 +1506,8 @@ mod tests {
         std::fs::write(profile.join("settings/settings.ini"), "hdr=2\nhdr_tone_mapper=1\n").unwrap();
         let fixture = std::fs::read_to_string(&driver).unwrap();
         let fixture = fixture.replace(
-            "echo made > cache/longshot_programs.bin",
-            r#"cat "${LONGSHOT_PROFILE:?}/settings/settings.ini" > cache/longshot_programs.bin || exit 10"#,
+            "echo made > cache/relink_programs.bin",
+            r#"cat "${RELINK_PROFILE:?}/settings/settings.ini" > cache/relink_programs.bin || exit 10"#,
         );
         std::fs::write(&driver, fixture).unwrap();
         let staging = out.parent().unwrap().join("work/prepare");
@@ -1536,10 +1536,10 @@ mod tests {
         early.start(&module, &driver);
         early.assets_made(true);
         assert_eq!(early.finish(&r), Some(true));
-        assert_eq!(std::fs::read(out.join("cache/longshot_programs.bin")).unwrap(), b"hdr=2\nhdr_tone_mapper=1\n");
-        assert_eq!(std::fs::read(out.join("cache/longshot_pipelines.bin")).unwrap(), b"notes more\n");
+        assert_eq!(std::fs::read(out.join("cache/relink_programs.bin")).unwrap(), b"hdr=2\nhdr_tone_mapper=1\n");
+        assert_eq!(std::fs::read(out.join("cache/relink_pipelines.bin")).unwrap(), b"notes more\n");
         assert_eq!(
-            std::fs::read(finish.join("cache/longshot_pipelines.bin")).unwrap(),
+            std::fs::read(finish.join("cache/relink_pipelines.bin")).unwrap(),
             b"notes",
             "the assets' own kept"
         );
@@ -1573,7 +1573,7 @@ mod tests {
         early.start(&module, &driver);
         early.assets_made(true);
         assert_eq!(early.finish(&r), Some(false));
-        assert!(!out.join("cache/longshot_programs.bin").exists());
+        assert!(!out.join("cache/relink_programs.bin").exists());
         let early = Early::new(
             true,
             false,
@@ -1633,7 +1633,7 @@ mod tests {
             format!(
                 "#!/bin/sh\necho '@@progress 0.25'\necho 'first line'\ntouch '{}'\n\
                  while [ ! -f '{}' ]; do sleep 0.02; done\n\
-                 echo '@@progress 0.75'\necho 'last line'\necho made > cache/longshot_programs.bin\nexit 0\n",
+                 echo '@@progress 0.75'\necho 'last line'\necho made > cache/relink_programs.bin\nexit 0\n",
                 began.display(),
                 go.display()
             ),
@@ -1690,7 +1690,7 @@ mod tests {
         let now = text();
         let at = |s: &str| now.find(s).unwrap_or_else(|| panic!("{s:?} in {now}"));
         assert!(at(r#""fraction":0.75"#) < at("last line") && at("last line") < at("prepared beside the compile"));
-        assert_eq!(std::fs::read(out.join("cache/longshot_programs.bin")).unwrap(), b"made\n");
+        assert_eq!(std::fs::read(out.join("cache/relink_programs.bin")).unwrap(), b"made\n");
     }
 
     /// A build that stops before its shader step stops its early preparation: the game it runs killed, the thread
@@ -1754,11 +1754,11 @@ mod tests {
         let d = crate::scratch("shaders-move");
         let (from, to) = (d.join("work/prepare/cache"), d.join("game/cache"));
         std::fs::create_dir_all(from.join("store")).unwrap();
-        std::fs::write(from.join("longshot_programs.bin"), b"new programs").unwrap();
+        std::fs::write(from.join("relink_programs.bin"), b"new programs").unwrap();
         std::fs::write(from.join("store/a"), b"new a").unwrap();
         std::fs::create_dir_all(to.join("store")).unwrap();
         std::fs::write(to.join("store/old"), b"old").unwrap();
-        std::fs::write(to.join("longshot_driver_faults.txt"), b"kept").unwrap();
+        std::fs::write(to.join("relink_driver_faults.txt"), b"kept").unwrap();
         // (another drive: a rename out of the staging folder refused, as EXDEV)
         let other_drive = |a: &Path, b: &Path| {
             if a.starts_with(d.join("work")) {
@@ -1767,10 +1767,10 @@ mod tests {
             std::fs::rename(a, b)
         };
         move_into_with(&from, &to, &other_drive).unwrap();
-        assert_eq!(std::fs::read(to.join("longshot_programs.bin")).unwrap(), b"new programs");
+        assert_eq!(std::fs::read(to.join("relink_programs.bin")).unwrap(), b"new programs");
         assert_eq!(std::fs::read(to.join("store/a")).unwrap(), b"new a");
         assert!(!to.join("store/old").exists(), "the old folder replaced whole");
-        assert_eq!(std::fs::read(to.join("longshot_driver_faults.txt")).unwrap(), b"kept");
+        assert_eq!(std::fs::read(to.join("relink_driver_faults.txt")).unwrap(), b"kept");
         assert_eq!(std::fs::read_dir(&from).unwrap().count(), 0, "moved, not left");
         assert_eq!(std::fs::read_dir(&to).unwrap().count(), 3, "no temporary left");
         // (a copy that fails part way: the game folder's own stays)
@@ -1862,7 +1862,7 @@ mod tests {
                 "__GL_SHADER_DISK_CACHE_PATH",
                 "MESA_SHADER_CACHE_DIR",
                 "XDG_CACHE_HOME",
-                "LONGSHOT_SHADER_STORE",
+                "RELINK_SHADER_STORE",
                 "VK_DRIVER_FILES",
                 "VK_ICD_FILENAMES",
                 "VK_ADD_DRIVER_FILES",
@@ -1870,7 +1870,7 @@ mod tests {
             ] {
                 assert_eq!(driver_id(|k| (k == var).then(|| "/elsewhere".into())).unwrap(), id, "{var}");
             }
-            assert_ne!(driver_id(|k| (k == "LONGSHOT_SHADER_STORE").then(|| "0".into())).unwrap(), id);
+            assert_ne!(driver_id(|k| (k == "RELINK_SHADER_STORE").then(|| "0".into())).unwrap(), id);
         }
     }
 
@@ -1882,7 +1882,7 @@ mod tests {
         assert_eq!(would_prepare(&d, None, false, CompileShaders::Most, |_| None), driver_id(|_| None).is_none());
         assert!(would_prepare(&d, None, false, CompileShaders::All, |_| None), "another level");
         assert!(
-            !would_prepare(&d, None, false, CompileShaders::Most, |k| (k == "LONGSHOT_NO_PREPARE").then(|| "1".into()))
+            !would_prepare(&d, None, false, CompileShaders::Most, |k| (k == "RELINK_NO_PREPARE").then(|| "1".into()))
         );
     }
 

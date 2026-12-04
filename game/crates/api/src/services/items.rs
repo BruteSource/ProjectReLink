@@ -1,4 +1,4 @@
-//! `longshot/items` (items.c): the item service's events, and the mods' grants with their queue kept on the PC.
+//! `relink/items` (items.c): the item service's events, and the mods' grants with their queue kept on the PC.
 //!
 //! **Events.** While a running mod holds `items.read` or `items.grant`, game-core's item service watches and is polled after
 //! `update`: each check fires `items.checked`, each add `items.granted`, in the order the game made them.
@@ -22,7 +22,7 @@
 //! no slot; the played playthrough saved into another slot copies its saved and given grants there (its given ones are
 //! queued again in the slot it came from, whose file does not have them), and its queued ones stay with that slot.
 //!
-//! The queue is one file in the player's user folder, `longshot_mod_items.txt`, written whole at a frame's end when it
+//! The queue is one file in the player's user folder, `relink_mod_items.txt`, written whole at a frame's end when it
 //! changed: one line a grant, `<q|g|s> <slot> <count> <mod id> <item> <key>`, the slot `-` for none, `*` for every slot
 //! and the key %-escaped and `-` for none. A line of five fields (an older file's, with no slot) reads as belonging to
 //! none, and a saved one with a key as known in every slot (`*`), so nothing granted before is granted twice in any slot.
@@ -54,7 +54,7 @@ pub const GIVEN_GRACE_FRAMES: i64 = 600;
 /// Frames a grant waits after a full pouch took nothing of it.
 pub const FULL_RETRY_FRAMES: i64 = 300;
 /// The queue's file, in the user folder.
-pub const JOURNAL_NAME: &str = "longshot_mod_items.txt";
+pub const JOURNAL_NAME: &str = "relink_mod_items.txt";
 /// The file's most bytes read.
 pub const JOURNAL_MAX: usize = GRANTS_MAX * 820;
 /// Frames giving waits after a save was loaded for storage to see which slot it was.
@@ -215,7 +215,7 @@ pub fn parse_line(line: &str) -> Option<Grant> {
 #[must_use]
 pub fn format(grants: &[Grant]) -> String {
     let mut out =
-        String::from("# Longshot: the grants of script mods (items.grant). Written by the game: do not edit.\n");
+        String::from("# ReLink: the grants of script mods (items.grant). Written by the game: do not edit.\n");
     for g in grants {
         let slot = match g.slot {
             None => "-".to_owned(),
@@ -699,7 +699,7 @@ impl Services {
     }
 
     /// A mod's grants as the queue keeps them, in order: each its item, count, key ("" none), state's letter (q
-    /// queued, g given, s saved) and save slot. For a fake game's `game.grants` (`Longshot.exe mod test`).
+    /// queued, g given, s saved) and save slot. For a fake game's `game.grants` (`ReLink.exe mod test`).
     pub fn grants_of(&self, id: &str) -> Vec<(String, i32, String, char, Option<i32>)> {
         let items = self.items.borrow();
         let mine = items.grants.iter().filter(|g| g.owner == id);

@@ -4,7 +4,7 @@
 //!
 //! The sites and what each does come from NX2navi's recomp/patches-v111.txt, where they are credited to Ivan0xFF (MIT,
 //! "The matrix-update, UI and movie sites: Copyright (c) 2026 Ivan0xFF"); the picture and scene size sites are the
-//! same constants that file names; the save picture's site is Longshot's own. The HUD's layout sites are from
+//! same constants that file names; the save picture's site is ReLink's own. The HUD's layout sites are from
 //! <https://github.com/NotRexed/Hookshot/pull/2843>.
 
 use std::cell::Cell;

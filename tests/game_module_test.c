@@ -30,7 +30,7 @@ const char *hos_load_error(void) { return load_error; }
 
 int main(int argc, char **argv) {
     if (argc != 3) return 2;
-    if (strcmp(argv[1], "-")) setenv("LONGSHOT_GAME_MODULE", argv[1], 1);
+    if (strcmp(argv[1], "-")) setenv("RELINK_GAME_MODULE", argv[1], 1);
     char why[1024] = "";
     const int ok = hos_game_module_load(why, sizeof why);
     if (strcmp(argv[2], "ok")) {

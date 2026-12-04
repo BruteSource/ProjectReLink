@@ -1,5 +1,5 @@
 //! Hot reload's watch (`host/modapi/watch.c`): the profile's `mods/` (its manual mods), its `profile.json` and the
-//! development mods' folders (`LONGSHOT_DEV_MODS`) watched while the game runs, every player's, and what changed
+//! development mods' folders (`RELINK_DEV_MODS`) watched while the game runs, every player's, and what changed
 //! handed to the main thread once it has been quiet (`docs/modding/dev.md`).
 //! The source mods, the mod store's in the builder's cache, are never changed in place: an install or an update is
 //! written into `profile.json`, which is watched.

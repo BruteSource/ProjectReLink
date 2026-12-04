@@ -17,7 +17,7 @@ What it shows:
   new;
 - `frame` for time (`dt`) and `update` for reading and writing.
 
-The switch's name, `example.rupee-rain`, is made up for the example: a real debug mod takes one from Longshot's flag
+The switch's name, `example.rupee-rain`, is made up for the example: a real debug mod takes one from ReLink's flag
 name list, or turns itself on another way.
 
 Its tests ([test/rain.test.ts](test/rain.test.ts)) check that nothing happens while the switch is off, the rain's
@@ -25,11 +25,11 @@ pace, that it stops when switched off, that it fills to 999 and never past it an
 waits outside play, that a write lands after update, and what it meets without `player.set` or without `state.write`. They read
 `game.writes`, the fake game's record of every write.
 
-Run them from the root of a Longshot checkout (no game needed: they run headless on the game's own engine over a fake
-game; or `Longshot.exe mod test` in this folder):
+Run them from the root of a ReLink checkout (no game needed: they run headless on the game's own engine over a fake
+game; or `ReLink.exe mod test` in this folder):
 
 ```sh
-Longshot.exe mod test docs/modding/examples/rupee-rain
+ReLink.exe mod test docs/modding/examples/rupee-rain
 ```
 
 It is TypeScript, laid out as [the guide](../../scripting.md#getting-started) says:

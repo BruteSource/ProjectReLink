@@ -5,7 +5,7 @@
 //!
 //! The game makes the same hash of the same files (`api::loader`'s `code_status`, through `code_mods` too), so a mod is
 //! taken by the build exactly when the game's Mods tab would hold it for a build: accepted as it is now, and not built
-//! in yet. Only manifest mods: a mod in the emulators' layout is never read here (`Longshot.exe mod import`,
+//! in yet. Only manifest mods: a mod in the emulators' layout is never read here (`ReLink.exe mod import`,
 //! [`crate::mod_layout`]).
 
 use crate::patches;
@@ -22,7 +22,7 @@ pub const DEFAULT_BUILD: &str = "default";
 /// mod store at `store`, its profile.json's mods and its trust.json's accepted code: `profile_mods::stamp`): it names
 /// the version's game folder ([`game_folder`]), and the check compares it with the one the last update recorded. None
 /// when no mod's code is taken: the profile plays `builds/default`. The one rule: the builder's play and the tools'
-/// reading of what the game will do (`Longshot.exe mod installed`) take it.
+/// reading of what the game will do (`ReLink.exe mod installed`) take it.
 #[must_use]
 pub fn mods_stamp(profile: &Path, store: Option<&Path>) -> Option<String> {
     let layout = profile_mods::Layout::new(profile);

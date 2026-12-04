@@ -1,4 +1,4 @@
-/* (longshot) A save folder's rules: a folder's value made a save folder (hos_save_dir_check_from: a whole path, its
+/* (relink) A save folder's rules: a folder's value made a save folder (hos_save_dir_check_from: a whole path, its
    save/, save-work/ and modstore/ made, written to once), which a mod's save profile takes (host/nn_fs.c
    hos_saves_profile). The run's own save folder is the builder's choice (build_core::user_folder saves_of, the same
    rules: the profile's saves/), said in its hello and taken by host/nn_fs.c hos_save_dir_choose; one the builder refused
@@ -87,7 +87,7 @@ static inline int hos_save_dir_check_from(const char *value, const char *label, 
     }
     snprintf(out, cap, "%.*s", (int)n, value);
     char sub[SAVE_DIR_MAX];
-    const char *const subs[] = {"save", "save-work", "modstore"};   /* (modstore: the mods' per-save data, longshot-game's runtime) */
+    const char *const subs[] = {"save", "save-work", "modstore"};   /* (modstore: the mods' per-save data, relink-game's runtime) */
     if (!hos_save_dir_make(out)) {
         snprintf(why, why_cap, "%s%s: the folder could not be made", label, out);
         return 0;
@@ -101,7 +101,7 @@ static inline int hos_save_dir_check_from(const char *value, const char *label, 
     }
     /* (written to once: a folder the game may read but not write would lose every save) */
     char probe[SAVE_DIR_MAX];
-    snprintf(probe, sizeof probe, "%s" SAVE_DIR_SEP "save" SAVE_DIR_SEP ".longshot-write-test", out);
+    snprintf(probe, sizeof probe, "%s" SAVE_DIR_SEP "save" SAVE_DIR_SEP ".relink-write-test", out);
     HANDLE h = CreateFileA(probe, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     DWORD put = 0;
     const int wrote = h != INVALID_HANDLE_VALUE && WriteFile(h, "ok", 2, &put, NULL) && put == 2;

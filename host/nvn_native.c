@@ -523,7 +523,7 @@ static uint64_t scratch_map(uint64_t size, uint64_t lr) {
     ReleaseSRWLockExclusive(&lock);
     return r;
 }
-/* (longshot) nvnBufferMap answering 0: the game may write at it unchecked (thread PlacementMgr crashed writing at guest
+/* (relink) nvnBufferMap answering 0: the game may write at it unchecked (thread PlacementMgr crashed writing at guest
    0xa0, Kakariko and Castle Town). Which 0 it was (no buffer, or a pool with no storage: virtual, finalized or
    reused), and who asked, the first 4 times: a warning, so it stands out above a crash that follows. */
 static void map_null(const Ctx *c, const char *why, const nvn_buffer *o, const nvn_pool *pool) {
@@ -661,7 +661,7 @@ NV(nvnTextureBuilderSetPackagedTextureData) { TB(P(0))->pkg_data = U64(1); }
 NV(nvnTextureBuilderGetPackagedTextureData) { RET(CTB(P(0))->pkg_data); }
 /* storage classes are opaque identifiers here: 0 buffer textures, 1 the rest (not a Tegra memory kind) */
 static int storage_class(const nvn_texdesc *d) { return d->target == NVN_TEXTURE_TARGET_BUFFER ? 0 : 1; }
-/* (longshot) A builder's description as its texture is made: the scene's light in RGBX16F with PsychoV35 (scene_format.h).
+/* (relink) A builder's description as its texture is made: the scene's light in RGBX16F with PsychoV35 (scene_format.h).
    The answer is kept in the builder for its description, from the first size, alignment or offset asked to the texture made
    (which forgets it): the tone mapper can change between the game's questions and its Initialize (hos_scene_rgba16f is the
    presentation thread's), and a texture made larger than the storage set aside for it would run into the next target */
@@ -1339,14 +1339,14 @@ NV(nvnEventGetValue) {
     uint32_t v = 0; nvn_gpu_read(((const nvn_event *)P(0))->gpu, &v, 4); RET(v);
     if (sync_log()) hos_log("nvn: EventGetValue %p = %u (lr %#llx)", P(0), v, (unsigned long long)c->x[30]);
 }
-/* (longshot) Whether the game's present poll is answered 1 at once (1), read from the GPU (0), or not known yet (-1): the
+/* (relink) Whether the game's present poll is answered 1 at once (1), read from the GPU (0), or not known yet (-1): the
    switch HOS_PRESENT_NOWAIT when set (env, any value but an off one), else the renderer's answer for its render thread
    (option: LsRendererStatus.render_thread, -1 while no renderer has answered). */
 int nvn_present_nowait(const char *env, int option) {
     if (env) return !env_value_off(env);
     return option < 0 ? -1 : option != 0;
 }
-/* (longshot) present.eventPoll and present.eventPollLoop (replace of the game's present's two `blr x8` to nvnEventGetValue,
+/* (relink) present.eventPoll and present.eventPollLoop (replace of the game's present's two `blr x8` to nvnEventGetValue,
    x0 the frame's event): with the render thread, the poll sees its frame's event signalled at once (HOS_PRESENT_NOWAIT=1
    too). The event is signalled by the GPU at the end of the frame's work, so the poll held the game until the replay it
    had just handed over was recorded and run (20 of a 37 ms frame asleep here). Answered at once, the presenting thread
@@ -1373,7 +1373,7 @@ int hos_site_present_event_poll(Ctx *A64_NOESC c) {
     hos_game_icall(c, c->x[8]);
     return 0;
 }
-/* (longshot) frame.limiterWait (replace of the game's frame limiter's `blr x8` to nvnSyncWait, once a frame, x0 the frame before's
+/* (relink) frame.limiterWait (replace of the game's frame limiter's `blr x8` to nvnSyncWait, once a frame, x0 the frame before's
    sync): with the Skip Upscaler Wait row on (HOS_FRAME_SKIP_TAIL) that frame counts as done once the GPU has finished it up
    to its gameplay upscale; the renderer says where that does not hold, the row off included (gpu/vk/vk_replay.cpp
    skip_tail_wait: -1), and then the call is made as the game made it. */
@@ -3158,13 +3158,13 @@ static void detached_probe_capture(Ctx *c, uint64_t owner, const nvn_win *win) {
     __atomic_store_n(&detached_ui_state, OUTPUT_IDLE, __ATOMIC_RELEASE);
 }
 
-/* (longshot) present.preAcquire: the preview's publication and its way back, above */
+/* (relink) present.preAcquire: the preview's publication and its way back, above */
 int hos_site_present_pre_acquire(Ctx *A64_NOESC c) {
     nvn_detached_pre_acquire(c);
     return 0;
 }
 
-/* (longshot) present.windowMade (replace of f_8114e4f0's `blr x8` to nvnWindowInitialize, x0 the window, x19 its owner):
+/* (relink) present.windowMade (replace of f_8114e4f0's `blr x8` to nvnWindowInitialize, x0 the window, x19 its owner):
    the call made, then a window made of three 1280x720 textures records its owner, for the preview's swap */
 int hos_site_present_window_made(Ctx *A64_NOESC c) {
     const uint64_t window = c->x[0], owner = c->x[19];

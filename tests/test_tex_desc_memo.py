@@ -617,7 +617,7 @@ def main():
     if not (src / "gpu/vk/tex_desc_memo.h").exists():
         fail("gpu/vk/tex_desc_memo.h is missing")
     source_checks(src)
-    with tempfile.TemporaryDirectory(prefix="longshot-tex-desc-memo-") as folder:
+    with tempfile.TemporaryDirectory(prefix="relink-tex-desc-memo-") as folder:
         tmp = Path(folder)
         rc, out = build_and_run(cxx, src, tmp, None)
         print(out)

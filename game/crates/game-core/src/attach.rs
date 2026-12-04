@@ -64,7 +64,7 @@ pub fn features() -> bool {
         .all(|l| l.func().is_some())
 }
 
-/// How a bound child follows the bone, in Longshot's own words and order (modapi/schema/types.toml's AttachMode).
+/// How a bound child follows the bone, in ReLink's own words and order (modapi/schema/types.toml's AttachMode).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum AttachMode {
     /// The bone's position and rotation.
@@ -82,8 +82,8 @@ pub enum AttachMode {
     PositionScaled,
 }
 
-/// The game's bind types by their number (the request's +0x38), each mapped to Longshot's mode: keyed by the game's
-/// number, listed in Longshot's order.
+/// The game's bind types by their number (the request's +0x38), each mapped to ReLink's mode: keyed by the game's
+/// number, listed in ReLink's order.
 const BINDS: [(u32, AttachMode); 6] = [
     (0, AttachMode::Follow),
     (1, AttachMode::Upright),
@@ -94,7 +94,7 @@ const BINDS: [(u32, AttachMode); 6] = [
 ];
 
 impl AttachMode {
-    /// Every mode, in Longshot's order.
+    /// Every mode, in ReLink's order.
     pub const ALL: [AttachMode; 6] = [
         AttachMode::Follow,
         AttachMode::Upright,
@@ -104,7 +104,7 @@ impl AttachMode {
         AttachMode::PositionScaled,
     ];
 
-    /// The mode of that number in Longshot's order, `None` past the end.
+    /// The mode of that number in ReLink's order, `None` past the end.
     #[must_use]
     pub fn from_index(i: usize) -> Option<Self> {
         Self::ALL.get(i).copied()
@@ -470,7 +470,7 @@ fn bone_ok(s: &str) -> bool {
 
 /// The site `actors.bind`'s work (`hos_actor_binds`, the inline C's call): the clears and the bind of the table for
 /// `actor`, each taken by its slot's word (the generation the entry was published for, in its state) and made the
-/// game's own way on this thread. (`longshot-game` exports `hos_actor_binds` around this, with the table the lifted
+/// game's own way on this thread. (`relink-game` exports `hos_actor_binds` around this, with the table the lifted
 /// code hands it.)
 pub fn site_binds(g: &mut GuestCtx<'_>, table: &BindTable, actor: u64) {
     let entries = table.entries();

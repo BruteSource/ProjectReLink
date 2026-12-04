@@ -19,7 +19,7 @@ RUN_ALL_ARGS = ["--cxx", "{cxx}"]
 
 ROOT = Path(__file__).resolve().parents[1]
 VK = ROOT / "gpu" / "vk"
-ENV_ON_H = str(VK / "compat" / "longshot_env.h")
+ENV_ON_H = str(VK / "compat" / "relink_env.h")
 
 
 def build_and_run(cxx):

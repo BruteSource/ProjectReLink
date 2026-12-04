@@ -1,8 +1,8 @@
-//! The errors an API call can throw: the error classes of the module `longshot` (the schema's `[[error]]`s).
+//! The errors an API call can throw: the error classes of the module `relink` (the schema's `[[error]]`s).
 
 use std::fmt;
 
-/// An error class a script imports from `longshot` and tells apart with `instanceof`; a native mod matches it.
+/// An error class a script imports from `relink` and tells apart with `instanceof`; a native mod matches it.
 ///
 /// The numbers are stable codes (the C runtime's statuses, in the schema's order): a log, the control bridge and a
 /// test may compare them, so a class keeps its number for good and a new one takes the next.
@@ -33,17 +33,17 @@ pub enum ErrorClass {
     NewerData = 11,
     /// A store's `set` would pass its scope's quota.
     Quota = 12,
-    /// Longshot refuses this change to the game, whenever it is asked.
+    /// ReLink refuses this change to the game, whenever it is asked.
     WriteRefused = 13,
     /// A limit of the sandbox was hit.
     Limit = 14,
     /// The mod has no file of that path.
     NotFound = 15,
-    /// Longshot broke its own promise: a bug in Longshot.
+    /// ReLink broke its own promise: a bug in ReLink.
     Host = 16,
-    /// A change of the Insert menu's settings was refused (`longshot/settings-host`).
+    /// A change of the Insert menu's settings was refused (`relink/settings-host`).
     SettingsHost = 17,
-    /// An edit of the Mods tab was refused (`longshot/mods-host`).
+    /// An edit of the Mods tab was refused (`relink/mods-host`).
     ModsHost = 18,
 }
 
@@ -182,7 +182,7 @@ impl ApiError {
         Self::new(ErrorClass::StaleHandle, format!("the {what} is no longer live"))
     }
 
-    /// A `HostError`: a bug in Longshot.
+    /// A `HostError`: a bug in ReLink.
     pub fn host(message: impl Into<String>) -> Self {
         Self::new(ErrorClass::Host, message)
     }

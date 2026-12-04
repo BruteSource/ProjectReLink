@@ -1,11 +1,11 @@
 // Colour Filter: a grade of the whole screen with no LUT (exposure, contrast, saturation, a tint), a look (sepia or
-// black and white) and a vignette, each a setting in the mod's page of the Mods tab. An output effect of longshot/gfx
+// black and white) and a vignette, each a setting in the mod's page of the Mods tab. An output effect of relink/gfx
 // (docs/modding/gfx.md#output-effects): one pass, effects/grade.glsl, over the finished picture at present, HUD
 // included. `hdr: true`: while the game presents HDR its pass sees nits, so it still runs there. A setting changed
 // sets the params of the effect there is (`set`); nothing is made again.
 
-import gfx from "longshot/gfx";
-import settings, { changed } from "longshot/settings";
+import gfx from "relink/gfx";
+import settings, { changed } from "relink/settings";
 
 /** `"#rrggbb"` as three numbers 0 to 1. */
 export const rgb = (hex: string): number[] =>

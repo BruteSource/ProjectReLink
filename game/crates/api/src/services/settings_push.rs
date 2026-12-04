@@ -400,7 +400,7 @@ mod tests {
         }
     }
 
-    /// Row `key`'s data as Longshot's own mods declare it (none for a key they do not).
+    /// Row `key`'s data as ReLink's own mods declare it (none for a key they do not).
     fn declared(key: &str) -> crate::settings::NativeUse {
         use crate::manifest::{Reader, parse_toml};
         thread_local! {

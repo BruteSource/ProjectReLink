@@ -16,35 +16,35 @@
 //! its share: the work folders' objects are links of the store's), when it was last used (each store marks that as it
 //! did before: an object's time, a lift's `complete`, a folder's `.used`, a work folder's log) and whether something
 //! holds it now. [`prune`] removes the least recently used first while the whole is over the budget
-//! ([`budget`]: `LONGSHOT_CACHE_MB`, else [`DEFAULT_MB`]), never one used within [`MIN_AGE`] nor one held (a running
+//! ([`budget`]: `RELINK_CACHE_MB`, else [`DEFAULT_MB`]), never one used within [`MIN_AGE`] nor one held (a running
 //! build's work folder, a lift a build holds, a game's shader caches, and while any build runs its tools, sources and
 //! runtimes), nor the most recently used of each kind. What a stopped write left (a `.part`, a `.tmp`) a day old goes
-//! whatever the budget. Builds and play prune at their end; `longshot-builder storage` reports and prunes.
+//! whatever the budget. Builds and play prune at their end; `relink-builder storage` reports and prunes.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
-/// The budget's size when `LONGSHOT_CACHE_MB` names none, in MB: 12 GB. The stores' own caps before it came to 9 GB
+/// The budget's size when `RELINK_CACHE_MB` names none, in MB: 12 GB. The stores' own caps before it came to 9 GB
 /// (the object store's 8 GB, the lifts' 1 GB), and what had none comes to about 3 GB more for one game folder (its
 /// work folder's 1.7 GB, the unpacked sources and tools' 0.6 GB, the vendors' files): one release's whole cache with
 /// room for a second (a version switched back to, a profile's code mods), its shader caches among it.
 pub const DEFAULT_MB: u64 = 12 * 1024;
 /// The variable that sets the budget, in MB (`0`: only what is held, used within [`MIN_AGE`] or the newest of its
 /// kind is kept).
-pub const BUDGET_VAR: &str = "LONGSHOT_CACHE_MB";
+pub const BUDGET_VAR: &str = "RELINK_CACHE_MB";
 /// How long an entry is kept whatever the budget once used: a build that starts reads what a build before it made.
 pub const MIN_AGE: Duration = Duration::from_secs(3600);
 /// How old what a stopped write left (`.part`, `.tmp`) must be to go whatever the budget: another build may be
 /// writing it.
 pub const STALE_AFTER: Duration = Duration::from_secs(86_400);
 
-/// The budget in bytes: `LONGSHOT_CACHE_MB` (`get`, the environment), else [`DEFAULT_MB`].
+/// The budget in bytes: `RELINK_CACHE_MB` (`get`, the environment), else [`DEFAULT_MB`].
 pub fn budget(get: impl Fn(&str) -> Option<String>) -> u64 {
     get(BUDGET_VAR).and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(DEFAULT_MB).saturating_mul(1 << 20)
 }
 
-/// Where the kinds are: the builder's cache and the stores' folder (`--store`, `LONGSHOT_STORE`: the cache's `store/`
+/// Where the kinds are: the builder's cache and the stores' folder (`--store`, `RELINK_STORE`: the cache's `store/`
 /// unless named apart, a developer's shared one).
 #[derive(Clone, Debug)]
 pub struct Places {
@@ -103,7 +103,7 @@ pub trait Kind: Send + Sync {
 /// The kinds registered besides the builder's own ([`register`]).
 static REGISTERED: Mutex<Vec<Arc<dyn Kind>>> = Mutex::new(Vec::new());
 
-/// A kind of another part of Longshot (the Mod API's store of `<cache>/mods/`) put in the budget, with its own entries
+/// A kind of another part of ReLink (the Mod API's store of `<cache>/mods/`) put in the budget, with its own entries
 /// and its own answer to what is in use: in place of the builder's own of that name.
 pub fn register(kind: Arc<dyn Kind>) {
     let mut r = REGISTERED.lock().unwrap_or_else(|p| p.into_inner());
@@ -460,7 +460,7 @@ fn shaders_held(d: &Path) -> bool {
 }
 
 fn program_cache_held(d: &Path) -> bool {
-    ["longshot_programs.bin.lock", "longshot_programs.zst.bin.lock", "longshot_programs.fallback.bin.lock"]
+    ["relink_programs.bin.lock", "relink_programs.zst.bin.lock", "relink_programs.fallback.bin.lock"]
         .iter()
         .any(|l| locked(&d.join(l)))
 }
@@ -794,7 +794,7 @@ mod tests {
         assert!(!Shaders.remove(&places, &e).unwrap());
         assert!(path.is_dir());
         drop(lease);
-        let fallback = std::fs::File::create(path.join("longshot_programs.fallback.bin.lock")).unwrap();
+        let fallback = std::fs::File::create(path.join("relink_programs.fallback.bin.lock")).unwrap();
         fallback.lock().unwrap();
         assert!(Shaders.entries(&places)[0].held);
         assert!(!Shaders.remove(&places, &e).unwrap());
@@ -821,7 +821,7 @@ mod tests {
             std::fs::write(&p, vec![0u8; n]).unwrap();
         };
         put("store/compile/v1/objects/ab/abcd.o", 100);
-        put("shaders/t1/0123456789abcdef/longshot_programs.bin", 300);
+        put("shaders/t1/0123456789abcdef/relink_programs.bin", 300);
         put("runtimes/00ff-x.dll", 50);
         put("tools/clang-1234/bin/clang", 70);
         put("sources/5678/.complete", 0);

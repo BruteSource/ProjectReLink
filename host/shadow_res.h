@@ -2,7 +2,7 @@
 
    Which size the sun's cascades take is the Shadows system mod's alone (game/mods/shadows/src/wide.rs): Highest is 4096
    at 16:9 and grows with a wider picture (4512 at 3440 x 1440, 5120 at 32:9), and HOS_SHADOW_RES=0 or =<texels> keeps
-   3072 or forces a size. The pool asks it through the two functions below (game/crates/longshot-game, linked into the
+   3072 or forces a size. The pool asks it through the two functions below (game/crates/relink-game, linked into the
    host; pure, so callable whenever the pool is sized) and keeps only what it does with the answer: how much memory a
    map takes over 3072's. Three layers of 4-byte depth: 3072 is 113 MB, 4096 201 MB, 4512 244 MB, 5120 315 MB. */
 #ifndef HOS_SHADOW_RES_H

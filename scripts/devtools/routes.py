@@ -31,7 +31,7 @@ FORMAT = "ls-input-recording/1"
 HEADER = {"format", "fps", "start", "source", "from", "build", "fixed_time", "step", "camera_before", "link_before",
           "clock", "map", "age", "profile", "save"}
 # (the header's texts, each to what the game writes there: no room for anything else)
-HEADER_TEXT = {"format": re.compile(r"^ls-input-recording/1$"), "source": re.compile(r"^longshot$"),
+HEADER_TEXT = {"format": re.compile(r"^ls-input-recording/1$"), "source": re.compile(r"^relink$"),
                "from": re.compile(r"^(play|boot)$"), "build": re.compile(r"^[A-Za-z0-9 ._+()/-]{0,80}$"),   # (build-compile's version describe)
                "fixed_time": re.compile(r"^[0-9]{0,12}$"), "step": re.compile(r"^(per frame|wall clock)$"),
                "map": re.compile(r"^[0-9A-Za-z_-]{0,48}$"), "age": re.compile(r"^(child|adult|)$"),
@@ -212,7 +212,7 @@ def cmd_record(a):
     opts = os.path.join(d, "options.ini")
     ab.pin_options(None, opts, False, True)
     env = {"HOS_INPUT_RECORD": rec, "HOS_INPUT_ROUTE": "1", "HOS_INPUT_SAVE": a.save,
-           "LONGSHOT_SET": "system/gameplay:game_speed=0",
+           "RELINK_SET": "system/gameplay:game_speed=0",
            "HOS_FIXED_TIME": "1767225600", "HOS_FPS_MAX": "60"}
     wrapper = [sys.executable, "-I", os.path.join(common.SCRIPTS, "dev.py"), "queue", "run", "route-" + a.name, "--mode",
                "shared", "--desc", "recording the route %s" % a.name, "--"]

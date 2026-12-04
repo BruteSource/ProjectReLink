@@ -41,7 +41,7 @@ Its own sites (`sites.toml`): the `wide.*` sites (output and scene sizes, camera
 
 ```sh
 cargo test -p sysmod-widescreen
-Longshot.exe mod check game/mods/widescreen
+ReLink.exe mod check game/mods/widescreen
 ```
 
 ## Why it is built in

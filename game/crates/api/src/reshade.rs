@@ -1,4 +1,4 @@
-//! The ReShade FX presets installed: those of every mod's `reshade/` folder, Longshot's own among them
+//! The ReShade FX presets installed: those of every mod's `reshade/` folder, ReLink's own among them
 //! (`system/reshade-presets`). The game fills the list at its start, before the options file is read, and again when a
 //! mod that has presets is switched or its `reshade/` folder changes (the loader's `take_reshade_changed`); the Insert
 //! menu's row, the options file's `reshade_preset=` line and the renderer all take it from here.
@@ -11,7 +11,7 @@ use std::borrow::Cow;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, PoisonError, RwLock};
 
-/// Longshot's own presets' mod.
+/// ReLink's own presets' mod.
 pub const SYSTEM_MOD: &str = "system/reshade-presets";
 /// The row's value of "User".
 pub const USER: i64 = 1;
@@ -72,7 +72,7 @@ pub struct Pack {
 pub struct Preset {
     /// `<mod id>:<file name without .ini>`.
     pub id: String,
-    /// What the menu shows: the INI's `LongshotName`, else the file's name; a name another preset has already carries
+    /// What the menu shows: the INI's `ReLinkName`, else the file's name; a name another preset has already carries
     /// its mod's id.
     pub name: String,
     /// Its pack's place in [`Installed::packs`].
@@ -84,7 +84,7 @@ pub struct Preset {
 /// The packs and their presets, in the list's order.
 #[derive(Debug, Default)]
 pub struct Installed {
-    /// The mods' folders, Longshot's own first.
+    /// The mods' folders, ReLink's own first.
     pub packs: Vec<Pack>,
     /// The presets in the list's order.
     pub presets: Vec<Preset>,
@@ -102,8 +102,8 @@ fn global<'a>(ini: &'a str, key: &str) -> Option<&'a str> {
         .filter(|v| !v.is_empty())
 }
 
-/// The list made of `packs`, in their order (Longshot's own first, then the mods in load order): each pack's presets by
-/// `LongshotOrder` (1000 with none), then by file name.
+/// The list made of `packs`, in their order (ReLink's own first, then the mods in load order): each pack's presets by
+/// `ReLinkOrder` (1000 with none), then by file name.
 #[must_use]
 pub fn list(packs: Vec<Pack>) -> Installed {
     let mut presets: Vec<Preset> = Vec::new();
@@ -115,8 +115,8 @@ pub fn list(packs: Vec<Pack>) -> Installed {
                 continue;
             }
             let text = String::from_utf8_lossy(bytes);
-            let order = global(&text, "LongshotOrder").and_then(|o| o.parse().ok()).unwrap_or(1000);
-            let name: String = global(&text, "LongshotName").unwrap_or(stem).chars().take(64).collect();
+            let order = global(&text, "ReLinkOrder").and_then(|o| o.parse().ok()).unwrap_or(1000);
+            let name: String = global(&text, "ReLinkName").unwrap_or(stem).chars().take(64).collect();
             let id = format!("{}:{stem}", pack.mod_id);
             own.push((order, file, Preset { id, name, pack: at, file: file.clone() }));
         }
@@ -224,11 +224,11 @@ mod tests {
             pack(
                 SYSTEM_MOD,
                 &[
-                    ("presets/cool.ini", "LongshotOrder=20\nLongshotName=Cool\n"),
-                    ("presets/warm.ini", "LongshotName=Warm\nLongshotOrder=10\n"),
+                    ("presets/cool.ini", "ReLinkOrder=20\nReLinkName=Cool\n"),
+                    ("presets/warm.ini", "ReLinkName=Warm\nReLinkOrder=10\n"),
                 ],
             ),
-            pack("a/b", &[("presets/warm.ini", "LongshotName=Warm\n"), ("shaders/x.fx", "")]),
+            pack("a/b", &[("presets/warm.ini", "ReLinkName=Warm\n"), ("shaders/x.fx", "")]),
         ]);
         let names: Vec<&str> = l.presets.iter().map(|p| p.name.as_str()).collect();
         assert_eq!(names, ["Warm", "Cool", "Warm (a/b)"]);

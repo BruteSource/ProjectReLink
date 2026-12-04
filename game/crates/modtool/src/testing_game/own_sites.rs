@@ -1,4 +1,4 @@
-//! The fake game's build of the mod's own hook sites (`longshot/hooks`, the unsafe tier): its `sites.toml` read by the
+//! The fake game's build of the mod's own hook sites (`relink/hooks`, the unsafe tier): its `sites.toml` read by the
 //! builder's own reader (`sites::modsites`), and the build's list (`mod_sites.txt`) written as the builder writes it,
 //! each site given a slot of the pool (or none, with why, for a mod a test says the build did not take:
 //! `game.sites.notBuilt`). The API's hooks service reads that list as the game reads it at start. A test reaches a

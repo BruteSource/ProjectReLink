@@ -4,7 +4,7 @@
 //                              SPDX-License-Identifier: BSD-3-Clause
 //============================================================================================================
 //
-// (longshot) Qualcomm's sgsr/v2/include/glsl_3_pass_cs/sgsr2_convert.comp, github.com/SnapdragonStudios/snapdragon-gsr
+// (relink) Qualcomm's sgsr/v2/include/glsl_3_pass_cs/sgsr2_convert.comp, github.com/SnapdragonStudios/snapdragon-gsr
 // at d926f074bcb9 (BSD-3-Clause, sgsr2.LICENSE beside this file), changed for the temporal chain's inputs
 // (gpu/vk/vk_temporal.cpp): the motion comes ready, camera and skinned draws both, in render pixels toward the frame
 // before, so it is not decoded or reprojected here, and is taken at the nearest of the 3x3 pixels, as the depth is; the

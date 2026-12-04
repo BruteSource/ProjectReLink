@@ -2,7 +2,7 @@
 //! of nx2/exefs_modules.py.
 //!
 //! A console or an emulator lays a mod's `exefs` folder over the game's, so a `subsdk` file in it is one more module:
-//! loaded with the game's, relocated, its imports bound and its start routine called. Longshot translates code ahead
+//! loaded with the game's, relocated, its imports bound and its start routine called. ReLink translates code ahead
 //! of time, so a module is taken when the game is built: the image builder places it **after the game's last module**
 //! (no address of the game moves, and only the module's own code is new to compile), relocates and binds it as it
 //! does the game's, the lift translates it, and the game calls its start routine after the game's modules' (its init
@@ -151,7 +151,7 @@ pub fn load(files: &[ModuleFile]) -> build_core::Result<Vec<Nso>> {
 /// `exefs_modules.txt`: a line a module file (mod, file, FNV-1a, `built` or `left`, note).
 pub fn list_text(files: &[ModuleFile]) -> String {
     let mut out = String::from(
-        "# The mods' code modules this game was built with (longshot-builder): mod, file, FNV-1a of its bytes, built or \
+        "# The mods' code modules this game was built with (relink-builder): mod, file, FNV-1a of its bytes, built or \
          left, note\n",
     );
     for f in files {

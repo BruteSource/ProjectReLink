@@ -12,16 +12,16 @@ use std::path::{Path, PathBuf};
 /// the logs may be in the profile): [`Paths::of_game`] for the game's own defaults.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Paths {
-    /// The game folder: `longshot_version.txt` (the report's address, the release's source) and
-    /// `longshot_defaults.ini`.
+    /// The game folder: `relink_version.txt` (the report's address, the release's source) and
+    /// `relink_defaults.ini`.
     pub game: PathBuf,
     /// The records' folder, `bug-reports/` (the game's: in its game folder).
     pub reports: PathBuf,
-    /// The run's log (`logs/longshot_log.txt`), None when it logged to no file.
+    /// The run's log (`logs/relink_log.txt`), None when it logged to no file.
     pub log: Option<PathBuf>,
     /// The run's settings file (a profile's `settings/settings.toml`), None for the game folder's.
     pub options: Option<PathBuf>,
-    /// `longshot_crash.ini` (`send=1`: reports sent with no window), written by the launcher.
+    /// `relink_crash.ini` (`send=1`: reports sent with no window), written by the launcher.
     pub crash_ini: PathBuf,
     /// What the diagnostics bundle adds to the logs: the build's record, the profile's profile.json, the update's log
     /// (never a save: [`crate::diag::allowed`]).
@@ -29,21 +29,21 @@ pub struct Paths {
 }
 
 impl Paths {
-    /// The game's own places in `game`: `bug-reports/`, `logs/longshot_log.txt`, `longshot_crash.ini`, the options file
+    /// The game's own places in `game`: `bug-reports/`, `logs/relink_log.txt`, `relink_crash.ini`, the options file
     /// the game folder's.
     pub fn of_game(game: &Path) -> Paths {
         Paths {
             game: game.to_path_buf(),
             reports: build_core::game_layout::diagnostics(game).join("bug-reports"),
-            log: Some(build_core::game_layout::diagnostics(game).join("logs").join("longshot_log.txt")),
+            log: Some(build_core::game_layout::diagnostics(game).join("logs").join("relink_log.txt")),
             options: None,
-            crash_ini: build_core::game_layout::config(game).join("longshot_crash.ini"),
+            crash_ini: build_core::game_layout::config(game).join("relink_crash.ini"),
             extra: Vec::new(),
         }
     }
 
     /// The diagnostics bundle: the run's log (`found`, else the one given) and the four before it
-    /// (`longshot_log.<n>.txt`), then [`Paths::extra`].
+    /// (`relink_log.<n>.txt`), then [`Paths::extra`].
     pub fn diagnostics(&self, found: Option<&Path>) -> crate::diag::Bundle {
         let mut b = crate::diag::Bundle::default();
         if let Some(log) = found.or(self.log.as_deref()) {
@@ -99,7 +99,7 @@ impl Paths {
 
 /// A file's first `max` bytes as text (lossy), None when it cannot be read.
 /// A settings file's text as `key=value` lines: `settings.toml`'s `key = value` (a text's quotes taken off; the tables'
-/// headers and the comments left out), an older `longshot_options.ini`'s as they are.
+/// headers and the comments left out), an older `relink_options.ini`'s as they are.
 #[must_use]
 pub(crate) fn settings_lines(text: &str) -> String {
     let mut out = String::new();
@@ -411,12 +411,12 @@ fn log_lines(path: &Path) -> Option<impl Iterator<Item = (u64, String)>> {
 }
 
 /// Whether the log at `path` is the run's (its `run_id: <id>` line anywhere: a Linux restart appends to it), and where
-/// its own lines start: its banner (`] longshot `) just before that line, else that line.
+/// its own lines start: its banner (`] relink `) just before that line, else that line.
 fn run_at(path: &Path, run_id: &str) -> Option<u64> {
     let want = format!("run_id: {run_id}");
     let mut banner = None;
     for (at, line) in log_lines(path)? {
-        if line.contains("] longshot ") {
+        if line.contains("] relink ") {
             banner = Some(at);
         }
         if line.contains(&want) {
@@ -427,7 +427,7 @@ fn run_at(path: &Path, run_id: &str) -> Option<u64> {
 }
 
 impl RunLog {
-    /// The log of run `run_id`: at `log`, else its first rotated name (`longshot_log.1.txt`: a start since moved it).
+    /// The log of run `run_id`: at `log`, else its first rotated name (`relink_log.1.txt`: a start since moved it).
     /// Without a run id, the log at `log` as it is.
     pub fn find(log: Option<&Path>, run_id: Option<&str>, who: &Who) -> RunLog {
         let Some(log) = log else { return RunLog::default() };

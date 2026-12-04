@@ -1,4 +1,4 @@
-/* (longshot, Windows) The process sandbox on Windows (docs/dev/reference/sandbox.md#windows, spec 12.2). The builder is the
+/* (relink, Windows) The process sandbox on Windows (docs/dev/reference/sandbox.md#windows, spec 12.2). The builder is the
    game's only start and its sandboxer (build_core::sandbox_windows); there is no other process. Every run (HOS_SANDBOX
    unset, 1 or strict confine; 0 is off: the game never starts unconfined but by HOS_SANDBOX=0), the builder
 
@@ -7,14 +7,14 @@
       that stay); no run of this program comes before the game's own;
    2. opens the plan's roots (the player's folders) itself, grants the ACLs the plan keeps (bin\, the shader store, the
       drivers' caches, DLSS's, the env and controller files), records them and takes back an older start's that it serves
-      now, makes the "Longshot.Game" AppContainer profile (no capability: no network, spec 12.5), opens the .nup, and
+      now, makes the "ReLink.Game" AppContainer profile (no capability: no network, spec 12.5), opens the .nup, and
       starts the game in it: STARTUPINFOEX with the container's SID and a handle list of exactly the pipes it needs, in the
       builder's job, its standard handles the builder's own pipes. It serves the game's files (game_builder_file,
       build_core::files_windows) and controllers (game_builder_pad*, build_core::pads: SDL3 in the builder) on two of them;
-   3. takes the record's grants back at `longshot-builder sandbox-revoke`.
+   3. takes the record's grants back at `relink-builder sandbox-revoke`.
 
    Inside the container (the token says TokenIsAppContainer), hos_sandbox_start only connects to the builder's pipes (the
-   ends LONGSHOT_BUILDER_PIPES names), tells mods' network to use the builder's, checks it can read what it needs and logs
+   ends RELINK_BUILDER_PIPES names), tells mods' network to use the builder's, checks it can read what it needs and logs
    what the builder said (both in its channel's hello: game_builder_said's "needs" and "note"). A process already in an AppContainer
    that is not ours (the Test Farm's) is confined and has no builder's pipes. Outside one, unless HOS_SANDBOX=0 or
    --prepare-shaders, the start ends: the builder did not confine it.
@@ -164,8 +164,8 @@ static void inside(void) {
 #if HOS_HAS_NET_ENGINE
     bnet_use_builder(game_builder_net_running, game_builder_net_channel);   /* (the builder's engine; no builder: no link) */
 #endif
-    if (!builder && !getenv("LONGSHOT_BUILDER_PIPES"))
-        say("sandbox: in an AppContainer that is not Longshot's (no builder's pipes): no links or mods' network and local IPC");
+    if (!builder && !getenv("RELINK_BUILDER_PIPES"))
+        say("sandbox: in an AppContainer that is not ReLink's (no builder's pipes): no links or mods' network and local IPC");
     else if (!builder)
         say("sandbox: the builder could not be reached: no links or mods' network and local IPC");
     else

@@ -7,11 +7,11 @@
 //! A player's mod is bounded only when the game's start loads it, as the game's own loader decides it
 //! ([`modtool::loading_mods`]: installed, switched on in the builder's own copy of `profile.json`, taken when the
 //! game started and changed only by the builder's `set_mods`; not held, its code accepted in `trust.json`; the
-//! development mods `LONGSHOT_DEV_MODS` names too), by the manifest of the one copy the loader chose, and only as far
+//! development mods `RELINK_DEV_MODS` names too), by the manifest of the one copy the loader chose, and only as far
 //! as the player confirmed its network in the builder's own window (the trust file's `"net"`,
 //! `api::loader::trust::net_confirmed`, which the game cannot write). A grant for a mod whose network is not confirmed
 //! yet has the builder ask ([`Bounds::on_unconfirmed`]), however it was switched on (the game's Mods tab, the
-//! launcher, `longshot-builder mods enable`, an older profile). A development mod (`LONGSHOT_DEV_MODS`, the real
+//! launcher, `relink-builder mods enable`, an older profile). A development mod (`RELINK_DEV_MODS`, the real
 //! environment's: the developer chose it) has its network taken as confirmed, said once in the log. A mod the test mode
 //! tests ([`tested_mods`]) is known too, and asked about as a player's mod is. An id two copies claim is refused, never added
 //! together; a disabled or untrusted mod's manifest bounds nothing. The mods are read once a run and again after the
@@ -118,7 +118,7 @@ impl GrantBounds for Bounds {
             if !wanted.is_empty() && !said.iter().any(|d| d == id) {
                 said.push(id.to_owned());
                 eprintln!(
-                    "net: {id} is a development mod (LONGSHOT_DEV_MODS): its network ({}) is taken as confirmed, as \
+                    "net: {id} is a development mod (RELINK_DEV_MODS): its network ({}) is taken as confirmed, as \
                      the developer chose it",
                     wanted.join(", ")
                 );
@@ -144,7 +144,7 @@ pub fn net_permissions(m: &api::manifest::ModManifest) -> Vec<String> {
 }
 
 /// The folders of the mods the game's test mode tests, by its switches as it was started: `HOS_MOD_TESTS`' folder when it
-/// is a mod, else each mod in it, as the game reads it (mod_tests.rs). The game names them `LONGSHOT_DEV_MODS` only once
+/// is a mod, else each mod in it, as the game reads it (mod_tests.rs). The game names them `RELINK_DEV_MODS` only once
 /// started. A player's file of switches sets neither (build_core::env_own).
 #[must_use]
 pub fn tested_mods(switches: &[(String, String)]) -> Vec<PathBuf> {
@@ -180,13 +180,13 @@ impl Bounds {
         list: Arc<std::sync::Mutex<Option<Vec<u8>>>>,
         tested: Vec<PathBuf>,
     ) -> Bounds {
-        let dev: Vec<PathBuf> = std::env::var_os("LONGSHOT_DEV_MODS")
+        let dev: Vec<PathBuf> = std::env::var_os("RELINK_DEV_MODS")
             .map(|v| std::env::split_paths(&v).filter(|p| p.is_absolute()).collect())
             .unwrap_or_default();
         Bounds::of_with_dev(profile, version, cache, list, dev, tested)
     }
 
-    /// [`Bounds::of`] with the development mods `dev` (the folders `LONGSHOT_DEV_MODS` names) and the mods under test
+    /// [`Bounds::of`] with the development mods `dev` (the folders `RELINK_DEV_MODS` names) and the mods under test
     /// `tested` ([`tested_mods`]), which load as development mods do but are asked about.
     #[must_use]
     pub fn of_with_dev(

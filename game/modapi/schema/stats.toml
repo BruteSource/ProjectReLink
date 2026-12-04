@@ -1,4 +1,4 @@
-# The module "longshot/stats": the renderer's frame statistics, read only (#2434: the FPS counter's numbers, which the
+# The module "relink/stats": the renderer's frame statistics, read only (#2434: the FPS counter's numbers, which the
 # system mod fps-counter draws). Game side: api::services::stats, from host_sys::settings_link::frame_stats
 # (MkwVkRenderer.frame_stats, game/settings_caps.h LsFrameStats); the fake game: game/crates/modtool/src/testing_game/
 # (`game.frameStats`).
@@ -11,7 +11,7 @@ the last 4 seconds' frames, where each frame's time goes, the GPU's own time, th
 a permission of its own) what this PC renders with. Nothing is measured while no mod reads it: each read says how much it needs (`detail`), and the renderer \
 measures that much for a second after the last read that asked. The numbers move on four times a second (the graph's \
 columns sixty times), so a mod that shows them reads a few times a second, not every frame. `modTime` is the mod's own \
-script time, with no permission; `mods` every running mod's (`mods.inspect`, Longshot's own mods only)."""
+script time, with no permission; `mods` every running mod's (`mods.inspect`, ReLink's own mods only)."""
 
 [[function]]
 name = "frame"
@@ -41,7 +41,7 @@ name = "history"
 since = "0.1"
 permission = "stats.read"
 contexts = ["mod"]
-doc = """The frames since `since` (ms on the present clock, `longshot/time`'s `now()`) in one read, as bytes a typed \
+doc = """The frames since `since` (ms on the present clock, `relink/time`'s `now()`) in one read, as bytes a typed \
 array wraps (`new Float64Array(h.at)`): what a graph appends without a call a value. By default the graph's columns, \
 the renderer's 62.5 ms slots of the last 4 s with the slowest frame of each (as `graph`), stamped with their slot's \
 start: those starting at `since` or later, the newest (still filling) among them; pass `next` back as `since` to read \
@@ -59,7 +59,7 @@ name = "system"
 since = "0.1"
 permission = "stats.system"
 contexts = ["mod"]
-doc = """What this PC renders with: Longshot's version, the processor, the GPU and its driver, as the FPS counter's footer \
+doc = """What this PC renders with: ReLink's version, the processor, the GPU and its driver, as the FPS counter's footer \
 shows them. They identify the PC, so they are a permission of their own (`stats.system`), never held with a way off the \
 PC. Null without a renderer, and until a `frame` read has had the renderer measure. Asks for nothing itself."""
 returns = { type = "SystemInfo?", doc = "The names, frozen." }
@@ -81,6 +81,6 @@ since = "0.1"
 permission = "mods.inspect"
 contexts = ["mod"]
 doc = """Every running mod's script time, as `modTime` reads the caller's, in the Mods tab's order: what the mod \
-inspector shows. Other mods' numbers are `mods.inspect`'s, which only Longshot's built-in mods hold, and the runtime \
+inspector shows. Other mods' numbers are `mods.inspect`'s, which only ReLink's built-in mods hold, and the runtime \
 measures them every frame for such a mod."""
 returns = { type = "list<ModTime>", doc = "One a running mod, frozen; empty for none measured (as `modTime`'s null)." }

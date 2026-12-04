@@ -1,4 +1,4 @@
-//! The settings snapshot's layout, `LsSettings`, made from Longshot's own built-in native mods' `mod.toml` (#2434): the
+//! The settings snapshot's layout, `LsSettings`, made from ReLink's own built-in native mods' `mod.toml` (#2434): the
 //! area mods' first, in [`AREAS`]' order, then every other's by folder name (an optional one's, as `system/hdr`'s, read
 //! their declared defaults while it is off). One field for each setting a native side reads (its `"abi"`), so the game, the renderer and the host agree on one typed struct and
 //! no setting crosses by a number or a string of its key.
@@ -30,7 +30,7 @@ pub const AREAS: [&str; 6] = ["audio", "controls", "developer", "gameplay", "gra
 /// One setting read natively.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Field {
-    /// Its key in `longshot_options.ini`.
+    /// Its key in `relink_options.ini`.
     pub key: String,
     /// Its field's name.
     pub name: String,
@@ -149,7 +149,7 @@ pub fn header(fields: &[Field]) -> String {
     o.push_str(
         "/* The game's settings a native side reads, as the game holds them now: the renderer gets one at its start and at\n   \
          each change (MkwVkRenderer.settings_apply), the host reads the latest (game.h game_settings). Each field is the\n   \
-         value as longshot_options.ini holds it (a choice's first plus its index). */\n\
+         value as relink_options.ini holds it (a choice's first plus its index). */\n\
          typedef struct LsSettings {\n    \
          uint32_t size;          /* sizeof(LsSettings) */\n    \
          uint32_t reserved;\n    \

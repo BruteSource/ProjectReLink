@@ -108,7 +108,7 @@ pub fn check_places(out: &Path, work: &Path, builder: &[(&str, &Path)], game: &G
 
 /// Where an earlier builder kept the installed note, apart from the record: read when the record has no `files`
 /// section ([`RECORD_FILE`]), and gone once the record is next written (its `files` then hold it).
-pub const INSTALLED_NOTE: &str = ".longshot_installed.json";
+pub const INSTALLED_NOTE: &str = ".relink_installed.json";
 
 /// The installed note's key in the record ([`RECORD_FILE`]): what the last finish copied in, each file's hash and stat,
 /// what `verify` checks the folder against. The record and the note are one file, written whole together.
@@ -248,20 +248,20 @@ pub fn romfs_made_here(out: &Path) -> bool {
 }
 
 /// What old builders left in a game folder that nothing reads now, by name (make_game's: the game in `bin/`, its
-/// exefs and romfs copies): `bin/`'s files of those names (and `bin/` once empty), `.longshot_exefs/`, and every
-/// `.longshot_romfs*` but the index's note.
+/// exefs and romfs copies): `bin/`'s files of those names (and `bin/` once empty), `.relink_exefs/`, and every
+/// `.relink_romfs*` but the index's note.
 const BIN_FILES: [&str; 12] = [
-    "longshot",
-    "longshot.exe",
-    "longshot_vk.so",
-    "longshot_vk.dll",
+    "relink",
+    "relink.exe",
+    "relink_vk.so",
+    "relink_vk.dll",
     "libSDL2-2.0.so.0",
     "SDL2.dll",
     "SDL3.dll",
     "renhdrum.so",
     "renhdrum.dll",
-    "longshot.pdb",
-    "longshot_vk.pdb",
+    "relink.pdb",
+    "relink_vk.pdb",
     "image.bin",
 ];
 
@@ -275,7 +275,7 @@ pub fn after_swap(out: &Path, remove: &[String], romfs_dir: crate::stages::Romfs
 
 /// What the romfs's index takes out of the game folder: the builder's own files this index has none of (`remove`,
 /// by name), and the `romfs/` folder when `romfs_dir` is [`RomfsDir::Remove`](crate::stages::RomfsDir::Remove) (the
-/// stale dump's folder the game would read before the .nup). All `longshot-builder index` removes: it installs no
+/// stale dump's folder the game would read before the .nup). All `relink-builder index` removes: it installs no
 /// game, so an old builder's game in the folder stays the one there is to play.
 pub fn index_removals(out: &Path, remove: &[String], romfs_dir: crate::stages::RomfsDir) -> Vec<String> {
     let mut gone = Vec::new();
@@ -295,8 +295,8 @@ pub fn index_removals(out: &Path, remove: &[String], romfs_dir: crate::stages::R
     gone
 }
 
-/// What old builders left that nothing reads now ([`BIN_FILES`] in `bin/`, `bin/` once empty, `.longshot_exefs/`,
-/// the old `.longshot_romfs*`), removed: only after a build installed the game that replaces them.
+/// What old builders left that nothing reads now ([`BIN_FILES`] in `bin/`, `bin/` once empty, `.relink_exefs/`,
+/// the old `.relink_romfs*`), removed: only after a build installed the game that replaces them.
 pub fn sweep_old_builders(out: &Path) -> Vec<String> {
     let mut gone = Vec::new();
     let bin = out.join("bin");
@@ -313,7 +313,7 @@ pub fn sweep_old_builders(out: &Path) -> Vec<String> {
     for e in std::fs::read_dir(out).into_iter().flatten().flatten() {
         let name = e.file_name().to_string_lossy().into_owned();
         let old =
-            name == ".longshot_exefs" || (name.starts_with(".longshot_romfs") && name != game_files::romfs::INDEX_NOTE);
+            name == ".relink_exefs" || (name.starts_with(".relink_romfs") && name != game_files::romfs::INDEX_NOTE);
         if !old {
             continue;
         }
@@ -386,7 +386,7 @@ pub fn noted(out: &Path) -> (Vec<Noted>, Vec<String>) {
 }
 
 /// The files the finish writes itself after the swap, noted by [`note_written`].
-pub const WRITTEN: [&str; 2] = ["exefs_patches.txt", "longshot_version.txt"];
+pub const WRITTEN: [&str; 2] = ["exefs_patches.txt", "relink_version.txt"];
 
 /// Files the finish wrote itself after the swap ([`WRITTEN`]), noted as the builder's with their hash, so `verify`
 /// checks them too; one that is not there taken out of the note. Best effort, as the note is: why it could not be
@@ -489,7 +489,7 @@ fn locked(dst: &Path, e: &std::io::Error) -> Error {
     Error::player(
         "game_running",
         format!(
-            "Could not replace or remove {} ({e}). Close any running copy of Longshot from this folder, then build \
+            "Could not replace or remove {} ({e}). Close any running copy of ReLink from this folder, then build \
              again. The game folder is as it was before this build.",
             dst.display()
         ),
@@ -741,7 +741,7 @@ pub fn keep_chosen_language(old: Option<&str>, profile: &Path) -> Result<bool> {
 /// folder `out`: the settings folder's `settings.toml` (a profile's `settings/`, the game folder's `settings/` or organized
 /// `config/`: build_core::settings_folder) when it holds settings; else the older file the game reads into it once when it
 /// has none (settings_file::OLD_FILES): one there already (`settings.ini` first, as the game looks), else a profile's
-/// `settings.ini` or the game folder's `longshot_options.ini`, the file the game's one-time carry of a game folder's
+/// `settings.ini` or the game folder's `relink_options.ini`, the file the game's one-time carry of a game folder's
 /// settings from before fills (build_core::settings_folder::carry, which takes a file of that line alone for none).
 pub fn settings_path(profile: Option<&Path>, out: &Path) -> PathBuf {
     let dir = match profile {
@@ -753,7 +753,7 @@ pub fn settings_path(profile: Option<&Path>, out: &Path) -> PathBuf {
     if !blank {
         return toml;
     }
-    let old = ["settings.ini", "longshot_options.ini"].map(|n| dir.join(n));
+    let old = ["settings.ini", "relink_options.ini"].map(|n| dir.join(n));
     old.iter()
         .find(|p| p.is_file())
         .cloned()
@@ -858,12 +858,12 @@ pub fn language_text(code: &str) -> String {
     s
 }
 
-/// The game folder's `longshot_options.ini`, which the game's menu also writes.
+/// The game folder's `relink_options.ini`, which the game's menu also writes.
 pub fn options_path(out: &Path) -> PathBuf {
     if build_core::game_layout::organized(out) {
         out.join("config/build.ini")
     } else {
-        out.join("longshot_options.ini")
+        out.join("relink_options.ini")
     }
 }
 
@@ -878,7 +878,7 @@ pub fn folder_compile_shaders(out: &Path) -> Option<CompileShaders> {
     })
 }
 
-/// `compile_shaders=<n>` into the folder's `longshot_options.ini`, its other lines as they are. A file with only this
+/// `compile_shaders=<n>` into the folder's `relink_options.ini`, its other lines as they are. A file with only this
 /// line still makes the game's first start a first start (gpu/vk/vk_menu.cpp menu_init).
 pub fn write_compile_shaders(out: &Path, level: CompileShaders) -> Result<()> {
     let path = options_path(out);
@@ -890,7 +890,7 @@ pub fn write_compile_shaders(out: &Path, level: CompileShaders) -> Result<()> {
     fsx::write_if_changed(&path, format!("{}\n", lines.join("\n")).as_bytes()).map(|_| ())
 }
 
-/// `longshot_version.txt`: which release these tools are (`version=`) and their sources' fingerprint (`source=`, the
+/// `relink_version.txt`: which release these tools are (`version=`) and their sources' fingerprint (`source=`, the
 /// game's first log line's: the crash report calls a build a release only when the two match a release's), and where
 /// the game sends what the player agreed to send (the tree's addresses).
 pub fn version_text(
@@ -912,7 +912,7 @@ pub fn version_text(
 }
 
 /// The tree's list of what the game can do (`game/features.txt`: one name a line, `#` comments), as names: what the
-/// build records ([`Record::features`]) and `longshot-builder info` says as the game's capabilities.
+/// build records ([`Record::features`]) and `relink-builder info` says as the game's capabilities.
 pub fn features(tree_list: &str) -> Vec<String> {
     tree_list
         .lines()
@@ -923,7 +923,7 @@ pub fn features(tree_list: &str) -> Vec<String> {
 }
 
 /// The mods API's version of the tree (`game/modapi/schema/api.toml`'s `[api]` `version`), as
-/// `longshot_version.txt`'s line: `mods_api=<major.minor>\n`, or nothing when the schema is not there. The mod tools
+/// `relink_version.txt`'s line: `mods_api=<major.minor>\n`, or nothing when the schema is not there. The mod tools
 /// read it to warn of a mod whose `"api"` the game would keep off.
 pub fn mods_api_line(api_toml: &str) -> String {
     let mut in_api = false;
@@ -956,14 +956,14 @@ pub fn read_addresses(path: &Path) -> BTreeMap<String, String> {
 
 // ---- the build record
 
-/// The record a build leaves in the game folder (`longshot_build.json`): what `longshot-builder update` builds it again
+/// The record a build leaves in the game folder (`relink_build.json`): what `relink-builder update` builds it again
 /// from, and the mods its code was built with (`"mods"`), which the builder compares the mods with before it starts the
 /// game.
-pub const RECORD_FILE: &str = "longshot_build.json";
-/// The record's names in a game folder an earlier development builder made (`longshot_builder.json`, then for a while
-/// `longshot.json`, a name the game folder's record no longer has): read in this order
+pub const RECORD_FILE: &str = "relink_build.json";
+/// The record's names in a game folder an earlier development builder made (`relink_builder.json`, then for a while
+/// `relink.json`, a name the game folder's record no longer has): read in this order
 /// when [`RECORD_FILE`] is missing, and removed when the record is next written (only one that is a record).
-pub const OLD_RECORD_FILES: [&str; 2] = ["longshot_builder.json", "longshot.json"];
+pub const OLD_RECORD_FILES: [&str; 2] = ["relink_builder.json", "relink.json"];
 /// Every name the record of a game folder can have, the current one first.
 pub const RECORD_FILES: [&str; 3] = [RECORD_FILE, OLD_RECORD_FILES[0], OLD_RECORD_FILES[1]];
 const RECORD_FORMAT: u32 = 1;
@@ -984,8 +984,8 @@ pub struct Record {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stamp: Option<Stamp>,
     /// What the game built here can do that a launcher may ask of it, from the sources it was built from
-    /// (`game/features.txt`, [`features`]): `longshot-builder info`'s game capabilities. Empty in a record of an
-    /// earlier builder (whose `longshot_version.txt` had a `features=` line, which `info` reads then).
+    /// (`game/features.txt`, [`features`]): `relink-builder info`'s game capabilities. Empty in a record of an
+    /// earlier builder (whose `relink_version.txt` had a `features=` line, which `info` reads then).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub features: Vec<String>,
     /// NVIDIA Streamline's runtime, for a build asked for it (crate::runtimes::takes_streamline): `placed` beside the
@@ -1003,7 +1003,7 @@ pub struct Record {
 /// The stamp of a game folder's last build for a profile (the record's `stamp`): each part a string compared whole.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stamp {
-    /// The builder that made it: its release and source, or a developer's build's own (longshot-builder's main.rs).
+    /// The builder that made it: its release and source, or a developer's build's own (relink-builder's main.rs).
     pub builder: String,
     /// The key of what of the profile decides the build: its copy and upscalers (crate::play::Profile::key).
     pub profile: String,
@@ -1084,7 +1084,7 @@ mod tests {
         std::fs::create_dir_all(d.join("dump/romfs")).unwrap();
         std::os::unix::fs::symlink(d.join("dump"), d.join("link")).unwrap();
         let game = GameSource::Folder { romfs: d.join("dump/romfs"), exefs: d.join("dump/exefs") };
-        let out = d.join("link/romfs/Longshot"); // (not there: the build would make it, in the dump)
+        let out = d.join("link/romfs/ReLink"); // (not there: the build would make it, in the dump)
         let e = check_places(&out, &d.join("work"), &[], &game).unwrap_err();
         assert!(matches!(e, Error::Player { code: "game_files_overlap", .. }), "{e}");
         assert_eq!(compared(&d.join("link/a/../b")), compared(&d.join("dump")).join("b"));
@@ -1328,7 +1328,7 @@ mod tests {
 
     #[test]
     fn a_record_of_an_old_name_is_read_and_written_again_under_the_new_one() {
-        assert_eq!(RECORD_FILE, "longshot_build.json");
+        assert_eq!(RECORD_FILE, "relink_build.json");
         let d = scratch("record-old-name");
         let out = d.join("out");
         let rec = Record::new("v1", &GameSource::Nup("/g/x.nup".into()), &[]);
@@ -1349,13 +1349,13 @@ mod tests {
             std::fs::write(out.join(old), serde_json::to_vec(&older).unwrap()).unwrap();
             assert_eq!(Record::read(&out).unwrap().builder, "v1", "{old}");
         }
-        // (a longshot.json that is no record (someone else's file): not read as one, and never removed)
+        // (a relink.json that is no record (someone else's file): not read as one, and never removed)
         let _ = std::fs::remove_dir_all(&out);
         std::fs::create_dir_all(&out).unwrap();
-        std::fs::write(out.join("longshot.json"), br#"{"v":1,"game":"/g/x.nup"}"#).unwrap();
+        std::fs::write(out.join("relink.json"), br#"{"v":1,"game":"/g/x.nup"}"#).unwrap();
         assert_eq!(Record::read(&out).unwrap_err().code(), "not_built_here");
         rec.write(&out).unwrap();
-        assert!(out.join("longshot.json").is_file());
+        assert!(out.join("relink.json").is_file());
         assert_eq!(Record::read(&out).unwrap(), rec);
         std::fs::remove_dir_all(&d).unwrap();
     }
@@ -1398,35 +1398,35 @@ mod tests {
         let d = scratch("after-swap");
         let out = d.join("out");
         std::fs::create_dir_all(out.join("bin")).unwrap();
-        std::fs::create_dir_all(out.join(".longshot_exefs/main")).unwrap();
+        std::fs::create_dir_all(out.join(".relink_exefs/main")).unwrap();
         for f in [
-            "bin/longshot.exe",
+            "bin/relink.exe",
             "bin/SDL2.dll",
-            "longshot_damaged_files.txt",
-            ".longshot_romfs.idx",
-            ".longshot_romfs.json",
+            "relink_damaged_files.txt",
+            ".relink_romfs.idx",
+            ".relink_romfs.json",
         ] {
             std::fs::write(out.join(f), b"old").unwrap();
         }
-        let mut gone = after_swap(&out, &["longshot_damaged_files.txt".into(), "../escape".into()], Default::default());
+        let mut gone = after_swap(&out, &["relink_damaged_files.txt".into(), "../escape".into()], Default::default());
         gone.sort();
         assert_eq!(
             gone,
             [
-                ".longshot_exefs",
-                ".longshot_romfs.idx",
+                ".relink_exefs",
+                ".relink_romfs.idx",
                 "bin/",
                 "bin/SDL2.dll",
-                "bin/longshot.exe",
-                "longshot_damaged_files.txt"
+                "bin/relink.exe",
+                "relink_damaged_files.txt"
             ]
         );
-        assert!(out.join(".longshot_romfs.json").is_file(), "the index's own note stays");
+        assert!(out.join(".relink_romfs.json").is_file(), "the index's own note stays");
         // (a player's file in bin/ keeps it)
         std::fs::create_dir_all(out.join("bin")).unwrap();
         std::fs::write(out.join("bin/mine.txt"), b"mine").unwrap();
-        std::fs::write(out.join("bin/longshot"), b"old").unwrap();
-        assert_eq!(after_swap(&out, &[], Default::default()), ["bin/longshot"]);
+        std::fs::write(out.join("bin/relink"), b"old").unwrap();
+        assert_eq!(after_swap(&out, &[], Default::default()), ["bin/relink"]);
         assert!(out.join("bin/mine.txt").is_file());
         std::fs::remove_dir_all(&d).unwrap();
     }
@@ -1437,31 +1437,31 @@ mod tests {
         let (src, out) = (d.join("src"), d.join("out"));
         std::fs::create_dir_all(&src).unwrap();
         std::fs::create_dir_all(&out).unwrap();
-        std::fs::write(src.join("longshot-game"), b"game").unwrap();
-        install(&out, &[(src.join("longshot-game"), out.join("longshot-game"))], &[], &[], None).unwrap();
+        std::fs::write(src.join("relink-game"), b"game").unwrap();
+        install(&out, &[(src.join("relink-game"), out.join("relink-game"))], &[], &[], None).unwrap();
         let rec = Record::new("v1", &GameSource::Nup("/g/x.nup".into()), &[]);
         rec.write(&out).unwrap();
         let text = std::fs::read_to_string(out.join(RECORD_FILE)).unwrap();
         let v: serde_json::Value = serde_json::from_str(&text).unwrap();
-        assert!(v[FILES_KEY]["longshot-game"]["sha256"].is_string(), "one file, the record and its note: {text}");
+        assert!(v[FILES_KEY]["relink-game"]["sha256"].is_string(), "one file, the record and its note: {text}");
         assert_eq!(Record::read(&out).unwrap(), rec);
         assert!(!out.join(INSTALLED_NOTE).exists());
-        assert!(ours(&out, &out.join("longshot-game")));
+        assert!(ours(&out, &out.join("relink-game")));
         // (the record written again keeps its note; a note written again keeps the record)
         rec.write(&out).unwrap();
-        assert_eq!(installed(&out), ["longshot-game"]);
-        note_written(&out, &["longshot-game"]).unwrap();
+        assert_eq!(installed(&out), ["relink-game"]);
+        note_written(&out, &["relink-game"]).unwrap();
         assert_eq!(Record::read(&out).unwrap(), rec);
         // (a folder an earlier builder made: its note apart, read; merged at the next write, the file gone)
         let mut m: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&text).unwrap();
         let files = m.remove(FILES_KEY).unwrap();
         std::fs::write(out.join(RECORD_FILE), serde_json::to_vec(&m).unwrap()).unwrap();
         std::fs::write(out.join(INSTALLED_NOTE), serde_json::to_vec(&files).unwrap()).unwrap();
-        assert_eq!(installed(&out), ["longshot-game"]);
-        assert!(ours(&out, &out.join("longshot-game")));
+        assert_eq!(installed(&out), ["relink-game"]);
+        assert!(ours(&out, &out.join("relink-game")));
         rec.write(&out).unwrap();
         assert!(!out.join(INSTALLED_NOTE).exists(), "merged into the record");
-        assert_eq!(installed(&out), ["longshot-game"]);
+        assert_eq!(installed(&out), ["relink-game"]);
         std::fs::remove_dir_all(&d).unwrap();
     }
 
@@ -1654,7 +1654,7 @@ mod tests {
         assert!(check_places(&d.join("tree/build-linux/game"), &work, &[(TOOLS, &d.join("tree"))], &nup).is_ok());
         assert!(check_places(&d, &work, &[(TOOLS, &d.join("tree"))], &nup).is_err());
         // (a .nup beside the game folder is fine; inside the game folder or the work folder it is not)
-        assert!(check_places(&d.join("dl/Longshot"), &work, &[], &nup).is_ok());
+        assert!(check_places(&d.join("dl/ReLink"), &work, &[], &nup).is_ok());
         assert!(check_places(&d.join("dl"), &work, &[], &nup).is_err());
         assert!(check_places(&game, &d.join("dl"), &[], &nup).is_err());
         // (a dump: either way round, the game folder or the work folder)

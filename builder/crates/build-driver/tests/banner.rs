@@ -35,16 +35,16 @@ fn the_banner_is_published_in_the_game_folder_and_never_in_the_staging_one() {
 
     // a whole banner already in the game folder: it is the player's, and the step leaves it exactly as it is
     let whole = Image::new(1920, 620, 4, &[7, 7, 7, 255]).png();
-    std::fs::write(out.join("longshot_hero.png"), &whole).unwrap();
+    std::fs::write(out.join("relink_hero.png"), &whole).unwrap();
     FinishAssets.game_banner(&at, &reporter()).unwrap();
-    assert_eq!(std::fs::read(out.join("longshot_hero.png")).unwrap(), whole, "the player's banner is untouched");
-    assert!(!into.join("longshot_hero.png").exists(), "and the staging folder never holds one");
+    assert_eq!(std::fs::read(out.join("relink_hero.png")).unwrap(), whole, "the player's banner is untouched");
+    assert!(!into.join("relink_hero.png").exists(), "and the staging folder never holds one");
 
     // without one the step reads that movie and fails on it, and still publishes nothing anywhere
-    std::fs::remove_file(out.join("longshot_hero.png")).unwrap();
+    std::fs::remove_file(out.join("relink_hero.png")).unwrap();
     let err = FinishAssets.game_banner(&at, &reporter()).unwrap_err();
     assert!(format!("{err}").contains("the movie"), "the fault names the movie: {err}");
-    assert!(!out.join("longshot_hero.png").exists() && !into.join("longshot_hero.png").exists());
+    assert!(!out.join("relink_hero.png").exists() && !into.join("relink_hero.png").exists());
 }
 
 #[test]
@@ -52,8 +52,8 @@ fn a_nup_game_reads_through_its_index_not_a_missing_romfs_folder() {
     let game = scratch("nup-index");
     std::fs::create_dir_all(game.join("data")).unwrap();
     std::fs::write(game.join("data/image.bin"), b"").unwrap(); // (an organized game: its files are under data/)
-    std::fs::write(game.join("data/longshot_romfs.idx"), b"not an index").unwrap();
+    std::fs::write(game.join("data/relink_romfs.idx"), b"not an index").unwrap();
     let err = hero_in_game(&game, &reporter()).unwrap_err().to_string();
-    assert!(err.contains("longshot_romfs.idx"), "the command must try the .nup index first, said: {err}");
+    assert!(err.contains("relink_romfs.idx"), "the command must try the .nup index first, said: {err}");
     assert!(!game.join("romfs").exists(), "there is no folder to fall back to");
 }

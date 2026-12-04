@@ -1,4 +1,4 @@
-//! `longshot/i18n`: a mod's translations. Its folder's `strings/<lang>.json` (a language code each: `en.json`,
+//! `relink/i18n`: a mod's translations. Its folder's `strings/<lang>.json` (a language code each: `en.json`,
 //! `pt-BR.json`), each a JSON object of texts by key, nested objects joined with `.`. A key is looked up in the menu's
 //! language (the renderer's status, `menu_lang`: the Menu language setting, Auto worked out to the game's), then that language's first part (`pt` for `pt-BR`), then English, then the key itself (said once in
 //! the log when the mod has an `en.json` that lacks it). Its values fill it in: an object's by name (`{name}`), a list's
@@ -532,7 +532,7 @@ impl Services {
 
 impl Services {
     /// `key` filled from `vars` in mod `id`'s strings, in the menu's language: `t`'s lookup, for a service that gives a
-    /// mod finished words (`longshot/settings-host`). Kept by its key and values until the language changes.
+    /// mod finished words (`relink/settings-host`). Kept by its key and values until the language changes.
     /// Mod `id`'s word for `key` in the menu's language now, as if its strings said `text` (a test's).
     #[cfg(test)]
     pub(crate) fn word_for_tests(&self, id: &ModId, key: &str, text: &str) {

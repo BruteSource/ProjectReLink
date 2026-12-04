@@ -2,7 +2,7 @@
 #1075).
 
 In Native HDR the HUD copies are the game's linear picture and the frame presented is HDR10, so under the HUD the
-HUD-less copy is encoded as HDR10: as the standards have it and as Longshot's own HDR10 output encodes a linear picture
+HUD-less copy is encoded as HDR10: as the standards have it and as ReLink's own HDR10 output encodes a linear picture
 (hdr_encode.comp's Expanded mode with no highlight gain, vk_paint.cpp hdr10_of), Rec. 709's primaries to Rec. 2020's
 (ITU-R BT.2087), 1 at the paper white, then per channel ST 2084's PQ (ITU-R BT.2100) of the light over 10000 nits.
 Checked:
@@ -170,7 +170,7 @@ def check_encode_text(pq):
         raise SystemExit("fg_hudless_pq.comp: pq1's constants are not hdr_encode.comp's (%s against %s)" % (body, consts))
     if "max(rec2020(c), vec3(0.0)) * white" not in block(pq, "vec3 pq_encode("):
         raise SystemExit("fg_hudless_pq.comp: pq_encode does not take light below 0 as none, as hdr_encode.comp does")
-    # (the same primaries as Longshot's own HDR10 overlays, digit for digit)
+    # (the same primaries as ReLink's own HDR10 overlays, digit for digit)
     paint = (ROOT / "gpu/vk/vk_paint.cpp").read_text(encoding="utf-8")
     rows = re.findall(r"code\(([0-9.]+)f \* r \+ ([0-9.]+)f \* g \+ ([0-9.]+)f \* b\)", block(paint, "Col hdr10_of("))
     if [[float(v) for v in r] for r in rows] != mine:

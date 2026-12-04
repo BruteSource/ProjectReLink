@@ -13,13 +13,13 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-/// A tool on PATH the tests compile or link with; a test fails without it, unless `LONGSHOT_NO_CLANG=1` says to pass
+/// A tool on PATH the tests compile or link with; a test fails without it, unless `RELINK_NO_CLANG=1` says to pass
 /// over what needs it (the rule lift's, llvm's and site_hooks' tests follow), so a PC or CI job that lacks it does not
 /// pass these checks without running them.
 fn tool(name: &str) -> Option<PathBuf> {
     let found = build_compile::toolchain::which(name);
-    if found.is_none() && std::env::var("LONGSHOT_NO_CLANG").as_deref() != Ok("1") {
-        panic!("no {name} to compile and link the tests' files with (LONGSHOT_NO_CLANG=1 passes over these checks)");
+    if found.is_none() && std::env::var("RELINK_NO_CLANG").as_deref() != Ok("1") {
+        panic!("no {name} to compile and link the tests' files with (RELINK_NO_CLANG=1 passes over these checks)");
     }
     found
 }

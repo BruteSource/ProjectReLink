@@ -1,4 +1,4 @@
-# The module "longshot/input": the controller (spec 9.9). Where each piece comes from in the host: docs/dev/reference/mods-input.md.
+# The module "relink/input": the controller (spec 9.9). Where each piece comes from in the host: docs/dev/reference/mods-input.md.
 
 [namespace]
 name = "input"

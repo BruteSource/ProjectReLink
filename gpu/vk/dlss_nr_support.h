@@ -39,8 +39,8 @@ inline Issue linux_capability(bool queried, bool available, bool unsupported, bo
 inline const char* message(Issue issue) {
     switch (issue) {
     case Issue::missing_runtime:
-        return "DLSS 5 is off: NVIDIA's nvngx_dlssnr.dll is not in the game's ngx folder (or LOCALAPPDATA's Longshot/ngx). "
-               "Longshot does not include or download it.";
+        return "DLSS 5 is off: NVIDIA's nvngx_dlssnr.dll is not in the game's ngx folder (or LOCALAPPDATA's ReLink/ngx). "
+               "ReLink does not include or download it.";
     case Issue::unsupported_gpu:
 #ifdef _WIN32
         return "DLSS 5 is off: NVIDIA says this GPU and driver do not run its neural rendering (DLSS itself is not enough). "
@@ -49,7 +49,7 @@ inline const char* message(Issue issue) {
         return "DLSS 5 is off: NVIDIA says this GPU and driver do not run its neural rendering (DLSS itself is not enough).";
 #endif
     case Issue::checking_files:
-        return "DLSS 5 waits a moment: Longshot is still checking the FP16 file (once at each start).";
+        return "DLSS 5 waits a moment: ReLink is still checking the FP16 file (once at each start).";
     case Issue::needs_upscaler:
         return "DLSS 5 is off: choose NVIDIA DLSS, DLAA or AMD FSR as the Upscaler. The game's own upscaler cannot run it.";
     case Issue::needs_driver:
@@ -78,7 +78,7 @@ inline const char* message(Issue issue) {
         return "DLSS 5 is off: the native Linux NGX cannot load DLSS's runtime from a folder whose path is not ASCII. Put it in "
                "an ASCII path, set RX_VK_DLSS_DIR to it and restart.";
     case Issue::fp16_forwarder:
-        return "DLSS 5 is off: longshot_nvngx.dll_nr.dll, which runs the FP16 model, is not beside longshot_vk.dll. Build the "
+        return "DLSS 5 is off: relink_nvngx.dll_nr.dll, which runs the FP16 model, is not beside relink_vk.dll. Build the "
                "game again.";
     case Issue::fp16_failed:
         return "DLSS 5 is off: the FP16 model (nvngx_dlssnr.dll in the fp16 folder) would not start on this GPU and driver. The "

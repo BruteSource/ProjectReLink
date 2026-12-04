@@ -15,7 +15,7 @@
 //! 4. Each texture replaced has its numbers taken from the file the game is served for it ([`Game::served`]),
 //!    kept in `modcache/texture_hashes.txt` by the file's size and time so a later start reads only what changed.
 //!
-//! The renderer then asks for the replacements and their images ([`State`], through `longshot-game`'s
+//! The renderer then asks for the replacements and their images ([`State`], through `relink-game`'s
 //! `game_texture_replacement*`). With no pack nothing is read: not the index, not a file of the game. Everything made
 //! here is made from the player's game and stays in `modcache/`, on the player's PC.
 
@@ -60,7 +60,7 @@ pub enum Decoded {
     NoDecoder,
 }
 
-/// The game's files, as the game side reads them (`longshot-game`'s, over the host's RomFS and the mods' layers).
+/// The game's files, as the game side reads them (`relink-game`'s, over the host's RomFS and the mods' layers).
 pub trait Game {
     /// Every `.bntx.zs` file of the game's own RomFS (no mod's), its path there and its stored size, in path order.
     fn texture_files(&self) -> Vec<(String, u64)>;
@@ -448,7 +448,7 @@ pub fn start(disk: &dyn Disk, game: &dyn Game, cache_dir: &Path, mods: &[Pack]) 
     state
 }
 
-/// A job's pictures, then its `job.json` (off the game's start: a thread of `longshot-game`'s). Each texture's
+/// A job's pictures, then its `job.json` (off the game's start: a thread of `relink-game`'s). Each texture's
 /// picture: level 0 of the texture in the file the game is served for it (a mod's file in the game's place is what is
 /// upscaled), decoded by the renderer's decoder and written as an RGBA PNG, `in/<file>/<name>.png`. A picture whose
 /// `in/sources.txt` line says it was made from the same file is kept. Textures with no picture (a format the decoder

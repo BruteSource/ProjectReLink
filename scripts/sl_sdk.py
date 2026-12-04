@@ -1,26 +1,26 @@
-"""NVIDIA Streamline's SDK files for a Windows build with NVIDIA DLSS Frame Generation through Streamline (LONGSHOT_SL_SDK,
+"""NVIDIA Streamline's SDK files for a Windows build with NVIDIA DLSS Frame Generation through Streamline (RELINK_SL_SDK,
 gpu/vk/vk_dlssg.cpp): scripts/fetch.py streamline, which loads this file as a module.
 
-NVIDIA's files are not part of Longshot and are never committed or bundled: Streamline is under its own license (the SDK's
+NVIDIA's files are not part of ReLink and are never committed or bundled: Streamline is under its own license (the SDK's
 license.txt), DLSS Frame Generation's runtime under the NVIDIA RTX SDKs license (nvngx_dlss.license.txt) and Reflex's under
 NVIDIA's (reflex.license.txt), each fetched beside the files; read them before using them. Since Streamline 2.7.32 its
 binaries are only in its release zip, not in its repository, so this downloads the zip of one pinned release, checks its
 SHA-256, and takes out of it, each file checked against its own SHA-256, into <sdk folder> in the SDK's own layout:
   - the licenses and the SDK's headers (include/): what the build reads;
-  - the runtime the game loads from beside longshot-game.exe (bin/x64/): sl.interposer.dll, sl.common.dll, sl.dlss_g.dll,
+  - the runtime the game loads from beside relink-game.exe (bin/x64/): sl.interposer.dll, sl.common.dll, sl.dlss_g.dll,
     sl.reflex.dll, sl.pcl.dll, nvngx_dlssg.dll and NvLowLatencyVk.dll.
 The zip (276 MB) is deleted once its files are out, and a run that finds every file there and right downloads nothing.
 For the Windows game only (a Linux PC can fetch it for a build with RX_TARGET=windows): Streamline has no Linux runtime.
 
 Usage:  python -I scripts/fetch.py streamline [--accept-nvidia-license] [--game <game folder>] [--build-only] [<sdk folder>]
   <sdk folder>: default sdk/sl in the development folder (`dev.py paths sdk`); work/sl-sdk when this file is run itself
-  --game: the runtime copied beside the game's longshot-game.exe too (the game folder itself;
-          longshot-builder compiles with the same release's headers, third_party/streamline, and puts its runtime in a
+  --game: the runtime copied beside the game's relink-game.exe too (the game folder itself;
+          relink-builder compiles with the same release's headers, third_party/streamline, and puts its runtime in a
           game folder only for a profile that takes it). A runtime file
           there already that is not this release's is left alone, and then none of the runtime is copied
   --build-only: only what the build reads, not the runtime (a compile check)
   --accept-nvidia-license: NVIDIA's licenses accepted without the question (scripts, CI)
-Then build with LONGSHOT_SL_SDK=<sdk folder> and --upscaler dlss (Windows), in place of third_party/streamline's headers.
+Then build with RELINK_SL_SDK=<sdk folder> and --upscaler dlss (Windows), in place of third_party/streamline's headers.
 """
 import argparse
 import hashlib
@@ -67,7 +67,7 @@ BUILD = [
     ("include/sl_template.h", "af2d4a61361f2603872dcb6edc86cc9e18912762a5c03e6a782ff39a8c3b871b"),
     ("include/sl_version.h", "2a43f565b45a07d4a4259dc61038ec93a7fb8ce7cb3509ea1fbeeb217f9a1ce8"),
 ]
-# the runtime gpu/vk/vk_dlssg.cpp loads from beside longshot-game.exe: Streamline's interposer and the plugins it asks for (DLSS
+# the runtime gpu/vk/vk_dlssg.cpp loads from beside relink-game.exe: Streamline's interposer and the plugins it asks for (DLSS
 # Frame Generation, Reflex, PCL: sl.common is every plugin's), DLSS Frame Generation's own network and Reflex's Vulkan library
 RUNTIME = [
     ("bin/x64/sl.interposer.dll", "b1d7395aebd7b9722841d64dcf7433680020b6a8e421f851c16d5ba0c2182edf"),
@@ -83,10 +83,10 @@ NOTICE = """\
 NVIDIA DLSS Frame Generation: this downloads NVIDIA Streamline's SDK (release v%s, %s) from
 github.com/NVIDIA-RTX/Streamline:
   %s
-NVIDIA's files are NVIDIA's, not Longshot's, and are under NVIDIA's licenses: Streamline's (license.txt), the NVIDIA RTX SDKs
+NVIDIA's files are NVIDIA's, not ReLink's, and are under NVIDIA's licenses: Streamline's (license.txt), the NVIDIA RTX SDKs
 license for DLSS Frame Generation (bin/x64/nvngx_dlss.license.txt) and NVIDIA's for Reflex (bin/x64/reflex.license.txt),
-saved beside the files. Using them means accepting them. Longshot never includes or redistributes them: they stay on this
-PC, in the SDK folder and beside the game's longshot-game.exe. Never share a game folder built with them.""" % (VERSION, ZIP, RELEASE_URL)
+saved beside the files. Using them means accepting them. ReLink never includes or redistributes them: they stay on this
+PC, in the SDK folder and beside the game's relink-game.exe. Never share a game folder built with them.""" % (VERSION, ZIP, RELEASE_URL)
 
 
 def files(runtime=True):
@@ -95,7 +95,7 @@ def files(runtime=True):
 
 
 def runtime_names():
-    """The runtime's file names, as they go beside longshot-game.exe"""
+    """The runtime's file names, as they go beside relink-game.exe"""
     return [p.rsplit("/", 1)[1] for p, _ in RUNTIME]
 
 
@@ -105,7 +105,7 @@ def runtime(sdk):
 
 
 def headers(sdk):
-    """This SDK folder has the headers the build reads (what longshot-builder's packages::sl_sdk looks for)"""
+    """This SDK folder has the headers the build reads (what relink-builder's packages::sl_sdk looks for)"""
     return os.path.isfile(os.path.join(sdk, "include", "sl.h"))
 
 
@@ -177,7 +177,7 @@ def fetch(sdk, opener=urllib.request.urlopen, say=print, runtime=True):
 
 
 def install_runtime(sdk, folder, say=print):
-    """The SDK folder's runtime copied into folder (made when missing), beside longshot-game.exe: the files placed. A runtime file
+    """The SDK folder's runtime copied into folder (made when missing), beside relink-game.exe: the files placed. A runtime file
     there already that is not this release's (a player's own nvngx_dlssg.dll, another release's plugins) is left alone and
     nothing is copied, as fetch.py does for FSR 4 and XeSS: Streamline's interposer and plugins go together, so this release's
     files are not put beside another's. say tells which, and [] is returned"""
@@ -199,7 +199,7 @@ def install_runtime(sdk, folder, say=print):
 
 
 def beside_exe(game):
-    """Where the game's longshot-game.exe is in a game folder: the folder itself"""
+    """Where the game's relink-game.exe is in a game folder: the folder itself"""
     return game
 
 
@@ -219,7 +219,7 @@ def main(argv=None, default=None):
     """default: the SDK folder when none is given (scripts/fetch.py streamline: the development folder's sdk/sl)"""
     p = argparse.ArgumentParser(prog="fetch.py streamline" if default else None, description=__doc__.split("\n")[0])
     p.add_argument("sdk", nargs="?")
-    p.add_argument("--game", help="a game folder: the runtime beside its longshot-game.exe")
+    p.add_argument("--game", help="a game folder: the runtime beside its relink-game.exe")
     p.add_argument("--accept-nvidia-license", action="store_true")
     p.add_argument("--build-only", action="store_true", help="not the runtime: only what the build reads")
     a = p.parse_args(argv)
@@ -241,7 +241,7 @@ def main(argv=None, default=None):
     if a.game:
         for dst in install_runtime(sdk, beside_exe(a.game)):
             print("sl-sdk: %s" % dst, flush=True)
-    print("sl-sdk: build with LONGSHOT_SL_SDK=%s" % sdk, flush=True)
+    print("sl-sdk: build with RELINK_SL_SDK=%s" % sdk, flush=True)
     return 0
 
 

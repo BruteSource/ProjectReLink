@@ -3,9 +3,9 @@
 //! A source is one of:
 //!
 //! - **a git URL** (`https://…/x.git`, a forge's repository page, `git@host:path`, `ssh://…`), fetched shallow: with
-//!   `longshot-repo.json` (and its `.sig`) at its root it is a repo; with `mod.toml` at its root, or at the folder
+//!   `relink-repo.json` (and its `.sig`) at its root it is a repo; with `mod.toml` at its root, or at the folder
 //!   `path` names (`--path`, or `?path=sub/dir` in the URL), a single mod;
-//! - **an HTTPS URL to a `longshot-repo.json`** (a static site): a repo, its signature at the same URL + `.sig`;
+//! - **an HTTPS URL to a `relink-repo.json`** (a static site): a repo, its signature at the same URL + `.sig`;
 //! - **an HTTPS URL to an `.lsmod`**: a single mod with one release, a new release when the URL's content changes.
 //!
 //! A single git mod's releases are its tags: a tag named as a version (`v1.2.0`, `1.2.0`) is that version, any other
@@ -166,7 +166,7 @@ pub enum Origin {
         /// The mod's folder.
         path: Option<String>,
     },
-    /// A `longshot-repo.json` over HTTPS.
+    /// A `relink-repo.json` over HTTPS.
     RepoFile(String),
     /// An `.lsmod` over HTTPS.
     Package(String),
@@ -780,8 +780,8 @@ mod tests {
             Origin::Git { url: "https://h/o/r".into(), path: Some("a".into()) }
         );
         assert_eq!(
-            g("https://site/x/longshot-repo.json", None),
-            Origin::RepoFile("https://site/x/longshot-repo.json".into())
+            g("https://site/x/relink-repo.json", None),
+            Origin::RepoFile("https://site/x/relink-repo.json".into())
         );
         assert_eq!(g("https://site/hud-1.0.0.lsmod", None), Origin::Package("https://site/hud-1.0.0.lsmod".into()));
         assert!(origin("http://h/o/r.git", None).is_err());

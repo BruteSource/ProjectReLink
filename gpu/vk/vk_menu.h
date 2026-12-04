@@ -29,7 +29,7 @@ struct Options {
     int hdr = 0;          // (relink) HDR10 out (vk_framegen.cpp framegen_hdr): 0 off, 1 the SDR picture expanded, 2 the game's own (native) HDR; when the display has it (the swapchain made again at once)
     int resolution = 0;   // the 3D's (Render resolution): 0 Auto (the game's dynamic resolution), else a share of the output,
                           // 1..6 = 100%, 75%, 67%, 50%, 58%, 33% (upscaler_rows.h; the hook sites dynres.*, render.fixedScale*)
-    int drs_min_scale = 2; // (longshot) Dynamic resolution minimum floor: 0 33%, 1 42%, 2 50% (default) (drs.h)
+    int drs_min_scale = 2; // (relink) Dynamic resolution minimum floor: 0 33%, 1 42%, 2 50% (default) (drs.h)
     int output_res = 0;   // the game's whole frame, docked: 0 its 2048x1152, then the sizes the screen offers (vk_menu.cpp outputs,
                           // display_modes.h), then the player's own (custom_output); saved as the size (output_res=3840x2160) and read
                           // once, at the start (host/nn_applet.c)
@@ -98,7 +98,7 @@ int menu_antilag();
 bool menu_render_thread();
 bool menu_recorder_thread();
 void menu_set_gpu_count(int count);
-/// (longshot) The row with this value takes a restart from now on, its start value (framegen_restart_value) what the game
+/// (relink) The row with this value takes a restart from now on, its start value (framegen_restart_value) what the game
 /// runs with: Frame generation's where the replay's queue's global priority follows it (vk_main.cpp create_device, once the
 /// device is made). The settings host keeps the rows' restarts (#2434): the renderer's status says while a change waits for
 /// this one (LS_FG_WAITS_RESTART). True for Frame generation's value; false for any other (nothing follows it)
@@ -181,7 +181,7 @@ struct StartupView;
 void startup_screen(const StartupView* view);
 /// (MkwVkRenderer.startup_view, version 78) The start-up screen as it is now, for the game side, which draws it
 int menu_startup_view(LsStartupView* out);
-/// (MkwVkRenderer.frame_stats, version 79) The frame statistics a mod reads (longshot/stats); detail what it needs measured
+/// (MkwVkRenderer.frame_stats, version 79) The frame statistics a mod reads (relink/stats); detail what it needs measured
 int menu_frame_stats(LsFrameStats* out, int detail);
 /// (MkwVkRenderer.frame_samples, version 87) The frames presented after since_ns (the host's clock), oldest first, the last
 /// 4 s at most, on the host's clock: their count, out filled up to cap (the newest)

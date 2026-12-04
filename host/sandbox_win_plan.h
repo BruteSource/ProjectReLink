@@ -1,6 +1,6 @@
-/* (longshot) What the game's side of the Windows process sandbox decides, as plain C with no system call (host/sandbox_windows.c
+/* (relink) What the game's side of the Windows process sandbox decides, as plain C with no system call (host/sandbox_windows.c
    applies it; docs/dev/reference/sandbox.md#windows says what it means for a player): whether this start runs here, is refused
-   or is already confined, the path form the game's file layer asks the builder in (game/crates/longshot-game builder_link files.rs), and what the
+   or is already confined, the path form the game's file layer asks the builder in (game/crates/relink-game builder_link files.rs), and what the
    builder hands the confined game (the .nup's handle, the needs list, the note). The plan itself (which folders and files
    the container is given, and how) and the record of its grants are the builder's: build_core::sandbox_windows::plan,
    ported one for one from what was here. tests/test_sandbox_windows.py builds this header alone on the host.
@@ -34,11 +34,11 @@ static inline int sbxw_decide(int mode, int in_container, int prepare_only) {
 /* ---- paths ---- */
 #define SBXW_PATH_MAX 1024
 /* ---- the confined game's environment, set by the builder ---- */
-#define SBXW_NUP_HANDLE_ENV "LONGSHOT_NUP_HANDLE"       /* (the .nup's handle the builder opened: sbxw_handle_parse) */
+#define SBXW_NUP_HANDLE_ENV "RELINK_NUP_HANDLE"       /* (the .nup's handle the builder opened: sbxw_handle_parse) */
 /* (the ProgramData folder as Windows names it to the builder, a drive's whole path: the file layer's answer to
    SHGetKnownFolderPath(FOLDERID_ProgramData) where Windows refuses it to the container, host/hos_file_windows.c;
    build_core::sandbox_windows PROGRAM_DATA_ENV) */
-#define SBXW_PROGRAMDATA_ENV "LONGSHOT_SANDBOX_PROGRAMDATA"
+#define SBXW_PROGRAMDATA_ENV "RELINK_SANDBOX_PROGRAMDATA"
 
 /* ---- what the confined side reads of the builder's note (its hello's "note": game_builder_said) ----
    Lines of the log, each "sandbox: ...", at most SBXW_NOTE_MAX bytes: only lines that start so are logged (the note is
@@ -55,7 +55,7 @@ static inline int sbxw_note_line_ok(const char *line, size_t n) {
 /* ---- the .nup's handle ----
    The builder opens the player's .nup read-only (as host/romfs_index.c romfs_os_open does: overlapped, sharing read
    and write) and the confined game inherits that handle (PROC_THREAD_ATTRIBUTE_HANDLE_LIST), its value in
-   LONGSHOT_NUP_HANDLE as "0x" and hex digits. So the .nup is read whatever its ACL lets this user change: a .nup the player
+   RELINK_NUP_HANDLE as "0x" and hex digits. So the .nup is read whatever its ACL lets this user change: a .nup the player
    may read but not re-permission (error 5 at its grant) still plays confined. The index's own checks (the .nup's size and
    its TOC's SHA-256) still say whether it is the one the game was built from. A value that is not a handle's (0, a low bit
    set, more than 8 hex digits) is refused, and the game opens the .nup by its path as before */

@@ -1,7 +1,7 @@
 # build-compile
 
 The builder's compile stage: the lift's gen/ folder and the tree's sources into the game's executable and the
-renderer's module (`longshot_vk.so` / `longshot_vk.dll`). It finds the tools, plans every unit with its flags, takes
+renderer's module (`relink_vk.so` / `relink_vk.dll`). It finds the tools, plans every unit with its flags, takes
 each object the store already holds by its key, compiles the rest under the memory gate, the longest first, and links.
 
 ## Main parts
@@ -25,7 +25,7 @@ each object the store already holds by its key, compiles the rest under the memo
 
 ## Used by / uses
 
-Used by `build-driver` and `longshot-builder` (and `synthetic-game`'s test). Uses `build-core`, lzma-rs, miniz_oxide, serde, serde_json and
+Used by `build-driver` and `relink-builder` (and `synthetic-game`'s test). Uses `build-core`, lzma-rs, miniz_oxide, serde, serde_json and
 sha1_smol.
 
 ## Rules it keeps

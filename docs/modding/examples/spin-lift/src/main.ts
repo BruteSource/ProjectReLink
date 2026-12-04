@@ -3,10 +3,10 @@
 // (setRotation, setVelocity), each made by the game at the actor's next update, on its own thread, through the game's
 // own setter (docs/modding/actors.md). TypeScript, compiled by the game as it loads it.
 
-import { dropped, lifted, list, thrown } from "longshot/actors";
-import { update } from "longshot/game";
-import log from "longshot/log";
-import { state } from "longshot/player";
+import { dropped, lifted, list, thrown } from "relink/actors";
+import { update } from "relink/game";
+import log from "relink/log";
+import { state } from "relink/player";
 
 /** How near Link an Octorok turns to face him, in metres. */
 const RANGE = 12;

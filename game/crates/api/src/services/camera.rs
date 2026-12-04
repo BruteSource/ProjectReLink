@@ -1,6 +1,6 @@
-//! `longshot/camera` and `game.pause` (camera.c, services_input.c): the gameplay view as the game last built it, a
+//! `relink/camera` and `game.pause` (camera.c, services_input.c): the gameplay view as the game last built it, a
 //! mod's override of it under the claim `camera`, the game held still by any number of mods' pauses, and the game's
-//! HUD hidden while any hide is held (`longshot/ui`'s `hideGameHud`). Also the projection of a world point through
+//! HUD hidden while any hide is held (`relink/ui`'s `hideGameHud`). Also the projection of a world point through
 //! this frame's view, which the UI's world roots and placed sounds use.
 //!
 //! Everything here runs on the main thread at the acquire phase. Each override, pause and hide is a live effect in the

@@ -1,4 +1,4 @@
-/* (longshot) The button prompts' faces (host/prompts.c): their names and the Switch's default pad inputs, as the build draws
+/* (relink) The button prompts' faces (host/prompts.c): their names and the Switch's default pad inputs, as the build draws
    them (prompts_faces.h, generated from builder/crates/build-assets/src/prompts/faces.rs), and the face Auto picks for a
    controller by its name and the type SDL gives it. tests/test_prompt_auto_face.py compiles this file. */
 #include "prompts_parts.h"

@@ -23,17 +23,17 @@ const LEFT_OUT: &[&str] = &[
     "pnpm-lock.yaml",
     "bun.lockb",
     "tsconfig.json",
-    "longshot-env.d.ts",
+    "relink-env.d.ts",
     // (mise's: the tools the author runs)
     "mise.toml",
     "mise.local.toml",
     // (`mod types`' API declarations and other mods' declarations: the author's, not the mod's)
     "types",
-    "longshot-lock.json",
+    "relink-lock.json",
     // (made of the player's own game files, which never ship)
-    "longshot-components.d.ts",
-    "longshot-components.json",
-    "longshot-ainb-schema.txt",
+    "relink-components.d.ts",
+    "relink-components.json",
+    "relink-ainb-schema.txt",
     // (`mod init`'s instructions for a coding agent)
     "AGENTS.md",
     "CLAUDE.md",
@@ -153,7 +153,7 @@ mod tests {
             "old.LSMOD",
             "link.skeleton.gltf",
             "effects/tone.glsl.spv",
-            "types/longshot.d.ts",
+            "types/relink.d.ts",
             "AGENTS.md",
         ] {
             assert!(!ships(no), "{no}");

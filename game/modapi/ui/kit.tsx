@@ -1,7 +1,7 @@
-// UI's kit, the module "longshot/ui/kit": TypeScript Longshot ships over longshot/ui's primitives and
+// UI's kit, the module "relink/ui/kit": TypeScript ReLink ships over relink/ui's primitives and
 // styles, so every control here is a composition a mod could write itself (docs/modding/ui.md, The kit). The game
 // compiles it with its own compiler the first time a mod imports it in a run (script::modules' shipped TypeScript),
-// as it compiles a mod's own TSX; its types are modapi/ui/longshot-ui.d.ts's "longshot/ui/kit".
+// as it compiles a mod's own TSX; its types are modapi/ui/relink-ui.d.ts's "relink/ui/kit".
 //
 // Every look is a style of the theme's tokens ("$accent", "$space.3"): the player's Menu theme decides the colours, and
 // a mod restyles a control by giving its own style after the kit's (style={[mine]} is added after the kit's own).
@@ -9,8 +9,8 @@
 import {
   Box, ChoiceBase, Icon, KeybindBase, Pressable, Scroll, SliderBase, TabsBase, Text, TextInputBase, settingSpec, styles,
   memo, useEffect, useRef, useSetting, useState,
-} from "longshot/ui";
-import type { Hint, InputProps, StyleRef, UiNode } from "longshot/ui";
+} from "relink/ui";
+import type { Hint, InputProps, StyleRef, UiNode } from "relink/ui";
 
 /** Every input's well: sunken, a fine edge, the room it is given across; dimmed while disabled, as a Button is */
 const WELL = {
@@ -591,7 +591,7 @@ export function Checkbox(p: {
 
 /** One of `options`, by its index `value` (-1: none); onChange(index) as the player picks. With the keys and the pad
  *  Left and Right step through them (round at the ends) and A opens the list; with the pointer it is a dropdown. Its
- *  look is the kit's, over longshot/ui's ChoiceBase (its behaviour and its list over everything) */
+ *  look is the kit's, over relink/ui's ChoiceBase (its behaviour and its list over everything) */
 export function Choice(p: InputProps & { options: readonly string[]; value: number;
   onChange?: (index: number) => void }): UiNode {
   return (
@@ -637,7 +637,7 @@ const KeybindFace = memo(function KeybindFace(p: { name: string }): UiNode {
 
 /** A number along a track, its value at its end: its own text of the step (`options`), or the number (times
  *  `displayScale`) and its `unit`. Left and Right step it; the pointer drags its thumb or clicks along the track
- *  (`commitOnRelease`: onChange once, as the drag ends). Its look is the kit's, over longshot/ui's SliderBase */
+ *  (`commitOnRelease`: onChange once, as the drag ends). Its look is the kit's, over relink/ui's SliderBase */
 export function Slider(p: InputProps & { value: number; min: number; max: number; step?: number; unit?: string;
   displayScale?: number; options?: readonly string[]; commitOnRelease?: boolean; onChange?: (value: number) => void }):
   UiNode {
@@ -648,7 +648,7 @@ export function Slider(p: InputProps & { value: number; min: number; max: number
 }
 
 /** A key (or with `pad`, a controller's button) the player binds: its name; A or a click waits for the next key
- *  ("Press a key"), Delete clears it. Its look is the kit's, over longshot/ui's KeybindBase */
+ *  ("Press a key"), Delete clears it. Its look is the kit's, over relink/ui's KeybindBase */
 export function Keybind(p: InputProps & { value: string; pad?: boolean; onChange?: (key: string) => void }): UiNode {
   return (
     <KeybindBase {...p} style={withStyle(s.keybind, p.style)}><KeybindFace name={p.value === "" ? "-" : p.value} /></KeybindBase>
@@ -662,7 +662,7 @@ export function TextInput(p: InputProps & { value: string; placeholder?: string;
   return <TextInputBase {...p} style={withStyle(p.multiline ? s.wellTall : s.well, p.style)} />;
 }
 
-/** Tabs (longshot/ui's TabsBase: its look is still the engine's) */
+/** Tabs (relink/ui's TabsBase: its look is still the engine's) */
 export const Tabs = TabsBase;
 
 /** The help of the control the player is at in its window (the focused one, or the one under the pointer): its label
@@ -696,7 +696,7 @@ export function Field(p: { label?: string; style?: StyleRef; compact?: boolean; 
   );
 }
 
-/** A declared setting's value as it is kept (longshot/settings): a keybind's is an object */
+/** A declared setting's value as it is kept (relink/settings): a keybind's is an object */
 type Kept = boolean | number | string | { key: string | null; pad: string | null } | null;
 
 /** One of the mod's declared settings (its manifest's "settings", by id) as its standard row, bound to its value as

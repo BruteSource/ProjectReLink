@@ -1,24 +1,24 @@
-// Heart containers, a system mod: how many of the eight boss heart containers Link has taken, so Longshot can count
-// the pieces of heart he found. TypeScript over longshot/romfs, game.flags and player.provideStat (it was a native
+// Heart containers, a system mod: how many of the eight boss heart containers Link has taken, so ReLink can count
+// the pieces of heart he found. TypeScript over relink/romfs, game.flags and player.provideStat (it was a native
 // mod; its BYML reader and count are ./byml.ts and ./containers.ts, their parity with it test/parity.test.ts).
 //
-// The game keeps the pieces Link holds (0 to 3) and nothing that counts the ones he found. Longshot's map refresh makes
+// The game keeps the pieces Link holds (0 to 3) and nothing that counts the ones he found. ReLink's map refresh makes
 // the total from his hearts, the pieces he holds and the containers he took, the count this mod gives it
 // (`provideStat("heartContainers")`): what `player.state()`'s `heartPieces` and the Discord status's `{heart_pieces}`
 // show. The containers' ids are read once, the first time Link is in play, from the player's own map files, on
-// Longshot's reader thread (romfs.load, never the game's main thread), one file at a time, and each one's actors
+// ReLink's reader thread (romfs.load, never the game's main thread), one file at a time, and each one's actors
 // over several frames (512 a frame: a large map's BYML in one continuation ran past its CPU budget); their flags every
 // 2 s after. Off, or before the ids are read, no count is given, and the pieces of heart are not known (the game as
 // shipped has no such count).
 
-import { flags } from "longshot/game";
-import log from "longshot/log";
-import player from "longshot/player";
-import romfs from "longshot/romfs";
-import { after, every } from "longshot/time";
+import { flags } from "relink/game";
+import log from "relink/log";
+import player from "relink/player";
+import romfs from "relink/romfs";
+import { after, every } from "relink/time";
 import { CONTAINERS, DUNGEONS, MAP_DICTIONARY, loadedLine, mapFile, scanContainerId, taken } from "./containers.ts";
 
-/** How often the count is looked at, in seconds (Longshot's map refresh reads it as often). */
+/** How often the count is looked at, in seconds (ReLink's map refresh reads it as often). */
 const EVERY_S = 2;
 
 /** The eight ids once all were found; null before, or when some were not (then there is no count). */
@@ -31,7 +31,7 @@ let given: number | null | undefined;
 /** The next frame: the read's steps are spread over frames, each well within a callback's CPU budget. */
 const nextFrame = () => new Promise<void>((resolve) => { after(0, resolve); });
 
-/** One dungeon's container id, its map file read on Longshot's reader thread and its actors over several frames. */
+/** One dungeon's container id, its map file read on ReLink's reader thread and its actors over several frames. */
 async function readId(dungeon: string): Promise<string | null> {
   let map: Uint8Array;
   try {

@@ -12,8 +12,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 BUILD = os.path.join(ROOT, "build-windows" if os.name == "nt" else "build-linux", "dev-work", "build")   # (dev.py game's)
 
 # The modules whose frames are ReLink's own code (the game and the runtime, the renderer): Windows, then Linux
-# (relink-game: build_core::game_layout::program_name; longshot: an older build's, in its captures)
-GAME_MODS = ("relink-game.exe", "relink-game", "relink-game.exe", "longshot")
+# (relink-game: build_core::game_layout::program_name; relink: an older build's, in its captures)
+GAME_MODS = ("relink-game.exe", "relink-game", "relink-game.exe", "relink")
 VK_MODS = ("relink_vk.dll", "relink_vk.so")
 RUN_MODS = GAME_MODS + VK_MODS
 # (a frame of ours, named: by a module, or by the renderer's name without its extension, as Linux samples name it)
@@ -66,8 +66,8 @@ def demangler():
     dirs = [os.environ.get("RELINK_MINGW", "")]
     local = os.environ.get("LOCALAPPDATA")
     if local:
-        # (a release's longshot-builder's tools, unpacked into its cache: build-driver's sources.rs)
-        cache = os.environ.get("LONGSHOT_CACHE") or os.path.join(local, "Longshot", "Builder")
+        # (a release's relink-builder's tools, unpacked into its cache: build-driver's sources.rs)
+        cache = os.environ.get("RELINK_CACHE") or os.path.join(local, "ReLink", "Builder")
         dirs += sorted(glob.glob(os.path.join(cache, "sources", "*", "tools", "llvm-mingw")),
                        key=os.path.getmtime, reverse=True)
     for d in dirs:
@@ -183,7 +183,7 @@ def load_symbols(folder=None):
         mp = os.path.join(folder, mod[:-4] + ".map")
         if os.path.exists(mp):
             maps[mod] = load_map(mp, 0x180000000 if mod.endswith(".dll") else 0x140000000)
-    for mod in ("relink_vk.so", "relink-game", "longshot"):
+    for mod in ("relink_vk.so", "relink-game", "relink"):
         b = os.path.join(folder, mod)
         if os.path.isfile(b):
             try:
@@ -209,7 +209,7 @@ def nearest(table, offset):
 
 
 def module_name(mod):
-    """relink_vk / longshot, whichever system the sample came from"""
+    """relink_vk / relink, whichever system the sample came from"""
     return mod.split(".")[0]
 
 

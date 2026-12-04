@@ -1,9 +1,9 @@
-#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+#:schema https://raw.githubusercontent.com/pixl27/ProjectReLink/main/website/public/schemas/mod.schema.json
 id = "system/colour-vision"
 name = "Colour vision"
 version = "1.1.0"
 description = "Recolours the finished picture for red-green or blue-yellow colour vision deficiency."
-author = "Longshot"
+author = "ReLink"
 license = "GPL-3.0-or-later"
 api = "0.1"
 runtime = "js"

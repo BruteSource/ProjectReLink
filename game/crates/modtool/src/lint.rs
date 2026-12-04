@@ -5,13 +5,13 @@
 //! - the manifest, by the game's own reader (`api::manifest`: the multiplayer rule among its refusals, a mod with
 //!   `state.write` or `items.grant` left `"local"`), and a release's own rules (a licence; the owner `local` is for
 //!   mods never published);
-//! - the permissions the source uses (its imports of `longshot/*` and the members it calls: [`crate::scan`]) against
+//! - the permissions the source uses (its imports of `relink/*` and the members it calls: [`crate::scan`]) against
 //!   the ones `mod.toml` declares: one used and not declared is an error (the call throws `PermissionError` in the
 //!   game), one declared and never seen used a warning (the player is asked for it for nothing);
 //! - API modules this version has, `mod:<id>` imports against `"dependencies"`, and the origins written in the source
 //!   against `"net"`;
 //! - the mod's own data: a JSON import (its `with { type: "json" }`, the file there, JSON, shipped) and each
-//!   `longshot/files` call with a literal path (the path's rules, the file or folder there, shipped, UTF-8 or JSON);
+//!   `relink/files` call with a literal path (the path's rules, the file or folder there, shipped, UTF-8 or JSON);
 //! - files of the game's own formats outside `romfs/`, which a package never carries (spec 12.5), and in `romfs/`,
 //!   which a review holds for a person's approval;
 //! - `mod data`'s output anywhere in the folder ([`crate::gamedata`]);
@@ -59,9 +59,9 @@ const UNSEEN: &[&str] = &[
 /// The members of the modules written in JavaScript, which say their permissions in their own declarations rather
 /// than in the schema's namespaces.
 const JS_MEMBERS: &[(&str, &[(&str, &str)])] = &[
-    // (useGame reads its selector again at each update of longshot/game, which needs state.read)
-    ("longshot/ui", &[("hideGameHud", "camera.write"), ("project", "state.read"), ("useGame", "state.read")]),
-    ("longshot/net", &[("connect", "net"), ("fetch", "net")]),
+    // (useGame reads its selector again at each update of relink/game, which needs state.read)
+    ("relink/ui", &[("hideGameHud", "camera.write"), ("project", "state.read"), ("useGame", "state.read")]),
+    ("relink/net", &[("connect", "net"), ("fetch", "net")]),
 ];
 
 /// A `mount()` of a root needs its surface's permission (`api::services::ui`'s).
@@ -158,7 +158,7 @@ fn members() -> &'static Members {
         }
         let prefixes = b::MODULES
             .iter()
-            .filter_map(|m| Some((m.name, if m.name == "longshot" { "" } else { m.namespace?.name() })))
+            .filter_map(|m| Some((m.name, if m.name == "relink" { "" } else { m.namespace?.name() })))
             .collect();
         Members { paths, prefixes, handle_methods }
     })
@@ -372,7 +372,7 @@ fn sources_lint(m: &ModDir, manifest: &ModManifest, shipped: &[Shipped], report:
                     );
                 }
             }
-            if (spec == "longshot" || spec.starts_with("longshot/")) && !api_module(spec) {
+            if (spec == "relink" || spec.starts_with("relink/")) && !api_module(spec) {
                 report.at(
                     Severity::Error,
                     "import.api",
@@ -407,14 +407,14 @@ fn sources_lint(m: &ModDir, manifest: &ModManifest, shipped: &[Shipped], report:
                         at,
                         format!(
                             "a static import of \"{spec}\", an optional dependency: the mod does not start without \
-                             it. load(\"{id}\") of longshot/mods takes an optional one"
+                             it. load(\"{id}\") of relink/mods takes an optional one"
                         ),
                     ),
                     Some(_) => {}
                 }
             }
         }
-        if scan.bindings.iter().any(|b| b.specifier.starts_with("longshot")) {
+        if scan.bindings.iter().any(|b| b.specifier.starts_with("relink")) {
             for (name, perm) in &members().handle_methods {
                 if scan.calls_method(name) {
                     handle_used.insert(*perm);
@@ -472,11 +472,11 @@ fn sources_lint(m: &ModDir, manifest: &ModManifest, shipped: &[Shipped], report:
                     Imported::Default | Imported::Namespace => u.members.first().map(String::as_str),
                 };
                 let Some(name) = name else { continue };
-                let short = bind.specifier.trim_start_matches("longshot/");
+                let short = bind.specifier.trim_start_matches("relink/");
                 if let Some((_, perm)) = js.iter().find(|(n, _)| *n == name) {
                     uses_perm(&format!("{short}.{name}"), perm, &mut used);
                 }
-                if bind.specifier == "longshot/ui" {
+                if bind.specifier == "relink/ui" {
                     if let Some((_, perm)) = UI_SURFACES.iter().find(|(n, _)| *n == name) {
                         // (a Window is also a debug page's root, mounted on "debug" with ui.settings: the source's
                         //  mount options are not read here, so a mod that asks ui.settings alone has its Window so)
@@ -585,7 +585,7 @@ fn sources_lint(m: &ModDir, manifest: &ModManifest, shipped: &[Shipped], report:
                 Some(m.file_name()),
                 format!(
                     "declares {perm}, which the code does not seem to use: the player is asked for it before the mod \
-                     starts (the check follows imports of longshot/* and the members called on them)"
+                     starts (the check follows imports of relink/* and the members called on them)"
                 ),
             );
         }
@@ -710,7 +710,7 @@ mod tests {
             json!({"permissions": ["storage"], "multiplayer": "all"}),
             &[(
                 "main.js",
-                "import player from \"longshot/player\";\nimport { flags, update } from \"longshot/game\";\n\
+                "import player from \"relink/player\";\nimport { flags, update } from \"relink/game\";\n\
                  update.on(() => { if (flags.get(\"X\")) player.set({ life: 4 }); });\n",
             )],
         );
@@ -757,10 +757,10 @@ mod tests {
         let s = test_mod(
             "lint-imports",
             json!({}),
-            &[("main.js", "import x from \"longshot/nothing\";\nimport { count } from \"mod:mooki/item-names\";\n")],
+            &[("main.js", "import x from \"relink/nothing\";\nimport { count } from \"mod:mooki/item-names\";\n")],
         );
         let l = lint_of(s.path());
-        assert!(has(&l, &["error main.js:1", "\"longshot/nothing\", which API"]), "{l:#?}");
+        assert!(has(&l, &["error main.js:1", "\"relink/nothing\", which API"]), "{l:#?}");
         assert!(
             has(&l, &["error main.js:2", "\"mod:mooki/item-names\", which \"dependencies\" does not name"]),
             "{l:#?}"
@@ -781,7 +781,7 @@ mod tests {
             json!({}),
             &[(
                 "main.js",
-                "import { Hud, Text, h, mount } from \"longshot/ui\";\nimport net from \"longshot/net\";\n\
+                "import { Hud, Text, h, mount } from \"relink/ui\";\nimport net from \"relink/net\";\n\
                  mount(h(Hud, {}, h(Text, {}, \"hi\")));\nnet.connect(\"wss://tracker.example.org/ws\");\n",
             )],
         );
@@ -793,7 +793,7 @@ mod tests {
             json!({"permissions": ["ui.hud"], "net": ["wss://tracker.example.org"]}),
             &[(
                 "main.js",
-                "import { Hud, h, mount } from \"longshot/ui\";\nimport net from \"longshot/net\";\n\
+                "import { Hud, h, mount } from \"relink/ui\";\nimport net from \"relink/net\";\n\
                  mount(h(Hud, {}));\nnet.connect(\"wss://other.example.org/ws\");\n",
             )],
         );
@@ -809,7 +809,7 @@ mod tests {
             json!({"permissions": ["actors.read"]}),
             &[(
                 "main.js",
-                "import { frame } from \"longshot/game\";\nimport { list } from \"longshot/actors\";\n\
+                "import { frame } from \"relink/game\";\nimport { list } from \"relink/actors\";\n\
                  frame.on(() => { const all = list(); for (;;) { break; } });\n",
             )],
         );
@@ -863,7 +863,7 @@ mod tests {
             json!({"permissions": ["state.read"]}),
             &[(
                 "main.js",
-                "import player from \"longshot/player\";\nconst t = `${player.state().life} \"x\"`;\n// player.set()\n\
+                "import player from \"relink/player\";\nconst t = `${player.state().life} \"x\"`;\n// player.set()\n\
                  const u = \"player.set(1)\";\n",
             )],
         );
@@ -879,7 +879,7 @@ mod tests {
             &[
                 (
                     "main.js",
-                    "\nimport files from \"longshot/files\";\n\
+                    "\nimport files from \"relink/files\";\n\
                      import good from \"./data/good.json\" with { type: \"json\" };\n\
                      import bad from \"./data/bad.json\" with { type: \"json\" };\n\
                      import gone from \"./data/gone.json\" with { type: \"json\" };\n\

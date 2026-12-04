@@ -204,7 +204,7 @@ pub fn list_text(units: &[Listed]) -> String {
     let mut sorted: Vec<&Listed> = units.iter().collect();
     sorted.sort_by(|a, b| b.cost.cmp(&a.cost).then_with(|| a.name.cmp(&b.name)));
     let mut s =
-        String::from("# longshot-builder units 1: <file> <compile cost> <bytes> <key> <content sha1> <functions>\n");
+        String::from("# relink-builder units 1: <file> <compile cost> <bytes> <key> <content sha1> <functions>\n");
     for u in sorted {
         s.push_str(&format!("{}.ll {} {} {} {} {}\n", u.name, u.cost, u.bytes, u.key, u.content, u.functions));
     }

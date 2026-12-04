@@ -1,12 +1,12 @@
 // Scanlines: the finished picture shown as a low raster of lines, over the game's HUD, at present. An output effect of
-// longshot/gfx (docs/modding/gfx.md#output-effects): two passes, effects/raster.glsl down to 240 or 480 lines (an image
+// relink/gfx (docs/modding/gfx.md#output-effects): two passes, effects/raster.glsl down to 240 or 480 lines (an image
 // of the mod's size, capped at half the output's height so a small window keeps two pixels a line) and
 // effects/lines.glsl at the output's size, which samples that image nearest with a black edge, and the picture itself.
 // `hdr: true`: while the game presents HDR its passes see nits, so it still runs there.
 
-import type { Effect } from "longshot";
-import gfx from "longshot/gfx";
-import settings, { changed } from "longshot/settings";
+import type { Effect } from "relink";
+import gfx from "relink/gfx";
+import settings, { changed } from "relink/settings";
 
 const LINES = [240, 480];
 let effect: Effect | null = null;

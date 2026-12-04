@@ -1,9 +1,9 @@
-#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+#:schema https://raw.githubusercontent.com/pixl27/ProjectReLink/main/website/public/schemas/mod.schema.json
 id = "system/crt"
 name = "CRT filter"
 version = "1.1.0"
 description = "A CRT look over the finished picture: one of four filters and a virtual raster's lines."
-author = "Longshot"
+author = "ReLink"
 license = "GPL-3.0-or-later"
 api = "0.1"
 runtime = "js"
@@ -19,7 +19,7 @@ builds = ["*"]
 id = "crt_filter"
 type = "choice"
 label = "CRT filter"
-help = "Filters the finished picture, including the game's HUD, after window effects. Longshot's menu and overlays stay clean. Changes at once; quality presets leave it alone."
+help = "Filters the finished picture, including the game's HUD, after window effects. ReLink's menu and overlays stay clean. Changes at once; quality presets leave it alone."
 options = ["Off", "Lottes aperture grille", "Lottes consumer TV", "Hyllian Fast", "zfast CRT"]
 default = 0
 place = { tab = "graphics", section = "screen", after = "fullscreen_monitor", order = 30 }

@@ -1,4 +1,4 @@
-// (longshot) The scene's depth for a mod's screen effect at beforeUpscale (gfx.effect's inputs: ["depth"],
+// (relink) The scene's depth for a mod's screen effect at beforeUpscale (gfx.effect's inputs: ["depth"],
 // docs/modding/gfx.md "The scene's depth"): the pieces with no Vulkan in them, so tests/fx_depth_test.cpp runs them.
 // vk_effects.cpp binds the depth and fills the params.
 //

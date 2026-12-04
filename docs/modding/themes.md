@@ -66,7 +66,7 @@ The colours: `ink`, `inkBright`, `muted`, `accent`, `accentInk`, `danger`, `warn
 menu is compact): a theme that changes `surface` usually changes those too.
 
 A file with a key or a value that is not a theme's is refused whole, with why, in the log and by
-`Longshot.exe mod check`.
+`ReLink.exe mod check`.
 
 ## Seeing changes as you make them
 

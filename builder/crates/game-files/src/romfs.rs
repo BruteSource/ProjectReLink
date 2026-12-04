@@ -14,7 +14,7 @@
 //! header holds that hash, so the check reads 128 bytes): a .nup moved, deleted or replaced is said as that when the
 //! game starts, and building again (from the .nup where it now is) writes a new index.
 //!
-//! # The index (`longshot_romfs.idx`, version 1, little-endian)
+//! # The index (`relink_romfs.idx`, version 1, little-endian)
 //!
 //! ```text
 //! 0x00  "LSRI"
@@ -44,7 +44,7 @@ use std::fs::File;
 use std::path::{Path, PathBuf};
 
 /// The index's file in the game folder.
-pub const INDEX_FILE: &str = "longshot_romfs.idx";
+pub const INDEX_FILE: &str = "relink_romfs.idx";
 /// The most a zstd-stored file of the index may decode to (host/romfs_index.c's limit: such a file is decoded whole).
 pub const MAX_PACKED: u64 = 1 << 30;
 const MAGIC: &[u8; 4] = b"LSRI";
@@ -338,7 +338,7 @@ pub struct Indexed {
     pub stand_ins: Vec<StandIn>,
 }
 
-/// The title's romfs indexed into `game/longshot_romfs.idx` (written whole: an index is complete or not there). A
+/// The title's romfs indexed into `game/relink_romfs.idx` (written whole: an index is complete or not there). A
 /// damaged file with no stand-in is the caller's to refuse (the index is still written: the game reads the stand-ins it
 /// has). `progress(0..1)`.
 pub fn index(nup: &Nup, t: &Title, game: &Path, progress: &mut dyn FnMut(f64)) -> Result<Indexed> {
@@ -352,7 +352,7 @@ pub fn index(nup: &Nup, t: &Title, game: &Path, progress: &mut dyn FnMut(f64)) -
 
 /// Beside the index: what [`index`] made it with ([`RECIPE`]) and found ([`Indexed`]), written after the index and
 /// removed before it is written again, so an index with its note is one [`index_or_keep`] may keep.
-pub const INDEX_NOTE: &str = ".longshot_romfs.json";
+pub const INDEX_NOTE: &str = ".relink_romfs.json";
 
 /// The rules an index is made by: [`VERSION`] (raised by hand for a change of format) and the hash of the sources that
 /// decide what it holds (game-files' build.rs: romfs.rs, nup.rs, zstd.rs, le.rs), so an index made by other code is
@@ -466,7 +466,7 @@ impl Index {
                 "nup_moved",
                 format!(
                     "The game reads its files from your .nup {}, which {why}. Build again from the .nup where it is now, \
-                     or, for the same .nup moved, point the game folder at it: longshot-builder index --game <the .nup> \
+                     or, for the same .nup moved, point the game folder at it: relink-builder index --game <the .nup> \
                      --out <the game folder>.",
                     nup.display()
                 ),

@@ -1,6 +1,6 @@
 # schema
 
-The mod API's schema (`game/modapi/schema/*.toml`) read and checked, and everything made from it: the Rust bindings, `longshot.d.ts`, `schema.json`, the reference and the permission table.
+The mod API's schema (`game/modapi/schema/*.toml`) read and checked, and everything made from it: the Rust bindings, `relink.d.ts`, `schema.json`, the reference and the permission table.
 
 ## Main parts
 
@@ -10,7 +10,7 @@ The mod API's schema (`game/modapi/schema/*.toml`) read and checked, and everyth
 
 ## Used by / uses
 
-Used by `api` and `longshot-game` (at build time), `build-driver` and `schema-gen`. Uses no other crate of ours.
+Used by `api` and `relink-game` (at build time), `build-driver` and `schema-gen`. Uses no other crate of ours.
 
 ## Tests
 

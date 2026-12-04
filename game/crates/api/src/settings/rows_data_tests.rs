@@ -1,4 +1,4 @@
-//! The rows' sentences as Longshot's own mods declare them (`hintWhen`, `textWhen`, `lockedWhen`, `hideWhen`,
+//! The rows' sentences as ReLink's own mods declare them (`hintWhen`, `textWhen`, `lockedWhen`, `hideWhen`,
 //! `valueFrom`, `restartWhen` in game/mods/<area>/mod.toml) over the facts ([`super::facts`]): what each row says in
 //! each state, as the old renderer rows said it, and that every sentence still has its translation.
 

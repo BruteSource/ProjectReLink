@@ -1,6 +1,6 @@
 # crash
 
-What happens after the game ends: whether it crashed, the crash window's decisions, the crash and build reports and their sending, and the diagnostics bundle. It runs in the builder, which starts the game and waits for it (`longshot-builder play`); the game itself only writes its crash records.
+What happens after the game ends: whether it crashed, the crash window's decisions, the crash and build reports and their sending, and the diagnostics bundle. It runs in the builder, which starts the game and waits for it (`relink-builder play`); the game itself only writes its crash records.
 
 ## Main parts
 
@@ -10,7 +10,7 @@ What happens after the game ends: whether it crashed, the crash window's decisio
 
 ## Used by / uses
 
-Used by `longshot-builder` and `ui`. Uses `build-core`.
+Used by `relink-builder` and `ui`. Uses `build-core`.
 
 ## Tests
 

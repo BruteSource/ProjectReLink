@@ -14,7 +14,7 @@
 //! A component change's path may go through such a reference (`"LifeParameters/MaxLife"`): the file it names is copied
 //! under the new actor's name, the change made there, and the copy's reference names the copy.
 //!
-//! **A spec.** Text, a line a fact: `longshot content pack 1` first, then `name <name>`, `from <actor>`, and lines
+//! **A spec.** Text, a line a fact: `relink content pack 1` first, then `name <name>`, `from <actor>`, and lines
 //! `component <ref> <patch file>`, `add-file <ref> <member>`, `add-from <ref> <actor>`, `remove <ref>`,
 //! `tree <id> <spec file> <member>`, plus `model ...`, `game-model ...`, `skin-model <project>` and
 //! `skin <texture> <format> <file>` lines that other steps read. A line is at most 699 bytes (the rest is cut, as the
@@ -389,7 +389,7 @@ fn spec_lines(text: &[u8]) -> impl Iterator<Item = Option<&str>> {
 }
 
 impl Spec {
-    /// A spec's text read, `None` when it is not one: a first line other than `longshot content pack 1`, a name or
+    /// A spec's text read, `None` when it is not one: a first line other than `relink content pack 1`, a name or
     /// from of 64 bytes or more (or none), more than 128 lines of the kinds above, a line missing its parts, a part
     /// of 300 bytes or more, a reference of 80 or more. Other lines (`model ...`, `skin ...`) are passed over.
     #[must_use]
@@ -402,7 +402,7 @@ impl Spec {
             ("tree ", LineKind::Tree, 3),
         ];
         let mut lines = spec_lines(text);
-        if lines.next()?? != "longshot content pack 1" {
+        if lines.next()?? != "relink content pack 1" {
             return None;
         }
         let mut s = Spec { name: String::new(), from: String::new(), lines: Vec::new() };
@@ -482,7 +482,7 @@ pub struct Skin {
     pub textures: Vec<SkinTexture>,
 }
 
-/// A spec's skin lines read (any text: they need no `longshot content pack 1` line). [`PackError::BadSkin`] when a
+/// A spec's skin lines read (any text: they need no `relink content pack 1` line). [`PackError::BadSkin`] when a
 /// line is not one: a `skin` line without its three parts, more than [`assets::SKINS`] of them, a texture of 128
 /// bytes or more, a file of 300 or more, a project of 64 or more, an unknown format, or textures with no project.
 /// (Lines are cut to 599 bytes, as the C cut them.)
@@ -1329,7 +1329,7 @@ mod tests {
     #[test]
     fn reads_a_spec() {
         let s = Spec::parse(
-            b"longshot content pack 1\nname Obj_M1a2b3c4d_X\nfrom Obj_A\nmodel p f\ncomponent LifeRef packs/x/Life.json\n\
+            b"relink content pack 1\nname Obj_M1a2b3c4d_X\nfrom Obj_A\nmodel p f\ncomponent LifeRef packs/x/Life.json\n\
               add-from Foo Obj_B\nadd-from Bar Obj_B\nremove Gone\ntree t trees/x.json AI/a b.ainb",
         )
         .unwrap();
@@ -1337,12 +1337,12 @@ mod tests {
         assert_eq!(s.lines.len(), 5);
         assert_eq!(s.lines[4].arg2, "AI/a b.ainb", "a tree's member is the rest of its line");
         assert_eq!(s.donors(), ["Obj_B"]);
-        assert!(Spec::parse(b"longshot content pack 2\nname a\nfrom b").is_none());
-        assert!(Spec::parse(b"longshot content pack 1\nname a").is_none(), "no from");
-        let long = format!("longshot content pack 1\nname {}\nfrom b", "n".repeat(64));
+        assert!(Spec::parse(b"relink content pack 2\nname a\nfrom b").is_none());
+        assert!(Spec::parse(b"relink content pack 1\nname a").is_none(), "no from");
+        let long = format!("relink content pack 1\nname {}\nfrom b", "n".repeat(64));
         assert!(Spec::parse(long.as_bytes()).is_none());
-        assert!(Spec::parse(b"longshot content pack 1\nname a\nfrom b\ncomponent OnlyRef").is_none(), "a part missing");
-        assert_eq!(names(b"longshot content pack 1\nname a\nfrom b\n"), Some(("a".into(), "b".into())));
+        assert!(Spec::parse(b"relink content pack 1\nname a\nfrom b\ncomponent OnlyRef").is_none(), "a part missing");
+        assert_eq!(names(b"relink content pack 1\nname a\nfrom b\n"), Some(("a".into(), "b".into())));
     }
 
     #[test]
@@ -1383,7 +1383,7 @@ mod tests {
     #[test]
     fn makes_a_pack_with_changed_components() {
         let base = base_pack();
-        let spec = b"longshot content pack 1\nname Obj_N\nfrom Obj_A\ncomponent Life packs/N/Life.json\n\
+        let spec = b"relink content pack 1\nname Obj_N\nfrom Obj_A\ncomponent Life packs/N/Life.json\n\
                      remove ModelInfo\n";
         let mut files = HashMap::new();
         files.insert(
@@ -1421,7 +1421,7 @@ mod tests {
             br#"{"target":"component","ops":[{"op":"set","path":"Life","value":7}]}"#.to_vec(),
         );
         let made =
-            make(&base, b"longshot content pack 1\nname Obj_N\nfrom Obj_A\ncomponent Life p.json", &mut reader(files))
+            make(&base, b"relink content pack 1\nname Obj_N\nfrom Obj_A\ncomponent Life p.json", &mut reader(files))
                 .unwrap();
         assert_eq!(component(&made, "Obj_N", "Life").unwrap().0.root.unwrap().get("Life"), Some(&Node::Int(7)));
     }
@@ -1430,13 +1430,13 @@ mod tests {
     fn refuses_what_the_pack_lacks() {
         let base = base_pack();
         let mut none = reader(HashMap::new());
-        let e = make(&base, b"longshot content pack 1\nname N\nfrom Obj_A\ncomponent Nothing p.json", &mut none);
+        let e = make(&base, b"relink content pack 1\nname N\nfrom Obj_A\ncomponent Nothing p.json", &mut none);
         assert_eq!(e.unwrap_err().to_string(), "Obj_A has no component Nothing (in its parameters or its parents')");
-        let e = make(&base, b"longshot content pack 1\nname N\nfrom Obj_A\ncomponent Life p.json", &mut none);
+        let e = make(&base, b"relink content pack 1\nname N\nfrom Obj_A\ncomponent Life p.json", &mut none);
         assert_eq!(e.unwrap_err().to_string(), "the changes of LifeRef: cannot be read");
-        let e = make(&base, b"longshot content pack 1\nname N\nfrom Obj_A\nadd-file X Missing.bgyml", &mut none);
+        let e = make(&base, b"relink content pack 1\nname N\nfrom Obj_A\nadd-file X Missing.bgyml", &mut none);
         assert_eq!(e.unwrap_err().code(), "pack.no_add_file");
-        let e = make(&base, b"longshot content pack 1\nname N\nfrom Obj_Z\n", &mut none);
+        let e = make(&base, b"relink content pack 1\nname N\nfrom Obj_Z\n", &mut none);
         assert_eq!(e.unwrap_err().code(), "pack.no_actor_param");
         assert_eq!(make(&base, b"nope", &mut none), Err(PackError::NotSpec));
     }
@@ -1444,7 +1444,7 @@ mod tests {
     #[test]
     fn changes_a_game_actor_in_place() {
         let base = base_pack();
-        let spec = b"longshot content pack 1\nname Obj_A\nfrom Obj_A\n\
+        let spec = b"relink content pack 1\nname Obj_A\nfrom Obj_A\n\
                      add-file Extra Component/Life/Obj_A.game__component__Life.bgyml";
         let made = make(&base, spec, &mut reader(HashMap::new())).unwrap();
         let param = read_member(&made, PARAM_A);
@@ -1468,8 +1468,8 @@ mod tests {
 
     #[test]
     fn finds_clashes_between_two_changes() {
-        let a = b"longshot content pack 1\nname Obj_A\nfrom Obj_A\ncomponent LifeRef a.json\nremove Gone\n";
-        let b = b"longshot content pack 1\nname Obj_A\nfrom Obj_A\ncomponent Life b.json\nadd-file Gone x.bgyml\n";
+        let a = b"relink content pack 1\nname Obj_A\nfrom Obj_A\ncomponent LifeRef a.json\nremove Gone\n";
+        let b = b"relink content pack 1\nname Obj_A\nfrom Obj_A\ncomponent Life b.json\nadd-file Gone x.bgyml\n";
         let mut fa = HashMap::new();
         let a_ops = br#"{"target": "x", "ops": [{"op": "set", "path": "Life", "value": 1}]}"#;
         fa.insert("a.json".to_owned(), a_ops.to_vec());

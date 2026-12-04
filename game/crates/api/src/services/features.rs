@@ -49,14 +49,14 @@ impl Services {
         named_with(f.name(), f.kind(), self.audio_groups_known(), self.hosts().drawn, &previews)
     }
 
-    /// Preview features a fake game has (`Longshot.exe mod test`, a test's `allowTextShown`): here, as a game run that
+    /// Preview features a fake game has (`ReLink.exe mod test`, a test's `allowTextShown`): here, as a game run that
     /// showed them would make them. Never the game's own: its previews are absent until a run shows them.
     pub fn set_previews_on(&self, names: Vec<String>) {
         *self.previews_on.borrow_mut() = names;
     }
 
     /// Features this game lacks whatever it has, as a build lacks a feature whose hook site is not placed yet: a fake
-    /// game's (`Longshot.exe mod test`, a test's `game.removeFeature`). A namespace's members go with it.
+    /// game's (`ReLink.exe mod test`, a test's `game.removeFeature`). A namespace's members go with it.
     pub fn set_removed_features(&self, names: Vec<String>) {
         *self.removed_features.borrow_mut() = names;
     }
@@ -413,7 +413,7 @@ mod tests {
 
     /// What a host's renderer does not draw (`Drawn::default()`: the tests' services) is absent, so `has()` says so and
     /// the calls throw NotAvailableError rather than wait for ever. The game's own renderer draws the prompt
-    /// (`longshot-game`'s `hosts::drawn`).
+    /// (`relink-game`'s `hosts::drawn`).
     #[test]
     fn what_no_renderer_draws_is_absent() {
         let services = Services::for_tests(std::sync::Arc::new(crate::disk::MemDisk::new()));

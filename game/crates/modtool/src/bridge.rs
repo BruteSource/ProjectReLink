@@ -32,7 +32,7 @@ pub fn dev_address(cx: &BuilderCx<'_>) -> PathBuf {
     let of = cx.profile_dir.as_deref().unwrap_or(&cx.cache_dir);
     let whole = std::path::absolute(of).unwrap_or_else(|_| of.to_path_buf());
     let tag = mods_stamp::hex(&mods_stamp::sha256(whole.as_os_str().as_encoded_bytes()));
-    let name = format!("longshot-mod-{}", &tag[..10]);
+    let name = format!("relink-mod-{}", &tag[..10]);
     if cfg!(windows) {
         return PathBuf::from(format!(r"\\.\pipe\{name}"));
     }

@@ -1,6 +1,6 @@
 //! Where the Insert menu's parts are, pixels of the window: its banner, the card its page is in, the help card beside
-//! it and the controller bar, in the full size and in compact. One place for the menu's frame (`longshot-game`
-//! `screens/menu_frame.rs` draws it), the hosted page's rects (`longshot-game` `ui.rs`) and the tests' fake game.
+//! it and the controller bar, in the full size and in compact. One place for the menu's frame (`relink-game`
+//! `screens/menu_frame.rs` draws it), the hosted page's rects (`relink-game` `ui.rs`) and the tests' fake game.
 
 use crate::core::COMPACT_DENSITY;
 

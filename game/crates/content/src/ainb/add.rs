@@ -15,7 +15,7 @@
 //! Text, a line a fact, sorted (so two builds of the same files are the same bytes):
 //!
 //! ```text
-//! longshot ainb schema 1
+//! relink ainb schema 1
 //! key <what it was made of>
 //! class <category> <name> <uses> <flags> <tags,...|->   a class a new node may be (a built-in: "#<type>", "#2" a sequence)
 //! deny <category> <name> <uses> <tags|-> <why>         a class of the trees that may not (why, in words)
@@ -27,7 +27,7 @@
 //! ```
 //!
 //! Types: int, bool, float, string, vec3, ptr. Values: an int in decimal, true or false, a float as its IEEE bits
-//! (0x3f800000), a string as JSON, a vec3 as three floats' bits joined by commas. the old `longshot-mod types --game` wrote the
+//! (0x3f800000), a string as JSON, a vec3 as three floats' bits joined by commas. the old `relink-mod types --game` wrote the
 //! same file from the same files, which the fake game checks a mod's tree against.
 //!
 //! **Which classes a new node may be** (the rest are "deny" lines, with why): the built-ins sequence (2), simultaneous
@@ -50,7 +50,7 @@ pub const SCHEMA_FILE: &str = "ainb-schema.txt";
 /// Nodes one tree adds, at most.
 pub const ADD_MAX: usize = 256;
 /// The schema's first line, with its end.
-const SCHEMA_HEAD: &str = "longshot ainb schema 1\n";
+const SCHEMA_HEAD: &str = "relink ainb schema 1\n";
 
 /// The parameter types, by their place in a node's tables.
 const T_INT: usize = 0;
@@ -1676,7 +1676,7 @@ mod tests {
     use super::model::tests::sample;
     use super::*;
 
-    const SCHEMA: &str = "longshot ainb schema 1\nkey test\n\
+    const SCHEMA: &str = "relink ainb schema 1\nkey test\n\
         class AI #2 3 0 -\n\
         class AI #7 1 0 -\n\
         class AI Wait 5 0 OneShot\n\
@@ -1819,7 +1819,7 @@ mod tests {
         assert_eq!(b.counts(), (1, 1));
         assert!(!b.is_full());
         let text = b.finish("k");
-        assert!(text.starts_with("longshot ainb schema 1\nkey k\n"), "{text}");
+        assert!(text.starts_with("relink ainb schema 1\nkey k\n"), "{text}");
         assert!(text.contains("deny AI Leaf 1 - its category's NodeDefinition has no such class\n"), "{text}");
         assert!(text.contains("class AI Root 1 0 OneShot\nparam float Time 0x3f800000\nslot Next\n"), "{text}");
         assert!(text.ends_with("tree AI/x.ainb AI 0\n"), "{text}");

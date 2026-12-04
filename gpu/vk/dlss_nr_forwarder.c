@@ -2,10 +2,10 @@
 // DLSS-NR fork's forwarder by Dagherbou
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// (longshot) longshot_nvngx.dll_nr.dll, Windows only: makes the calls into the community FP16 conversion of NVIDIA's DLSS 5
+// (relink) relink_nvngx.dll_nr.dll, Windows only: makes the calls into the community FP16 conversion of NVIDIA's DLSS 5
 // model (nvngx_dlssnr.dll in an ngx folder's fp16 folder) for the renderer's direct path (vk_dlss.cpp NrDirect), and
-// nothing else. The builder links it beside longshot_vk.dll (builder/crates/build-compile link_forwarder); it is not
-// part of longshot_vk.dll (the plan takes gpu/vk's .cpp files only).
+// nothing else. The builder links it beside relink_vk.dll (builder/crates/build-compile link_forwarder); it is not
+// part of relink_vk.dll (the plan takes gpu/vk's .cpp files only).
 //
 // The model looks up the module its caller returns to and refuses every call whose module path lacks "nvngx.dll" (NVIDIA's
 // own caller is the driver's _nvngx.dll). This file's name carries it. The renderer passes the model's entry point and its
@@ -39,26 +39,26 @@ typedef int(NR_CALL* NrRelease)(void*);
 
 /// The model's NVSDK_NGX_VULKAN_Init_Ext: application id, data folder, the Vulkan instance, physical device and device, the
 /// feature info (none) and the SDK version
-NR_EXPORT NR_NO_TAIL int NR_CALL longshot_nr_init(void* fn, unsigned long long app, const wchar_t* data, void* instance,
+NR_EXPORT NR_NO_TAIL int NR_CALL relink_nr_init(void* fn, unsigned long long app, const wchar_t* data, void* instance,
                                                   void* physical, void* device, const void* info, int sdk) {
     volatile int result = ((NrInit)fn)(app, data, instance, physical, device, info, sdk);
     return result;
 }
 
 /// The model's NVSDK_NGX_VULKAN_CreateFeature: the command buffer, the feature (18), the parameters and the handle's place
-NR_EXPORT NR_NO_TAIL int NR_CALL longshot_nr_create(void* fn, void* command, int feature, void* params, void** handle) {
+NR_EXPORT NR_NO_TAIL int NR_CALL relink_nr_create(void* fn, void* command, int feature, void* params, void** handle) {
     volatile int result = ((NrCreate)fn)(command, feature, params, handle);
     return result;
 }
 
 /// The model's NVSDK_NGX_VULKAN_EvaluateFeature: the command buffer, the feature, the parameters and no progress callback
-NR_EXPORT NR_NO_TAIL int NR_CALL longshot_nr_evaluate(void* fn, void* command, void* handle, void* params, void* callback) {
+NR_EXPORT NR_NO_TAIL int NR_CALL relink_nr_evaluate(void* fn, void* command, void* handle, void* params, void* callback) {
     volatile int result = ((NrEvaluate)fn)(command, handle, params, callback);
     return result;
 }
 
 /// The model's NVSDK_NGX_VULKAN_ReleaseFeature
-NR_EXPORT NR_NO_TAIL int NR_CALL longshot_nr_release(void* fn, void* handle) {
+NR_EXPORT NR_NO_TAIL int NR_CALL relink_nr_release(void* fn, void* handle) {
     volatile int result = ((NrRelease)fn)(handle);
     return result;
 }

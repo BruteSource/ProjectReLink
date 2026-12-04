@@ -1,7 +1,7 @@
 //! The content stage's runtime: a mod's content module (mod.toml's `"content"`) run once while the game starts,
 //! before the game opens its first file (Modding API spec 6.2; the C's `modrt_create_content`). The runtime is made in
-//! the content context (`api::Context::Content`): it imports `longshot`, `longshot/log`, `longshot/content`,
-//! `longshot/settings`, `longshot/files` and its mod's own files, and nothing else (`crate::modules`). No main thread
+//! the content context (`api::Context::Content`): it imports `relink`, `relink/log`, `relink/content`,
+//! `relink/settings`, `relink/files` and its mod's own files, and nothing else (`crate::modules`). No main thread
 //! is lent (the stage runs on the host's main thread before the game's first instruction), only the services, as a
 //! worker's are: a call that needs the game is a `ContextError`. The runtime is let go once its entry ran.
 
@@ -71,7 +71,7 @@ mod tests {
     use api::ModId;
 
     fn module_dir(test: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("longshot-content-{test}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("relink-content-{test}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         for (name, text) in files {
             let p = dir.join(name);
@@ -96,8 +96,8 @@ mod tests {
             "item",
             &[(
                 "content.js",
-                "import { item } from 'longshot/content';\n\
-                 import { info } from 'longshot/log';\n\
+                "import { item } from 'relink/content';\n\
+                 import { info } from 'relink/log';\n\
                  const name = item({ id: 'boots', from: 'Item_Boots_Iron' });\n\
                  info('declared ' + name);\n",
             )],
@@ -120,7 +120,7 @@ mod tests {
     fn a_content_module_imports_no_game_module_and_a_throw_fails_it() {
         let dir = module_dir(
             "refused",
-            &[("a.js", "import { state } from 'longshot/game';\n"), ("b.js", "throw new Error('no');\n")],
+            &[("a.js", "import { state } from 'relink/game';\n"), ("b.js", "throw new Error('no');\n")],
         );
         let s = services();
         let id = ModId::new("me/refused");
@@ -138,7 +138,7 @@ mod tests {
             "perm",
             &[(
                 "c.js",
-                "import { item } from 'longshot/content';\n\
+                "import { item } from 'relink/content';\n\
                  item({ id: 'boots', from: 'Item_Boots_Iron' });\n",
             )],
         );

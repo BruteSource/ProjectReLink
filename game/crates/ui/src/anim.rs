@@ -377,7 +377,7 @@ fn num(v: &Value, what: &str, lo: f64, hi: f64) -> R<f32> {
 }
 
 /// A style's `drift`: a move at `velocity` (virtual px a second, x and y) since `since` (ms on the present clock,
-/// longshot/time's `now()`), added to the node's translate every present by the UI, no script a frame. With `every`
+/// relink/time's `now()`), added to the node's translate every present by the UI, no script a frame. With `every`
 /// (ms) it starts again each `every`: its move is `velocity` times the time since `since`, modulo `every`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Drift {
@@ -428,7 +428,7 @@ pub fn drift(v: &Value, what: &str) -> R<Drift> {
         None => -1.0, // (none: from when the node first drifts: `Drift::settle`)
         Some(x) => match x.as_f64() {
             Some(t) if t.is_finite() && t >= 0.0 => t,
-            _ => return Err(format!("{what}.since is ms on the present clock (longshot/time's now()), 0 or more")),
+            _ => return Err(format!("{what}.since is ms on the present clock (relink/time's now()), 0 or more")),
         },
     };
     let every = match o.get("repeat") {

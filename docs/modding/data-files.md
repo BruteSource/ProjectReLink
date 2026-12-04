@@ -1,23 +1,23 @@
-# A mod's own files: JSON modules and `longshot/files`
+# A mod's own files: JSON modules and `relink/files`
 
 A mod can keep data beside its scripts: a table of values, names, a level layout, a binary file it parses itself. It
 reads them in two ways:
 
 - **a JSON module**, for a JSON file it needs from the start: `import table from "./data/table.json" with { type: "json"
   }`, read as its scripts are, before its entry runs;
-- **`longshot/files`**, for any file of its folder at run time: as text, as bytes or as JSON, and the list of what it
+- **`relink/files`**, for any file of its folder at run time: as text, as bytes or as JSON, and the list of what it
   has.
 
 Both read only the mod's own folder (a packaged mod's from its package), read-only, and need no permission: the files
 are the mod's. [`map-journal`](examples/map-journal) imports its table of flags from
-[`data/watch.json`](examples/map-journal/data/watch.json). [The reference](reference.md#longshotfiles) has
+[`data/watch.json`](examples/map-journal/data/watch.json). [The reference](reference.md#relinkfiles) has
 every member; files in a mod's `romfs` are another thing, the game's files a mod replaces
 ([Files in a mod](files.md)).
 
 ## JSON modules
 
 ```ts
-import log from "longshot/log";
+import log from "relink/log";
 import items from "../data/items.json" with { type: "json" };   // in src/main.ts: the mod's data/items.json
 
 for (const item of items.rewards) log.info(`${item.name}: ${item.price} rupees`);
@@ -34,10 +34,10 @@ for (const item of items.rewards) log.info(`${item.name}: ${item.price} rupees`)
 - A JSON module works in the mod's entry, its other modules, a [worker](workers.md) and the
   [content module](content.md).
 
-## `longshot/files`
+## `relink/files`
 
 ```ts
-import files from "longshot/files";
+import files from "relink/files";
 
 const names = await files.text("data/names.txt");           // a string (UTF-8)
 const level = await files.json("levels/forest.json");       // a value
@@ -84,7 +84,7 @@ A path is the one `audio.load` takes, relative to the mod's folder with `/` betw
 - an absolute path (`/x`), a drive letter or any `:` (`C:/x`, a Windows stream), a `\`;
 - an empty, `.` or `..` part (`data/../x`): a path never leaves the mod's folder;
 - a part that starts with `.` (`.env`, `.git/config`) or is `node_modules`: the author's, which
-  [`Longshot.exe mod pack`](tools.md#pack) never puts in a package. A mod that read them would work in its folder and
+  [`ReLink.exe mod pack`](tools.md#pack) never puts in a package. A mod that read them would work in its folder and
   fail once packed, and a `.` file is where secrets live;
 - a control character or one of `< > " | ? *`, which no system's file name holds; more than 511 bytes, or not UTF-8.
 
@@ -133,7 +133,7 @@ A missing file, one over 4 MB, one that is not UTF-8 or not JSON reject the Prom
 at the call. In an `async` function a `try` around the `await` catches both:
 
 ```ts
-import { NotFoundError } from "longshot";
+import { NotFoundError } from "relink";
 
 try {
   table = await files.json("data/table.json");
@@ -146,11 +146,11 @@ try {
 ## Packages, lint and tests
 
 A packaged mod (`.lsmod`) is unpacked whole before it starts ([packages](packages.md)), and its files are read from
-there, as its modules are: the same paths, the same rules. [`Longshot.exe mod pack`](tools.md#pack) puts in every file of
+there, as its modules are: the same paths, the same rules. [`ReLink.exe mod pack`](tools.md#pack) puts in every file of
 the mod's folder but the author's (tests, `node_modules`, `.` files, the npm and TypeScript files): keep data in a folder
 of its own, `data/`, and it ships.
 
-[`Longshot.exe mod check`](tools.md#check) reads the source for what would fail: a JSON import without `with { type: "json"
+[`ReLink.exe mod check`](tools.md#check) reads the source for what would fail: a JSON import without `with { type: "json"
 }`, or of a file that is missing, not JSON or left out of the package; and each `files.text`, `bytes`, `json`, sync
 read or `list` written with a literal path (`files.text("data/names.txt")`) that breaks a path rule, names no file (or
 folder), is over 4 MB, is not UTF-8 or JSON for `text` and `json`, or that the package leaves out. A path built at run

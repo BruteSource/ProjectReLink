@@ -7,7 +7,7 @@
 # A line is one archive (.tar.zst, .tar.xz, .tar.gz or .zip), checked by its size and SHA-256 before it is unpacked: its
 # folder <prefix> (- for all of it) at <dest>. A tool of several archives has a line for each, one after another. The
 # first URL that gives those bytes is taken; each is https and a place this line's tool may come from (build-tools'
-# lock.rs): Longshot's package store (Cloudflare's edge, then the server), or for rust and glslang their own project's
+# lock.rs): ReLink's package store (Cloudflare's edge, then the server), or for rust and glslang their own project's
 # releases. Two kinds of tool, by their dest:
 #
 #   tools/<name>: the game's build. A release's relink-builder carries them; a player's PC downloads none.

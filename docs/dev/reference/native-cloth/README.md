@@ -130,7 +130,7 @@ fixes above.
    on the same bytes, the declines, check mode's compare, which callbacks the switch installs, the kernels' struct
    layouts) and `python tests/run_all.py cloth test_switch_table test_game_boundary` (the kernels against their specs,
    built four or five ways to one digest). Where a site is placed is checked by `cargo test -p sites` and
-   `longshot-builder dev sites`.
+   `relink-builder dev sites`.
 2. A build, then the game with `HOS_NATIVE_CLOTH=check` in a place with cloth: every `MISMATCHES` count in the
    `cloth` log lines must be 0, and "not compared" says how many calls were done in part.
 3. Speed: main against the change, and the change with `HOS_NATIVE_CLOTH=0` against main, interleaved runs. The cloth

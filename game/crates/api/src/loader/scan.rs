@@ -82,7 +82,7 @@ impl Loader {
         }
         for m in &scan.missing {
             host_sys::log::error(&format!(
-                "mods: the built-in mod system/{m} is not there: it is not in this Longshot's program"
+                "mods: the built-in mod system/{m} is not there: it is not in this ReLink's program"
             ));
         }
         for s in scan.found {

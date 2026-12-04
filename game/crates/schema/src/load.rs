@@ -16,9 +16,9 @@ use crate::paths;
 use crate::text::{self, py_strip};
 use crate::ty::{Type, TypeNames, UnitOf};
 
-/// The namespace of the module `longshot`, and the module.
-pub(crate) const ROOT_NS: &str = "longshot";
-pub(crate) const ROOT_MODULE: &str = "longshot";
+/// The namespace of the module `relink`, and the module.
+pub(crate) const ROOT_NS: &str = "relink";
+pub(crate) const ROOT_MODULE: &str = "relink";
 /// The options record every event's `on()` takes, and the one every filter takes (its field `exclusive`).
 pub(crate) const SUBSCRIBE_OPTIONS: &str = "SubscribeOptions";
 pub(crate) const FILTER_OPTIONS: &str = "FilterOptions";
@@ -293,7 +293,7 @@ impl Ctx<'_> {
         if !settings_get && ns != Some("files") && !matches!(ns, Some(ROOT_NS | "log" | "content")) && !only("mod") {
             return fail(
                 at,
-                "only longshot, log and files are callable from a worker or the content module (spec 7.4, 6.2)",
+                "only relink, log and files are callable from a worker or the content module (spec 7.4, 6.2)",
             );
         }
         let raw_params = list(at, f, "params")?;
@@ -630,9 +630,9 @@ const JS_SOURCES: [&str; 5] = [
     "modapi/settings-host/store.ts",
 ];
 const JS_TYPES: [&str; 3] = [
-    "modapi/ui/longshot-ui.d.ts",
-    "modapi/together/longshot-together.d.ts",
-    "modapi/behaviour/longshot-behaviour.d.ts",
+    "modapi/ui/relink-ui.d.ts",
+    "modapi/together/relink-together.d.ts",
+    "modapi/behaviour/relink-behaviour.d.ts",
 ];
 
 /// Reads and checks the schema of the repository at `root`.
@@ -1244,7 +1244,7 @@ pub(crate) fn load(root: &Path) -> Result<Schema, SchemaError> {
                 return fail(&fname, format!("implements '{iname}', which is no [[interface]] of types.toml"));
             };
             if ns == ROOT_NS {
-                return fail(&fname, "the module longshot's namespace implements nothing");
+                return fail(&fname, "the module relink's namespace implements nothing");
             }
             for f in &iface.functions {
                 if !seen.insert(f.name.clone()) {
@@ -1411,7 +1411,7 @@ pub(crate) fn load(root: &Path) -> Result<Schema, SchemaError> {
                 Some(Tv::String(t)) if filter.is_none() && !t.is_empty() => Some(t.clone()),
                 Some(_) => return fail(at, "filter_ids is the ids' TypeScript type, on an event with no filter"),
             };
-            // (the module longshot's own event, `stopping`, is named alone, as its functions are)
+            // (the module relink's own event, `stopping`, is named alone, as its functions are)
             let path = if ns == ROOT_NS { ename.clone() } else { format!("{ns}.{ename}") };
             out.events.push(Event {
                 name: ename,
@@ -1447,7 +1447,7 @@ pub(crate) fn load(root: &Path) -> Result<Schema, SchemaError> {
                 return fail(at, format!("'{xname}' is already a member of {ns}"));
             }
             if ns == ROOT_NS {
-                return fail(at, "filters belong to a namespace, not to the module longshot");
+                return fail(at, "filters belong to a namespace, not to the module relink");
             }
             let since = check_since(&at, &x["since"], &version)?;
             let permission = string(&at, "permission", &x["permission"])?.to_owned();
@@ -1578,7 +1578,7 @@ pub(crate) fn load(root: &Path) -> Result<Schema, SchemaError> {
         }
     }
 
-    // features: every namespace below longshot's own, every function and event in them, and the fields' own
+    // features: every namespace below relink's own, every function and event in them, and the fields' own
     let mut features: BTreeMap<String, FeatureKind> = BTreeMap::new();
     for n in &namespaces {
         if n.name != ROOT_NS {

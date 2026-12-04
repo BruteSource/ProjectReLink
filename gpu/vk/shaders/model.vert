@@ -1,5 +1,5 @@
 #version 450
-// (longshot) The world layer's models (gpu/vk/vk_world_layer.cpp draw_models): a mod's glTF mesh, its vertices pulled from
+// (relink) The world layer's models (gpu/vk/vk_world_layer.cpp draw_models): a mod's glTF mesh, its vertices pulled from
 // the mesh's buffer by the index buffer's indices, placed by its draw's transform, projected with the scene's camera (its
 // jitter taken out, as shaders/world.vert does). The depth it writes is its own (1 - kNear / distance: the models hide each
 // other); the scene's depth is tested in model.frag, as world.frag tests it.

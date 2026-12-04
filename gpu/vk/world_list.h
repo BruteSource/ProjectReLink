@@ -1,4 +1,4 @@
-// (longshot) The mods' world layer's shapes as the game side lists them (game/game.h game_world_draws: lines, boxes, circles
+// (relink) The mods' world layer's shapes as the game side lists them (game/game.h game_world_draws: lines, boxes, circles
 // and billboards, each with its kind) made the renderer's primitives (mod_world.h's MkwVkWorldList: a box as its 12 edges, a
 // circle as its MKWVK_WORLD_CIRCLE_SEGMENTS segments, a billboard as a quad or a text), which world_layer.h builds quads of.
 // Everything is copied: the game side's list is valid only until its generation has changed twice, and the renderer draws

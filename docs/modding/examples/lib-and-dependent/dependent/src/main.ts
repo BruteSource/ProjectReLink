@@ -6,11 +6,11 @@
 // is logged when the answer comes. It also listens to the library's event "counted", and says so every tenth count.
 // The library's published declarations (lib/mod.d.ts, in tsconfig.json) give `count` its types.
 
-import { update } from "longshot/game";
-import player from "longshot/player";
-import log from "longshot/log";
-import { event } from "longshot/mods";
-import type { PlayerState } from "longshot";
+import { update } from "relink/game";
+import player from "relink/player";
+import log from "relink/log";
+import { event } from "relink/mods";
+import type { PlayerState } from "relink";
 import { count } from "mod:local/example-lib";
 
 // The wallet's size is a feature of its own (player.state.maxRupees), which a build can lack while it has the rupees:

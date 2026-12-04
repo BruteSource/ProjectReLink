@@ -1,9 +1,9 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2034   # (read by the recipes that source this)
 # Every upstream pin the build tools' archives are made from (builder/tools/make.sh): each version with the SHA-256 of
-# its download, the one copy of each. A bump changes the pin here, then the Longshot tools workflow (MagicBeanAdmin/
-# Release's longshot-tools.yml) makes and uploads the new archive and gives its tools.lock line
-# (docs/dev/reference/releases.md, "Bumping a tool"). Read by scripts/longshot_builder.py too (LLVM_MINGW_VER,
+# its download, the one copy of each. A bump changes the pin here, then the ReLink tools workflow (MagicBeanAdmin/
+# Release's relink-tools.yml) makes and uploads the new archive and gives its tools.lock line
+# (docs/dev/reference/releases.md, "Bumping a tool"). Read by scripts/relink_builder.py too (LLVM_MINGW_VER,
 # LLVM_MINGW_LINUX_SHA256: the Windows builder's linker).
 
 # ---- what packs and assembles: built from source, so a PC's own zstd and nasm change nothing ----
@@ -53,7 +53,7 @@ LLVM_MINGW_VER=20261104
 LLVM_MINGW_SHA256=552191b5754c49a5a20723276a6fc56541ea1922c4c50b7b669022333fc1b40f
 LLVM_MINGW_TRIM=2
 # (llvm-mingw's Linux build of the same release: the Windows ffmpeg and shaderc are cross-built with it, and CI links
-# the Windows longshot-builder with it, scripts/longshot_builder.py llvm-mingw)
+# the Windows relink-builder with it, scripts/relink_builder.py llvm-mingw)
 LLVM_MINGW_LINUX_SHA256=919380403de87dca3c581c2053230cd298af5e891286628ba0613b7fed370926
 SDL3_VER=3.4.20
 SDL3_SHA256=368bed8b24e44ad9ea372990814f2343fcfb9e468abb7f8f4a3bc146c7304752

@@ -7,15 +7,15 @@ portraits, reflections and the UI keep their angle.
 
 ## Settings and keys
 
-- `field_of_view` (slider, 50 to 150 in steps of 5, 100%; Gameplay tab): kept in `longshot_options.ini` (legacy id 51).
+- `field_of_view` (slider, 50 to 150 in steps of 5, 100%; Gameplay tab): kept in `relink_options.ini` (legacy id 51).
 
 No keys.
 
 ## API and permissions
 
-- `longshot/camera`'s `setFovScale`, under **`camera.write`**: it scales the game's lens. The script only sets the
+- `relink/camera`'s `setFovScale`, under **`camera.write`**: it scales the game's lens. The script only sets the
   factor when the setting changes; the game's own lens applies it, held to 5 to 140 degrees.
-- `longshot/settings`.
+- `relink/settings`.
 
 ## Sites and hooks
 
@@ -24,7 +24,7 @@ None.
 ## Testing
 
 ```sh
-Longshot.exe mod test game/mods/fov
+ReLink.exe mod test game/mods/fov
 ```
 
 ## Why it is built in

@@ -1,4 +1,4 @@
-// (longshot) Auto frame generation's Visual FPS target clamping, overload guard, and single-frame hitch suppression
+// (relink) Auto frame generation's Visual FPS target clamping, overload guard, and single-frame hitch suppression
 // (vk_framegen.cpp, menu/framegen.cpp). Pure C++ with no Vulkan headers so tests/test_framegen_auto.py compiles it directly.
 #pragma once
 

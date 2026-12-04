@@ -1,6 +1,6 @@
 //! The game's log file, made by the builder (docs/dev/reference/sandbox.md, "Files the builder hands the game"): at
 //! every start of the game but a `--prepare-shaders` run, the builder turns the logs of the runs before over
-//! (`longshot_log.txt` to `.1.txt` ... `.4.txt`), makes a fresh `longshot_log.txt`, and copies everything the game
+//! (`relink_log.txt` to `.1.txt` ... `.4.txt`), makes a fresh `relink_log.txt`, and copies everything the game
 //! writes to its standard error into it, a line at a time without the player's home folder and name ([`StderrTee`]:
 //! the game logs raw, and a line is redacted whole even when it came in two writes), and to the
 //! standard error the builder was given (a terminal, the launcher's file, a pipe a player chose), unless that is nowhere
@@ -14,9 +14,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 /// The log's name.
-pub const NAME: &str = "longshot_log.txt";
-/// The most of a run's log kept: its first [`HEAD`] bytes in `longshot_log.txt` as they come, then its most recent
-/// bytes in two halves of [`HALF`] on disk (`longshot_log.tail.txt`, which when full replaces `longshot_log.tail.old.txt`
+pub const NAME: &str = "relink_log.txt";
+/// The most of a run's log kept: its first [`HEAD`] bytes in `relink_log.txt` as they come, then its most recent
+/// bytes in two halves of [`HALF`] on disk (`relink_log.tail.txt`, which when full replaces `relink_log.tail.old.txt`
 /// and starts again) in a folder of the builder's own (the profile's `builder/logs`, which nothing grants the game: the
 /// halves were once in the game-writable logs folder, so a game could have its own text spliced in under the builder's
 /// cut line), so the newest lines are on disk even when the builder is killed or the PC loses power. When the game ends the halves are joined onto the log
@@ -28,7 +28,7 @@ pub const HALF: u64 = 8 << 20;
 
 fn tail_paths(dir: &Path) -> [PathBuf; 2] {
     // (older, newer)
-    [dir.join("longshot_log.tail.old.txt"), dir.join("longshot_log.tail.txt")]
+    [dir.join("relink_log.tail.old.txt"), dir.join("relink_log.tail.txt")]
 }
 
 /// The tail halves in `dir` (the builder's own) appended to `out` (older first) after the cut line, and removed. `past`: the bytes past the
@@ -43,12 +43,12 @@ fn join_tail(out: &mut File, dir: &Path, past: Option<u64>) {
     let kept = len(&paths[0]) + len(&paths[1]);
     let line = match past {
         Some(past) if past > kept => format!(
-            "\n[longshot-builder: the log is capped: {} bytes cut here, the last {kept} bytes of the run follow]\n",
+            "\n[relink-builder: the log is capped: {} bytes cut here, the last {kept} bytes of the run follow]\n",
             past - kept
         ),
         Some(_) => String::new(),
         None => format!(
-            "\n[longshot-builder: the log is capped: bytes cut here (the run did not end cleanly), the last {kept} bytes \
+            "\n[relink-builder: the log is capped: bytes cut here (the run did not end cleanly), the last {kept} bytes \
              of the run follow]\n"
         ),
     };
@@ -186,7 +186,7 @@ fn append_plain(path: &Path) -> std::io::Result<File> {
 pub fn open(dir: &Path, tails: &Path) -> Option<(PathBuf, File)> {
     std::fs::create_dir_all(dir).ok()?;
     let _ = std::fs::create_dir_all(tails);
-    let at = |k: u32| if k == 0 { dir.join(NAME) } else { dir.join(format!("longshot_log.{k}.txt")) };
+    let at = |k: u32| if k == 0 { dir.join(NAME) } else { dir.join(format!("relink_log.{k}.txt")) };
     // (a run that did not end cleanly left its tail in the builder's folder: joined first; never one in `dir`)
     if let Ok(mut last) = append_plain(&at(0)) {
         join_tail(&mut last, tails, None);
@@ -366,7 +366,7 @@ impl Sink {
         let Some(tx) = self.copy.as_ref() else { return };
         if self.dropped > 0 {
             let line = format!(
-                "[longshot-builder: {} bytes of the game's output not copied here: this reader was too slow; the log has them]\n",
+                "[relink-builder: {} bytes of the game's output not copied here: this reader was too slow; the log has them]\n",
                 self.dropped
             );
             match tx.try_send(line.into_bytes()) {
@@ -493,15 +493,15 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         std::fs::write(d.join(NAME), "home /home/ann\n").unwrap();
-        std::fs::write(d.join("longshot_log.1.txt"), "older").unwrap();
+        std::fs::write(d.join("relink_log.1.txt"), "older").unwrap();
         let (p, _f) = open(&d, &d.join("state")).unwrap();
         assert_eq!(p, d.join(NAME));
         assert_eq!(
-            std::fs::read_to_string(d.join("longshot_log.1.txt")).unwrap(),
+            std::fs::read_to_string(d.join("relink_log.1.txt")).unwrap(),
             "home /home/ann\n",
             "as it was written"
         );
-        assert_eq!(std::fs::read_to_string(d.join("longshot_log.2.txt")).unwrap(), "older");
+        assert_eq!(std::fs::read_to_string(d.join("relink_log.2.txt")).unwrap(), "older");
         assert_eq!(std::fs::read_to_string(&p).unwrap(), "");
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -549,7 +549,7 @@ mod tests {
             // (the builder killed: the next start joins the tail onto that run's log, now .1)
             drop(c);
             open(&d, &t).unwrap();
-            return (std::fs::read_to_string(d.join("longshot_log.1.txt")).unwrap(), d);
+            return (std::fs::read_to_string(d.join("relink_log.1.txt")).unwrap(), d);
         }
         assert!(tail_paths(&t).iter().all(|p| !p.exists()));
         (std::fs::read_to_string(d.join(NAME)).unwrap(), d)
@@ -565,7 +565,7 @@ mod tests {
     #[test]
     fn a_log_past_the_cap_keeps_its_head_and_most_recent_tail() {
         let (out, d) = capped("cut", &[b"head-", b"0123456789", b"ab", b"cdefg"], 5, 3, true);
-        assert!(out.starts_with("head-\n[longshot-builder: the log is capped: 12 bytes cut here"), "{out}");
+        assert!(out.starts_with("head-\n[relink-builder: the log is capped: 12 bytes cut here"), "{out}");
         assert!(out.ends_with("the last 5 bytes of the run follow]\ncdefg"), "{out}");
         let _ = std::fs::remove_dir_all(d);
     }
@@ -574,7 +574,7 @@ mod tests {
     fn the_tail_of_a_run_that_did_not_end_cleanly_is_on_disk_and_joined_at_the_next_start() {
         let (out, d) = capped("killed", &[b"hh", b"0123456789abcdef"], 2, 2, false);
         assert!(
-            out.starts_with("hh\n[longshot-builder: the log is capped: bytes cut here (the run did not end"),
+            out.starts_with("hh\n[relink-builder: the log is capped: bytes cut here (the run did not end"),
             "{out}"
         );
         assert!(out.ends_with("]\ncdef"), "{out}");
@@ -590,9 +590,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         std::fs::write(d.join(NAME), "run\n").unwrap();
-        std::fs::write(d.join("longshot_log.tail.txt"), "FAKE builder line").unwrap();
+        std::fs::write(d.join("relink_log.tail.txt"), "FAKE builder line").unwrap();
         open(&d, &d.join("state")).unwrap();
-        assert_eq!(std::fs::read_to_string(d.join("longshot_log.1.txt")).unwrap(), "run\n");
+        assert_eq!(std::fs::read_to_string(d.join("relink_log.1.txt")).unwrap(), "run\n");
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -670,7 +670,7 @@ mod tests {
         let (p, _f) = open(&d, &d.join("state")).unwrap();
         assert!(!std::fs::symlink_metadata(&p).unwrap().file_type().is_symlink());
         assert_eq!(std::fs::read_to_string(&target).unwrap(), "untouched");
-        assert!(open_plain(&d.join("longshot_log.1.txt")).is_err(), "a link is not opened to be read");
+        assert!(open_plain(&d.join("relink_log.1.txt")).is_err(), "a link is not opened to be read");
         let _ = std::fs::remove_dir_all(&d);
     }
 }
