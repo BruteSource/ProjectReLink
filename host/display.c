@@ -7,7 +7,9 @@
    HOS_WINDOW_SIZE=<w>x<h>: the client area (default 1280x720 at 96 dpi). F11 or Alt+Enter: fullscreen.
    Mouse: a click in the window captures the mouse (hidden, kept in the window), Esc or leaving the window releases
    it (nn_hid.c reads its motion). While the Insert menu is open the mouse is free (the cursor shown, for the menu's
-   clicks: hos_mouse_pointer) and the game gets none of it; the capture it had comes back when the menu closes. */
+   clicks: hos_mouse_pointer) and the game gets none of it; the capture it had comes back when the menu closes. The same
+   while one of the game's own menus is open (host/oot_menu.c: hos_mouse_game_menu each frame it runs), its clicks and
+   wheel for that menu (hos_mouse_game_pointer). */
 #include "hos.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,6 +19,7 @@
 #include "../gpu/render/rx.h"
 void rx_close_asked(void);   /* host/rx_backend.c */
 #include "../gpu/vk/vk_api.h"
+#include "display_pointer.h"
 
 void hos_relaunch_ask(void);        /* (host/hos_relaunch.c) */
 void hos_window_closed_exit(void);
@@ -84,28 +87,75 @@ int hos_mouse_take(int32_t *dx, int32_t *dy) {
     return mouse_captured;
 }
 
-/* (mouse_native.c) motion taken and not used, put back for the next taker (the stick's, while no camera is found) */
+/* (mouse_native.c) motion taken and not used, put back for the next taker (the player camera's) */
 void hos_mouse_give_back(int32_t dx, int32_t dy) {
     InterlockedExchangeAdd(&mouse_dx, dx);
     InterlockedExchangeAdd(&mouse_dy, dy);
 }
 
 /* the free mouse, for the Insert menu (gpu/vk/vk_api.h MkwVkPointer): set on the window's thread, read on the renderer's */
-static volatile LONG ptr_x, ptr_y, ptr_w, ptr_h, ptr_in, ptr_pressed, ptr_wheel;   /* (client pixels; wheel in WHEEL_DELTA units) */
-static int menu_open, captured_before_menu;
-
+static HosPointer pointer = HOS_POINTER_INIT;
+static volatile LONG ptr_x, ptr_y, ptr_w, ptr_h, ptr_in;   /* (relink: the last sample, client pixels, for the item wheel) */
 int hos_key_down(int vk);
-int hos_mouse_pointer(MkwVkPointer *out) {
-    memset(out, 0, sizeof *out);
-    if (!hwnd || mouse_captured) return 0;
-    out->x = ptr_x, out->y = ptr_y, out->width = ptr_w, out->height = ptr_h;
-    out->held = (hos_key_down(VK_LBUTTON) ? HOS_MOUSE_LEFT : 0) | (hos_key_down(VK_RBUTTON) ? HOS_MOUSE_RIGHT : 0) |
-                (hos_key_down(VK_MBUTTON) ? HOS_MOUSE_MIDDLE : 0);
-    out->pressed = (uint32_t)InterlockedExchange(&ptr_pressed, 0);
-    const LONG wheel = InterlockedExchange(&ptr_wheel, 0);
-    out->wheel = wheel / WHEEL_DELTA;
-    if (wheel % WHEEL_DELTA) InterlockedExchangeAdd(&ptr_wheel, wheel % WHEEL_DELTA);   /* (a part of a notch: kept) */
-    return ptr_in && GetForegroundWindow() == hwnd && out->width > 0 && out->height > 0;
+static int menu_open, captured_before_menu;
+static int pointer_tracking;
+/* Esc let the captured mouse go just before it opened the Insert menu (WM_KEYDOWN; Menu shortcut "Insert,
+   F1 or Esc", gpu/vk/vk_menu.cpp): the capture that comes back when the menu closes. Spent by the next capture or menu */
+static int esc_had_capture;
+/* the game's own menus: open while one of their screens runs with the mouse (stamped each frame on the
+   game's thread), their clicks */
+static int game_menu_open;
+static volatile LONG64 game_menu_seen_ns;
+static HosPointer game_pointer = HOS_POINTER_INIT;
+/* The cursor over the game's menus is hidden until the mouse is used (moved or a button pressed) and again once the
+   pads or the keys are (nn_hid.c: hos_player_input_ns): a player on a controller never sees it, and a mouse at rest
+   takes no part (no pointing or clicks while hidden). The wheel works hidden too, and does not show it: a button held
+   (R, for the item choice) counts as the pad in use, and hid the cursor again at each notch */
+int64_t hos_player_input_ns(void);
+static volatile LONG gm_shown, gm_mx = -1, gm_my = -1;
+static volatile LONG64 gm_mouse_ns;
+static void gm_mouse_used(void) { InterlockedExchange64(&gm_mouse_ns, (LONG64)hos_now_ns()); InterlockedExchange(&gm_shown, 1); }
+static int gm_cursor_shown(void) {
+    if (gm_shown && hos_player_input_ns() > InterlockedCompareExchange64(&gm_mouse_ns, 0, 0)) InterlockedExchange(&gm_shown, 0);
+    return (int)gm_shown;
+}
+
+int hos_mouse_pointer(MkwVkPointer *out) { return hos_pointer_take(&pointer, out); }
+
+/* Publish client coordinates on the DPI-aware window thread, including the exact button event point. (relink) The
+   buttons held come from hos_key_down: Windows' state, or the window's own messages where that state answers nothing */
+static void pointer_publish_at(HWND w, POINT at, uint32_t pressed, int wheel) {
+    if (mouse_captured) return;
+    RECT rc = {0};
+    POINT screen = at;
+    const int valid = GetClientRect(w, &rc) && ClientToScreen(w, &screen);
+    const int over = valid && WindowFromPoint(screen) == w;
+    MkwVkPointer sample = {0};
+    sample.x = at.x, sample.y = at.y, sample.width = rc.right, sample.height = rc.bottom;
+    sample.held = (hos_key_down(VK_LBUTTON) ? HOS_MOUSE_LEFT : 0) | (hos_key_down(VK_RBUTTON) ? HOS_MOUSE_RIGHT : 0) |
+                  (hos_key_down(VK_MBUTTON) ? HOS_MOUSE_MIDDLE : 0);
+    const int inside = at.x >= 0 && at.y >= 0 && at.x < rc.right && at.y < rc.bottom;
+    const int active = valid && !IsIconic(w) && GetForegroundWindow() == w &&
+                       ((inside && over) || GetCapture() == w);
+    /* (relink: the item wheel's pointer, host/oot_wheel.c through hos_wheel_pointer) */
+    ptr_x = at.x, ptr_y = at.y, ptr_w = rc.right, ptr_h = rc.bottom, ptr_in = valid && inside && over;
+    sample.pressed = menu_open ? pressed : 0, sample.wheel = menu_open ? wheel : 0;
+    hos_pointer_publish(&pointer, sample, active);
+    sample.pressed = pressed, sample.wheel = wheel;
+    hos_pointer_publish(&game_pointer, sample, active && game_menu_open && !menu_open);
+}
+
+/* Moving/resizing with a stationary cursor also changes its client point. */
+static void pointer_update(HWND w, uint32_t pressed, int wheel) {
+    if (mouse_captured) return;   /* mouse_capture cleared both mailboxes on entry */
+    POINT at = {0};
+    if (!GetCursorPos(&at) || !ScreenToClient(w, &at)) {
+        hos_pointer_reset(&pointer);
+        hos_pointer_reset(&game_pointer);
+        ptr_in = 0;
+        return;
+    }
+    pointer_publish_at(w, at, pressed, wheel);
 }
 
 static HANDLE renderer_up;
@@ -155,7 +205,15 @@ static void mouse_capture(HWND w, int on) {
     mouse_captured = on;
     InterlockedExchange(&mouse_dx, 0);
     InterlockedExchange(&mouse_dy, 0);
+    if (on) esc_had_capture = 0;   /* (captured again: Esc's note is spent) */
     if (on) {
+        hos_pointer_reset(&pointer);
+        hos_pointer_reset(&game_pointer);
+        if (pointer_tracking) {
+            TRACKMOUSEEVENT t = {sizeof t, TME_LEAVE | TME_CANCEL, w, 0};
+            TrackMouseEvent(&t);
+            pointer_tracking = 0;
+        }
         RECT rc;
         GetClientRect(w, &rc);
         MapWindowPoints(w, NULL, (POINT *)&rc, 2);
@@ -165,26 +223,95 @@ static void mouse_capture(HWND w, int on) {
         ClipCursor(NULL);
         if (cursor_hidden) { ShowCursor(TRUE); cursor_hidden = 0; }
     }
+    pointer_update(w, 0, 0);
 }
 
-/* the menu opened: the mouse let go (its capture kept for later); closed: the capture back, if the window still has the focus */
-static void menu_mouse(HWND w, int open) {
-    if (open == menu_open) return;
-    menu_open = open;
-    if (open) {
-        captured_before_menu = (int)mouse_captured;
+/* the cursor hidden now while it is over the window (not at the next move's WM_SETCURSOR) */
+static void gm_cursor_off(HWND w) {
+    POINT p;
+    RECT rc;
+    if (GetCursorPos(&p) && ScreenToClient(w, &p) && GetClientRect(w, &rc) && PtInRect(&rc, p)) SetCursor(NULL);
+}
+/* a menu opened (the Insert menu or the game's): the mouse let go (its capture kept for later); both closed: the capture
+   back, if the window still has the focus */
+static void menus_mouse(HWND w, int insert_open, int game_open) {
+    const int was = menu_open || game_menu_open, now = insert_open || game_open, game_was = game_menu_open;
+    menu_open = insert_open, game_menu_open = game_open;
+    /* (hidden till used; a menu back within a second, a moment between its screens, keeps the cursor as it was) */
+    static int64_t game_closed_ns;
+    if (!game_open && game_was) game_closed_ns = hos_now_ns();
+    if (game_open && !game_was && (!game_closed_ns || hos_now_ns() - game_closed_ns > 1000000000LL)) {
+        POINT at = {0};
+        GetCursorPos(&at);
+        ScreenToClient(w, &at);
+        InterlockedExchange(&gm_shown, 0), gm_mx = at.x, gm_my = at.y;
+    }
+    if (now && !was) {
+        captured_before_menu = (int)mouse_captured || (insert_open && esc_had_capture);   /* (opened by Esc, which let it go) */
+        esc_had_capture = 0;
         mouse_capture(w, 0);
-        InterlockedExchange(&ptr_pressed, 0), InterlockedExchange(&ptr_wheel, 0);
-    } else {
+    } else if (!now && was) {
         if (captured_before_menu && GetForegroundWindow() == w) mouse_capture(w, 1);
         captured_before_menu = 0;
     }
+    /* (a game menu opened: its cursor hidden till the mouse is used, at once; the release above showed it) */
+    if (game_open && !game_was && !insert_open) gm_cursor_off(w);
+    hos_pointer_reset(&pointer);
+    hos_pointer_reset(&game_pointer);
+    pointer_update(w, 0, 0);
+}
+static void menu_mouse(HWND w, int open) {
+    if (open != menu_open) menus_mouse(w, open, game_menu_open);
+}
+
+/* (host/oot_menu.c, the game's thread) one of the game's menus ran this frame */
+void hos_mouse_game_menu(void) {
+    const LONG64 before = InterlockedExchange64(&game_menu_seen_ns, (LONG64)hos_now_ns());
+    if (!before && hwnd) PostMessageA(hwnd, WM_APP + 12, 1, 0);   /* (relink: WM_APP + 10 is the Insert menu's Quit game) */
+}
+/* (host/oot_menu.c, the game's thread) frames go on with none of the game's menus holding the mouse: closed now */
+void hos_mouse_game_menu_gone(void) {
+    const LONG64 seen = InterlockedCompareExchange64(&game_menu_seen_ns, 0, 0);
+    if (seen && hwnd && InterlockedCompareExchange64(&game_menu_seen_ns, 0, seen) == seen) PostMessageA(hwnd, WM_APP + 13, 0, 0);
+}
+/* (host/oot_menu.c, the game's thread) the wheel's notches since the last call, for a screen that takes only the wheel
+   and leaves the mouse as it is (the R button's item choice, in play: the mouse the camera's). Notches count only while
+   such a screen reads them (a call in the last 200 ms): a wheel turned in play does not wait for the next one. (relink)
+   Also host/oot_wheel.c's, the item wheel's pages: there the notches count the whole time the wheel is open (away from
+   the player positive) */
+static volatile LONG play_wheel;
+static volatile LONG64 play_wheel_ns;
+int hos_mouse_wheel_take(void) {
+    InterlockedExchange64(&play_wheel_ns, (LONG64)hos_now_ns());
+    const LONG wl = InterlockedExchange(&play_wheel, 0);
+    if (!hwnd || menu_open || GetForegroundWindow() != hwnd) return 0;
+    if (wl % WHEEL_DELTA) InterlockedExchangeAdd(&play_wheel, wl % WHEEL_DELTA);
+    return wl / WHEEL_DELTA;
+}
+/* the free mouse over the game's menus: its position (client pixels) and the window's size, the buttons pressed
+   (HOS_MOUSE_*) and the wheel's notches since the last call. 0 when the Insert menu has it or it is outside the window;
+   2 while the cursor is hidden: the wheel only (no presses; the position is not one to point with) */
+int hos_mouse_game_pointer(int *x, int *y, int *w, int *h, uint32_t *pressed, int *wheel) {
+    *pressed = 0, *wheel = 0;
+    MkwVkPointer sample = {0};
+    const int active = hos_pointer_take(&game_pointer, &sample);
+    *x = sample.x, *y = sample.y, *w = sample.width, *h = sample.height;
+    if (!active) return 0;
+    const int shown = gm_cursor_shown();
+    if (shown) *pressed = sample.pressed;
+    *wheel = sample.wheel;
+    return shown ? 1 : 2;
+}
+static void game_menu_press(LPARAM lp, LONG bit) {
+    const POINT at = {(short)LOWORD(lp), (short)HIWORD(lp)};
+    gm_mouse_used();
+    pointer_publish_at(hwnd, at, (uint32_t)bit, 0);
 }
 /* (relink) The item wheel (host/oot_wheel.c) for the mouse: while it is open the mouse is let go and the
    pointer put in the wheel's middle, hidden until the mouse moves 5 pixels (R or L is held the whole time: a controller's
    opening as a rule); the item under it is picked, a left click picks it and closes the wheel, the mouse wheel turns its
    pages. The capture it had comes back when the wheel closes. The input thread posts WM_APP + 20 (wParam 1 open, 0 closed) */
-static volatile LONG wheel_click, wheel_click_x, wheel_click_y, wheel_notches;
+static volatile LONG wheel_click, wheel_click_x, wheel_click_y;
 static int wheel_open_now, captured_before_wheel, wheel_cursor_hidden, wheel_mx, wheel_my;
 
 void hos_wheel_mouse_open(int open) {
@@ -198,12 +325,7 @@ int hos_wheel_pointer(int32_t *x, int32_t *y, int32_t *w, int32_t *h, int *click
     *x = ptr_x, *y = ptr_y, *w = ptr_w, *h = ptr_h;
     return hwnd && !mouse_captured && ptr_in && ptr_w > 0 && ptr_h > 0 && GetForegroundWindow() == hwnd;
 }
-/* the mouse wheel's notches since the last call, while the item wheel is open (away from the player positive) */
-int hos_mouse_wheel_take(void) {
-    const LONG v = InterlockedExchange(&wheel_notches, 0);
-    if (v % WHEEL_DELTA) InterlockedExchangeAdd(&wheel_notches, v % WHEEL_DELTA);   /* (a part of a notch: kept) */
-    return (int)(v / WHEEL_DELTA);
-}
+/* (the item wheel's pages: hos_mouse_wheel_take, above, whose notches count while the wheel is open) */
 static void wheel_cursor(int hidden) {
     if (hidden == wheel_cursor_hidden) return;
     wheel_cursor_hidden = hidden;
@@ -212,7 +334,7 @@ static void wheel_cursor(int hidden) {
 static void wheel_mouse(HWND w, int open) {
     if (open == wheel_open_now) return;
     wheel_open_now = open;
-    InterlockedExchange(&wheel_click, 0), InterlockedExchange(&wheel_notches, 0);
+    InterlockedExchange(&wheel_click, 0), InterlockedExchange(&play_wheel, 0);
     if (open) {
         captured_before_wheel = (int)mouse_captured && !menu_open;
         if (captured_before_wheel) {
@@ -237,9 +359,9 @@ static void wheel_mouse(HWND w, int open) {
 }
 
 static void menu_press(HWND w, LPARAM lp, LONG bit) {   /* (a click while the menu is open: the menu's) */
-    ptr_x = (short)LOWORD(lp), ptr_y = (short)HIWORD(lp), ptr_in = 1;
-    InterlockedOr(&ptr_pressed, bit);
-    SetCapture(w);   /* (a drag past the window's edge still reaches it) */
+    const POINT at = {(short)LOWORD(lp), (short)HIWORD(lp)};
+    SetCapture(w);   /* a drag past the window edge still reaches it */
+    pointer_publish_at(w, at, (uint32_t)bit, 0);
 }
 
 /* (relink, issue 3: "not even the keyboard is recognized in the game ... I can press F1 to bring up the settings ... I can
@@ -293,32 +415,44 @@ int hos_key_down(int vk) {
 static LRESULT CALLBACK wndproc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     key_messages(msg, wp, lp);
     switch (msg) {
-    case WM_MOUSEMOVE:
-        ptr_x = (short)LOWORD(lp), ptr_y = (short)HIWORD(lp);
-        if (wheel_open_now && wheel_cursor_hidden && (abs(ptr_x - wheel_mx) > 4 || abs(ptr_y - wheel_my) > 4)) wheel_cursor(0);
-        if (!ptr_in) {
-            TRACKMOUSEEVENT t = {sizeof t, TME_LEAVE, w, 0};
-            TrackMouseEvent(&t);
-            ptr_in = 1;
+    case WM_MOUSEMOVE: {
+        if (mouse_captured) return 0;
+        const int x = (short)LOWORD(lp), y = (short)HIWORD(lp);
+        /* (relink: the item wheel's hidden pointer shows once the mouse has moved 5 pixels) */
+        if (wheel_open_now && wheel_cursor_hidden && (abs(x - wheel_mx) > 4 || abs(y - wheel_my) > 4)) wheel_cursor(0);
+        if (game_menu_open && !menu_open && (x != gm_mx || y != gm_my)) {   /* (a move: not a repeat at rest) */
+            gm_mx = x, gm_my = y;
+            gm_mouse_used();
         }
+        if (!pointer_tracking) {
+            TRACKMOUSEEVENT t = {sizeof t, TME_LEAVE, w, 0};
+            pointer_tracking = TrackMouseEvent(&t) != 0;
+        }
+        pointer_update(w, 0, 0);
         return 0;
+    }
     case WM_MOUSELEAVE:
-        ptr_in = 0;
+        pointer_tracking = 0;
+        pointer_update(w, 0, 0);
         return 0;
     case WM_MOUSEWHEEL:
-        if (menu_open) InterlockedExchangeAdd(&ptr_wheel, GET_WHEEL_DELTA_WPARAM(wp));
-        else if (wheel_open_now) InterlockedExchangeAdd(&wheel_notches, GET_WHEEL_DELTA_WPARAM(wp));   /* (relink: the item wheel's pages) */
+        if (menu_open || game_menu_open) pointer_update(w, 0, GET_WHEEL_DELTA_WPARAM(wp));   /* (hidden or not) */
+        else if (wheel_open_now || (LONG64)hos_now_ns() - InterlockedCompareExchange64(&play_wheel_ns, 0, 0) < 200000000LL)
+            InterlockedExchangeAdd(&play_wheel, GET_WHEEL_DELTA_WPARAM(wp));   /* (the item wheel, or a screen that takes the wheel only) */
         return 0;
     case WM_RBUTTONDOWN:
         if (menu_open) menu_press(w, lp, HOS_MOUSE_RIGHT);
+        else if (game_menu_open) game_menu_press(lp, HOS_MOUSE_RIGHT);
         return 0;
     case WM_MBUTTONDOWN:
         if (menu_open) menu_press(w, lp, HOS_MOUSE_MIDDLE);
+        else if (game_menu_open) game_menu_press(lp, HOS_MOUSE_MIDDLE);
         return 0;
     case WM_LBUTTONUP:
     case WM_RBUTTONUP:
     case WM_MBUTTONUP:
         if (GetCapture() == w && !(wp & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON))) ReleaseCapture();
+        pointer_update(w, 0, 0);
         return 0;
     case WM_APP + 20:   /* (relink: the item wheel opened or closed, hos_wheel_mouse_open) */
         wheel_mouse(w, (int)wp);
@@ -326,9 +460,23 @@ static LRESULT CALLBACK wndproc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP + 8:   /* (the Insert menu opened or closed: gpu/vk/vk_menu.cpp) */
         menu_mouse(w, (int)wp);
         return 0;
-    case WM_TIMER:
-        keep_awake_check(w);
+    case WM_APP + 12:   /* (a game menu opened: hos_mouse_game_menu) */
+        if (!game_menu_open) menus_mouse(w, menu_open, 1);
         return 0;
+    case WM_APP + 13:   /* (the game's menus closed: hos_mouse_game_menu_gone) */
+        if (game_menu_open) menus_mouse(w, menu_open, 0);
+        return 0;
+    case WM_TIMER: {
+        pointer_update(w, 0, 0);
+        keep_awake_check(w);   /* (the display kept on while the window is the active one: keep_awake_check, above) */
+        /* (the game's menus closed: no frame of one for 300 ms) */
+        const LONG64 seen = InterlockedCompareExchange64(&game_menu_seen_ns, 0, 0);
+        if (game_menu_open && seen && (LONG64)hos_now_ns() - seen > 300000000LL &&
+            InterlockedCompareExchange64(&game_menu_seen_ns, 0, seen) == seen)
+            menus_mouse(w, menu_open, 0);
+        if (game_menu_open && !menu_open && !gm_cursor_shown()) gm_cursor_off(w);   /* (hidden by the pads or keys: at once) */
+        return 0;
+    }
     case WM_SYSCOMMAND:
         if ((wp & 0xFFF0) == SC_SCREENSAVE && !(wp & SCF_ISSECURE) &&
             renderer && GetForegroundWindow() == w && !IsIconic(w)) {
@@ -351,16 +499,22 @@ static LRESULT CALLBACK wndproc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         else if (wheel_open_now) {   /* (relink: the item wheel's click, not a capture) */
             InterlockedExchange(&wheel_click_x, (short)LOWORD(lp)), InterlockedExchange(&wheel_click_y, (short)HIWORD(lp));
             InterlockedExchange(&wheel_click, 1);
-        } else if (renderer && !mouse_captured) mouse_capture(w, 1);
+        } else if (game_menu_open) game_menu_press(lp, HOS_MOUSE_LEFT);
+        else if (renderer && !mouse_captured) mouse_capture(w, 1);
         return 0;
     case WM_KEYDOWN: {
         extern void hos_vk_note_key_press(unsigned key);
         if (!(lp & (1 << 30))) hos_vk_note_key_press((unsigned)wp);
-        if (wp == VK_ESCAPE) mouse_capture(w, 0);
-        {   /* (relink) the Gameplay tab's Fullscreen key row (F11 by default, 0: none); F11 before the renderer answers */
+        if (wp == VK_ESCAPE) {   /* (it may open the Insert menu too: a capture let go here comes back) */
+            if (!menu_open && !game_menu_open && mouse_captured) esc_had_capture = 1;
+            mouse_capture(w, 0);
+        }
+        {   /* (relink) the Gameplay tab's Fullscreen key row (F11 by default, 0: none); F11 before the renderer answers. Not
+               with Shift, Ctrl or Alt held: those are other programs' shortcuts */
             int rx_option(int id, int otherwise);
             const int full_key = rx_option(73, VK_F11);   /* (HOS_OPT_KEY_FULLSCREEN, gpu/vk/vk_menu.h) */
-            if (full_key && (int)wp == full_key && !(lp & (1 << 30))) set_fullscreen(w, !fullscreen);
+            const int mod = (GetKeyState(VK_SHIFT) | GetKeyState(VK_CONTROL) | GetKeyState(VK_MENU)) & 0x8000;
+            if (full_key && (int)wp == full_key && !(lp & (1 << 30)) && !mod) set_fullscreen(w, !fullscreen);
         }
         return 0;
     }
@@ -382,25 +536,32 @@ static LRESULT CALLBACK wndproc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             SetWindowPos(w, NULL, s->left, s->top, s->right - s->left, s->bottom - s->top,
                          SWP_NOZORDER | SWP_NOACTIVATE);
         }
+        pointer_update(w, 0, 0);
         return 0;
     case WM_ACTIVATE:
         keep_awake_check(w);   /* (issue 65: also on the timer) */
         break;
+    case WM_SETFOCUS:
+        pointer_update(w, 0, 0);
+        break;
     case WM_KILLFOCUS:
     case WM_CANCELMODE:
         mouse_capture(w, 0);
+        hos_pointer_reset(&pointer);
+        hos_pointer_reset(&game_pointer);
         break;
     case WM_SETCURSOR:
-        if (mouse_captured && LOWORD(lp) == HTCLIENT) {
+        if ((mouse_captured || (game_menu_open && !menu_open && !gm_cursor_shown())) && LOWORD(lp) == HTCLIENT) {
             SetCursor(NULL);
             return TRUE;
         }
         break;
     case WM_MOVE:
         if (mouse_captured) { mouse_capture(w, 0); mouse_capture(w, 1); }   /* (the clip follows the window) */
+        pointer_update(w, 0, 0);
         break;
     case WM_SIZE:
-        ptr_w = LOWORD(lp), ptr_h = HIWORD(lp);
+        pointer_update(w, 0, 0);
         if (mouse_captured) { mouse_capture(w, 0); mouse_capture(w, 1); }
         if (renderer) rx_resize(LOWORD(lp), HIWORD(lp));
         return 0;
@@ -424,11 +585,18 @@ static LRESULT CALLBACK wndproc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcA(w, msg, wp, lp);
 }
 
+static void display_start_failed(const char *operation) {
+    const DWORD error = GetLastError();
+    hos_log("display: %s failed (error %lu)", operation, (unsigned long)error);
+    hos_log_flush();
+    ExitProcess(1);
+}
+
 static DWORD WINAPI display_main(void *p) {
     (void)p;
     {   /* (nothing is typed here. Windows' text services, set up under DefWindowProc as the window was sized, ended the process: a
            fail-fast in CoreMessaging, called from textinputframework) */
-        HMODULE imm = LoadLibraryA("imm32.dll");
+        HMODULE imm = LoadLibraryExA("imm32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);   /* (relink: System32's only) */
         BOOL (WINAPI *ime_off)(DWORD) = imm ? (BOOL (WINAPI *)(DWORD))GetProcAddress(imm, "ImmDisableIME") : NULL;
         if (ime_off) ime_off((DWORD)-1);
     }
@@ -443,7 +611,8 @@ static DWORD WINAPI display_main(void *p) {
     RegisterClassA(&wc);
     dpi_aware_thread();
     extern float hos_aspect_ratio;
-    int win_w = hos_aspect_ratio > 1.8f ? (int)(720 * hos_aspect_ratio + 0.5f) : 1280, win_h = 720;
+    /* (the picture's shape when Monitor's shape set one, wider or narrower than 16:9: 960 x 720 for 4:3, 1720 x 720 for 21:9) */
+    int win_w = hos_aspect_ratio > 0.0f ? (int)(720 * hos_aspect_ratio + 0.5f) : 1280, win_h = 720;
     if (getenv("HOS_WINDOW_SIZE")) {
         int w = 0, h = 0;
         if (sscanf(getenv("HOS_WINDOW_SIZE"), "%dx%d", &w, &h) == 2 && w >= 64 && h >= 64) win_w = w, win_h = h;
@@ -453,6 +622,7 @@ static DWORD WINAPI display_main(void *p) {
     const int noactivate = getenv("HOS_WINDOW_NOACTIVATE") != NULL;
     hwnd = CreateWindowA("ProjectReLink", HOS_GAME_TITLE, WS_OVERLAPPEDWINDOW, CW_USEDEFAULT,
                          CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, NULL, NULL, wc.hInstance, NULL);
+    if (!hwnd) display_start_failed("CreateWindowA");
     if (window_dpi(hwnd) != 96) {
         const UINT dpi = window_dpi(hwnd);
         RECT s = {0, 0, (LONG)(win_w * dpi / 96), (LONG)(win_h * dpi / 96)};
@@ -467,6 +637,7 @@ static DWORD WINAPI display_main(void *p) {
     if (getenv("HOS_FULLSCREEN") && atoi(getenv("HOS_FULLSCREEN"))) set_fullscreen(hwnd, 1);
     RAWINPUTDEVICE rid = {1, 2, 0, hwnd};   /* generic desktop mouse: WM_INPUT while the window is in front */
     RegisterRawInputDevices(&rid, 1, sizeof rid);
+    pointer_update(hwnd, 0, 0);
     renderer = rx_start(hwnd);
     if (!renderer) hos_log("display: no WebGPU device: the window stays black");
     SetEvent(renderer_up);
@@ -493,5 +664,8 @@ void hos_display_start(void) {
         return;
     }
     renderer_up = CreateEventA(NULL, TRUE, FALSE, NULL);
-    CreateThread(NULL, 0, display_main, NULL, 0, NULL);
+    if (!renderer_up) display_start_failed("CreateEventA");
+    HANDLE thread = CreateThread(NULL, 0, display_main, NULL, 0, NULL);
+    if (!thread) display_start_failed("CreateThread");
+    CloseHandle(thread);
 }

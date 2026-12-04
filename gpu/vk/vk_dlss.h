@@ -14,7 +14,9 @@ struct Texture;
 /// Whether this build has DLSS in it (RELINK_NGX)
 bool dlss_built();
 /// Why DLSS cannot be chosen here (the Insert menu's Upscaler row says it), DLSS_OK when it can or is not known yet
-enum DlssWhy { DLSS_OK, DLSS_NOT_BUILT, DLSS_ENV_OFF, DLSS_NEEDS_RTX, DLSS_NEEDS_DRIVER, DLSS_NO_RUNTIME, DLSS_WHY_COUNT };
+// (relink) DLSS_RUNTIME_NOT_ASCII: Linux, DLSS's runtime only in folders whose path is not all ASCII, which NGX does not load
+enum DlssWhy { DLSS_OK, DLSS_NOT_BUILT, DLSS_ENV_OFF, DLSS_NEEDS_RTX, DLSS_NEEDS_DRIVER, DLSS_NO_RUNTIME,
+               DLSS_RUNTIME_NOT_ASCII, DLSS_WHY_COUNT };
 DlssWhy dlss_why();
 /// Asks NGX once whether DLSS runs on this device, so dlss_why knows before the first upscale (the menu, when it opens).
 /// Nothing off an NVIDIA device with NGX's extensions, or in a build without DLSS
@@ -88,6 +90,13 @@ int dlss_status(char* b, size_t n);
 /// there is to be none (DLSS or FSR not drawing, or RX_VK_DLSS_JITTER=0). Axis 2: the jitter sequence's length for DLSS's
 /// scale (dlss_jitter_phases, HOS_OPT_DLSS_JITTER_PHASES), or FSR's (FFX's own count)
 uint32_t dlss_jitter_size(int axis);
+/// (relink) The same as one sample (width, height, phases), all from the same upscale; all zero while there is to be none. The
+/// host's jitter_sample (MkwVkRenderer) answers with it
+MkwVkJitter dlss_jitter_sample();
+/// (relink) Whether a scene of width x height can be the upscalers' input for the gameplay upscale's output as last seen: the
+/// output 1 to 3 times its size on each axis (DLAA to Ultra Performance; dlss_checks.h). False until an output is seen. The
+/// scene's camera and the draws noted for motion (vk_draw.cpp) take only these sizes
+bool dlss_scene_size(uint32_t width, uint32_t height);
 
 /// (relink, 0.7.9.3) NVIDIA DLSS Frame Generation (NGX, RTX 40 series and later; Windows), in place of ReLink's own frame
 /// interpolation (vk_framegen.cpp) when the Frame generator row asks for it (opts.fg_kind 1; RX_VK_DLSSG=0 / 1 over it). It

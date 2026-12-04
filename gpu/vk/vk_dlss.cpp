@@ -53,6 +53,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#ifndef _WIN32
+#include <fcntl.h>   // (wide: a folder's descriptor for NGX)
+#endif
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -64,7 +67,9 @@
 #include <vector>
 
 #include "dlss_actor.h"
+#include "dlss_checks.h"   // (relink: the scene sizes an output takes; NGX's Linux paths)
 #include "dlss_math.h"
+#include "temporal_jitter.h"   // (relink: one coherent jitter sample for the host)
 #include "upscaler_rows.h"
 #include "vk_draw.h"
 #include "vk_fsr.h"
@@ -247,6 +252,10 @@ struct State {
     std::atomic<uint32_t> jitter_w{0}, jitter_h{0};   // (the scene's size while DLSS draws: the host's jitter's scale)
     std::atomic<float> lod_bias{0.0f};                 // (relink: the textures' mip bias while it draws, upscaler_lod_bias)
     std::atomic<uint32_t> jitter_phases{8};           // (its sequence's length, for DLSS's scale: dlss_jitter_phases)
+    TemporalJitter jitter;    // (relink: the scene size, sequence and frame above as one sample, dlss_jitter_sample)
+    // (relink: the gameplay upscale's output, as last seen: the scene sizes the upscalers can take follow from it,
+    // dlss_scene_size. Read on the game's draws without the lock)
+    std::atomic<uint32_t> out_w{0}, out_h{0};
     std::unordered_map<VkImage, VkImageView> depth_views;
     uint64_t depth_views_gen = 0;
     // (relink, 0.7.9.3: the scene colour's plain 2D views, for the see-through mask: the pass's attachment view reads nothing)
@@ -368,6 +377,14 @@ float lod_bias_for(uint32_t rw, uint32_t ow) {
         logf("vk: texture mip bias %.2f while the upscaler draws (%u to %u pixels wide)", (double)bias, rw, ow);
     }
     return bias;
+}
+
+/// (relink) The gameplay upscale's output size, as it is seen: the scene sizes the upscalers can take (dlss_scene_size). Until
+/// the first one, none: that frame keeps the game's upscale
+void note_output(const Texture* out, uint32_t level) {
+    State& s = st();
+    s.out_w.store(std::max(1u, out->width >> level), std::memory_order_relaxed);
+    s.out_h.store(std::max(1u, out->height >> level), std::memory_order_relaxed);
 }
 
 bool fail(const char* why) {   // (the network runs: why, when it changes and every 600th time)
@@ -499,9 +516,28 @@ fs::path env_path(const char* name) {
     return e && *e ? fs::path(e) : fs::path();
 }
 std::string shown(const fs::path& p) { return p.native(); }
+/// (relink) A path for NGX, which takes wide strings. NGX's Linux library turns them back into bytes in the "C" locale
+/// (WStrToUTF8Str: newlocale(LC_ALL, "C") and wcsrtombs), which fails on any character past ASCII, and the path comes out
+/// empty. Before, each byte was also widened alone. So a folder whose path is not all ASCII goes to NGX as
+/// /proc/self/fd/<n>, the folder opened and kept open for the process's life: an ASCII name for the same folder, nothing
+/// made on the disk. NGX writes its own files (the data path) and finds the runtime through it; the driver's part then
+/// loads the runtime by its real path (realpath), which has to be ASCII too: ngx_init says so when that is all there is.
+/// When the folder cannot be opened (not there), its path decoded from UTF-8 (dlss_checks.h, not through the locale; bytes
+/// that are not UTF-8 become U+FFFD), for an NGX that takes it. Each such folder is said in the log
 std::wstring wide(const fs::path& p) {
     const std::string& s = p.native();
-    return std::wstring(s.begin(), s.end());
+    if (dlss_checks::ascii(s)) return std::wstring(s.begin(), s.end());
+    if (const int fd = open(s.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC); fd >= 0) {
+        const std::string alias = "/proc/self/fd/" + std::to_string(fd);
+        logf("vk: NVIDIA DLSS: %s is not all ASCII, which NGX's Linux library does not take: given to it as %s", s.c_str(),
+             alias.c_str());
+        return std::wstring(alias.begin(), alias.end());
+    }
+    bool bad = false;
+    std::wstring w = dlss_checks::utf8_to_wide(s, &bad);
+    logf("vk: NVIDIA DLSS: %s is not all ASCII and could not be opened: given to NGX as it is%s", s.c_str(),
+         bad ? " (not UTF-8: U+FFFD for its bad bytes)" : "");
+    return w;
 }
 #endif
 
@@ -550,13 +586,14 @@ constexpr const char* kProjectId = "7b2f5d0c-6a1e-4c39-9f84-3d5e2a1b0c96";
 /// Where DLSS's runtime (kRuntime) is looked for (NGX takes the newest it finds); its Frame Generation's (kFgRuntimeName) too
 std::vector<fs::path> ngx_dirs() {
     std::vector<fs::path> dirs;
+    const fs::path game = game_dir();
 #ifdef _WIN32
     if (fs::path e = env_path(L"RX_VK_DLSS_DIR"); !e.empty()) dirs.push_back(e);
-    dirs.push_back(game_dir() / L"ngx");
+    if (!game.empty()) dirs.push_back(game / L"ngx");
     if (fs::path l = env_path(L"LOCALAPPDATA"); !l.empty()) dirs.push_back(l / L"ReLink" / L"ngx");
 #else
     if (fs::path e = env_path("RX_VK_DLSS_DIR"); !e.empty()) dirs.push_back(e);
-    dirs.push_back(game_dir() / "ngx");
+    if (!game.empty()) dirs.push_back(game / "ngx");
     if (fs::path x = env_path("XDG_DATA_HOME"); !x.empty()) dirs.push_back(x / "relink" / "ngx");
     else if (fs::path h = env_path("HOME"); !h.empty()) dirs.push_back(h / ".local" / "share" / "relink" / "ngx");
 #endif
@@ -567,13 +604,20 @@ bool ngx_init() {
     State& s = st();
     if (s.ngx_tried) return s.ngx_ok;
     s.ngx_tried = true;
+    // (relink) the game folder or nothing: an empty one made "ngx" relative, and NGX looked for its runtime in the current folder
+    const fs::path game = game_dir();
+    if (game.empty() || game.is_relative()) {
+        logf("vk: NVIDIA DLSS: the game's folder could not be found: no DLSS");
+        g_why = DLSS_NO_RUNTIME;
+        return false;
+    }
     // where DLSS's runtime (kRuntime) is looked for (NGX takes the newest it finds), and its own files go
     const std::vector<fs::path> dirs = ngx_dirs();
     std::vector<std::wstring> wdirs;
     for (const auto& d : dirs) wdirs.push_back(wide(d));
     std::vector<const wchar_t*> paths;
     for (const auto& d : wdirs) paths.push_back(d.c_str());
-    const fs::path data = game_dir() / "ngx";
+    const fs::path data = game / "ngx";
     std::error_code made;   // (not the throwing overload: a folder that cannot be made, read-only or so, must not end the game)
     fs::create_directories(data, made);   // (NGX's logs and its own files: the game folder's, not /usr/share)
     const std::wstring wdata = wide(data);
@@ -614,15 +658,29 @@ bool ngx_init() {
         // (for the menu: a runtime found in none of the folders is the likely reason; with one there, the GPU (a GTX))
         int init = 0;
         NVSDK_NGX_Parameter_GetI(s.caps, NVSDK_NGX_Parameter_SuperSampling_FeatureInitResult, &init);
-        bool runtime = false;
+        // (relink, Linux: NGX loads the runtime by its real path, ASCII only (wide()): one only in folders named otherwise is
+        // not loaded, FeatureInitResult 0xbad00004, though the GPU runs DLSS)
+        bool runtime = false, loadable = false;
         std::error_code ec;
         for (const auto& d : dirs)
             for (const auto& f : fs::directory_iterator(d, ec))
-                runtime |= f.path().filename().native().rfind(kRuntimeName, 0) == 0;
+                if (f.path().filename().native().rfind(kRuntimeName, 0) == 0) {
+                    runtime = true;
+#ifdef _WIN32
+                    loadable = true;
+#else
+                    std::error_code real;
+                    loadable |= dlss_checks::ascii(fs::canonical(f.path(), real).native()) && !real;
+#endif
+                }
         if (needs_driver) logf("vk: NVIDIA DLSS: needs NVIDIA's driver %u.%u or newer", major, minor);
         else if (!runtime) logf("vk: NVIDIA DLSS: not available: no %s in %s (scripts/ngx_sdk.py fetches it)", kRuntime, where.c_str());
+        else if (!loadable)
+            logf("vk: NVIDIA DLSS: not available: %s is only in folders whose path is not all ASCII (%s), and NVIDIA's NGX on "
+                 "Linux loads it only from one that is: put it in $XDG_DATA_HOME/relink/ngx, or RX_VK_DLSS_DIR=<an ASCII folder>",
+                 kRuntime, where.c_str());
         else logf("vk: NVIDIA DLSS: not available on this GPU (%#x): DLSS needs an NVIDIA RTX GPU", (unsigned)init);
-        g_why = needs_driver ? DLSS_NEEDS_DRIVER : !runtime ? DLSS_NO_RUNTIME : DLSS_NEEDS_RTX;
+        g_why = needs_driver ? DLSS_NEEDS_DRIVER : !runtime ? DLSS_NO_RUNTIME : !loadable ? DLSS_RUNTIME_NOT_ASCII : DLSS_NEEDS_RTX;
         return false;
     }
     if (NVSDK_NGX_FAILED(NVSDK_NGX_VULKAN_AllocateParameters(&s.params)) || !s.params) return false;
@@ -1390,6 +1448,7 @@ bool make_feature(VkCommandBuffer cmd, uint32_t rw, uint32_t rh, uint32_t ow, ui
     // (relink, 0.7.9.3: RX_VK_UPSCALE_INPUT=hdr: the HDR scene, its exposure applied already (dlss_post.comp mode 4))
     if (hdr) cp.InFeatureCreateFlags |= NVSDK_NGX_DLSS_Feature_Flags_IsHDR;
     const auto t0 = std::chrono::steady_clock::now();
+    ::mkwvk::rec::boundary(::mkwvk::rec::B_DIRECT);   // (relink: NGX records into cmd itself: what this thread recorded through vk_work.h reaches cmd first)
     const NVSDK_NGX_Result r = NGX_VULKAN_CREATE_DLSS_EXT(cmd, 1, 1, &s.feature, s.params, &cp);
     const double made_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     note_work();   // (NGX's own commands, which vk_work.h does not see: the next full_barrier is not left out)
@@ -1593,7 +1652,11 @@ void dlss_probe() {
 
 void dlss_note_scene_draw(const Texture* color0, uint32_t width, uint32_t height, Texture* depth, uint64_t camera,
                           uint64_t camera_size) {
-    if (!color0 || !depth || !camera || camera_size < 0x230 || width < 640 || height < 360) return;
+    // (relink) only a size the gameplay upscale's output can come from: 1 to 3 times smaller (dlss_scene_size). It was 640 x 360
+    // at least, and the handheld profile's Ultra Performance scene (512 x 288 for 1536 x 864) never gave its camera. A smaller
+    // target with a camera (the pause screen's model views, a reflection) is never the scene; one this size that is not either
+    // is left by the checks below: the format, the camera's own size and perspective, the largest in the frame, and the input
+    if (!color0 || !depth || !camera || camera_size < 0x230 || !dlss_scene_size(width, height)) return;
     if (color0->format != VK_FORMAT_B10G11R11_UFLOAT_PACK32 || !dlss_wanted() || is_plain(dlss_mode())) return;
     State& s = st();
     std::lock_guard lk(s.mu);
@@ -1637,15 +1700,26 @@ bool backend_failed(int mode) {
 }
 }  // namespace
 
-uint32_t dlss_jitter_size(int axis) {
-    // (RX_VK_DLSS_JITTER=0: none. 0 too once DLSS has not drawn for a while: the camera as the game has it)
+bool dlss_scene_size(uint32_t width, uint32_t height) {
+    const State& s = st();
+    return dlss_checks::scene_size_fits(width, height, s.out_w.load(std::memory_order_relaxed),
+                                        s.out_h.load(std::memory_order_relaxed));
+}
+
+MkwVkJitter dlss_jitter_sample() {
+    // (RX_VK_DLSS_JITTER=0: none. None too once DLSS or FSR has not drawn for a while (30 frames): the camera as the game has it)
     static const bool off = env_switch("RX_VK_DLSS_JITTER") == 0;
     State& s = st();
     const uint64_t last = s.last_frame.load(std::memory_order_relaxed);
     const int mode = dlss_mode();
-    if (off || !mode || is_plain(mode) || backend_failed(mode) || !last || texture_frame_no() - last > 30) return 0;
-    if (axis == 2) return s.jitter_phases.load(std::memory_order_relaxed);
-    return axis ? s.jitter_h.load(std::memory_order_relaxed) : s.jitter_w.load(std::memory_order_relaxed);
+    if (off || !mode || is_plain(mode) || backend_failed(mode) || !last) return {};
+    return s.jitter.read(texture_frame_no());
+}
+
+uint32_t dlss_jitter_size(int axis) {
+    // (relink) from the one sample: the width, height and length the host reads one by one are always the same draw's
+    const MkwVkJitter sample = dlss_jitter_sample();
+    return axis == 2 ? sample.phases : axis ? sample.height : sample.width;
 }
 
 /// (relink, 0.7.9.3) The window's pass leaves its sharpening out: the upscaler's picture was sharpened under the HUD in the last frames
@@ -1934,6 +2008,7 @@ bool dlss_upscale(VkCommandBuffer cmd, uint64_t key, bool known, Texture* in, Vk
         if (!in || !out || in->format != VK_FORMAT_B10G11R11_UFLOAT_PACK32 || out->format != VK_FORMAT_B10G11R11_UFLOAT_PACK32 ||
             (out->width >> out_level) <= in->width)
             return false;
+        note_output(out, out_level);
         // (one in the gameplay networks' formats whose input is not this frame's scene: counted for the status line)
         if (!c.valid || texture_frame_no() - c.frame > 1 || in->width != c.width || in->height != c.height)
             return s.status_passed++, false;
@@ -1943,6 +2018,7 @@ bool dlss_upscale(VkCommandBuffer cmd, uint64_t key, bool known, Texture* in, Vk
                                             out->width >> out_level, out->height >> out_level);
     }
     free_dead(false);
+    if (known && out && out->format == VK_FORMAT_B10G11R11_UFLOAT_PACK32) note_output(out, out_level);
     if (is_plain(mode)) {
         // (relink, 0.7.9.3) No upscaling: the scene, drawn at the output's size (dlss_full_scale), goes into the picture as the
         // network's output would hold it, the square of its perceptual encoding, and nothing else is done to it: no history,
@@ -2253,6 +2329,7 @@ bool dlss_upscale(VkCommandBuffer cmd, uint64_t key, bool known, Texture* in, Vk
         f.meters = kFsrMeters;
         static const bool linear = env_switch("RX_VK_FSR_SRGB") == 0;
         f.perceptual = !linear && !fsr_linear && !hdr_path;   // (dlss_prep.comp's colour is the network's input: the square root of the tonemapped colour)
+        ::mkwvk::rec::boundary(::mkwvk::rec::B_DIRECT);   // (relink: FFX records into cmd itself, as NGX does)
         const uint32_t r = fsr_dispatch(s.fsr, cmd, f);
         note_work();   // (FFX's own commands, which vk_work.h does not see)
         layouts(cmd, inputs, n_inputs, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL);
@@ -2275,6 +2352,7 @@ bool dlss_upscale(VkCommandBuffer cmd, uint64_t key, bool known, Texture* in, Vk
         ep.InRenderSubrectDimensions = {rw, rh};
         ep.InReset = reset ? 1 : 0;
         ep.InMVScaleX = ep.InMVScaleY = 1.0f;
+        ::mkwvk::rec::boundary(::mkwvk::rec::B_DIRECT);   // (relink: NGX records into cmd itself: what this thread recorded through vk_work.h reaches cmd first)
         const NVSDK_NGX_Result r = NGX_VULKAN_EVALUATE_DLSS_EXT(cmd, s.feature, s.params, &ep);
         note_work();   // (as at its creation: the barrier after it, and the game's next one, are recorded)
         if (NVSDK_NGX_FAILED(r)) {
@@ -2303,6 +2381,7 @@ bool dlss_upscale(VkCommandBuffer cmd, uint64_t key, bool known, Texture* in, Vk
     s.jitter_w = rw, s.jitter_h = rh;
     s.lod_bias = lod_bias_for(rw, dw);   // (relink: upscaler_lod_bias)
     s.jitter_phases = (uint32_t)(fsr && s.fsr_phases > 0 ? s.fsr_phases : dlss_jitter_phases(rw, rh, dw, dh));
+    s.jitter.publish(rw, rh, s.jitter_phases.load(std::memory_order_relaxed), now);   // (relink: dlss_jitter_sample)
     if (s.reason) logf("vk: %s draws the upscale again (frame %llu)", backend_name(mode), (unsigned long long)now);
     s.reason = nullptr;
     // (relink, 0.7.9.3: DLSS Frame Generation's inputs, when it is asked for; the picture as out_pass left it, before the HUD)
@@ -2512,6 +2591,7 @@ int dlssg_generate(VkCommandBuffer cmd, VkImage back, VkImageView back_view, con
         NVSDK_NGX_Parameter_SetUI(s.fg_params, NVSDK_NGX_DLSSG_Parameter_InternalHeight, cp.RenderHeight);
         NVSDK_NGX_Parameter_SetUI(s.fg_params, NVSDK_NGX_DLSSG_Parameter_DynamicResolution, 1);
         const auto t0 = std::chrono::steady_clock::now();
+        ::mkwvk::rec::boundary(::mkwvk::rec::B_DIRECT);   // (relink: NGX records into cmd itself: what this thread recorded through vk_work.h reaches cmd first)
         const NVSDK_NGX_Result r = NGX_VK_CREATE_DLSSG(cmd, 1, 1, &s.fg_feature, s.fg_params, &cp);
         note_work();
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
@@ -2567,6 +2647,7 @@ int dlssg_generate(VkCommandBuffer cmd, VkImage back, VkImageView back_view, con
         op.depthSubrectBase = {0, 0}, op.depthSubrectSize = {f->rw, f->rh};
         op.backbufferSubrectBase = {0, 0}, op.backbufferSubrectSize = {w, h};
         op.outputInterpSubrectBase = {0, 0}, op.outputInterpSubrectSize = {w, h};
+        ::mkwvk::rec::boundary(::mkwvk::rec::B_DIRECT);   // (relink: NGX records into cmd itself: what this thread recorded through vk_work.h reaches cmd first)
         const NVSDK_NGX_Result r = NGX_VK_EVALUATE_DLSSG(cmd, s.fg_feature, s.fg_params, &ep, &op);
         note_work();
         if (NVSDK_NGX_FAILED(r)) {

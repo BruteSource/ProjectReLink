@@ -163,6 +163,7 @@ static void pages_mark_used_locked(uint64_t addr, uint64_t size) {
 }
 
 static void discard_pages(uint64_t addr, uint64_t size) {
+    if (!hos_guest_range(addr, size)) return;   /* (relink: guest pages only; Linux's discard zeroes what it is given) */
     const uint64_t lo = (addr + 0xFFF) & ~0xFFFULL, hi = (addr + size) & ~0xFFFULL;
     static int keep = -1;
     if (keep < 0) keep = getenv("HOS_KEEP_FREED_PAGES") != NULL;
@@ -336,11 +337,17 @@ static int heap_lazy(void) {
 #endif
 }
 
+/* (relink) a heap of size bytes ends below the address regions and the guest window's end (no wrap-around: the size
+   comes from the game). Also svc SetHeapSize's check (hos_svc.c) */
+int hos_heap_size_fits(uint64_t size) {
+    const uint64_t limit = region_floor < HOS_SPACE_END ? region_floor : HOS_SPACE_END;
+    return limit >= HOS_HEAP_BASE && size <= limit - HOS_HEAP_BASE;
+}
 /* nn::os::SetMemoryHeapSize(unsigned long) -> Result */
 HLE(_ZN2nn2os17SetMemoryHeapSizeEm) {
     uint64_t size = ARG(0);
     HOS_TRACE_CALL("SetMemoryHeapSize");
-    if (HOS_HEAP_BASE + size > (region_floor < HOS_SPACE_END ? region_floor : HOS_SPACE_END)) {
+    if (!hos_heap_size_fits(size)) {
         hos_log("SetMemoryHeapSize(%#llx): collides with address regions at %#llx", (unsigned long long)size,
                 (unsigned long long)region_floor);
         RET(0xCA01);   /* svc::ResultOutOfMemory */
@@ -417,6 +424,11 @@ HLE(_ZN2nn2os17FreeAddressRegionEm) {
 HLE(_ZN2nn2os19AllocateMemoryPagesEmm) {
     HOS_TRACE_CALL("AllocateMemoryPages");
     const uint64_t a = ARG(0), n = ARG(1), end = a + n;
+    if (!hos_guest_range(a, n)) {   /* (relink: a range that wrapped around was zeroed whole, past the guest window) */
+        hos_log("AllocateMemoryPages(%#llx, %#llx): outside the guest window", (unsigned long long)a, (unsigned long long)n);
+        RET(0xCA01);   /* svc::ResultOutOfMemory */
+        return;
+    }
     LOCK();
     hos_mapped_pages_set(&mapped_pages, a, n, 1);
     mapped_pages_report_locked();
@@ -463,6 +475,11 @@ HLE(_ZN2nn2os19AllocateMemoryPagesEmm) {
 /* nn::os::FreeMemoryPages(unsigned long, unsigned long) -> Result */
 HLE(_ZN2nn2os15FreeMemoryPagesEmm) {
     HOS_TRACE_CALL("FreeMemoryPages");
+    if (!hos_guest_range(ARG(0), ARG(1))) {   /* (relink: decommitted or discarded: guest pages only) */
+        hos_log("FreeMemoryPages(%#llx, %#llx): outside the guest window", (unsigned long long)ARG(0), (unsigned long long)ARG(1));
+        RET(0xCA01);
+        return;
+    }
     /* This precedes the address-region path's early return: every successful
        AllocateMemoryPages report is removed by either free path. */
     LOCK();

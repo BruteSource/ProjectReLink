@@ -24,7 +24,7 @@ enum { HOS_OPT_KEY_FULLSCREEN = 73 };
 
 // (out of the box every feature is off: what the game does on its own. The ini beside the executable keeps a player's choices)
 struct Options {
-    int framegen = 0;     // made frames: 0 off, or 2, 3, 4 times the game's frames
+    int framegen = 0;     // made frames: 0 off, 1 Auto (to the display's refresh), or 2 to 8 times the game's frames
     int fg_kind = 0;      // (relink, 0.7.9.3) what makes them (the Frame generator row, saved as frame_generator): 0 ReLink's own
                           // (vk_framegen.cpp), 1 NVIDIA DLSS Frame Generation where it runs (vk_dlss.cpp dlssg_generate)
     int pace = 1;         // frames shown on an even line (vk_framegen.cpp; (relink, 0.7.9.3) on by default: it paces the
@@ -35,11 +35,16 @@ struct Options {
     // (relink: 1 by default, the 3D at the picture's size. Auto ran at 1536 x 864 and below for a 2048 x 1152 picture)
     int resolution = 1;   // the 3D's (Render resolution): 0 Auto (the game's dynamic resolution), else a share of the output,
                           // 1..6 = 100%, 75%, 67%, 50%, 58%, 33% (upscaler_rows.h; nx2/oot_patches.py)
-    int output_res = 4;   // the game's whole frame, docked: 0 its 2048x1152, 1 2560x1440, 2 3840x2160, 3 1920x1080, 4 Auto (the default: the largest that fits the screen, up to 2560x1440); read once, at the start (host/nn_applet.c)
+    int output_res = 4;   // the game's whole frame, docked: 0 its 2048x1152, 1 2560x1440, 2 3840x2160, 3 1920x1080, 4 Auto (the
+                          // default: the largest that fits the screen, up to 2560x1440), 5 5120x1440, 6 5120x2880 (5K); read
+                          // once, at the start (host/nn_applet.c)
     int upscale = 0;      // to the window (Window scaling filter, saved as upscaling): 0 off (the plain copy), 1 Catmull-Rom, 2 Lanczos
-    int reflex = 0;       // NVIDIA Reflex: 0 off, 1 on, 2 on + boost (vk_reflex.cpp; NVIDIA GPUs with VK_NV_low_latency2)
-    int dlss = 0;         // the Upscaler: 0 the game's own network, 1 NVIDIA DLSS, 2 NVIDIA DLAA (vk_dlss.cpp; a build with NVIDIA's
-                          // SDK only). Saved as dlss
+    int reflex = 0;       // the Low latency row: NVIDIA Reflex, 0 off, 1 on, 2 on + boost (vk_reflex.cpp; NVIDIA GPUs with
+                          // VK_NV_low_latency2), or on an AMD GPU AMD Anti-Lag 2, 0 off, 1 and 2 on (vk_reflex.cpp reflex_is_amd)
+    int antilag = 0;      // (not a row: the Low latency row above is Anti-Lag 2 on AMD GPUs. vk_antilag.cpp's own switch, its
+                          // RX_VK_ANTILAG over it; 0 here)
+    int dlss = 0;         // the Upscaler: 0 the game's own network, 1 NVIDIA DLSS, 2 NVIDIA DLAA, 3 AMD FSR, 4 AMD FSR's native
+                          // AA, 5 None (upscaler_rows.h; vk_dlss.cpp). Saved as dlss
     int dlss_model = 0;   // DLSS's network, by its preset: 0 K (transformer), 1 M, 2 L (second-generation transformer), 3 NVIDIA's
                           // default (upscaler_rows.h model_preset; vk_dlss.cpp). RX_VK_DLSS_PRESET over it
     int fsr_version = 0;  // (relink) AMD FSR's version: 0 Auto (the newest AMD's runtime makes on this GPU: FSR 4 on the RX 6000
@@ -51,9 +56,13 @@ struct Options {
     // 9.8; DLSS from the game's composite before its SMAA (vk_dlss.cpp upscale_input) 6.9 unsharpened, 7.6 at 30 %, 9.2 at 40 %,
     // 10.2 at 50 %; FSR 6.4, 8.4, 8.8; DLAA 8.8 at 30 %. An options file without it gets 40 too (vk_menu.cpp menu_init)
     int up_sharpness = 40;
+    int anisotropy = 4;   // Anisotropic filtering: 0 the game's own (1x or 2x), 1 2x, 2 4x, 3 8x, 4 16x (the device's limit at most;
+                          // gpu/vk/vk_draw.cpp aniso_override, RX_VK_ANISO over it)
     int realtime = 1;     // game time follows the clock (host/nn_vi.c); 0: per frame (slower frames, slower game)
     int handheld = 0;     // the game's handheld profile: ~4 fps, softer; read once, at the start (host/nn_applet.c)
     int ultrawide = 0;    // the camera at the monitor's shape when it is wider than 16:9; read once, at the start (host/hos_main.c)
+    int wide_menus = 1;   // ultrawide: the pause, item and map menus 0 at full width (stretched), 1 in the middle 16:9 with the sides
+                          // blurred, 2 with black bars (nx2/oot_wide.py, vk_framegen.cpp)
     int show_fps = 0;     // the counter: 0 off, 1 the frame rate, 2 detailed (frame times, 1% low, GPU, CPU, memory). Saved as fps_counter
     int fullscreen = 0;   // borderless, at the monitor's size: F11 is the same setting
     int hdr = 0;          // (relink) HDR output: the game's own HDR picture in HDR10, when Windows' HDR is on for the display;
@@ -61,14 +70,20 @@ struct Options {
     // (relink) the menu's, the screenshot's and the fullscreen's keys, as indexes of vk_menu.cpp's kHotkeys (F1..F12, Insert, Pause,
     // Scroll Lock, None): Insert, F12 and F11 by default. F1 still opens the menu while no other of these keys is F1
     int key_menu = 12, key_shot = 11, key_full = 10;
+    int menu_esc = 0;     // Esc opens the menu too, as a PC game's pause menu (the Esc opens the menu row, saved as
+                          // esc_opens_menu): 0 off; open, Esc still goes back a page or closes it
     int hdr_paper_white = 203;   // (relink) the nits of the game's interface and SDR white in HDR (relink_options.ini only:
                                  // hdr_paper_white, 80 to 500; HOS_HDR_PAPER_WHITE over it)
     int gpu_device = 0;   // graphics card index: 0 Auto, 1..N device 0..N-1 (gpu/vk/vk_main.cpp; RX_VK_DEVICE)
     int pad_background = 0;   // the controllers count while another window has the focus (host/nn_hid.c; HOS_INPUT_BACKGROUND)
     int mouse_native = 0; // the mouse turns the camera's own angles (host/mouse_native.c); 0: as the right stick
+    int disable_camera_centering = 0; // 0: the game's movement-follow turning; 1: the camera keeps its horizontal direction
+                                      // (host/mouse_native.c, HOS_OPT_DISABLE_CAMERA_CENTERING)
     int mouse_sens = 100; // the mouse's sensitivity in percent: 0.1 degrees a count at 100 with native look (host/nn_hid.c)
     int mouse_invert = 0; // the mouse's up and down swapped
     int text_speed = 0;   // how fast dialogue prints: 0 the game's, 1 2x, 2 4x, 3 instant (host/nn_vi.c, nx2/oot_patches.py; HOS_TEXT_SPEED)
+    int text_size = 0;    // dialogue and signs' text size: 0 the game's, 1 110%, 2 125%, 3 150%, 4 175% (host/oot_text_size.c,
+                          // nx2/oot_patches.py; HOS_TEXT_SIZE)
     int invert_cam_x = 0; // right-stick camera horizontal inversion: 0 normal, 1 inverted
     int invert_cam_y = 0; // right-stick camera vertical inversion: 0 normal, 1 inverted
     int rumble = 100;     // the controllers' rumble in percent of the game's: 0 Off, 25 to 150 (host/pad_sdl.c)
@@ -83,12 +98,20 @@ struct Options {
     int gyro_sens_y = 100;   // the motion aim's vertical sensitivity in percent
     int gyro_inv_x = 0;   // the motion aim's horizontal turned around
     int gyro_inv_y = 0;   // the motion aim's vertical turned around
+    int gyro_deadzone = 1;   // the motion's deadzone: 0 tight, 1 standard (the console's default), 2 loose (HOS_OPT_GYRO_DEADZONE)
     int robust = 0;       // bounds-checked buffer access: 0 Auto (on), 1 Off, 2 On (gpu/vk/vk_main.cpp; RX_VK_ROBUST)
+    int mesh_mode = 0;    // task and mesh programs: 0 Automatic, 1 Native, 2 Compute (gpu/vk/vk_main.cpp: mesh_shaders=;
+                          // RX_VK_FORCE_MESH_FALLBACK and RX_VK_TASK_MESH_FALLBACK over it)
+    int descriptor_reuse = 1;  // (on by default since options_version 4) a draw keeps its descriptors through other slots'
+                               // registrations (gpu/vk/vk_draw.cpp; RX_VK_DESC_SLOTGEN)
+    int sampler_cache = 0;     // sampler ids answer their parameters without the registrations' lock (gpu/vk/vk_draw.cpp;
+                               // RX_VK_SAMPLER_CACHE)
     int preset = 0;       // quality preset: 0 Custom, 1 Minimum (4GB), 2 Low (6GB), 3 Balanced (8GB), 4 High (12GB), 5 Ultra (16GB+)
     int vram_mb = 0;      // dynamic texture cache budget limit in MB
     int mirror_mb = 0;    // staging mirror limit in MB
     int audio_output = 0; // (relink) the speakers the game mixes for: 0 Auto (the default output's), 1 Stereo, 2 5.1; read once, at the start (host/nn_audio.c; HOS_AUDIO_CHANNELS)
     int volume = 100;     // (relink) the game's whole sound in percent, 0 to 100, heard at once (host/nn_audio.c, hos_volume.h)
+    int mute_background = 0;   // no sound while another window has the focus (host/nn_audio.c: HOS_OPT_MUTE_BACKGROUND)
     int mic = 1;          // (relink) the ocarina's microphone: 0 Off, 1 the system's default, 2.. a device as host->mic_name lists it (host/nn_audio_in.c)
     int framerate = 0;    // 0: the game's 60 fps; 1: unlocked, up to the display's refresh, game time following the clock (host/nn_vi.c)
     int item_wheel = 0;   // (relink) R or L held shows the item row as a wheel (host/oot_wheel.c, vk_wheel.cpp); HOS_ITEM_WHEEL over it
@@ -97,6 +120,7 @@ struct Options {
     int cycle_items = 0;  // (relink) a tap of R or L changes the ZR item: 0 off (the default: R and L as the game has them),
                           // 1 Last used (the item on ZR before this one), 2 Basic, 3 +Bombs, 4 +Tools (within the ZR item's
                           // group; host/oot_wheel.c cycle_level)
+    int discord = 1;      // the Discord status (host/discord_rpc.c, HOS_OPT_DISCORD): 1 on, shown while a Discord client runs here
 };
 extern Options opts;
 /// (vk_memory.cpp) true when the quality preset's memory budgets (vram_mb, mirror_mb) are to be used: the card has no more
@@ -123,6 +147,7 @@ void menu_option_set(int id, int value);   // (from the game's side: 7 the mouse
 int menu_heart_protection();
 int menu_player_flight();
 int menu_free_camera();
+int menu_link_speed();   // (Movement speed in percent, 100 while the tools are off: HOS_OPT_CHEAT_SPEED)
 int menu_take_cheat_action();
 int menu_item_count(int i);   // (relink) the game side's count of oot_cheat_items.h's item i, -1 unknown: the item wheel's numbers
 int menu_link_age();          // (relink) Link's age as the game side said it: 0 child, 1 adult, -1 unknown
@@ -133,7 +158,9 @@ bool menu_take_screenshot_request();   // (relink, vk_replay.cpp: F12 was presse
 /// (relink) F12's picture (RGBA, the game's picture as presented): a worker writes it as a PNG in the game folder's
 /// screenshots folder and says so over the game (vk_screenshot.h)
 void menu_store_screenshot(std::vector<uint8_t>&& rgba, uint32_t w, uint32_t h);
-void menu_note_frame(bool game_frame);   // (the frame rates the FPS counter shows)
+/// (the frame rates the FPS counter shows: game_frame one of the game's own; shown the frames the display got with it, 0 for a
+/// game frame counted apart from what is shown, frame generation's Auto)
+void menu_note_frame(bool game_frame, int shown = 1);
 /// The game's picture's size (the Output resolution, its crop) and the window's, at each present: the Window scaling filter
 /// row says when it is not needed
 void menu_note_present_sizes(uint32_t picture_w, uint32_t picture_h, uint32_t window_w, uint32_t window_h);
@@ -143,5 +170,7 @@ void menu_record(VkCommandBuffer cmd, VkImage dst, int slot, uint32_t w, uint32_
 /// counter and the menu. Null takes it away.
 struct StartupView;
 void startup_screen(const StartupView* view);
+/// The start-up screen's fade to black as it ends: 0 none, 1 black (vk_main.cpp)
+void startup_fade_to(float f);
 
 } // namespace mkwvk

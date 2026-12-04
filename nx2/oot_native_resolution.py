@@ -15,6 +15,7 @@ Another game version leaves the functions out (and says so).
 """
 import glob
 import os
+import whole_write   # (rewrites written beside and moved over)
 
 CONFIG_HEAD = "void f_806702e0(Ctx *__restrict A64_NOESC c) {"
 CONFIG_ANCHOR = "    c->x[14]=recomp_load8(c,c->x[0] + 1354);\n"
@@ -80,7 +81,7 @@ def patch_scene(s):
 def apply(gen, modded=None, notes=None):
     """modded, notes: the functions exefs mods change and the list their lines go to (nx2/oot_patches.py mod_note)"""
     done = {"scene base scale (f_806702e0)": 0, "scene scale check (f_831f3200)": 0}
-    for path in sorted(glob.glob(os.path.join(gen, "code_*.c"))):
+    for path in sorted(glob.glob(os.path.join(glob.escape(gen), "code_*.c"))):
         with open(path, encoding="utf-8", newline="") as f:
             s = f.read()
         out = s
@@ -91,8 +92,7 @@ def apply(gen, modded=None, notes=None):
                 done[what] += 1
                 print("oot_native_resolution: %s in %s" % (what, os.path.basename(path)))
         if out != s:
-            with open(path, "w", encoding="utf-8", newline="") as f:
-                f.write(out)
+            whole_write.write_whole(path, out, newline="")
     for what, n in done.items():
         if n != 1:
             print("oot_native_resolution: WARNING: the %s was found %d times" % (what, n))

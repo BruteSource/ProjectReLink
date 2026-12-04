@@ -1,13 +1,15 @@
 // The Insert menu. Drawn on the CPU (GDI text into a bitmap) and copied over the window's image at the last step of a present,
 // so it costs nothing while closed and it never touches the game's picture, nor what frame interpolation sees. Keys: Insert
 // opens and closes it, Up and Down choose, Left and Right change, Esc closes; the game gets no keyboard input while it is open.
-// (relink) A gamepad's Home button, or Select and Start together, opens it too; the D-pad chooses and changes, the bottom
-// face button changes too, the right one closes. The game gets no gamepad input while it is open either.
+// (relink) A gamepad's Home button, or Select and Start together, opens it too, and a DualShock 4's or DualSense's touchpad
+// click as F1; the D-pad chooses and changes, the buttons the Switch's A and B are bound to confirm and go back, as in the
+// game (vk_menu_keys.h). The game gets no gamepad input while it is open either. With Esc opens the menu on, Esc opens it
+// too, as a PC game's pause menu (open, Esc still goes back a page or closes it).
 // Its Controls page binds the Switch's buttons to gamepad inputs and keys.
 // (relink) The mouse is free while it is open (the window lets it go: WM_APP + 8, host/display.c and
 // host/posix/display_sdl.c): the row under the cursor is selected, a click on a tab shows it, on a value's left or right
-// half changes it down or up, on a toggle flips it, on a slider's track sets it (or drag it); the wheel changes the value
-// under the cursor, else moves the selection; a right click is Esc. On the Cheats page and its lists a click is Enter (on a
+// half changes it down or up, on a toggle flips it, on a slider's track sets it (or drag it), on its name only selects it
+// and shows its help (vk_menu_hit.h row_click); the wheel scrolls, it never changes a value; a right click is Esc. On the Cheats page and its lists a click is Enter (on a
 // choice's or an amount's left or right half, Left or Right) and a right click goes back. vk_menu_hit.h has the layout.
 // (relink) The rows that take a restart (Row::restart) say "(after restart)" while their value is not the one the game
 // started with, and the Graphics tab lists them. Closing the menu then asks whether to restart now (menu_restart.h):
@@ -23,6 +25,7 @@
 #include <filesystem>
 #include <map>
 #include <thread>
+#include <utility>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -43,7 +46,7 @@
 #include "vk_screenshot.h"   // (relink: F12)
 #include "hdr_out.h"   // (relink: the bitmaps in HDR10 when the window is)
 #include "vk_startup_paint.h"
-#include "vk_work.h"   // (after the others: counts the commands that do GPU work, for full_barrier)
+#include "vk_menu_keys.h"   // (which gamepad buttons confirm and go back: those A and B are bound to)
 #include "vk_dlss.h"
 #include "vk_fsr.h"
 #include "vk_reflex.h"
@@ -55,6 +58,7 @@
 #endif
 #include "upscaler_rows.h"
 #include "menu_restart.h"
+#include "vk_work.h"   // (after the others: counts the commands that do GPU work, for full_barrier)
 #ifndef RELINK_VERSION   // (nx2/build.py gives it to this file: nx2/version.py)
 #define RELINK_VERSION "unknown"
 #endif
@@ -97,7 +101,7 @@ const char* hint_in(const char* const* t, int n, int lo, int v, int variant) {
         return hint_in(t, (int)(sizeof t / sizeof t[0]), lo, v, variant);                                                    \
     }
 const char* tx_framegen(int v) {
-    static const char* t[] = {"Off", "", "2x", "3x", "4x", "5x", "6x", "7x", "8x"};
+    static const char* t[] = {"Off", "Auto", "2x", "3x", "4x", "5x", "6x", "7x", "8x"};
     return t[v];
 }
 const char* tx_onoff(int v) { return v ? "On" : "Off"; }
@@ -297,9 +301,10 @@ const char* tx_percent(int v) {
 struct Out {
     uint32_t w, h;
 };
-constexpr Out kOutputs[] = {{2048, 1152}, {2560, 1440}, {3840, 2160}, {1920, 1080}};
+// (by the number saved: 4 is Auto, the size below; 5 and 6, 5120x1440 (32:9) and 5120x2880 (5K), came after it)
+constexpr Out kOutputs[] = {{2048, 1152}, {2560, 1440}, {3840, 2160}, {1920, 1080}, {0, 0}, {5120, 1440}, {5120, 2880}};
 constexpr int kLastOutput = std::size(kOutputs) - 1;
-// (relink, 20/11) 4: Auto, the screen's: the largest of the four sizes that fits the screen (host/nn_applet.c
+// (relink, 20/11) 4: Auto, the screen's: the largest of the four first sizes that fits the screen (host/nn_applet.c
 // hos_output_auto_pick, the same rule: the game reads it there at the start). The upscaler then scales the 3D straight to the
 // screen's size and the HUD is drawn at it, with no stretch of the whole frame to the window after
 constexpr int kAutoOutput = 4;
@@ -313,10 +318,10 @@ int output_auto_pick() {
 #endif
     return h >= 1440 ? 1 : h >= 1152 || h == 0 ? 0 : 3;
 }
-int output_choice(int v) { return (v >= 0 && v <= kLastOutput) || v == kAutoOutput ? v : 0; }
+int output_choice(int v) { return v >= 0 && v <= kLastOutput ? v : 0; }
 int output_resolved(int v) { return v == kAutoOutput ? output_auto_pick() : output_choice(v); }
 // Display the sizes from smallest to largest while keeping the IDs used by saved settings (Auto first).
-constexpr int kOutputOrder[] = {kAutoOutput, 3, 0, 1, 2};
+constexpr int kOutputOrder[] = {kAutoOutput, 3, 0, 1, 2, 5, 6};
 constexpr int kLastOrder = std::size(kOutputOrder) - 1;
 int step_output_choice(int id, int dir) {
     const int* pos = std::find(std::begin(kOutputOrder), std::end(kOutputOrder), output_choice(id));
@@ -413,6 +418,29 @@ const char* tx_text_speed(int v) {
     return t[v];
 }
 const char* tx_ultrawide(int v) { return v ? "Monitor's shape" : "16:9"; }
+const char* tx_wide_menus(int v) {
+    static const char* t[] = {"Full width", "Centred, blurred sides", "Centred, black bars"};
+    return t[std::min(std::max(v, 0), 2)];
+}
+/// Anisotropic filtering: the game's own, or 2x to 16x (vk_draw.cpp aniso_override)
+const char* tx_anisotropy(int v) {
+    static const char* t[] = {"Game's", "2x", "4x", "8x", "16x"};
+    return (unsigned)v < 5 ? t[v] : t[4];
+}
+const char* tx_text_size(int v) {
+    static const char* t[] = {"Original", "110%", "125%", "150%", "175%"};
+    if ((unsigned)v >= sizeof t / sizeof t[0]) return t[0];
+    return t[v];
+}
+const char* tx_mesh_mode(int v) {
+    static const char* t[] = {"Automatic", "Native", "Compute"};
+    return (unsigned)v < 3 ? t[v] : t[0];
+}
+/// The Motion deadzone row: the console's three settings
+const char* tx_deadzone(int v) {
+    static const char* t[] = {"Low", "Standard", "High"};
+    return t[std::min(std::max(v, 0), 2)];
+}
 const char* tx_cycle_items(int v) {   // (relink) the Cycle items row
     static const char* t[] = {"Off", "Last used", "Basic", "+Bombs", "+Tools"};
     return t[(unsigned)v < 5 ? v : 0];
@@ -441,21 +469,36 @@ int mic_listed = 0;        // (the microphones as the host last listed them)
 bool can_mic() { return host && host->mic_count && host->mic_name && host->mic_select; }
 std::string mic_key(const char* name) {
     std::string k(name ? name : "");
+    for (char& c : k)   // (a device's name goes into relink_options.ini: a line break in it would add lines there)
+        if ((unsigned char)c < 0x20 || c == 0x7f) c = ' ';
     if (k.size() <= kMicNameKept) return k;
     size_t cut = kMicNameKept;
     while (cut > 0 && ((unsigned char)k[cut] & 0xC0) == 0x80) cut--;   // (not in the middle of a UTF-8 character)
     return k.substr(0, cut);
+}
+/// buf cut back to whole UTF-8 characters (snprintf may have cut one)
+void utf8_whole(char* buf) {
+    size_t n = strlen(buf), i = n;
+    while (i > 0 && ((unsigned char)buf[i - 1] & 0xC0) == 0x80) i--;   // (the last character's continuation bytes)
+    if (i == 0) return;
+    const unsigned char lead = (unsigned char)buf[i - 1];
+    const size_t want = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+    if (n - (i - 1) < want) buf[i - 1] = 0;
 }
 const char* tx_mic(int v) {
     static char buf[160];
     if (v <= 0) return "Off";
     if (v == 1) return "Default";
     if (mic_missing && v == 2 + mic_listed) {
-        snprintf(buf, sizeof buf, "%s (not connected)", mic_want.c_str());
+        const int room = (int)sizeof buf - (int)sizeof " (not connected)";
+        snprintf(buf, (size_t)room + 1, "%s", mic_want.c_str());
+        utf8_whole(buf);
+        strcat(buf, " (not connected)");
         return buf;
     }
     const char* n = can_mic() ? host->mic_name(v - 2) : "";
     snprintf(buf, sizeof buf, "%s", n && *n ? n : "Microphone");
+    utf8_whole(buf);
     return buf;
 }
 /// The Microphone row: Off, the default, a microphone of the list, or the chosen one while it is unplugged (variant 1)
@@ -494,47 +537,52 @@ void sync_preset_budgets(int p) {
     default: opts.vram_mb = 0;    opts.mirror_mb = 0;    break;
     }
 }
+// (Sharpness: tuned for the window pass's neighbours one picture pixel apart, each about the old setting's sharpening on a
+// 3840 x 2160 window at that preset's picture, 2048 x 1152 or the handheld profile's 1536 x 864: same frame, mean |Laplacian|
+// of the window and of the picture, on the slider's steps)
 void apply_preset(int p) {
     switch (p) {
     case 1: // Minimum (4GB VRAM / iGPU)
-        opts.resolution = 4; opts.upscale = 2; opts.sharpness = 50;
-        opts.framegen = 2;   opts.pace = 1;    opts.realtime = 1; opts.handheld = 1;
+        opts.resolution = 4; opts.upscale = 2; opts.sharpness = 30;
+        opts.pace = 1;    opts.realtime = 1; opts.handheld = 1;
         break;
     case 2: // Low (6GB VRAM)
-        opts.resolution = 2; opts.upscale = 2; opts.sharpness = 35;
-        opts.framegen = 2;   opts.pace = 1;    opts.realtime = 1; opts.handheld = 1;
+        opts.resolution = 2; opts.upscale = 2; opts.sharpness = 30;
+        opts.pace = 1;    opts.realtime = 1; opts.handheld = 1;
         break;
     case 3: // Balanced (8GB VRAM)
-        opts.resolution = 1; opts.upscale = 1; opts.sharpness = 25;
-        opts.framegen = 2;   opts.pace = 1;    opts.realtime = 1; opts.handheld = 0;
+        opts.resolution = 1; opts.upscale = 1; opts.sharpness = 30;
+        opts.pace = 1;    opts.realtime = 1; opts.handheld = 0;
         break;
     case 4: // High (12GB VRAM)
-        opts.resolution = 1; opts.upscale = 2; opts.sharpness = 30;
-        opts.framegen = 2;   opts.pace = 1;    opts.realtime = 1; opts.handheld = 0;
+        opts.resolution = 1; opts.upscale = 2; opts.sharpness = 40;
+        opts.pace = 1;    opts.realtime = 1; opts.handheld = 0;
         break;
     case 5: // Ultra (16GB+ VRAM)
-        opts.resolution = 1; opts.upscale = 2; opts.sharpness = 40;
-        opts.framegen = 3;   opts.pace = 1;    opts.realtime = 1; opts.handheld = 0;
+        opts.resolution = 1; opts.upscale = 2; opts.sharpness = 50;
+        opts.pace = 1;    opts.realtime = 1; opts.handheld = 0;
         break;
     default:
         break;
     }
-    // (the Upscaler is the player's: a preset never turns DLSS on or off. With DLSS its resolution is DLSS's nearest mode)
+    // (the Upscaler and Frame generation are the player's: a preset never turns DLSS or made frames on or off. With DLSS
+    // its resolution is DLSS's nearest mode)
     if (p > 0) opts.resolution = ur::snap(upscaler(), opts.resolution);
     sync_preset_budgets(p);
 }
 
 MENU_HINTS(hn_preset, 0, "Each row as you set it. Changing most rows yourself comes back to Custom.",
-           "Resolution 50% (with DLSS its nearest mode), Lanczos, Sharpness 50% (the game's own upscaler), 2x frames, Handheld profile.",
-           "Resolution 75% (with DLSS its nearest mode), Lanczos, Sharpness 35% (the game's own upscaler), 2x frames, Handheld profile.",
-           "Resolution 100% (with DLSS its nearest mode), Catmull-Rom, Sharpness 25% (the game's own upscaler), 2x frames.",
-           "Resolution 100% (with DLSS its nearest mode), Lanczos, Sharpness 30% (the game's own upscaler), 2x frames.",
-           "Resolution 100% (with DLSS its nearest mode), Lanczos, Sharpness 40% (the game's own upscaler), 3x frames.")
+           "Resolution 50% (with DLSS its nearest mode), Lanczos, Sharpness 30% (the game's own upscaler), Handheld profile.",
+           "Resolution 75% (with DLSS its nearest mode), Lanczos, Sharpness 30% (the game's own upscaler), Handheld profile.",
+           "Resolution 100% (with DLSS its nearest mode), Catmull-Rom, Sharpness 30% (the game's own upscaler).",
+           "Resolution 100% (with DLSS its nearest mode), Lanczos, Sharpness 40% (the game's own upscaler).",
+           "Resolution 100% (with DLSS its nearest mode), Lanczos, Sharpness 50% (the game's own upscaler).")
 MENU_HINTS(hn_gpu, 0, "The best dedicated GPU.")
 /// Frame generation: how many frames are made for each of the game's
 const char* hn_framegen(int v, int variant) {
-    if (variant > 0 || v == 1) return nullptr;
+    if (variant > 0) return nullptr;
     if (v <= 0) return "Only the game's own frames: no added delay.";
+    if (v == 1) return "A frame for each of the display's refreshes: none made when the game keeps up. Frame pacing does not apply.";
     static char b[9][96];
     snprintf(b[v], sizeof b[v], "%s between each two of the game's.", v == 2 ? "One made frame" : v == 3 ? "Two made frames" : v == 4 ? "Three made frames"
              : v == 5 ? "Four made frames" : v == 6 ? "Five made frames" : v == 7 ? "Six made frames" : "Seven made frames");
@@ -578,7 +626,11 @@ MENU_HINTS(hn_output_res, 0, "The game's own size.",
            "The sharpest on a 3840x2160 screen. The game's render targets get a bigger GPU pool, so a full-size 3D fits.",
            "The sharpest on a 1920x1080 screen: the HUD and text pixel for pixel, nothing to scale to the window.",
            "The size that fits this screen: the upscaler scales the 3D straight to it and the HUD is drawn at it, nothing "
-           "stretched to the window after. A larger screen asks more of the GPU.")
+           "stretched to the window after. A larger screen asks more of the GPU.",
+           "The sharpest on a 5120x1440 ultrawide screen: the whole frame pixel for pixel. The game's render targets get a "
+           "bigger GPU pool, so a full-size 3D fits.",
+           "The sharpest on a 5120x2880 (5K) screen: the whole frame pixel for pixel. The game's render targets get a bigger "
+           "GPU pool, so a full-size 3D fits.")
 /// The Window scaling filter: its filter, or that none is needed at this window's size
 const char* hn_filter(int v, int variant) {
     static const char* const t[] = {"The plain copy.", "Sharper.", "Sharper still; can ring on edges."};
@@ -607,13 +659,20 @@ const char* hn_up_sharpness(int v, int variant) {
 MENU_HINTS(hn_handheld, 0, "Docked: the Output resolution's size.", "Lower resolutions, lighter on the GPU.")
 MENU_HINTS(hn_ultrawide, 0, "The game's own shape.",
     "The camera widens to fill a screen wider than 16:9 (21:9, 32:9), the HUD in the middle. A 16:10 or 4:3 screen keeps 16:9.")
+MENU_HINTS(hn_wide_menus, 0, "The menus stretched over the whole screen, as before.",
+           "The menus in the middle 16:9; beside them, what the game draws there, out of focus.",
+           "The menus in the middle 16:9; black beside them.")
 MENU_HINTS(hn_robust, 0, "On, on every card.", "Can be faster on some NVIDIA cards.", "Always on.")
+MENU_HINTS(hn_mesh_mode, 0, "The GPU's own mesh shaders where it has them, the compute path where it has not.",
+           "The GPU's own mesh shaders for every draw. A GPU without them still uses the compute path.",
+           "The compute path on every GPU: try it if your card crashes or leaves objects out. Usually a little slower.")
 MENU_HINTS(hn_fps, 0, nullptr, "With frame generation on, the game's own rate too.",
            "Frame times and their graph, the 1% low, the GPU's time and video memory, the CPU and the RAM.")
 MENU_HINTS(hn_speed, 0, "A step each frame: the game slows down whenever it runs below 60 fps.",
            "Normal speed down to 15 fps, by taking longer steps.")
 MENU_HINTS(hn_text_speed, 0, "The game's own pace, with its pauses.", "Twice as fast.", "Four times as fast.",
            "Each page at once, as pressing A does.")
+MENU_HINTS(hn_text_size, 0, "The game's original size.", "A little larger.", "Larger.", "Much larger.", "Largest.")
 MENU_HINTS(hn_item_wheel, 0, "R and L scroll the game's own item row.",
            "Pages of 8 items, the same for the child and the adult. Y moves an item; Left/Right or the mouse wheel turn the page.")
 MENU_HINTS(hn_cycle_items, 0, "R and L open the item row (or the wheel) only.",
@@ -668,7 +727,7 @@ MENU_HINTS(hn_hdr, 0, "SDR, as before.",
 Row rows[] = {
     // Graphics (the DLSS model only in a build with DLSS: row_shown)
     {TAB_GRAPHICS, "Quality preset", &opts.preset, 0, 5, 1, tx_preset,
-     "Sets the scaling rows, frame generation and memory limits for a GPU with that much memory. The Upscaler stays yours.",
+     "Sets the scaling rows and memory limits for a GPU with that much memory. The Upscaler and Frame generation stay yours.",
      hn_preset},
     {TAB_GRAPHICS, "Fullscreen", &opts.fullscreen, 0, 1, 1, tx_onoff,
      "Fills the whole screen with the game, without the window's border. The same as F11.", nullptr, false, true},
@@ -679,7 +738,7 @@ Row rows[] = {
      "Which graphics card the game runs on. Applies after a restart.", hn_gpu, true, true},
     {TAB_GRAPHICS, "Frame generation", &opts.framegen, 0, 8, 1, tx_framegen,
      "Makes frames between the game's own, for smoother motion, at a little input delay. Fast motion or camera cuts can "
-     "show artifacts.", hn_framegen},
+     "show artifacts.", hn_framegen, false, true},
     {TAB_GRAPHICS, "Frame generator", &opts.fg_kind, 0, 1, 1, tx_fg_kind,   // (relink, 0.7.9.3: vk_dlss.cpp dlssg_generate)
      "What makes the frames between the game's: ReLink, or NVIDIA DLSS Frame Generation.", hn_fg_kind, false, true},
     {TAB_GRAPHICS, "Frame pacing", &opts.pace, 0, 1, 1, tx_onoff, "When each frame is shown.", hn_pace},
@@ -688,7 +747,7 @@ Row rows[] = {
     {TAB_GRAPHICS, "Low latency", &opts.reflex, 0, 2, 1, tx_reflex,
      "NVIDIA Reflex / AMD Anti-Lag 2: starts each frame as late as it can, for less input delay. Not used with frame generation.", hn_reflex},
     // (the picture's way, top to bottom: the output's size, what fills it from the 3D, the 3D's size, then the window)
-    {TAB_GRAPHICS, "Output resolution", &opts.output_res, 0, kAutoOutput, 1, tx_output_res,
+    {TAB_GRAPHICS, "Output resolution", &opts.output_res, 0, kLastOutput, 1, tx_output_res,
      "The game's whole frame, HUD included, before it is scaled to the window. Docked only. Applies after a restart.",
      hn_output_res, true},
     {TAB_GRAPHICS, "Upscaler", &opts.dlss, 0, ur::kUpscalers - 1, 1, tx_upscaler, "What scales the 3D up to the Output resolution.",
@@ -706,25 +765,45 @@ Row rows[] = {
     // (relink, 0.7.9.3) the same row while DLSS, DLAA or FSR draws, a value of its own (row_shown shows one of the two)
     {TAB_GRAPHICS, "Sharpness", &opts.up_sharpness, 0, 100, 10, tx_percent,
      "Sharpens the 3D under the HUD. 40% by default; too much shows halos.", hn_up_sharpness},
+    {TAB_GRAPHICS, "Anisotropic filtering", &opts.anisotropy, 0, 4, 1, tx_anisotropy,
+     "Keeps textures sharp on surfaces seen at a slant, such as the ground ahead: higher is sharper in the distance, for a "
+     "little GPU time. Game's is the console's own (1x or 2x).", nullptr},
     {TAB_GRAPHICS, "Handheld profile", &opts.handheld, 0, 1, 1, tx_onoff,
      "Runs the game as if the console were undocked. Applies after a restart.", hn_handheld, true},
     {TAB_GRAPHICS, "Ultrawide", &opts.ultrawide, 0, 1, 1, tx_ultrawide,
      "The camera's shape on a screen wider than 16:9. Applies after a restart.", hn_ultrawide, true},
+    {TAB_GRAPHICS, "Ultrawide menus", &opts.wide_menus, 0, 2, 1, tx_wide_menus,
+     "With Ultrawide: the pause, item and map menus, and what shows beside them. Loading screens and pre-rendered movies, "
+     "which draw no world either, get the same sides. Changes at once.", hn_wide_menus},
     {TAB_GRAPHICS, "Field of view", &opts.fov, 70, 150, 5, tx_percent,
      "How wide the camera sees, in percent of the game's own angle. Above 100% shows more around Link.", nullptr, false, true},
     {TAB_GRAPHICS, "Robust buffers", &opts.robust, 0, 2, 1, tx_robust,
      "Bounds-checked buffer reads: a read past a buffer's end is dropped instead of stopping the GPU. Applies after a "
      "restart.", hn_robust, true},
+    {TAB_GRAPHICS, "Mesh shaders", &opts.mesh_mode, 0, 2, 1, tx_mesh_mode,
+     "How the game's mesh programs (much of the scenery) run: on the GPU's own mesh shaders, or as compute shaders, which "
+     "every GPU has. Applies after a restart.", hn_mesh_mode, true},
+    {TAB_GRAPHICS, "Descriptor reuse", &opts.descriptor_reuse, 0, 1, 1, tx_onoff,
+     "A draw keeps its descriptors while the texture slots it samples are unchanged, so streaming elsewhere in the game no "
+     "longer rebuilds every set each frame. Applies after a restart.", nullptr, true},
+    {TAB_GRAPHICS, "Sampler cache", &opts.sampler_cache, 0, 1, 1, tx_onoff,
+     "What a sampler holds is kept beside it on the replay thread, so resolving a sampler that was not registered anew takes "
+     "no lock. Helps while the game streams textures. Applies after a restart.", nullptr, true},
 
-    // Gameplay (7 rows here; Quit game and Cheats at the end of the table)
+    // Gameplay (Restart game, Quit game and Cheats at the end of the table)
     {TAB_GAMEPLAY, "FPS counter", &opts.show_fps, 0, 2, 1, tx_fps_counter, "Frames per second in the top right corner.", hn_fps,
      false, true},
     {TAB_GAMEPLAY, "Game speed", &opts.realtime, 0, 1, 1, tx_speed, "How the game keeps time when it runs below 60 fps.",
      hn_speed},
     {TAB_GAMEPLAY, "Text speed", &opts.text_speed, 0, 3, 1, tx_text_speed,
      "How fast the letters of dialogue and other messages appear.", hn_text_speed},
+    {TAB_GAMEPLAY, "Text size", &opts.text_size, 0, 4, 1, tx_text_size,
+     "How large the text of dialogue, Navi and signs is drawn.", hn_text_size},
     {TAB_GAMEPLAY, "Volume", &opts.volume, 0, 100, 5, tx_percent,   // (relink: host/nn_audio.c)
      "The game's sound: music, effects and voices together. 0% mutes it.", nullptr, false, true},
+    {TAB_GAMEPLAY, "Mute in background", &opts.mute_background, 0, 1, 1, tx_onoff,
+     "Silences the game while another window has the focus. The sound comes back when you switch to the game.", nullptr,
+     false, true},
     {TAB_GAMEPLAY, "Audio output", &opts.audio_output, 0, 2, 1, tx_audio_output,
      "The speakers the game mixes its sound for. Applies after a restart.", hn_audio_output, true, true},
     {TAB_GAMEPLAY, "Microphone", &opts.mic, 0, 2 + kMaxMics, 1, tx_mic,
@@ -742,11 +821,17 @@ Row rows[] = {
      "Saves a picture of the game, without this menu, in the game folder's screenshots folder.", hn_hotkey, false, true},
     {TAB_GAMEPLAY, "Fullscreen key", &opts.key_full, 0, kHotkeyNone, 1, tx_hotkey,
      "Switches between the window and fullscreen. Alt+Enter does too.", hn_hotkey, false, true},
+    {TAB_GAMEPLAY, "Esc opens the menu", &opts.menu_esc, 0, 1, 1, tx_onoff,
+     "Esc opens this menu too, as a PC game's pause menu. Open, Esc still goes back a page or closes it.", nullptr, false,
+     true},
     {TAB_GAMEPLAY, "Menu look", &opts.menu_dark, 0, 1, 1, tx_menu_look,   // (relink: cart::set_look; the launcher's look sets it too)
      "The colours of this menu: the cream label, or the same cartridge in dark. The launcher's own look row sets it too.",
      nullptr, false, true},
+    {TAB_GAMEPLAY, "Discord status", &opts.discord, 0, 1, 1, tx_onoff,
+     "Shows that you are playing ReLink, and for how long, in your Discord status while Discord runs on this PC.", nullptr,
+     false, true},
 
-    // Controls (17 rows)
+    // Controls (19 rows)
     {TAB_CONTROLS, "Controller in background", &opts.pad_background, 0, 1, 1, tx_onoff,
      "Whether the controller plays the game while another window has the focus.", hn_background},
     {TAB_CONTROLS, "Mouse camera", &opts.mouse_native, 0, 1, 1, tx_mousecam, "How the captured mouse turns the camera.",
@@ -760,6 +845,9 @@ Row rows[] = {
      "Inverts horizontal look (left/right) on the right analog stick.", nullptr, false, true},
     {TAB_CONTROLS, "Invert camera Y", &opts.invert_cam_y, 0, 1, 1, tx_onoff,
      "Inverts vertical look (up/down) on the right analog stick.", nullptr, false, true},
+    {TAB_CONTROLS, "Disable camera centering", &opts.disable_camera_centering, 0, 1, 1, tx_onoff,
+     "Stops the camera gradually turning toward the direction you move, useful with native mouse look. Off keeps the "
+     "game's standard behavior. Manual camera controls and recentering still work.", nullptr, false, true},
     {TAB_CONTROLS, "Rumble strength", &opts.rumble, 0, 150, 25, tx_rumble,
      "How strongly the controller rumbles, in percent of the game's rumble. Off turns it off.", nullptr, false, true},
     {TAB_CONTROLS, "Left stick dead zone", &opts.deadzone_l, 0, 50, 2, tx_percent,
@@ -770,7 +858,7 @@ Row rows[] = {
      false, true},
     {TAB_CONTROLS, "Motion controls", &opts.gyro, 0, 1, 1, tx_gyro,
      "Aiming and looking with the controller's gyroscope where the game uses motion, as on the Switch.", hn_gyro},
-    {TAB_CONTROLS, "Motion sensitivity X", &opts.gyro_sens_x, 10, 300, 10, tx_percent,
+    {TAB_CONTROLS, "Motion sensitivity X", &opts.gyro_sens_x, 10, 600, 10, tx_percent,
      "How far the aim moves left and right for a given turn of the controller. 100% is the console's own.", nullptr, false,
      true},
     {TAB_CONTROLS, "Motion sensitivity Y", &opts.gyro_sens_y, 10, 300, 10, tx_percent,
@@ -780,6 +868,9 @@ Row rows[] = {
      nullptr, false, true},
     {TAB_CONTROLS, "Invert motion Y", &opts.gyro_inv_y, 0, 1, 1, tx_onoff, "Turns the motion aim's up and down around.",
      nullptr, false, true},
+    {TAB_CONTROLS, "Motion deadzone", &opts.gyro_deadzone, 0, 2, 1, tx_deadzone,
+     "How slow a turn counts as none, the console's three settings: Standard is its own. High steadies a pad that jitters "
+     "when held still; Low keeps the smallest movements.", nullptr, false, true},
     {TAB_CONTROLS, "Layout preset", &opts.pad_layout, 0, 3, 1, tx_pad_layout,
      "Which face button is which. Binding one yourself on the Controls page makes it Custom.", hn_pad_layout},
     {TAB_CONTROLS, "Button prompts", &opts.button_prompts, 0, 2, 1, tx_button_prompts,   // (relink: host/prompts.c)
@@ -787,6 +878,9 @@ Row rows[] = {
      "game starts.", hn_button_prompts, true, true},
     {TAB_CONTROLS, "Controls", nullptr, 0, 0, 0, nullptr,   // (relink: opens its page)
      "Which gamepad button and which keys press each of the Switch's buttons."},
+    {TAB_GAMEPLAY, "Restart game", nullptr, 0, 0, 0, nullptr,   // (asks first, then starts the game again: WM_APP + 9)
+     "Starts the game again, as Restart now does after a change. Your settings are kept; progress since your last save is "
+     "not."},
     {TAB_GAMEPLAY, "Quit game", nullptr, 0, 0, 0, nullptr,   // (relink, issue 32: asks first, then closes the game)
      "Closes the game, as closing its window does. Your settings are kept; progress since your last save is not."},
     {TAB_GAMEPLAY, "Cheats", nullptr, 0, 0, 0, nullptr,
@@ -794,12 +888,18 @@ Row rows[] = {
 };
 constexpr int kCheatsRow = sizeof rows / sizeof rows[0] - 1;
 constexpr int kQuitRow = kCheatsRow - 1;
+constexpr int kRestartRow = kQuitRow - 1;   // (Restart game, Quit game and Cheats stay the table's last three)
 bool cheats_enabled = false;
 std::atomic<int> protect_hearts{-1};
 // -1 disables the shortcut, 0 enables it on the ground, and 1 means flying.
 std::atomic<int> player_flight{-1};
 std::atomic<int> free_camera{0};
 std::atomic<int> cheat_action{0};
+// (Movement speed: the choice, an index of link_speeds; the game side reads it in percent, HOS_OPT_CHEAT_SPEED)
+constexpr int link_speeds[] = {100, 125, 150, 200, 300};
+constexpr const char* link_speed_names[] = {"1x", "1.25x", "1.5x", "2x", "3x"};
+constexpr int kLinkSpeeds = sizeof link_speeds / sizeof link_speeds[0];
+std::atomic<int> link_speed{0};
 int clock_hour = 12;
 int pouch_item = 0;
 int pouch_delta = 1;
@@ -878,8 +978,9 @@ constexpr ItemSections item_sections = make_item_sections();
 std::atomic<int> item_counts[kItems];   // (-1 until the game side reports: OOT_CHEAT_ITEM_BASE + i)
 std::atomic<int> link_age{-1};          // (relink) 0 child, 1 adult, -1 unknown (OOT_CHEAT_AGE_ID: the item wheel's pages)
 int item_choice = 0, item_scroll = 0;
-constexpr int kCheatRows = 12;
+constexpr int kCheatRows = 13;
 constexpr int kTravelCheat = 11;   // (relink) the Cheats page's Travel row: opens the Travel page, page 6
+constexpr int kSpeedCheat = 12;    // Movement speed: a choice, 1x to 3x
 constexpr int kRows = sizeof rows / sizeof rows[0];
 constexpr int kMenuWidth = menu_hit::kWidth;   // (at a scale of 1: 720 lines)
 
@@ -922,6 +1023,7 @@ std::string restart_list(const char* last) {
 }
 int ask_sel = 0;   // (the restart question's choice: 0 Later, 1 Restart now)
 bool ask_quit = false;   // (page 5 asks Quit game's question instead: 0 Back, 1 Quit)
+bool ask_restart = false;   // (page 5 asks Restart game's question instead: 0 Back, 1 Restart)
 /// "Restart needed: " and the pending rows, on one line of width: the last ones as "and N more" when they do not fit
 std::string restart_line(HDC dc, int width) {
     const unsigned all = restart_pending();
@@ -940,10 +1042,14 @@ std::string restart_line(HDC dc, int width) {
     return line;
 }
 
-/// A row on its tab: the Cheats one only with cheats on, the DLSS model only in a build with DLSS (the Upscaler in every one)
+/// A row on its tab: the Cheats one only with cheats on; a row for what this PC cannot run not at all (Low latency only where
+/// the driver has Reflex or Anti-Lag 2, the DLSS model only where DLSS runs; the Upscaler in every build); Ultrawide menus only
+/// with Ultrawide on
 bool row_shown(int i) {
     return (i != kCheatsRow || cheats_enabled) && (rows[i].value != &opts.dlss || ur::upscaler_shown()) &&
-           (rows[i].value != &opts.dlss_model || ur::model_shown(dlss_built())) &&
+           (rows[i].value != &opts.dlss_model || ur::model_shown(dlss_ok())) &&
+           (rows[i].value != &opts.reflex || reflex_available() || reflex_is_amd()) &&
+           (rows[i].value != &opts.wide_menus || opts.ultrawide) &&
            (rows[i].value != &opts.fg_kind || dlss_built()) &&   // (relink: the Frame generator row in a build with DLSS)
            // (relink, 0.7.9.3: one Sharpness row: DLSS's, DLAA's and FSR's own value while one of them is chosen)
            (rows[i].value != &opts.sharpness || !up_sharpened()) && (rows[i].value != &opts.up_sharpness || up_sharpened());
@@ -959,22 +1065,26 @@ int tab_row_count(int t) {
 const char* row_group(int i, int* place) {
     static const struct { const char* name; const char* group; int place; } groups[] = {
         {"Fullscreen", "DISPLAY", 1}, {"HDR", "DISPLAY", 1}, {"GPU device", "DISPLAY", 1}, {"Output resolution", "DISPLAY", 1},
-        {"Handheld profile", "DISPLAY", 1}, {"Ultrawide", "DISPLAY", 1}, {"Field of view", "DISPLAY", 1},
+        {"Handheld profile", "DISPLAY", 1}, {"Ultrawide", "DISPLAY", 1}, {"Ultrawide menus", "DISPLAY", 1},
+        {"Field of view", "DISPLAY", 1}, {"Anisotropic filtering", "DISPLAY", 1},
         {"Upscaler", "UPSCALING", 2}, {"DLSS model", "UPSCALING", 2}, {"FSR version", "UPSCALING", 2},
         {"Render resolution", "UPSCALING", 2},
         {"Window scaling filter", "UPSCALING", 2}, {"Sharpness", "UPSCALING", 2},
         {"Frame generation", "SMOOTHNESS", 3}, {"Frame generator", "SMOOTHNESS", 3}, {"Frame pacing", "SMOOTHNESS", 3}, {"V-Sync", "SMOOTHNESS", 3}, {"Low latency", "SMOOTHNESS", 3},
-        {"Robust buffers", "ADVANCED", 4},
-        {"Volume", "SOUND", 1}, {"Audio output", "SOUND", 1}, {"Microphone", "SOUND", 1},
+        {"Robust buffers", "ADVANCED", 4}, {"Mesh shaders", "ADVANCED", 4}, {"Descriptor reuse", "ADVANCED", 4},
+        {"Sampler cache", "ADVANCED", 4},
+        {"Volume", "SOUND", 1}, {"Mute in background", "SOUND", 1}, {"Audio output", "SOUND", 1}, {"Microphone", "SOUND", 1},
         {"Item wheel", "ITEMS", 2}, {"Cycle items", "ITEMS", 2},
         {"Menu key", "KEYBOARD", 3}, {"Screenshot key", "KEYBOARD", 3}, {"Fullscreen key", "KEYBOARD", 3},
-        {"Menu look", "MORE", 4}, {"Quit game", "MORE", 4}, {"Cheats", "MORE", 4},
+        {"Esc opens the menu", "KEYBOARD", 3},
+        {"Menu look", "MORE", 4}, {"Discord status", "MORE", 4}, {"Restart game", "MORE", 4}, {"Quit game", "MORE", 4},
+        {"Cheats", "MORE", 4},
         {"Controller in background", "PAD", 0}, {"Rumble strength", "PAD", 0}, {"Left stick dead zone", "PAD", 0},
         {"Right stick dead zone", "PAD", 0}, {"Layout preset", "PAD", 0}, {"Button prompts", "PAD", 0}, {"Controls", "PAD", 0},
         {"Mouse camera", "MOUSE", 1}, {"Mouse sensitivity", "MOUSE", 1}, {"Invert mouse vertical", "MOUSE", 1},
-        {"Invert camera X", "CAMERA", 2}, {"Invert camera Y", "CAMERA", 2},
+        {"Invert camera X", "CAMERA", 2}, {"Invert camera Y", "CAMERA", 2}, {"Disable camera centering", "CAMERA", 2},
         {"Motion controls", "MOTION", 3}, {"Motion sensitivity X", "MOTION", 3}, {"Motion sensitivity Y", "MOTION", 3},
-        {"Invert motion X", "MOTION", 3}, {"Invert motion Y", "MOTION", 3},
+        {"Invert motion X", "MOTION", 3}, {"Invert motion Y", "MOTION", 3}, {"Motion deadzone", "MOTION", 3},
     };
     for (const auto& g : groups)
         if (!strcmp(g.name, rows[i].name)) return *place = g.place, g.group;
@@ -1032,6 +1142,8 @@ const char* ini_key(const Row& r) {
     if (r.value == &opts.upscale) return "upscaling";
     if (r.value == &opts.dlss) return "dlss";   // (as opts.dlss and RX_VK_DLSS)
     if (r.value == &opts.up_sharpness) return "upscaler_sharpness";   // (relink, 0.7.9.3: the Sharpness row under DLSS or FSR)
+    if (r.value == &opts.mesh_mode) return "mesh_shaders";   // (gpu/vk/vk_main.cpp reads it as the device is made)
+    if (r.value == &opts.menu_esc) return "esc_opens_menu";
     static char k[32];
     size_t n = 0;
     for (const char* p = r.name; *p && n + 1 < sizeof k; p++) k[n++] = *p == ' ' ? '_' : (char)tolower(*p);
@@ -1161,8 +1273,8 @@ void save() {
         if (!mic_want.empty()) fprintf(f, "microphone_device=%s\n", mic_want.c_str());   // (relink: also while it is unplugged)
         fprintf(f, "hdr_paper_white=%d\n", opts.hdr_paper_white);   // (relink: HDR, no row of its own)
         // (2: game_speed below 2 was only ever the old default, see menu_init; 3: the mouse's buttons are bindings, see
-        // host/nn_hid.c binds_load)
-        fprintf(f, "options_version=3\n");
+        // host/nn_hid.c binds_load; 4: Descriptor reuse on by default, see menu_init and vk_draw.cpp desc_slotgen_on)
+        fprintf(f, "options_version=4\n");
         // (relink, 0.7.9.3: frame_pacing above is a choice made since the row paces the game's frames alone; see menu_init. The
         // launcher writes it too. Not a step of options_version: host/nn_hid.c reads that one for the bindings)
         fprintf(f, "pacing_rev=1\n");
@@ -1188,7 +1300,6 @@ void set_row(Row& r, int v, int dir, bool keep = true) {
         v = step_output_choice(*r.value, dir);
         if (v == *r.value) return;
     }
-    if (r.value == &opts.framegen && v == 1) v = dir > 0 ? 2 : 0;   // (off, 2x ... 8x)
     if (stops_at_ends(r)) v = std::min(std::max(v, r.lo), r.hi);   // (a scale: it stops at its ends)
     if (r.value == &opts.pad_layout) {
         if (v > 2) v = dir > 0 ? 0 : 2;
@@ -1208,6 +1319,9 @@ void set_row(Row& r, int v, int dir, bool keep = true) {
         }
     }
     if (r.value == &opts.mic && can_mic()) mic_chosen();   // (relink)
+    // (the samplers made again, at once: their anisotropy, and the upscalers' LOD bias, vk_draw.cpp upscale_lod_bias)
+    if (r.value == &opts.anisotropy || r.value == &opts.dlss || r.value == &opts.resolution || r.value == &opts.preset)
+        samplers_changed();
     {   // (a row that takes a restart, or a preset that sets one: asked again at the next close)
         int now[mr::kMax];
         restart_values(now);
@@ -1870,7 +1984,8 @@ int row_kind(const Row& r) {
     if (r.text == tx_onoff) return 1;
     if (is_slider(r) || stops_at_ends(r)) return 3;
     static const int* const few[] = {&opts.upscale, &opts.realtime, &opts.text_speed, &opts.audio_output, &opts.ultrawide,
-                                     &opts.robust, &opts.mouse_native, &opts.button_prompts};
+                                     &opts.robust, &opts.mouse_native, &opts.button_prompts, &opts.mesh_mode,
+                                     &opts.gyro_deadzone};
     for (const int* f : few)
         if (r.value == f && (r.hi - r.lo) / std::max(1, r.step) + 1 <= 4) return 2;
     return 0;
@@ -2173,7 +2288,7 @@ void options_size(uint32_t w, uint32_t h, uint32_t* mw, uint32_t* mh) {
 // cheat_order is the order they are shown in ----
 const char* const cheat_labels[kCheatRows] = {"Heart protection", "No-clip flight", "Mark position", "Return to mark", "Set time",
                                               "Inventory item", "Change quantity", "Free camera", "Teleport", "Switch age",
-                                              "Inventory", "Travel"};
+                                              "Inventory", "Travel", "Movement speed"};
 const char* const cheat_help[kCheatRows] = {
     "Protects Link's hearts. Hits can still knock him back.",
     "Enable double-tap Jump for takeoff and landing. Hold Jump to climb or L to descend.",
@@ -2186,15 +2301,16 @@ const char* const cheat_help[kCheatRows] = {
     "Enter opens the map list (Left or Right also changes the map here). Link travels through the game's own map change, in his current age.",
     "Swaps Link between child and adult and reloads this map in the other age (the Market when this map has no match).",
     "Enter opens the inventory editor: unlock or relock equipment, items, upgrades and quest items, and change amounts.",
-    "Go to a place you know: villages, dungeons' entrances, shops, warps. Each with a picture from your own game."};
-constexpr int cheat_order[kCheatRows] = {0, 1, 7, 9, 2, 3, 4, 5, 6, 10, 8, 11};
+    "Go to a place you know: villages, dungeons' entrances, shops, warps. Each with a picture from your own game.",
+    "How fast Link walks, runs and swims, as a multiple of his own speed. Choose with Left or Right."};
+constexpr int cheat_order[kCheatRows] = {0, 1, 7, 9, 12, 2, 3, 4, 5, 6, 10, 8, 11};
 const char* cheat_group(int row) {
-    return row == 0 || row == 1 || row == 7 || row == 9 ? "LINK" : row == 2 || row == 3 ? "POSITION" : row == 4 ? "WORLD"
+    return row == 0 || row == 1 || row == 7 || row == 9 || row == 12 ? "LINK" : row == 2 || row == 3 ? "POSITION" : row == 4 ? "WORLD"
          : row == 5 || row == 6 || row == 10 ? "ITEMS" : "TRAVEL";
 }
 /// How a row is shown: 1 a switch, 2 a choice between arrows, 3 a button for its action, 4 a page
 int cheat_kind(int row) {
-    return row == 0 || row == 1 || row == 7 ? 1 : row == 4 || row == 5 || row == 6 || row == 8 ? 2 : row == 2 || row == 3 || row == 9 ? 3 : 4;
+    return row == 0 || row == 1 || row == 7 ? 1 : row == 4 || row == 5 || row == 6 || row == 8 || row == 12 ? 2 : row == 2 || row == 3 || row == 9 ? 3 : 4;
 }
 std::string cheat_done;   // (what the last action did, said in the box under the rows until cheat_done_until)
 int64_t cheat_done_until = 0;
@@ -2296,7 +2412,9 @@ void paint_cheats(HDC dc, uint32_t w, uint32_t h) {
             TextOutA(dc, bx + (bw - text_w(dc, what)) / 2, mid - text_h(dc) / 2, what, (int)strlen(what));
             cheat_hit.value_l[row] = bx;
         } else if (kind == 2) {   // (a choice: between arrows when selected)
-            std::string t = row == 4 ? clock_text : row == 5 ? pouch_items[pouch_item] : row == 6 ? std::string(quantity) : teleport_names[teleport_choice];
+            std::string t = row == 4 ? clock_text : row == 5 ? pouch_items[pouch_item] : row == 6 ? std::string(quantity)
+                          : row == kSpeedCheat ? link_speed_names[std::clamp(link_speed.load(), 0, kLinkSpeeds - 1)]
+                                               : teleport_names[teleport_choice];
             if (on) {
                 SelectObject(dc, chip_b);
                 const int pw = text_w(dc, t) + P(24), ph = P(24), px = vr - P(16) - pw;
@@ -2350,10 +2468,10 @@ void paint_cheats(HDC dc, uint32_t w, uint32_t h) {
     if (kind == 2) {
         cart::triangle(dc, fx + P(5), fy, P(10), -1, kYellow), cart::triangle(dc, fx + P(17), fy, P(10), 1, kYellow);
         fx += P(28);
-        say(cheat_selected == 5 ? "Choose" : "Change");
+        say(cheat_selected == 5 || cheat_selected == kSpeedCheat ? "Choose" : "Change");
     }
     const char* a = cheat_selected == 4 ? "Set the clock" : cheat_selected == 6 ? "Apply" : cheat_selected == 8 ? "Open the list"
-                  : cheat_selected == 5 ? nullptr : kind == 1 ? "Switch" : kind == 3 ? "Do it" : "Open";
+                  : cheat_selected == 5 || cheat_selected == kSpeedCheat ? nullptr : kind == 1 ? "Switch" : kind == 3 ? "Do it" : "Open";
     if (a) glyph("A", kBlue), say(a);
     glyph("B", kGreen), say("Back");
     SelectObject(dc, old);
@@ -3027,10 +3145,10 @@ void paint_menu(HDC dc, uint32_t w, uint32_t h, int s) {
                                                                                                 // as the options page's)
     // (relink) the cartridge (cart_page), each page in a colour: the Gameplay tab's green for the cheats and their lists,
     // the Controls tab's blue for the controls, yellow for the restart question and red for Quit game's
-    const int look = page == 5 ? (ask_quit ? 0 : -1) : page == 1 ? 2 : 1;
+    const int look = page == 5 ? (ask_quit || ask_restart ? 0 : -1) : page == 1 ? 2 : 1;
     const COLORREF strip = look < 0 ? cart::kYellow : cart::kTabs[look].strip, tint = look < 0 ? cart::kTag : cart::kTabs[look].tint,
                    edge = look < 0 ? cart::kTagEdge : cart::kTabs[look].edge, on = look < 0 ? cart::kOnYellow : cart::kTabs[look].on;
-    const char* heading = page == 6 ? "Travel" : page == 5 ? (ask_quit ? "Quit game" : "Restart needed") : page == 4 ? "Inventory" : page == 3 ? "Teleport"
+    const char* heading = page == 6 ? "Travel" : page == 5 ? (ask_quit ? "Quit game" : ask_restart ? "Restart game" : "Restart needed") : page == 4 ? "Inventory" : page == 3 ? "Teleport"
                         : page == 2 ? "Cheats" : "Controls";
     cart_page(dc, (int)w, (int)h, s, heading, strip, on);
     {   // (which build, at the top right, so a report can say it without opening the log; the release alone when the whole
@@ -3053,7 +3171,8 @@ void paint_menu(HDC dc, uint32_t w, uint32_t h, int s) {
     SelectObject(dc, body);
     if (page == 5) {   // (relink) the restart question, as the menu closes with a setting that takes a restart, or Quit game's
         SetTextColor(dc, cart::kInk);
-        const std::string ask = ask_quit ? std::string("Quit the game?") : "Restart to apply " + restart_list(" and ") + "?";
+        const std::string ask = ask_quit ? std::string("Quit the game?") : ask_restart ? std::string("Restart the game?")
+                                                                                       : "Restart to apply " + restart_list(" and ") + "?";
         const int asked = wrap_help(dc, ask.c_str(), (int)w - 32 * s, 16 * s, 46 * s, true);   // (one line or two)
         HFONT small = font(14 * s, FW_NORMAL);
         SelectObject(dc, small);
@@ -3061,7 +3180,7 @@ void paint_menu(HDC dc, uint32_t w, uint32_t h, int s) {
         const char* lost = "Progress since your last save is lost.";
         TextOutA(dc, 16 * s, std::min(46 * s + asked + 4 * s, 94 * s), lost, (int)strlen(lost));
         SelectObject(dc, body);
-        const char* const labels[2] = {ask_quit ? "Back" : "Later", ask_quit ? "Quit" : "Restart now"};
+        const char* const labels[2] = {ask_quit || ask_restart ? "Back" : "Later", ask_quit ? "Quit" : ask_restart ? "Restart" : "Restart now"};
         for (int i = 0; i < 2; i++) {
             const int x = menu_hit::ask_button_x(i, s), y = menu_hit::kAskButtonY * s;
             const int bw = menu_hit::kAskButtonW * s, bh = menu_hit::kAskButtonH * s;
@@ -3074,7 +3193,7 @@ void paint_menu(HDC dc, uint32_t w, uint32_t h, int s) {
         }
         SelectObject(dc, small);
         SetTextColor(dc, cart::kSoft);
-        const char* hint = ask_quit ? "Left/Right choose   Enter confirms   Esc: Back" : "Left/Right choose   Enter confirms   Esc: Later";
+        const char* hint = ask_quit || ask_restart ? "Left/Right choose   Enter confirms   Esc: Back" : "Left/Right choose   Enter confirms   Esc: Later";
         TextOutA(dc, 16 * s, 168 * s, hint, (int)strlen(hint));
         SelectObject(dc, old);
         DeleteObject(small);
@@ -3420,11 +3539,13 @@ void copy_over(VkCommandBuffer cmd, VkImage dst, Bitmap& b, Upload& u, int x, in
     const uint64_t size = (uint64_t)b.w * b.h * 4;
     if (u.size < size) {
         // (the slot's own frame is over before the slot is used again: its smaller buffer can go. It stayed for good before, which
-        // mattered little for a menu and is the window's size for the start-up screen at each resize)
+        // mattered little for a menu and is the window's size for the start-up screen at each resize. The larger one is made
+        // first: a failed growth keeps the slot's buffer as it was, not an empty slot)
+        Upload next;
+        if (!create_buffer(size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true, next.buf, next.alloc, &next.map)) return;
         if (u.buf) destroy_buffer(u.buf, u.alloc);
-        u = {};
-        if (!create_buffer(size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true, u.buf, u.alloc, &u.map)) return;
-        u.size = size, u.version = 0;
+        next.size = size;
+        u = next;
     }
     if (u.version != b.version) std::memcpy(u.map, b.px.data(), size), u.version = b.version;
     if (b.keyed) {
@@ -3456,9 +3577,26 @@ void copy_over(VkCommandBuffer cmd, VkImage dst, Bitmap& b, Upload& u, int x, in
 StartupView startup;
 Bitmap startup_bmp;
 std::atomic<bool> startup_on{false};
-void paint_startup(HDC dc, uint32_t w, uint32_t h, int pct) { paint_startup_view(dc, w, h, pct, startup, paint_bits); }
+std::atomic<float> startup_fade{0};   // (the start-up screen's fade to black at its end, 0 to 1: startup_fade_to)
+float startup_faded = 0;              // (the fade the bitmap was drawn with)
+void paint_startup(HDC dc, uint32_t w, uint32_t h, int pct) {
+    paint_startup_view(dc, w, h, pct, startup, paint_bits);
+    const float f = std::clamp(startup_fade.load(std::memory_order_relaxed), 0.0f, 1.0f);
+    startup_faded = f;
+    if (f <= 0 || !paint_bits) return;
+    GdiFlush();
+    const uint32_t keep = (uint32_t)std::lround((1.0f - f) * 256.0f);   // (each channel times what is left of the light)
+    for (size_t i = 0, n = (size_t)w * h; i < n; i++) {
+        const uint32_t c = paint_bits[i];
+        paint_bits[i] = (c & 0xff000000u) | ((((c >> 16) & 0xff) * keep >> 8) << 16) | ((((c >> 8) & 0xff) * keep >> 8) << 8) |
+                        ((c & 0xff) * keep >> 8);
+    }
+}
 
 } // namespace
+
+void startup_fade_to(float f) { startup_fade.store(f, std::memory_order_relaxed); }
+void warm_up_now();   // (below, with menu_tick's)
 
 void startup_screen(const StartupView* view) {
     // (one at a time, and nothing after the end: a painter whose last present waited for a hidden window comes back here once
@@ -3468,6 +3606,7 @@ void startup_screen(const StartupView* view) {
     std::lock_guard guard(mu);
     if (!view) {
         startup_on.store(false, std::memory_order_release);
+        startup_fade.store(0, std::memory_order_relaxed);
         ended = true;
         // (the picture is the whole window: the kept landscape and the bitmap are 8 MB each at 1080 lines, on PCs short of memory.
         // The three upload buffers go a few presents later, menu_record)
@@ -3490,12 +3629,14 @@ void startup_screen(const StartupView* view) {
     const double every = v.outro >= 0 ? 0 : pixels > 4200000 ? 0.099 : pixels > 2300000 ? 0.066 : 0.033;
     StartupView still = v, was = startup;
     still.anim = was.anim = 0;
-    if (w && h && (w != drawn_w || h != drawn_h || !(still == was) || v.anim < drawn_at || v.anim - drawn_at >= every - 0.004)) {
+    const bool fade_moved = std::fabs(startup_fade.load(std::memory_order_relaxed) - startup_faded) > 0.004f;
+    if (w && h && (w != drawn_w || h != drawn_h || !(still == was) || fade_moved || v.anim < drawn_at || v.anim - drawn_at >= every - 0.004)) {
         startup = v;
         drawn_w = w, drawn_h = h, drawn_at = v.anim;
         gdi_draw(startup_bmp, w, h, paint_startup, 100);
     }
     startup_on.store(true, std::memory_order_release);
+    warm_up_now();   // (the menu's first opening made ready while the start-up screen shows, where nobody waits on it)
 }
 
 int hotkey_vk(int index) { return index >= 0 && index < kHotkeyNone ? kHotkeys[index] : 0; }
@@ -3526,6 +3667,7 @@ void menu_init() {
         char line[80];
         bool has_resolution = false;
         bool v2 = false, pacing_rev = false, up_sharp = false;
+        int version = 0;
         int old_dynres = -1;   // (the row before Resolution: 0, the full scale, is its 100%; 1 is Auto)
         while (fgets(line, sizeof line, f)) {
             char* eq = strchr(line, '=');
@@ -3538,6 +3680,7 @@ void menu_init() {
             }
             has_resolution |= !strcmp(line, "resolution");
             v2 |= !strcmp(line, "options_version");
+            if (!strcmp(line, "options_version")) version = atoi(eq + 1);
             pacing_rev |= !strcmp(line, "pacing_rev");
             up_sharp |= !strcmp(line, "upscaler_sharpness");
             if (!strcmp(line, "dynamic_resolution")) old_dynres = atoi(eq + 1);
@@ -3564,6 +3707,9 @@ void menu_init() {
         // (Game speed is Real time by default now: Per frame played at half speed at 30 fps, the "slow motion" players
         // reported. An options file from before kept the old default whether chosen or not: Real time for it too)
         if (!v2) opts.realtime = 1;
+        // (Descriptor reuse is on by default from options_version 4: a file from before wrote its 0 whether chosen or not, as
+        // the off default it then was; fewer stutters and a better 1% low in the field, the flash checks clean)
+        if (version < 4) opts.descriptor_reuse = 1;
         // (relink, 0.7.9.3) Frame pacing paces the game's frames alone now (vk_framegen.cpp pace_only) and is on by default. In
         // an options file from before, with frame generation off, the row did nothing: its saved "off" was no one's choice, and
         // it is on for that file too, until the file is saved with pacing_rev (here or by the launcher), which says the row's
@@ -3583,7 +3729,6 @@ void menu_init() {
         opts.sharpness = 0;
     }
     if (opts.preset > 0) sync_preset_budgets(opts.preset);
-    if (opts.framegen == 1) opts.framegen = 2;
     if (const char* e = getenv("RX_VK_FRAMEGEN_MULT")) opts.framegen = std::min(std::max(atoi(e), 2), 8);
     if (const char* e = getenv("RX_VK_PACE")) opts.pace = atoi(e) != 0;
     if (const char* e = getenv("RX_VK_UPSCALE"))
@@ -3653,15 +3798,18 @@ void menu_store_screenshot(std::vector<uint8_t>&& rgba, uint32_t w, uint32_t h) 
 int menu_heart_protection() { return protect_hearts.load(std::memory_order_relaxed); }
 int menu_player_flight() { return cheats_enabled ? player_flight.load(std::memory_order_relaxed) : -1; }
 int menu_free_camera() { return free_camera.load(std::memory_order_relaxed); }
+int menu_link_speed() {
+    return cheats_enabled ? link_speeds[std::clamp(link_speed.load(std::memory_order_relaxed), 0, kLinkSpeeds - 1)] : 100;
+}
 int menu_take_cheat_action() { return cheat_action.exchange(0, std::memory_order_relaxed); }
 
 void menu_note_present_sizes(uint32_t picture_w, uint32_t picture_h, uint32_t window_w, uint32_t window_h) {
     const auto c = [](uint32_t v) { return (uint64_t)std::min(v, 0xffffu); };
     present_sizes.store(c(picture_w) << 48 | c(picture_h) << 32 | c(window_w) << 16 | c(window_h), std::memory_order_relaxed);
 }
-void menu_note_frame(bool game_frame) {
-    if (opts.show_fps >= 2) fps_detail::note(prof_now());   // (relink: the detailed counter's frame times)
-    shown_frames.fetch_add(1, std::memory_order_relaxed);
+void menu_note_frame(bool game_frame, int shown) {
+    if (shown && opts.show_fps >= 2) fps_detail::note(prof_now());   // (relink: the detailed counter's frame times)
+    if (shown) shown_frames.fetch_add(shown, std::memory_order_relaxed);
     if (game_frame) game_frames.fetch_add(1, std::memory_order_relaxed);
 }
 
@@ -3783,18 +3931,24 @@ void item_reveal() {
 // Upscaler row can offer DLSS: NVIDIA's runtime loaded and started, seconds on some PCs) and the microphones (SDL's first
 // listing of the recording devices). The opening still asks again (cheap then: NGX is asked once, the list is the
 // system's as it is now)
+void warm_up_now() {
+    static std::once_flag once;
+    if (!dev.device) return;
+    std::call_once(once, [] {
+        std::thread([] {
+            const int64_t t0 = prof_now();
+            dlss_probe();
+            const int64_t t1 = prof_now();
+            if (can_mic()) host->mic_count();
+            logf("menu: made ready for its first opening (NVIDIA's DLSS asked %.0f ms, the microphones listed %.0f ms)",
+                 (double)(t1 - t0) / 1e6, (double)(prof_now() - t1) / 1e6);
+        }).detach();
+    });
+}
 void warm_up() {
     static int ticks;
     if (ticks > 240) return;
-    if (++ticks != 240 || !dev.device) return;
-    std::thread([] {
-        const int64_t t0 = prof_now();
-        dlss_probe();
-        const int64_t t1 = prof_now();
-        if (can_mic()) host->mic_count();
-        logf("menu: made ready for its first opening (NVIDIA's DLSS asked %.0f ms, the microphones listed %.0f ms)",
-             (double)(t1 - t0) / 1e6, (double)(prof_now() - t1) / 1e6);
-    }).detach();
+    if (++ticks == 240) warm_up_now();
 }
 
 void menu_tick() {
@@ -3836,14 +3990,21 @@ void menu_tick() {
     // its key in the menu (the key is that control's then)
     if (hotkey_vk(opts.key_shot) && host && host->take_key_press && host->take_key_press(hotkey_vk(opts.key_shot)) && mine && !listening)
         screenshot_want.store(true, std::memory_order_relaxed);
-    // (relink) the gamepads, by position: Home, or Select and Start together, as Insert; the D-pad as the arrows,
-    // the bottom face button as Enter, the right one as Esc (not while a binding waits for its button)
+    // (relink) the gamepads, by position: Home, or Select and Start together, as Insert; the D-pad as the arrows; the
+    // buttons the Switch's A and B are bound to as Enter and Esc, as in the game (vk_menu_keys.h; with the Nintendo layout A
+    // is the right face button), not while a binding waits for its button
     static uint32_t pad_held = 0;
     const uint32_t raw = mine && host && host->pad_raw ? host->pad_raw() : 0, pad_press = raw & ~pad_held;
     const uint32_t chord = 1u << HOS_PAD_BACK | 1u << HOS_PAD_START;
     const bool chord_now = (raw & chord) == chord && (pad_held & chord) != chord;
     pad_held = raw;
     auto pad = [&](int p) { return listening != 1 && (pad_press >> p & 1) != 0; };
+    // a DualShock 4's or DualSense's touchpad click is F1: it opens and closes the menu as the key does
+    if (pad(HOS_PAD_TOUCHPAD)) press[6] = true;
+    static int pad_confirm = menu_keys::kSouth, pad_back = menu_keys::kEast;
+    if (host && host->binding)   // (A and B as bound now: the Controls page or the Layout preset can change them)
+        menu_keys::confirm_back(host->binding(HOS_BIND_PAD, HOS_SW_A, 0), host->binding(HOS_BIND_PAD, HOS_SW_B, 0), &pad_confirm,
+                                &pad_back);
     if (pad(HOS_PAD_GUIDE) || chord_now) press[0] = true;
     {   // holding an arrow or the D-pad repeats it: after 0.35 s, 12 a second, then 30 a second after 1.5 s held
         static int64_t held_since[5], next_repeat[5];
@@ -3861,7 +4022,7 @@ void menu_tick() {
     }
     if (open_now.load() && listening != 1) {
         press[1] |= pad(HOS_PAD_UP), press[2] |= pad(HOS_PAD_DOWN), press[3] |= pad(HOS_PAD_LEFT);
-        press[4] |= pad(HOS_PAD_RIGHT), press[5] |= pad(HOS_PAD_EAST), press[7] |= pad(HOS_PAD_SOUTH);
+        press[4] |= pad(HOS_PAD_RIGHT), press[5] |= pad(pad_back), press[7] |= pad(pad_confirm);
     }
     {   // RX_VK_MENU_SCRIPT (test runs, which never have the focus): timed menu keys, "<seconds>:<INS|UP|DOWN|LEFT|RIGHT|ESC|ENTER|TABL|TABR>,..."
         // (SHOT: F12, the screenshot)
@@ -3912,13 +4073,18 @@ void menu_tick() {
         restart_state.choose_later(now);
         open_now = false, page = 0, changed = true;
     };
-    if ((press[0] || press[6]) && open_now.load() && page == 5 && ask_quit) {
-        ask_quit = false, open_now = false, page = 0, changed = true;   // (Quit game's question: the menu closes, nothing else)
+    // (Esc opens the menu: Esc on a closed menu opens it, the keyboard's alone (the gamepad's back is Esc only while it is open,
+    // above). The press that opened it does not go back a page below. No control can be bound to Esc, so nothing in play
+    // changes; the window gives the captured mouse back on the close)
+    const bool esc_opens = opts.menu_esc && press[5] && !open_now.load() && !listening;
+    if (esc_opens) press[5] = false;
+    if ((press[0] || press[6]) && open_now.load() && page == 5 && (ask_quit || ask_restart)) {
+        ask_quit = ask_restart = false, open_now = false, page = 0, changed = true;   // (Quit or Restart game's question: the menu closes, nothing else)
     } else if ((press[0] || press[6]) && open_now.load() && page == 5) {
         later();
     } else if ((press[0] || press[6]) && open_now.load() && restart_ask()) {
-        page = 5, ask_sel = 0, ask_quit = false, listening = 0, changed = true;
-    } else if (press[0] || press[6]) {
+        page = 5, ask_sel = 0, ask_quit = ask_restart = false, listening = 0, changed = true;
+    } else if (press[0] || press[6] || esc_opens) {
         open_now = !open_now.load(), changed = true;
         for (Scroller* sc : {&opt_sc, &cheat_sc, &list_sc[0], &list_sc[1], &travel_sc, &controls_sc}) sc->reveal = true, sc->drag = -1;
         page = 0, listening = 0;
@@ -3942,12 +4108,17 @@ void menu_tick() {
             const menu_hit::Hit hit = menu_hit::ask(mx, my, scale, mw, mh);
             if (hit.part == menu_hit::kButton && (moved || ptr.pressed) && hit.index != ask_sel) ask_sel = hit.index, changed = true;
             if ((ptr.pressed & HOS_MOUSE_LEFT) && hit.part == menu_hit::kButton) press[7] = true;
-            if (ptr.pressed & HOS_MOUSE_RIGHT) press[5] = true;
-            if (ptr.wheel) ask_sel ^= 1, changed = true;
+            if (ptr.pressed & HOS_MOUSE_RIGHT) press[5] = true;   // (no list here: the wheel does nothing)
         }
         if (press[1] || press[2] || press[3] || press[4] || tab_left || tab_right) ask_sel ^= 1, changed = true;
-        if (ask_quit && (press[5] || (press[7] && ask_sel == 0))) {   // (Back: the menu's list again)
-            ask_quit = false, page = 0, changed = true;
+        if ((ask_quit || ask_restart) && (press[5] || (press[7] && ask_sel == 0))) {   // (Back: the menu's list again)
+            ask_quit = ask_restart = false, page = 0, changed = true;
+        } else if (ask_restart && press[7]) {   // (Restart game: everything saved, then the window closes and the game starts again)
+            logf("menu: restart game");
+            save();
+            pipeline_cache_save(true);
+            ask_restart = false, open_now = false, page = 0, changed = true;
+            PostMessageA(app_window(), WM_APP + 9, 0, 0);
         } else if (ask_quit && press[7]) {   // (Quit: everything saved, then the window closes as the player would close it)
             logf("menu: quit game");
             save();
@@ -3970,7 +4141,7 @@ void menu_tick() {
             if (press[5] || prof_now() > listen_end) listening = 0, changed = true;   // (Esc, or nothing for a while)
             else if (listening == 1) {
                 if (!listen_armed) listen_armed = (raw & ~(1u << HOS_PAD_GUIDE)) == 0;
-                else if (const uint32_t p = pad_press & ~(1u << HOS_PAD_GUIDE)) {
+                else if (const uint32_t p = pad_press & ~(1u << HOS_PAD_GUIDE) & ~(1u << HOS_PAD_TOUCHPAD)) {
                     int bit = 0;
                     while (!(p >> bit & 1)) bit++;
                     host->bind(HOS_BIND_PAD, controls[csel].button, 0, bit);
@@ -4040,8 +4211,8 @@ void menu_tick() {
         }
         if (changed) redraw_menu(scale);
     } else if (open_now.load() && page == 2) {
-        // (the Cheats rows that choose with Left and Right: Set time, Inventory item, Change quantity, Teleport)
-        auto chooses = [](int row) { return row == 4 || row == 5 || row == 6 || row == 8; };
+        // (the Cheats rows that choose with Left and Right: Set time, Inventory item, Change quantity, Teleport, Movement speed)
+        auto chooses = [](int row) { return row == 4 || row == 5 || row == 6 || row == 8 || row == kSpeedCheat; };
         // (the rows as shown, cheat_order: the arrows and the wheel go through them in that order)
         auto step = [&](int dir, bool wrap) {
             int k = 0;
@@ -4079,6 +4250,10 @@ void menu_tick() {
             }
             if (cheat_selected == 4 && (press[3] || press[4])) {
                 clock_hour = (clock_hour + (press[4] ? 1 : 23)) % 24;
+                changed = true;
+            }
+            if (cheat_selected == kSpeedCheat && (press[3] || press[4])) {   // (Movement speed: stops at 1x and 3x)
+                link_speed.store(std::clamp(link_speed.load() + (press[4] ? 1 : -1), 0, kLinkSpeeds - 1));
                 changed = true;
             }
             if (cheat_selected == 5 && (press[3] || press[4])) {
@@ -4295,8 +4470,12 @@ void menu_tick() {
                         const int v = menu_hit::slider_value(permille, d.lo, d.hi, d.step);
                         if (v != *d.value) set_row(d, v, v > *d.value ? 1 : -1, false);
                         changed = true;
-                    } else if (side >= 0) press[4] = true;   // (a switch flips; a value's right half, or the name, as Right)
-                    else press[3] = true;                    // (the left half as Left)
+                    } else {                         // (vk_menu_hit.h row_click: the name only selects the row)
+                        const bool toggle = oh.kind[over_row] == 1;
+                        const menu_hit::RowClick act = menu_hit::row_click(true, toggle, side, toggle && *d.value == d.hi);
+                        if (act == menu_hit::kClickRight) press[4] = true;
+                        else if (act == menu_hit::kClickLeft) press[3] = true;
+                    }
                 }
             }
             if (ptr.pressed & HOS_MOUSE_RIGHT) press[5] = true;   // (as Esc)
@@ -4305,7 +4484,7 @@ void menu_tick() {
                 else tab_right = true;
             }
         }
-        if (press[5] && restart_ask()) page = 5, ask_sel = 0, ask_quit = false, changed = true;   // (the restart question first)
+        if (press[5] && restart_ask()) page = 5, ask_sel = 0, ask_quit = ask_restart = false, changed = true;   // (the restart question first)
         else if (press[5]) open_now = false;
         // (the tabs: LB and RB, Q and E, or Tab)
         if (press[1] || press[2] || press[3] || press[4]) opt_sc.reveal = true;   // (the keys moved or changed: show the row)
@@ -4322,7 +4501,9 @@ void menu_tick() {
         Row& r = rows[tab_row_to_global(cur_tab, selected)];
         if (press[7] && &r == &rows[kCheatsRow]) page = 2, changed = true;
         else if (press[7] && &r == &rows[kQuitRow]) {   // (Quit game: asked first, Back the default)
-            if (app_window()) page = 5, ask_sel = 0, ask_quit = true, changed = true;
+            if (app_window()) page = 5, ask_sel = 0, ask_quit = true, ask_restart = false, changed = true;
+        } else if (press[7] && &r == &rows[kRestartRow]) {   // (Restart game: asked first, Back the default)
+            if (app_window()) page = 5, ask_sel = 0, ask_restart = true, ask_quit = false, changed = true;
         } else if (press[7] && !r.value && can_bind()) page = 1, csel = 0, ccol = 0, changed = true;
         if ((press[3] || press[4] || press[7]) && r.value) {   // (Enter, or the bottom face button, as Right)
             if (press[7]) press[4] = true;
@@ -4354,7 +4535,7 @@ void menu_tick() {
                 gdi_draw(fps_bmp, fps_detail::kWidth * scale, fps_detail::height(scale), fps_detail::paint, scale);
             } else {
                 snprintf(fps_text, sizeof fps_text, "%.0f", shown);
-                if (opts.framegen >= 2) snprintf(fps_sub, sizeof fps_sub, "game %.0f", game);
+                if (opts.framegen >= 1) snprintf(fps_sub, sizeof fps_sub, "game %.0f", game);
                 else fps_sub[0] = 0;
                 gdi_draw(fps_bmp, 120u * scale, 54u * scale, paint_fps, scale);
             }

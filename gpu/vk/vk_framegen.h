@@ -17,10 +17,28 @@ void framegen_queue(uint64_t value);
 /// must_sample: the image is to be read through view (its format is not the picture's), never blitted as it is
 void present_image(VkImage src, uint32_t w, uint32_t h, const int crop[4], VkImageView view = VK_NULL_HANDLE,
                    bool must_sample = false);
+/// (relink) Present ahead (vk_framegen.cpp display_main): while present_defer_into is set on a thread, present_image
+/// submits the frame's copy into its swapchain image and stops there, with what present_commit needs to show it later. The
+/// copy is then on the queue before the game's next frame, so its present at its time does not wait for that frame's rendering
+struct PendingPresent {
+    bool used = false;
+    uint32_t index = 0;
+    VkFence done = VK_NULL_HANDLE;           // (the copy's fence)
+    VkSwapchainKHR swapchain = VK_NULL_HANDLE;
+};
+extern thread_local PendingPresent* present_defer_into;
+bool present_commit(const PendingPresent& p);   // (false: not shown, nothing deferred or a swapchain made again since)
 /// The Insert menu's upscaling of a frame to the window (dw x dh), recorded: the image to show, or null when it is off
 /// (force: made even with the upscaling and the sharpness off, as a plain copy through the view)
 VkImage framegen_scale(VkCommandBuffer cmd, VkImageView src, VkImage image, uint32_t sw, uint32_t sh, const int crop[4], uint32_t dw, uint32_t dh,
                        bool force = false);
+VkImageView framegen_scaled_view();   // (relink) the view of framegen_scale's last image
+/// (relink) The HDR10 picture of src's crop at dw x dh (the Insert menu's HDR), GENERAL; null: none (the SDR picture then)
+VkImage framegen_hdr(VkCommandBuffer cmd, VkImageView src, uint32_t sw, uint32_t sh, const int crop[4], uint32_t dw, uint32_t dh);
+/// Each present: ultrawide's menus (the Insert menu's setting to the game's side, the sides blurred or black while a menu shows)
+void wide_sides_tick();
+/// Whether ultrawide's menu sides can show at all: Ultrawide with a margin and the Insert menu's setting on
+bool wide_sides_possible();
 /// (relink) The Gameplay tab's Item wheel row is on (off by default; HOS_ITEM_WHEEL over it). While it is
 /// false the two below record nothing and make nothing
 bool framegen_wheel_on();

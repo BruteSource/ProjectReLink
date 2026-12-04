@@ -1,5 +1,5 @@
 /* The Insert menu's scaling rows (vk_menu.cpp), as plain functions: what the Render resolution row steps through for each
-   Upscaler, and the names it shows for DLSS's modes. No Vulkan, no menu: tests/test_upscaler_rows.cpp checks them. */
+   Upscaler, and the names it shows for DLSS's (and FSR's) modes. No Vulkan, no menu: tests/test_upscaler_rows.cpp checks them. */
 #pragma once
 
 namespace mkwvk::upscaler_rows {
@@ -9,10 +9,27 @@ namespace mkwvk::upscaler_rows {
 /// 3 and 4 came with FSR, 5 with 0.7.9.3: no upscaler at all, the 3D drawn at the output's size and shown as it is, neither
 /// scaled nor smoothed (the game's own network at 100 % still smooths the edges, and softens the picture with them)
 enum { GAME = 0, DLSS = 1, DLAA = 2, FSR = 3, FSR_AA = 4, NONE = 5, kUpscalers = 6 };
+/// The other engines' values (gpu/vk/vk_fsr3.cpp's FSR 3.1 built from AMD's shader sources, gpu/vk/vk_fsr4.cpp's FSR 4 and its
+/// native anti-aliasing, on vk_temporal.cpp's frame chain), past the row's: the Upscaler row never offers them, so a saved
+/// dlss= keeps the meaning above. They are reached by their own environment variables only (RX_VK_FSR4 and the like)
+enum { FSR3 = kUpscalers, FSR4 = kUpscalers + 1, FSR4_AA = kUpscalers + 2 };
 /// The upscalers that draw the 3D at full size (the Render resolution row does not apply)
 inline bool native(int upscaler) { return upscaler == DLAA || upscaler == FSR_AA || upscaler == NONE; }
 /// The upscalers that scale from the Render resolution with their own modes' steps (DLSS's and FSR's are the same shares)
 inline bool temporal_steps(int upscaler) { return upscaler == DLSS || upscaler == FSR; }
+/// One bit per upscaler value (1 << GAME always runs)
+inline unsigned bit(int upscaler) { return 1u << upscaler; }
+/// The DLSS and DLAA bits, for a caller that knows only whether DLSS runs
+inline unsigned dlss_bits(bool dlss_ok) { return dlss_ok ? bit(DLSS) | bit(DLAA) : 0u; }
+/// The other FSR 4's two, the same way (fsr4_ok: fsr4_why() == FSR_OK)
+inline unsigned fsr4_bits(bool fsr4_ok) { return fsr4_ok ? bit(FSR4) | bit(FSR4_AA) : 0u; }
+inline bool is_dlss(int upscaler) { return upscaler == DLSS || upscaler == DLAA; }
+inline bool is_fsr4(int upscaler) { return upscaler == FSR4 || upscaler == FSR4_AA; }
+/// The 3D drawn at full size, the upscaler anti-aliasing alone or nothing at all: the Render resolution row does not apply
+inline bool full_scale(int upscaler) { return native(upscaler) || upscaler == FSR4_AA; }
+/// The upscalers that scale from a smaller 3D at the shares DLSS's modes use: Quality 1.5x (67%), Balanced 1.7x (58%),
+/// Performance 2x (50%) and Ultra Performance 3x (33%) per axis, AMD's own ratios too (vk_draw.cpp's texture LOD bias)
+inline bool scales_by_mode(int upscaler) { return temporal_steps(upscaler) || upscaler == FSR3 || upscaler == FSR4; }
 
 /// opts.resolution: 0 Auto (the game's dynamic resolution), else a share of the output in percent. 1 to 4 are the values from
 /// before (100, 75, 67, 50: saved options keep their meaning); 5 and 6 came with DLSS's Balanced and Ultra Performance. Each
@@ -123,8 +140,9 @@ inline bool upscaler_shown() { return true; }
 /// with DLAA or FSR's native AA (the 3D at full size), the DLSS model while DLSS and DLAA are not drawing
 inline bool upscaler_fixed(bool dlss_ok, bool fsr_ok) { return (void)dlss_ok, (void)fsr_ok, false; }   // (None is everywhere)
 inline bool resolution_fixed(int upscaler) { return native(upscaler); }
-/// The DLSS model row: shown in a build with DLSS (built: dlss_built()), with nothing to choose while another upscales
-inline bool model_shown(bool built) { return built; }
+/// The DLSS model row: shown only where DLSS runs (dlss_ok: dlss_why() == DLSS_OK; a build without DLSS, or a GPU or driver it
+/// cannot run on, hides it), with nothing to choose while another upscales
+inline bool model_shown(bool dlss_ok) { return dlss_ok; }
 /// (env_set: RX_VK_DLSS_PRESET names a preset, which wins over the row for this run)
 inline bool model_fixed(int upscaler, bool env_set) { return (upscaler != DLSS && upscaler != DLAA) || env_set; }
 /// The Window scaling filter does something only when the window's size is not the game's picture's (the Output resolution);

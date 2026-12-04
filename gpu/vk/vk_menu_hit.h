@@ -60,6 +60,19 @@ inline void origin(int img_w, int img_h, int menu_w, int menu_h, int* x0, int* y
 }
 inline int rows_top(int s) { return (kTabY + kTabH + kRowGap) * s; }
 inline int tab_slot_w(int s, int w) { return (w - 2 * kTabSide * s) / 3; }
+/// What a left click on an option's row does after it selects the row (side: the Hit's): kClickSelect nothing more, kClickRight
+/// and kClickLeft as Right and Left, kClickConfirm as Enter. The name only selects the row and shows its help: a click there
+/// used to change the value as Right, so clicking "Output resolution" to read about it moved it a step, and closing the menu
+/// asked to restart. A choice's halves lower and raise it; a toggle's halves are its two values (left lo, right hi), so the half
+/// already chosen leaves it as it is (on: the toggle is at hi) and the other flips it. A row without a value (a page, Quit
+/// game) opens
+enum RowClick { kClickLeft = -1, kClickSelect = 0, kClickRight = 1, kClickConfirm = 2 };
+inline RowClick row_click(bool has_value, bool toggle, int side, bool on = false) {
+    if (!has_value) return kClickConfirm;
+    if (side == 0) return kClickSelect;
+    if (toggle) return (side > 0) == on ? kClickSelect : kClickRight;   // (a toggle's Right flips it either way)
+    return side > 0 ? kClickRight : kClickLeft;
+}
 /// A slider's value for a point along its track (lo to hi in steps of step), nearest step, held to its ends
 inline int slider_value(int permille, int lo, int hi, int step) {
     if (step <= 0 || hi <= lo) return lo;

@@ -27,6 +27,7 @@
 #include "vk_dlss.h"
 #include "vk_fsr.h"
 #include "vk_reflex.h"
+#include "vk_antilag.h"
 #include "vk_progress.h"
 #ifdef _WIN32
 #include <dxgi1_6.h>   // (relink: HDR output, hdr_display)
@@ -45,7 +46,11 @@ VKX_DEVICE3(VKX_DEFINE)
 static PFN_vkGetInstanceProcAddr get_instance_proc;
 
 bool load_global() {
+#ifdef _WIN32   // (relink: the loader from System32 only, not from the current folder or PATH)
+    HMODULE m = LoadLibraryExA("vulkan-1.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+#else
     HMODULE m = LoadLibraryA("vulkan-1.dll");   // (linux: libvulkan.so.1, host/posix/win32_posix.c)
+#endif
     if (!m) return false;
     get_instance_proc = (PFN_vkGetInstanceProcAddr)(void*)GetProcAddress(m, "vkGetInstanceProcAddr");
     if (!get_instance_proc) return false;
@@ -284,7 +289,7 @@ bool create_instance() {
         // (relink) HDR: the colour spaces of the ST 2084 swapchain, only when the HDR row is on (nothing changes otherwise)
         if (hdr_wanted()) {
             hdr_ext = has_extension(all, VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
-            if (hdr_ext) ext_list.push_back(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
+            if (hdr_ext) ext_list.push_back(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME), dev.swapchain_colorspace = true;
             else logf("vk: HDR asked for, but the Vulkan loader has no VK_EXT_swapchain_colorspace: the picture stays SDR");
         }
     }
@@ -433,17 +438,40 @@ bool create_device() {
     };
     // (RX_VK_FORCE_MESH_FALLBACK=1, a test: mesh shaders not used where they are, so the no-mesh fallback the GTX 10xx and RX 5000
     // cards run (issue 640) can be tried on any GPU)
+    // (relink) and the Graphics tab's Mesh shaders row, mesh_shaders= in relink_options.ini: 0 Automatic (native where there are
+    // mesh shaders, the compute fallback where not and on the RX 6000 cards below), 1 Native (no fallback where there are mesh
+    // shaders), 2 Compute (the fallback on every GPU). RX_VK_FORCE_MESH_FALLBACK=0 or 1 decides over it either way
+    static const int mesh_mode = [] {
+        char exe[MAX_PATH];
+        const DWORD len = game_module_path(exe, MAX_PATH);   // (the game folder, not bin beside the launcher: vk_paths.h)
+        std::string ini(exe, len);
+        ini = ini.substr(0, ini.find_last_of("\\/") + 1) + "relink_options.ini";
+        int v = 0;
+        if (FILE* fl = fopen(ini.c_str(), "r")) {
+            char line[80];
+            while (fgets(line, sizeof line, fl))
+                if (!strncmp(line, "mesh_shaders=", 13)) {
+                    v = atoi(line + 13);
+                    break;
+                }
+            fclose(fl);
+        }
+        return v >= 0 && v <= 2 ? v : 0;
+    }();
     bool force_fallback = false;
-    // (relink, RX_VK_MESH_FALLBACK_TASK_ONLY=1) a finer rule than the whole fallback: the GPU keeps its mesh shaders, and only the
-    // programs with a task stage run as compute (create_device below; vk_shader.cpp's mesh_program_locked picks per program). An
-    // explicit RX_VK_FORCE_MESH_FALLBACK still decides over it
-    const bool task_only = getenv("RX_VK_MESH_FALLBACK_TASK_ONLY") && atoi(getenv("RX_VK_MESH_FALLBACK_TASK_ONLY")) != 0;
-    force_fallback = kMeshFallbackOnAmdNavi2x && !task_only && amd_navi2x_mesh_fallback(dev.props.vendorID, dev.props.deviceID);
+    // (relink, RX_VK_MESH_FALLBACK_TASK_ONLY=1, or RX_VK_TASK_MESH_FALLBACK=1) a finer rule than the whole fallback: the GPU keeps its
+    // mesh shaders, and only the programs with a task stage run as compute (create_device below; vk_shader.cpp's mesh_program_locked
+    // picks per program). Not with the row at Native; an explicit RX_VK_FORCE_MESH_FALLBACK still decides over it
+    const auto env_on = [](const char* name) { return getenv(name) && atoi(getenv(name)) != 0; };
+    const bool task_only = mesh_mode != 1 && (env_on("RX_VK_MESH_FALLBACK_TASK_ONLY") || env_on("RX_VK_TASK_MESH_FALLBACK"));
+    force_fallback = mesh_mode == 2 ||
+                     (mesh_mode == 0 && kMeshFallbackOnAmdNavi2x && !task_only &&
+                      amd_navi2x_mesh_fallback(dev.props.vendorID, dev.props.deviceID));
     const char* force_env = getenv("RX_VK_FORCE_MESH_FALLBACK");
-    if (force_fallback && !force_env)
+    if (force_fallback && !force_env && mesh_mode == 0)
         logf("vk: AMD RDNA 2 (device %#x): task and mesh programs run as compute shaders, as these cards stop in the driver's mesh "
-             "path (RX_VK_FORCE_MESH_FALLBACK=0: the driver's mesh shaders)", (unsigned)dev.props.deviceID);
-    if (const char* e = getenv("RX_VK_FORCE_MESH_FALLBACK")) force_fallback = atoi(e) != 0;   // (the switch decides both ways)
+             "path (RX_VK_FORCE_MESH_FALLBACK=0 or the Mesh shaders row at Native: the driver's mesh shaders)", (unsigned)dev.props.deviceID);
+    if (force_env) force_fallback = atoi(force_env) != 0;   // (the switch decides both ways)
     if (force_fallback) dev.mesh_shader = false;
     else optional(VK_EXT_MESH_SHADER_EXTENSION_NAME, dev.mesh_shader);
     optional(VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME, dev.external_memory_host);
@@ -490,6 +518,7 @@ bool create_device() {
          has_extension(exts, VK_NV_DEVICE_DIAGNOSTIC_CHECKPOINTS_EXTENSION_NAME) ? (dev.checkpoints ? "yes, on" : "yes, off") : "no",
          dev.device_fault ? "yes (RX_VK_FAULT_INFO=1)" : "no");
     optional(VK_KHR_COOPERATIVE_MATRIX_EXTENSION_NAME, dev.coop_matrix);
+    optional(VK_KHR_SWAPCHAIN_MUTABLE_FORMAT_EXTENSION_NAME, dev.swap_mutable);   // (relink: the overlays, vk_imgui.cpp)
     dlss_device_extensions(want, exts);   // (relink: NVIDIA DLSS's, vk_dlss.cpp)
     fsr_device_extensions(want, exts);    // (relink: what AMD FSR's runtime takes by name, vk_fsr.cpp)
     reflex_device_extensions(want, exts);   // (relink: NVIDIA Reflex's, vk_reflex.cpp)
@@ -658,7 +687,9 @@ bool create_device() {
     {   // (relink, after TotK Recomp's vk_caps.c) NVN's programs are written for 32 lanes: the translator is told 32, and the lane
         // shuffles of OoT's networks and the lane masks of its mesh programs depend on it. NVIDIA's GPUs have no other size; AMD's
         // default to 64 where they like, and the networks' output came out as coloured noise
+        VkPhysicalDeviceDriverProperties drv{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
         VkPhysicalDeviceSubgroupSizeControlProperties sc{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_PROPERTIES};
+        sc.pNext = &drv;
         VkPhysicalDeviceSubgroupProperties sg{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES};
         sg.pNext = &sc;
         VkPhysicalDeviceProperties2 p2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
@@ -673,6 +704,9 @@ bool create_device() {
         const VkShaderStageFlags drawing = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
         dev.big_warp = std::max(sg.subgroupSize, sc.maxSubgroupSize) > 32 && (dev.sg32_stages & drawing) != drawing &&
                        !getenv("RX_VK_NO_BIG_WARP");
+        dev.subgroup_size = sg.subgroupSize;
+        dev.subgroup_max = sc.maxSubgroupSize > sg.subgroupSize ? sc.maxSubgroupSize : sg.subgroupSize;
+        dev.driver_id = drv.driverID;
         logf("vk: subgroups: default %u lanes, %u-%u, pinned to 32 on stages %#x%s", sg.subgroupSize, sc.minSubgroupSize, sc.maxSubgroupSize,
              (unsigned)dev.sg32_stages, dev.big_warp ? "; the drawing stages may run wider: translated for it" : "");
     }
@@ -682,6 +716,9 @@ bool create_device() {
     }
     mesh.multiviewMeshShader = mesh.primitiveFragmentShadingRateMeshShader = VK_FALSE;   // (not used)
     dev.mesh_shader = dev.mesh_shader && mesh.meshShader && mesh.taskShader;
+    // (task and mesh shader counts in pipeline statistics, a feature of their own: RADV has it off on RDNA2, and a query
+    // pool made with those counts all the same can hang the GPU)
+    dev.mesh_queries = dev.mesh_shader && mesh.meshShaderQueries;
     // (relink, issue 640) RDNA1 and older GPUs: no mesh shaders, but task and mesh programs run as compute shaders
     // that write their vertices to buffers, drawn through an ordinary graphics pipeline. It needs buffer device addresses.
     dev.mesh_fallback = !dev.mesh_shader && f12.bufferDeviceAddress && !getenv("RX_VK_NO_MESH_FALLBACK");
@@ -691,6 +728,9 @@ bool create_device() {
     if (amd_gcn && !dev.mesh_shader)   // (relink, issue 43)
         logf("vk: an AMD GCN GPU (Radeon RX 400 / 500 series or Vega: 64-lane subgroups only, no mesh shaders): below what ReLink "
              "supports (an RX 570's driver closed the game during its shader preparation, issue 43)");
+    logf("vk: mesh shaders row: %s (%s)", mesh_mode == 2 ? "Compute" : mesh_mode == 1 ? "Native" : "Automatic",
+         dev.mesh_shader ? (dev.task_mesh_fallback ? "native, task + mesh draws on the compute path" : "native")
+                         : dev.mesh_fallback ? "the compute path" : "none");
     if (robust) logf("vk: robust buffer access %s", robust_ok ? "on" : "not supported");
     f.features.robustBufferAccess = robust_ok ? VK_TRUE : VK_FALSE;   // (off by default: the game's accesses stay in their buffers)
     dev.features = f.features;
@@ -771,6 +811,38 @@ bool create_device() {
 // swapchain again in FIFO (prepare_with_screen)
 static std::atomic<bool> fifo_held_for_startup{false};
 
+/// (relink) The UNORM format of an sRGB one (the same bytes, read and written as they are), else the format itself
+VkFormat unorm_of(VkFormat f) {
+    switch (f) {
+    case VK_FORMAT_B8G8R8A8_SRGB: return VK_FORMAT_B8G8R8A8_UNORM;
+    case VK_FORMAT_R8G8B8A8_SRGB: return VK_FORMAT_R8G8B8A8_UNORM;
+    case VK_FORMAT_A8B8G8R8_SRGB_PACK32: return VK_FORMAT_A8B8G8R8_UNORM_PACK32;
+    default: return f;
+    }
+}
+/// (relink) The views of the swapchain's images let go (before the swapchain they view: the device idle already)
+void swap_views_drop() {
+    for (auto view : dev.swap_views)
+        if (view) vkDestroyImageView(dev.device, view, nullptr);
+    dev.swap_views.clear();
+}
+/// (relink) A view of each of the swapchain's images, for Dear ImGui's overlays (vk_imgui.cpp), when they can be drawn into,
+/// in the format given (the swapchain's, or its UNORM one when the swapchain was made mutable)
+void swap_views_make(VkImageUsageFlags usage, VkFormat format) {
+    swap_views_drop();
+    dev.swap_views.assign(dev.swap_images.size(), VK_NULL_HANDLE);
+    dev.swap_view_format = format;
+    if (!(usage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)) return;
+    for (size_t i = 0; i < dev.swap_images.size(); i++) {
+        VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+        vi.image = dev.swap_images[i];
+        vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        vi.format = format;
+        vi.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        if (vkCreateImageView(dev.device, &vi, nullptr, &dev.swap_views[i]) != VK_SUCCESS) dev.swap_views[i] = VK_NULL_HANDLE;
+    }
+}
+
 bool create_swapchain(uint32_t width, uint32_t height) {
     VkSurfaceCapabilitiesKHR caps;
     VkResult result = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(dev.physical, dev.surface, &caps);
@@ -837,6 +909,7 @@ bool create_swapchain(uint32_t width, uint32_t height) {
             }
         }
         hdr_state.store(hdr_now ? 1 : 0);
+        dev.hdr = hdr_now;   // (the swapchain is HDR10: the overlays and the present follow it)
     }
     // mailbox when the driver has it (latest frame, no tear). The game paces itself (nn_vi.c).
     n = 0;
@@ -889,6 +962,9 @@ bool create_swapchain(uint32_t width, uint32_t height) {
         for (VkImageUsageFlags u : {VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, VK_IMAGE_USAGE_SAMPLED_BIT})
             if (caps.supportedUsageFlags & u) ci.imageUsage |= u;
     }
+    // (relink) the overlays Dear ImGui draws (vk_imgui.cpp) render into it. Every surface allows it (the Vulkan spec)
+    if (caps.supportedUsageFlags & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)
+        ci.imageUsage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
     ci.preTransform = caps.currentTransform;
     ci.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
     if (!(caps.supportedCompositeAlpha & ci.compositeAlpha)) {
@@ -906,9 +982,33 @@ bool create_swapchain(uint32_t width, uint32_t height) {
     }
     ci.clipped = VK_TRUE;
     ci.oldSwapchain = dev.swapchain;
+    // (relink) an sRGB swapchain (some drivers list no UNORM format) made mutable when the driver can: the overlays draw
+    // through UNORM views, their colours as they are, as on a UNORM swapchain. Without it, vk_imgui.cpp makes them linear
+    const VkFormat view_formats[2] = {fmt.format, unorm_of(fmt.format)};
+    VkImageFormatListCreateInfo format_list{VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO};
+    const bool mutable_view = dev.swap_mutable && view_formats[1] != fmt.format && (ci.imageUsage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
+    if (mutable_view) {
+        ci.flags |= VK_SWAPCHAIN_CREATE_MUTABLE_FORMAT_BIT_KHR;
+        format_list.viewFormatCount = 2;
+        format_list.pViewFormats = view_formats;
+        format_list.pNext = ci.pNext;
+        ci.pNext = &format_list;
+    }
     reflex_swapchain_info(ci);   // (NVIDIA Reflex: latency mode on)
     VkSwapchainKHR sc;
     result = vkCreateSwapchainKHR(dev.device, &ci, nullptr, &sc);
+    // Passing oldSwapchain retires it even when creation fails. Nothing may acquire from it again.
+    if (dev.swapchain) {
+        device_wait_idle_locked();   // (the present queue's presents of the old swapchain done too)
+        reflex_swapchain_destroyed();   // (no latency sleep or markers may use the destroyed chain)
+        swap_views_drop();   // (relink: the overlays' views of its images, before it)
+        for (auto semaphore : dev.swap_rendered) vkDestroySemaphore(dev.device, semaphore, nullptr);
+        vkDestroySwapchainKHR(dev.device, dev.swapchain, nullptr);
+        dev.swapchain = VK_NULL_HANDLE;
+        dev.swap_rendered.clear();
+        dev.swap_images.clear();
+        dev.swap_spare = 0;
+    }
     if (result != VK_SUCCESS) {
         logf("vk: vkCreateSwapchainKHR failed (VkResult %d, extent %ux%u, format %d, usage %#x, mode %d, images %u)",
              (int)result, width, height, (int)fmt.format, ci.imageUsage, (int)mode, ci.minImageCount);
@@ -918,6 +1018,12 @@ bool create_swapchain(uint32_t width, uint32_t height) {
         vkDestroySwapchainKHR(dev.device, sc, nullptr);
         return false;
     }
+    std::vector<VkImage> images(n);
+    if (vkGetSwapchainImagesKHR(dev.device, sc, &n, images.data()) != VK_SUCCESS || !n) {
+        vkDestroySwapchainKHR(dev.device, sc, nullptr);
+        return false;
+    }
+    images.resize(n);
     std::vector<VkSemaphore> rendered(n, VK_NULL_HANDLE);
     VkSemaphoreCreateInfo si{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
     for (auto& semaphore : rendered) {
@@ -928,21 +1034,16 @@ bool create_swapchain(uint32_t width, uint32_t height) {
             return false;
         }
     }
-    if (dev.swapchain) {
-        device_wait_idle_locked();   // (the present queue's presents of the old swapchain done too)
-        for (auto semaphore : dev.swap_rendered) vkDestroySemaphore(dev.device, semaphore, nullptr);
-        vkDestroySwapchainKHR(dev.device, dev.swapchain, nullptr);
-    }
     dev.swapchain = sc;
     dev.swap_rendered = std::move(rendered);
     dev.swap_format = fmt.format;
     dev.swap_mode = mode;
     dev.swap_extent = {width, height};
-    vkGetSwapchainImagesKHR(dev.device, sc, &n, nullptr);
-    dev.swap_images.resize(n);
-    vkGetSwapchainImagesKHR(dev.device, sc, &n, dev.swap_images.data());
+    dev.swap_images = std::move(images);
+    dev.swap_spare = n > caps.minImageCount ? n - caps.minImageCount : 0;
     logf("vk: swapchain %ux%u, %u images, %s", width, height, n,
          mode == VK_PRESENT_MODE_MAILBOX_KHR ? "mailbox" : mode == VK_PRESENT_MODE_IMMEDIATE_KHR ? "immediate" : "fifo");
+    swap_views_make(ci.imageUsage, mutable_view ? view_formats[1] : fmt.format);
     reflex_swapchain_created(sc);   // (NVIDIA Reflex: its sleep mode on the new swapchain)
     return true;
 }
@@ -1081,6 +1182,9 @@ std::string skipped_path() {
 // of it before the window shows anything (and a console with the count on Windows)
 std::atomic<int> prep_stage{0};   // 0 the programs, 1 the pipelines the notes predict (a first start), 2 the noted pipelines
 std::atomic<size_t> prep_done{0}, prep_total{0};
+// (the parts' guesses before they run, and the parts that do not run: the one bar's total, PrepareBar)
+std::atomic<size_t> prep_guess[3]{};
+std::atomic<bool> prep_skip[3]{};
 std::atomic<bool> prep_running{false}, prep_finished{false};
 HANDLE prep_ended = nullptr;
 #ifndef _WIN32
@@ -1116,11 +1220,20 @@ void prepare_with_screen() {
     }
     std::thread worker([] {
         const bool update = prepare_is_update();   // (an update, RX_VK_PREPARE_BACKGROUND=1: what the notes name now, the rest in play)
+        {
+            size_t guess[3];
+            prepare_guess(guess);
+            for (int k = 0; k < 3; k++) prep_guess[k].store(guess[k]);
+        }
+        if (update) prep_skip[0].store(true), prep_skip[1].store(true);
         const bool prepared = !update && prepare_run(prep_progress, false);
+        if (!prepared) prep_skip[0].store(true);
         if (prepared && !prepare_stopped()) {   // (a first start only: the pipelines the notes predict, into the driver's cache)
             prep_done.store(0), prep_total.store(0);
             prep_stage.store(1);
             predict_run(prep_progress);
+        } else {
+            prep_skip[1].store(true);
         }
         // (relink, issue 97) an update builds the shipped state list's pipelines too, as the start without a screen does below:
         // without them the pipelines a scene needs first (Link in water) were built in play, and their draws left out meanwhile
@@ -1142,8 +1255,8 @@ void prepare_with_screen() {
     static std::atomic<bool> paint_stop{false};
     HANDLE painted = CreateEventA(nullptr, TRUE, FALSE, nullptr);
     std::thread painter([t0, painted] {
-        ProgressClock eta;
-        int eta_stage = -1;
+        ProgressClock eta;   // (over the whole bar: its units, PrepareBar)
+        PrepareBar bar;
         double next_log = 10;
         bool prepared = false;   // (this start prepares the programs: a first start after an update, two steps)
         double finished_at = -1;   // (when the work ended: the staff's ending is played for kStartupOutro seconds after it)
@@ -1154,18 +1267,26 @@ void prepare_with_screen() {
             const double secs = std::chrono::duration<double>(clock::now() - t0).count();
             const int stage = prep_stage.load();
             const size_t done = prep_done.load(std::memory_order_relaxed), total = prep_total.load(std::memory_order_relaxed);
-            if (stage != eta_stage) eta.reset(), eta_stage = stage;
-            if (total) eta.note(secs, done, total);
-            const double left = total ? eta.left() : -1;
+            for (int k = 0; k < 3; k++) {
+                bar.guess(k, prep_guess[k].load(std::memory_order_relaxed));
+                if (prep_skip[k].load(std::memory_order_relaxed)) bar.skip(k);
+            }
+            if (total) bar.at(stage, done, total);
+            else bar.reach(stage);
+            if (finished) bar.finish();
+            const double whole = bar.fraction();
+            eta.note(secs, (size_t)(bar.units_done() * 100), (size_t)(bar.units_total() * 100));
+            const double left = eta.left();
             if (secs >= next_log && total) {
-                logf("vk: start-up: %s %zu of %zu%s%s", stage == 2 ? "pipelines" : stage ? "predicted pipelines" : "shaders", done, total, left >= 0 ? ", " : "",
-                     left_text(left).c_str());
+                logf("vk: start-up: %s %zu of %zu, %.0f%% of all%s%s", stage == 2 ? "pipelines" : stage ? "predicted pipelines" : "shaders", done,
+                     total, whole * 100, left >= 0 ? ", " : "", left_text(left).c_str());
                 next_log = secs + 10;
             }
             if (stage == 0 && total) prepared = true;
             StartupState st;
             st.stage = stage, st.done = done, st.total = total, st.left = left, st.secs = secs;
             st.prepared = prepared, st.finished = finished, st.stopping = prepare_stopped();
+            st.whole = whole;
             if (finished && finished_at < 0) finished_at = secs;
             if (!finished && secs >= 1.0) staff_shown = true;
             st.staff_shown = staff_shown;
@@ -1189,6 +1310,21 @@ void prepare_with_screen() {
                 const double next = finished_at + (std::floor((secs - finished_at) * 60) + 1) / 60.0;
                 const double now = std::chrono::duration<double>(clock::now() - t0).count();
                 if (next > now) Sleep((DWORD)std::max(1.0, (next - now) * 1000));
+            }
+        }
+        // (the end: a fade to black over 0.4 s, so the game's first frame comes out of black, not cut in over the screen; none
+        // after a screen of under 1.5 s, a blink, or when the window is not shown (paint_stop: its presents wait))
+        const double shown = std::chrono::duration<double>(clock::now() - t0).count();
+        if (shown >= 1.5 && !paint_stop.load()) {
+            const auto f0 = clock::now();
+            for (;;) {
+                const double f = std::chrono::duration<double>(clock::now() - f0).count() / 0.4;
+                startup_fade_to((float)std::min(f, 1.0));
+                uint32_t w, h;
+                window_size(&w, &h);
+                if (w && h) present_image(nullptr, dev.swap_extent.width, dev.swap_extent.height, nullptr);
+                if (f >= 1 || paint_stop.load()) break;
+                Sleep(8);
             }
         }
         SetEvent(painted);
@@ -1225,13 +1361,15 @@ bool started_up() {
     if (!replay_start()) return false;
     texture_pipelines_ahead();
     if (prepare_only()) {
-        // (three parts: the programs, the pipelines the notes predict, then those they name; most of the time is the first)
+        // (three parts: the programs, the pipelines the notes predict, then those they name, on one bar whose total has all three
+        // from the start: PrepareBar. The fixed shares it had (70%, 20%, 10%) kept the predicted pipelines' minutes in a fifth)
         static int part;
+        static PrepareBar bar;
         const auto progress = [](size_t done, size_t total) {
-            static size_t last = ~(size_t)0;
+            static int last = -1;
             if (!total) return;
-            static const size_t from[3] = {0, 700, 900}, span[3] = {700, 200, 100};
-            const size_t at = from[part] + done * span[part] / total;
+            bar.at(part, done, total);
+            const int at = (int)(bar.fraction() * 1000);
             if (at == last) return;
             last = at;
             printf("@@progress %.3f\n", at / 1000.0);
@@ -1239,11 +1377,18 @@ bool started_up() {
         };
         printf("@@stage shaders Getting the game ready\n");
         fflush(stdout);
+        {
+            size_t guess[3];
+            prepare_guess(guess);
+            for (int k = 0; k < 3; k++) bar.guess(k, guess[k]);
+        }
         part = 0;
         const bool prepared = prepare_run(progress, false);
+        if (!prepared) bar.skip(0), bar.skip(1);
         part = 1;
         if (prepared) predict_run(progress);
         part = 2;
+        bar.reach(2);
         precompile_run(progress);
         pipeline_cache_save(true);
         remove(skipped_path().c_str());
@@ -1326,7 +1471,9 @@ int start(void* hwnd) {
         dev.swap_extent = {1920, 1080};
         dev.swap_format = VK_FORMAT_R8G8B8A8_UNORM;
         logf("vk: no window: presents render offscreen (%ux%u)", dev.swap_extent.width, dev.swap_extent.height);
-        return started_up() ? 1 : 0;
+        if (!started_up()) return 0;
+        pipeline_cache_play();   // (play begins: what is made from now on goes into the play files)
+        return 1;
     }
 #ifdef _WIN32
     VkWin32SurfaceCreateInfoKHR si{VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR};
@@ -1343,7 +1490,7 @@ int start(void* hwnd) {
 #else
     const MkwVkWindow* w = (const MkwVkWindow*)hwnd;
     prep_window = w;
-    if (w->version != MKWVK_WINDOW_VERSION) {
+    if (w->version < 1 || w->version > MKWVK_WINDOW_VERSION) {   // (1: no refresh_mhz)
         logf("vk: unsupported SDL window bridge version %u (expected %u)", w->version, MKWVK_WINDOW_VERSION);
         return 0;
     }
@@ -1373,6 +1520,7 @@ int start(void* hwnd) {
         logf("vk: renderer startup failed after window and swapchain initialization");
         return 0;
     }
+    pipeline_cache_play();   // (play begins: what is made from now on goes into the play files)
     return 1;
 }
 
@@ -1405,6 +1553,7 @@ __attribute__((visibility("default")))
 #endif
 void mkwvk_close_asked(void) {
     using namespace mkwvk;
+    pipeline_cache_close();   // (in play: the pipelines made since the last save, kept for the next start)
     if (!prep_running.load() || prepare_stopped()) return;
     logf("vk: the window was closed while the shaders were prepared: stopping, what is done is kept");
     prepare_stop();
@@ -1478,5 +1627,35 @@ void device_lost_notice() {
         MessageBoxA(nullptr, text.c_str(), "Project ReLink: graphics card stopped", MB_OK | MB_ICONERROR | MB_TOPMOST);
     }).detach();
 #endif
+}
+
+/// (relink) The refresh rate of the display the window is on, in mHz; 0 when not known (frame generation's Auto). Asked
+/// again once a second at most: the window may move to another display, and Windows' answer costs a few system calls
+int display_refresh_mhz() {
+    static std::atomic<int> cached{0};
+    static std::atomic<int64_t> asked_at{0};
+    const int64_t now = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+    const int64_t last = asked_at.load(std::memory_order_relaxed);
+    if (last && now - last < 1000) return cached.load(std::memory_order_relaxed);
+    asked_at.store(now, std::memory_order_relaxed);
+    int mhz = 0;
+#ifdef _WIN32
+    MONITORINFOEXW mi{};
+    mi.cbSize = sizeof mi;
+    DEVMODEW dm{};
+    dm.dmSize = sizeof dm;
+    if (main_window && GetMonitorInfoW(MonitorFromWindow(main_window, MONITOR_DEFAULTTONEAREST), &mi) &&
+        EnumDisplaySettingsW(mi.szDevice, ENUM_CURRENT_SETTINGS, &dm) && dm.dmDisplayFrequency > 1)   // (0 and 1: the default)
+        // (whole Hz: a 59.94 Hz mode often says 59, and Auto would then make a frame too few a second. One under a
+        // multiple of 6 (24, 30, 60, 120, 144, 240 Hz) is taken as that rate's /1.001)
+        mhz = (dm.dmDisplayFrequency + 1) % 6 == 0 ? (int)((dm.dmDisplayFrequency + 1) * 1000000ull / 1001)
+                                                    : (int)dm.dmDisplayFrequency * 1000;
+#else
+    const MkwVkWindow* w = (const MkwVkWindow*)main_window;
+    if (w && w->version >= 2 && w->refresh_mhz) mhz = w->refresh_mhz(w->window);
+#endif
+    cached.store(mhz, std::memory_order_relaxed);
+    return mhz;
 }
 } // namespace mkwvk

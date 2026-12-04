@@ -6,6 +6,10 @@
     python -I nx2/make_game.py --update <folder>             (a folder built before, again with these tools: the game files it keeps)
     python -I nx2/make_game.py --game <file.nup or folder> --out <folder> [--progress-lines]
                                                             (one path for the copy; RecompLauncher's setup step, recomplauncher.json)
+    python -I nx2/make_game.py --game <.nup or folder> --prepare   (a launcher's quiet build: --out defaults to ~/Games/ReLink; no
+                                                                    @@ lines, "progress <0..1> <text>" lines and an "error <text>"
+                                                                    line on stdout, exit 0 when the game is built; with --check,
+                                                                    its "check ok|bad" line)
 
 The folder holds the executable and all it needs, started with a double click: nothing goes back into the repository, and no game
 data ever comes with the tools. Lines the app reads, each on its own line of stdout:
@@ -19,13 +23,18 @@ data ever comes with the tools. Lines the app reads, each on its own line of std
     @@check <ok|bad> <text>  (--check) the answer
     @@done <folder>          finished
     @@error <text>           stopped
+
+and one plain line the builders also read (older ones only show it): "the shaders were not prepared now (<why>): ..." when the
+build's last step, the shaders' preparation, was skipped or failed and is left to the game's first start (NOT_PREPARED)
 """
 import argparse
 import contextlib
 import filecmp
 import hashlib
+import importlib.util
 import json
 import os
+import queue
 import re
 import shutil
 import stat
@@ -42,6 +51,7 @@ BUILD_ID = "e0f3ccfa"   # (the version the patches, the hot list and the profile
 STARTED = time.time()   # (the build's total time, kept in build_times.json and said as @@times)
 sys.path[:0] = [HERE, os.path.join(ROOT, "third_party", "a64-kit", "tools")]   # (python -I leaves the script folder off)
 import toolchain as _toolchain
+import disk as _disk
 # (relink) RX_TARGET=windows on Linux: the Windows game, with llvm-mingw's Linux release (RELINK_MINGW, or llvm-mingw
 # beside the builder), to run under Proton or copy to a Windows PC
 LINUX, CROSS = not _toolchain.windows(), _toolchain.windows() and os.name != "nt"
@@ -86,7 +96,30 @@ def out_line(line, file=None):
         print(line, file=file, flush=True)
 
 
+PREPARE = False   # (--prepare) say() prints only the "progress <0..1> <text>", "error" and "check" lines, not the @@ lines
+
+
+def say_prepare(words):
+    p = progress_lines
+    if words[0] == "stage" and len(words) > 2:
+        p["lo"], p["hi"] = STAGE_SHARE.get(words[1], (p["hi"], p["hi"]))
+        p["text"] = " ".join(words[2:])
+        out_line("progress %.3f %s" % (p["lo"], p["text"]))
+    elif words[0] == "progress" and len(words) > 1:
+        try:
+            f = min(1.0, max(0.0, float(words[1])))
+        except ValueError:
+            return
+        out_line("progress %.3f %s" % (p["lo"] + f * (p["hi"] - p["lo"]), p["text"]))
+    elif words[0] in ("error", "check"):   # (on stdout, the only stream a launcher reads)
+        out_line(" ".join(words))
+    elif words[0] == "done":
+        out_line("progress 1 The game is ready")
+
+
 def say(*words):
+    if PREPARE:
+        return say_prepare([str(w) for w in words])
     out_line("@@" + " ".join(str(w) for w in words))
     p = progress_lines
     if not p["on"] or not words:
@@ -103,6 +136,27 @@ def say(*words):
         out_line("progress %.3f %s" % (p["lo"] + f * (p["hi"] - p["lo"]), p["text"]))
     elif words[0] == "done":
         out_line("progress 1 The game is ready")
+
+
+def check_writable(out):
+    """The game folder must take new files before anything is read into it. A folder under Program Files (or another protected
+    place) only takes them with administrator rights, and the build used to stop minutes later inside nup.py with a bare
+    "PermissionError: [WinError 5]" on its .game folder"""
+    probe = os.path.join(out, ".relink_write_check")
+    try:
+        os.makedirs(out, exist_ok=True)
+        with open(probe, "w") as f:
+            f.write("ok")
+        os.remove(probe)
+    except PermissionError as e:
+        protected = [os.environ.get(k) for k in ("ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "SystemRoot")]
+        inside = any(d and os.path.normcase(os.path.abspath(out)).startswith(os.path.normcase(os.path.abspath(d)) + os.sep)
+                     for d in protected)
+        where = (" Windows protects folders under Program Files and Windows, and only lets administrators write there."
+                 if inside else "")
+        example = "~/Games/ReLink" if LINUX else r"C:\Games\ReLink"
+        fail("The game folder %s can't be written to (%s).%s In ReLink, choose a game folder of your own, for example "
+             "%s, and build again." % (out, e.strerror or e, where, example))
 
 
 def fail(text):
@@ -273,20 +327,67 @@ def clock(seconds):
     return "%d:%02d:%02d" % (s // 3600, s // 60 % 60, s % 60)
 
 
-def run(cmd, env=None, on_line=None, check=True, output=None, plain_stop=None):
-    """plain_stop: a file the step writes its reason to stop in, said as it is when it stops (the lift's exefs mods conflict)"""
-    e = dict(os.environ, PYTHONIOENCODING="utf-8")
+class Silent(Exception):
+    """a step printed nothing for longer than run()'s silence"""
+
+
+def output_lines(p, silence):
+    """A step's lines as they come; with silence (seconds), read on a thread so that a step which goes quiet that long (a hung
+    driver, a crash dialog left open) raises Silent instead of waiting for ever"""
+    if silence is None:
+        yield from p.stdout
+        return
+    lines = queue.Queue()
+
+    def read():
+        try:
+            for line in p.stdout:
+                lines.put(line)
+        except (OSError, ValueError):
+            pass
+        finally:
+            with contextlib.suppress(OSError, ValueError):
+                p.stdout.close()   # (here, not by run(): a stopped step's pipe may still be read by this thread)
+            lines.put(None)
+
+    threading.Thread(target=read, daemon=True).start()
+    while True:
+        try:
+            line = lines.get(timeout=silence)
+        except queue.Empty:
+            raise Silent() from None
+        if line is None:
+            return
+        yield line
+
+
+def run(cmd, env=None, on_line=None, check=True, output=None, show=None, cwd=ROOT, base=None, silence=None,
+        plain_stop=None):
+    """A step, its output printed as it comes. show: what of each line is printed (its None: nothing; on_line and a failure's
+    reason still get the line itself). base: the environment it starts from (os.environ). silence: seconds without a line after
+    which the step is stopped; it returns None then (with check, the build fails). plain_stop: a file the step writes its
+    reason to stop in, said as it is when it stops (the lift's exefs mods conflict)"""
+    e = dict(os.environ if base is None else base, PYTHONIOENCODING="utf-8")
     e.update(env or {})
-    p = subprocess.Popen(cmd, cwd=ROOT, env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+    p = subprocess.Popen(cmd, cwd=cwd, env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                          errors="replace", bufsize=1)
     no_throttle(getattr(p, "_handle", None))
     lines = []
-    for line in p.stdout:
-        line = line.rstrip()
-        out_line(line, file=output)
-        lines.append(line)
-        if on_line:
-            on_line(line)
+    try:
+        for line in output_lines(p, silence):
+            line = line.rstrip()
+            shown = show(line) if show else line
+            if shown is not None:
+                out_line(shown, file=output)
+            lines.append(line)
+            if on_line:
+                on_line(line)
+    except Silent:
+        p.kill()
+        p.wait()
+        if check:
+            fail("%s printed nothing for %s and was stopped" % (os.path.basename(cmd[0]), span(silence)))
+        return None
     p.stdout.close()
     code = p.wait()
     if code and check and plain_stop and os.path.isfile(plain_stop):
@@ -429,6 +530,94 @@ def romfs_problem(romfs, nup=None, resource=None):
             % (romfs, ROMFS_TABLE, len(top) - folders, folders))
 
 
+def file_progress(verb, clock=time.monotonic):
+    """A progress(done, total) for a long pass over many files: "@@progress" for the builder's bar of the step it is in, at most
+    4 times a second and at the end, and a plain line at each tenth ("checked 40,000 of 102,185 files (40%, 51 s)"), so a log or a
+    terminal shows it moving too"""
+    start = clock()
+    last = [None, 0]   # (when the last @@progress went out; the last tenth said)
+    def progress(done, total):
+        now = clock()
+        if last[0] is None or now - last[0] >= 0.25 or done >= total:
+            last[0] = now
+            say("progress", "%.3f" % (done / total if total else 1.0))
+        tenth = done * 10 // total if total else 10
+        if tenth > last[1]:
+            last[1] = tenth
+            print("%s %s of %s files (%d%%, %d s)" % (verb, format(done, ","), format(total, ","), tenth * 10, now - start),
+                  flush=True)
+    return progress
+
+
+HEADS = ".relink_romfs_heads"   # (the extraction's damaged .zs list, under the stamp of the unpack that made it)
+
+
+def keep_heads(out, game, stamp):
+    """nup.py's list of the romfs .zs files that do not start as zstd (its HEADS_NAME, beside the extracted romfs), kept in the
+    game folder under this unpack's stamp for stand_in_damaged_files: the ~100,000 files are then not opened again"""
+    import nup
+    made = os.path.join(game, nup.HEADS_NAME)
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(os.path.join(out, HEADS))
+    if nup.read_heads(made) is None:
+        return
+    with open(made, encoding="utf-8") as f:
+        listed = f.read().partition("\n")[2]
+    with open(os.path.join(out, HEADS), "w", encoding="utf-8", newline="\n") as f:
+        f.write(stamp.strip() + "\n" + listed)
+
+
+def stand_in_damaged_files(out, romfs, progress=True):
+    """An incomplete dump's damaged textures replaced by whole ones of the same kind, and said: without them the game
+    leaves out the walls and floors that use them (the Water Temple). Only in a romfs this builder unpacked (its
+    .relink_romfs stamp), and once per unpack: .relink_romfs_checked holds the stamp it was checked under"""
+    good = os.path.join(out, ".relink_romfs")
+    checked = os.path.join(out, ".relink_romfs_checked")
+    if not os.path.isfile(good) or not os.path.isdir(romfs):
+        return
+    check_cache_paths(out, (good, checked, romfs))
+    with open(good) as f:
+        stamp = f.read()
+    if os.path.isfile(checked):
+        with open(checked) as f:
+            if f.read() == stamp:
+                return
+    import nup
+    heads = os.path.join(out, HEADS)
+    known = None
+    try:
+        with open(heads, encoding="utf-8") as f:
+            first, _, rest = f.read().partition("\n")
+        if first == stamp.strip():   # (made by this unpack's extraction: nup.py HEADS_NAME)
+            known = nup.read_heads_text(rest)
+    except OSError:
+        pass
+    if known is None:
+        out_line("checking your game files for damaged textures (once after an unpack): every .zs file is opened, which can take "
+                 "minutes")
+        done = nup.stand_in_damaged(romfs, file_progress("checked") if progress else None)
+    else:   # (found while the .nup was extracted: no file opened again)
+        done = nup.stand_in_damaged(romfs, damaged=[os.path.normpath(os.path.join(romfs, rel)) for rel in known])
+    with open(checked, "w") as f:
+        f.write(stamp)
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(heads)
+    if not done:
+        return
+    out_line("Your game dump is incomplete: %d game file%s in it %s damaged (a complete dump is about 23.8 GB, an incomplete "
+             "one 23.3 GB). Each is replaced by a similar file so that the places using it are still drawn, with a different "
+             "texture there. Dump the game again for the original look:" % (len(done), "" if len(done) == 1 else "s",
+                                                                             "is" if len(done) == 1 else "are"))
+    for path, other in done:
+        out_line("  %s: %s" % (os.path.relpath(path, romfs),
+                               "in its place " + os.path.basename(other) if other else "nothing similar found, left as it is"))
+
+
+def inside_link_allowed():
+    """RELINK_BENCH_LINKS=1: a developer's test folder whose romfs is a junction to a shared copy (never a player's)"""
+    return os.environ.get("RELINK_BENCH_LINKS") == "1"
+
+
 def check_cache_paths(out, paths):
     """Resolve generated paths and reject symbolic links/reparse points before replacement."""
     root = os.path.realpath(out)
@@ -440,6 +629,8 @@ def check_cache_paths(out, paths):
         attrs = os.lstat(path) if os.path.lexists(path) else None
         linked = os.path.islink(path) or bool(
             getattr(attrs, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+        if linked and inside_link_allowed():
+            continue
         if not inside or linked:
             fail("The generated cache path %s is not a normal path inside the build folder (symbolic links and reparse points are not supported). "
                  "Choose a different output folder." % path)
@@ -814,7 +1005,7 @@ def _drop_stale_linux(work):
     first = ver.stdout.splitlines()[:1]
     if ver.returncode or not first:
         return
-    stamp = hashlib.sha1(body + first[0].encode()).hexdigest()
+    stamp = hashlib.sha1(body + first[0].encode(), usedforsecurity=False).hexdigest()
     note = os.path.join(work, "system_headers.txt")
     try:
         with open(note) as f:
@@ -828,6 +1019,62 @@ def _drop_stale_linux(work):
             shutil.rmtree(sub, ignore_errors=True)
     with open(note, "w") as f:
         f.write(stamp + chr(10))
+
+
+def prune_object_cache(work):
+    """The object cache down to the objects this build used: each object in sa/build/obj names its key in <obj>.sha1
+    (nx2/build.py compile_one); cached objects no stamp names (earlier releases', other settings') go. Returns the bytes kept.
+    Nothing is pruned when no stamp is found (a build that did not reach the compile keeps the cache as it was)"""
+    cache, obj_dir = os.path.join(work, "objcache"), os.path.join(work, "sa", "build", "obj")
+    used = set()
+    if os.path.isdir(obj_dir):
+        for f in os.listdir(obj_dir):
+            if f.endswith(".sha1"):
+                try:
+                    with open(os.path.join(obj_dir, f)) as h:
+                        used.add(h.read().strip())
+                except OSError:
+                    pass
+    kept = 0
+    if not os.path.isdir(cache):
+        return kept
+    for f in os.listdir(cache):
+        p = os.path.join(cache, f)
+        if used and f.endswith(".o") and f[:-2] not in used:
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+            continue
+        try:
+            kept += os.path.getsize(p)
+        except OSError:
+            pass
+    return kept
+
+
+def clear_folder(path):
+    """A folder this build makes again from nothing (the game's code, exefs): gone before it is made. rmtree with
+    ignore_errors left it behind whenever a file in it was held (an antivirus scan, an explorer window, a game still closing), and the
+    copy into it stopped with FileExistsError at every update. Tried a few times, then moved aside (deleted at the next build), and
+    only then a clear stop"""
+    for attempt in range(5):
+        shutil.rmtree(path, ignore_errors=True)
+        if not os.path.exists(path):
+            return
+        time.sleep(1)
+    parent, name = os.path.split(path.rstrip("\\/"))
+    for stale in os.listdir(parent or "."):   # (what an earlier build moved aside: gone now, if it can be)
+        if stale.startswith(name + ".old-"):
+            shutil.rmtree(os.path.join(parent, stale), ignore_errors=True)
+    aside = "%s.old-%d" % (path.rstrip("\\/"), os.getpid())
+    try:
+        os.rename(path, aside)
+        print("could not delete %s (a file in it is in use): moved aside to %s" % (path, aside), flush=True)
+        return
+    except OSError as e:
+        fail("Could not clear %s (%s). A file in it is in use: close any window showing that folder, wait for your antivirus "
+             "to finish, then try again." % (path, e))
 
 
 def drop_stale_objects(work):
@@ -859,12 +1106,12 @@ def drop_stale_objects(work):
     def stamp_for(root):   # (the old stamp: the headers' full paths, with the builder's own folder as it was in that version)
         root = root.replace(os.sep, "/")
         moved = [((root if "/" in h[:len(mine)] else root.replace("/", os.sep)) + h[len(mine):]) if ours(h) else h for h in found]
-        return hashlib.sha1(chr(10).join(sorted(moved)).encode()).hexdigest()
+        return hashlib.sha1(chr(10).join(sorted(moved)).encode(), usedforsecurity=False).hexdigest()
 
     rel = sorted(("<tools>" + h[len(mine):].replace(os.sep, "/")) if ours(h) else h for h in found)
     ver = subprocess.run([toolchain.need(toolchain.find("clang")), "--version"], capture_output=True, text=True, encoding="utf-8",
                          errors="replace").stdout.splitlines()[:1]
-    stamp = hashlib.sha1(chr(10).join(ver + rel).encode()).hexdigest()
+    stamp = hashlib.sha1(chr(10).join(ver + rel).encode(), usedforsecurity=False).hexdigest()
     note = os.path.join(work, "system_headers.txt")
     try:
         with open(note) as f:
@@ -915,17 +1162,107 @@ def seed_pipelines(out):
 
 
 def ship_state_list(out):
-    """The pipeline state list made from a play of the game on the development PC (work/pipeline_states.bin: each pipeline's stage
-    code keys, vertex and target formats and draw state; hashes and state only, no game code), as the folder's
-    relink_pipeline_states_shipped.bin: the first start's shader preparation builds those pipelines before the title, from the
-    player's own shaders (relink_shaders.bin), instead of compiling each when it is first drawn. Good for any build: optional"""
-    src = os.path.join(ROOT, "work", "pipeline_states.bin")
+    """The pipeline state list made from play of the game, written as the folder's relink_pipeline_states_shipped.bin: the
+    repository's sources (assets/pipeline_states/: the pipeline tour's list and the contributed ones, merged by
+    nx2/pipeline_states.py) and (relink) the development PC's own play when it is there (work/pipeline_states.bin), each
+    pipeline once; hashes, formats and draw state only, no game code. The first start's shader preparation builds those
+    pipelines before the title, from the player's own shaders (relink_shaders.bin), instead of compiling each when it is first
+    drawn. Good for any build, and optional: a list that does not read is left out with a line saying so, and the others are
+    shipped (the release checks stop on it: nx2/pipeline_states.py check)"""
+    import pipeline_states
+    src = pipeline_states.sources_dir(ROOT)
+    own = os.path.join(ROOT, "work", "pipeline_states.bin")
     dst = os.path.join(out, "relink_pipeline_states_shipped.bin")
-    if not os.path.isfile(src):
+    lists = []
+    if os.path.isdir(src):
+        try:
+            lists.append(pipeline_states.merged(src, strict=False))
+        except (OSError, SystemExit) as e:
+            print("the shipped pipeline state list's sources were left out: %s" % e, flush=True)
+    if os.path.isfile(own):
+        try:
+            lists.append(pipeline_states.read(own))
+        except (OSError, SystemExit) as e:
+            print("left out of the shipped pipeline state list: %s" % e, flush=True)
+    if not lists:
         return
-    if not (os.path.isfile(dst) and filecmp.cmp(src, dst, shallow=False)):
-        shutil.copyfile(src, dst)
-    print("the shipped pipeline state list: %d pipelines" % ((os.path.getsize(src) - 12) // 528), flush=True)
+    recs = pipeline_states.unique(pipeline_states.as_v2(lists)[0])
+    if not recs:
+        return
+    data = pipeline_states.pack(recs)
+    try:
+        with open(dst, "rb") as f:
+            same = f.read() == data
+    except OSError:
+        same = False
+    if not same:
+        with open(dst + ".new", "wb") as f:
+            f.write(data)
+        os.replace(dst + ".new", dst)
+    print("the shipped pipeline state list: %d pipelines" % len(recs), flush=True)
+
+
+# (the builders read this line's start: the step was skipped or failed, and the shaders' row says so instead of a check mark)
+NOT_PREPARED = "the shaders were not prepared now"
+# (a run that prints nothing this long is stopped. Not its whole length: that is 25 minutes on some AMD GPUs, and the driver's own
+# step near the end can sit at 99% for minutes)
+PREPARE_SILENCE = 15 * 60
+GAME_ENV_DROP = ("RELINK_", "PYTHON", "APPDIR", "APPIMAGE", "ARGV0", "OWD")
+
+
+def span(seconds):
+    return "%d minutes" % (seconds // 60) if seconds >= 120 else "%g seconds" % seconds
+
+
+def game_env(environ=None):
+    """The environment the game runs in when the tools start it: without what the AppImage runtime and the tools put there (their
+    libraries first on the search path, Python's settings, the RELINK_ build switches), so it loads its own SDL and the system's
+    Vulkan, as when the player starts it. The Linux builder's Play button uses it too; the Linux launcher drops the same"""
+    env = {k: v for k, v in (os.environ if environ is None else environ).items() if not k.startswith(GAME_ENV_DROP)}
+    env.pop("LD_LIBRARY_PATH", None)
+    return env
+
+
+def not_prepared(why):
+    print("%s (%s): the game prepares them at its first start" % (NOT_PREPARED, why), flush=True)
+
+
+def prepare_skipped(a, environ=None):
+    """Why the build leaves the shaders to the first start, or None: it prepares them"""
+    environ = os.environ if environ is None else environ
+    if a.no_prepare_shaders:
+        return '"Prepare shaders now" is unticked'
+    if environ.get("RELINK_NO_PREPARE", "0") != "0":   # (set and not 0, as the game reads RELINK_NO_UPDATE_CHECK)
+        return "RELINK_NO_PREPARE is set"
+    if CROSS:   # (relink-game.exe can't run here, and under Wine it would prepare for this PC's GPU, not the one that plays it)
+        return "a Windows game built on Linux prepares them on the PC it runs on"
+    return None
+
+
+def show_prepared(line):
+    """The game's @@stage and @@progress lines go on to the builder; its own @@done and @@error would end or fail the build there,
+    so they go on as plain text"""
+    return line if line.startswith(("@@stage ", "@@progress ")) or not line.startswith("@@") else line[2:]
+
+
+def prepare_shaders(cmd, folder=None, silence=PREPARE_SILENCE):
+    """The shaders prepared now, under the builder's progress bar, not at the game's first start behind a black window (minutes on
+    some GPUs): relink-game --prepare-shaders (host/hos_main.c, gpu/vk/vk_main.cpp), the same work as that first start, in
+    the game's folder and environment, as the builders' Play starts it. A PC whose Vulkan can't (exit 3), a run silent for `silence` seconds (then stopped), or
+    any other failure leaves the work to the first start, as before: never a failed build. Returns its exit code (None: stopped)"""
+    try:
+        code = run(cmd, check=False, show=show_prepared, cwd=folder or os.path.dirname(cmd[0]) or None,
+                   base=game_env(), silence=silence)
+    except OSError as e:
+        not_prepared(str(e))
+        return 1
+    if code is None:
+        not_prepared("the game printed nothing for %s and was stopped" % span(silence))
+    elif code == 3:
+        not_prepared("no usable Vulkan here")
+    elif code:
+        not_prepared("the game stopped with exit status %d" % code)
+    return code
 
 
 def ship_compute_list(out):
@@ -974,10 +1311,44 @@ def profile_readable(prof):
     return r.returncode == 0
 
 
+def copy_writable(src, dst):
+    """src's bytes at dst, writable whatever src's mode: copy2 took the mode along, and from a read-only install (a Nix
+    store, a packaged tools folder) the copies in the work folder were read-only, so lift.py could not write chunks.txt
+    again (PermissionError) and every later build failed on the same file"""
+    if os.path.exists(dst):
+        os.chmod(dst, stat.S_IREAD | stat.S_IWRITE)
+    shutil.copyfile(src, dst)
+
+
+def refuse_dump_links(folder):
+    """An extracted dump holds only files and folders: a link in it was followed, and hard-linked or copied the file it
+    names (anywhere on this PC) into the game folder. The folder itself may be one. (Walked as a long path)"""
+    for d, dirs, files in os.walk(long_path(folder)):
+        for name in dirs + files:
+            path = os.path.join(d, name)
+            attrs = os.lstat(path)
+            if stat.S_ISLNK(attrs.st_mode) or getattr(attrs, "st_file_attributes", 0) & getattr(
+                    stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400):
+                fail("The game files at %s contain a link (%s): copy them without links and choose that folder."
+                     % (folder, path))
+
+
+def long_path(p):
+    """(Windows) p as an extended-length path (\\\\?\\...): a game folder whose deepest file passes 260 characters still links
+    and is read; Python takes these without Windows' long-paths setting. Elsewhere, or one already: as is (nup.py's)"""
+    if os.name != "nt" or not p:
+        return p
+    p = os.path.abspath(p)
+    if p.startswith("\\\\?\\"):
+        return p
+    return "\\\\?\\UNC\\" + p[2:] if p.startswith("\\\\") else "\\\\?\\" + p
+
+
 def link_or_copy(src, dst, progress=True):
     """the romfs by hard links where the disk allows: 26 GB not written twice. (relink) One folder made per folder and the link
     tried at once (a file already there: kept), not a makedirs and an exists per file: 186587 files, ~35 s of it on a rebuild.
-    progress=False: no @@progress lines (it runs beside the lift and the compile, Background)"""
+    progress=False: no @@progress lines (it runs beside the lift and the compile, Background). Walked as long paths"""
+    src, dst = long_path(src), long_path(dst)
     walked = list(os.walk(src))
     total = max(1, sum(len(fs) for _, _, fs in walked))
     i = 0
@@ -992,7 +1363,19 @@ def link_or_copy(src, dst, progress=True):
                 pass
             except OSError:
                 if not os.path.exists(t):
-                    shutil.copy2(s, t)
+                    # A retry skips existing targets, so publish the copy only after it is complete.
+                    fd, staged = tempfile.mkstemp(prefix=".romfs-", dir=t_dir)
+                    try:
+                        os.close(fd)
+                        shutil.copy2(s, staged)
+                        os.replace(staged, t)
+                    except BaseException:
+                        with contextlib.suppress(FileNotFoundError):
+                            if os.name == "nt":
+                                # copy2 can carry the source's read-only attribute over.
+                                os.chmod(staged, stat.S_IWRITE)
+                            os.unlink(staged)
+                        raise
             i += 1
             if progress and i % 500 == 0:
                 say("progress", "%.3f" % (i / total))
@@ -1001,7 +1384,7 @@ def link_or_copy(src, dst, progress=True):
 def shader_census_cmd(romfs, out):
     """The shader list, under the same UTF-8 mode as the other steps. -I alone follows the console's code page, and an
     archive name that page cannot print stopped this step: the game then compiled its shaders as it played."""
-    return PY + [os.path.join(HERE, "shader_census.py"), romfs, "--out", out]
+    return PY + [os.path.join(HERE, "shader_census.py"), long_path(romfs), "--out", out]
 
 
 LIFT_KEY = ".lift_key"   # (in <work>/sa/gen: what the lifted C there was made from)
@@ -1014,7 +1397,7 @@ def lift_key(exefs, work, env):
     again); one it reads must be"""
     import kit  # noqa: F401  (a64-kit on the path, for standalone)
     import standalone
-    h = hashlib.sha1(sys.version.encode())
+    h = hashlib.sha1(sys.version.encode(), usedforsecurity=False)
     h.update(" ".join(sorted(standalone.implemented())).encode())
     # (each file named from its own base: the exefs and the work folder may be on another drive than the source, which relpath refuses)
     files = [(exefs, os.path.join(exefs, f)) for f in sorted(os.listdir(exefs))]
@@ -1042,7 +1425,7 @@ def lift_key(exefs, work, env):
         if os.path.isfile(f):
             h.update(os.path.relpath(f, base).replace(os.sep, "/").encode() + bytes(1))
             with open(f, "rb") as src:
-                h.update(hashlib.sha1(src.read()).digest())
+                h.update(hashlib.sha1(src.read(), usedforsecurity=False).digest())
     lift_env = dict(env, **{k: v for k, v in os.environ.items() if k.startswith(("A64_", "OOT_", "RX_"))})
     # (relink) the profiles are the compile's (build.py), not the lift's: a profile made, changed or taken away does not lift again
     # (a profile cycle lifted three times for the same C, 8 minutes each)
@@ -1073,7 +1456,7 @@ def kit_sources_name():
 def gen_print(gen):
     """The lifted C's files as the lift left them (names, sizes, times): another builder's lift into the same work folder
     (an older one, or another branch's, which knows nothing of the key) changes it, and the key no longer vouches for it"""
-    h = hashlib.sha1()
+    h = hashlib.sha1(usedforsecurity=False)
     for name in sorted(os.listdir(gen)):
         p = os.path.join(gen, name)
         if name != LIFT_KEY and os.path.isfile(p):
@@ -1086,6 +1469,28 @@ def write_lift_key(work, key):
     gen = os.path.join(work, "sa", "gen")
     with open(os.path.join(gen, LIFT_KEY), "w") as f:
         f.write(key + "\n" + gen_print(gen) + "\n")
+
+
+def lifted_cut_short(gen):
+    """The lifted C files (code_*.c) that do not end as every lifted file does, a function's closing brace and a newline: cut short
+    (a run stopped while writing one, a full disk, a second build in the same folder)"""
+    bad = []
+    if not os.path.isdir(gen):
+        return bad
+    for f in sorted(os.listdir(gen)):
+        if not (f.startswith("code_") and f.endswith(".c")):
+            continue
+        try:
+            with open(os.path.join(gen, f), "rb") as h:
+                h.seek(0, 2)
+                n = h.tell()
+                h.seek(max(0, n - 2))
+                end = h.read()
+        except OSError:
+            end = b""
+        if end != b"}\n":
+            bad.append(f)
+    return bad
 
 
 def lifted_before(work, key):
@@ -1197,7 +1602,11 @@ def restore_lift(work, key):
 def ngx_script():
     """scripts/ngx_sdk.py: NVIDIA's DLSS SDK, its file table and where each file goes"""
     import importlib.util
-    spec = importlib.util.spec_from_file_location("ngx_sdk", os.path.join(ROOT, "scripts", "ngx_sdk.py"))
+    path = os.path.join(ROOT, "scripts", "ngx_sdk.py")
+    if not os.path.isfile(path):   # (the AppImage carries no scripts/: its Vulkan back end comes built, without DLSS)
+        fail("NVIDIA DLSS (RELINK_NGX_SDK) needs %s, which this builder does not carry: its renderer is built without DLSS. "
+             "Unset RELINK_NGX_SDK, or build ReLink from source for DLSS." % path)
+    spec = importlib.util.spec_from_file_location("ngx_sdk", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -1231,16 +1640,31 @@ def ngx_built():
     return bool(sdk) and os.path.isfile(ngx_script().library(sdk, ngx_platform()))
 
 
+FSR_MARK = ".relink_fsr"   # (in a game folder built with AMD FSR 4: --update builds it with FSR again)
+
+
+def fsr_wanted(a, out):
+    """AMD FSR 4 in this build (--fsr; or --update of a folder built with it, unless --no-fsr): nothing to download, AMD's
+    MIT headers are in third_party/fidelityfx and its DLLs are the player's (the readme)"""
+    if getattr(a, "no_fsr", False):
+        return False
+    return bool(getattr(a, "fsr", False)) or bool(a.update and os.path.isfile(os.path.join(out, FSR_MARK)))
+
+
 def place_ngx_runtime(out):
     """(NVIDIA DLSS) a game built with NVIDIA's SDK (RELINK_NGX_SDK, as nx2/build.py takes it) gets DLSS's runtime in its ngx
     folder, where gpu/vk/vk_dlss.cpp looks first: nvngx_dlss.dll on Windows, libnvidia-ngx-dlss.so.<version> on Linux. Never
     NGX's core (_nvngx.dll is the driver's) and nothing beside the exe. Returns the file placed, or None"""
-    sdk = os.environ.get("RELINK_NGX_SDK", "")
-    if not sdk:
-        return None
     ngx = ngx_script()
     platform = ngx_platform()
-    if not (os.path.isfile(ngx.library(sdk, platform)) and os.path.isfile(ngx.runtime(sdk, platform))):
+    sdk = os.environ.get("RELINK_NGX_SDK", "")
+    if not sdk or not (os.path.isfile(ngx.library(sdk, platform)) and os.path.isfile(ngx.runtime(sdk, platform))):
+        # (a folder built with DLSS before and rebuilt without it loses NVIDIA's runtime too)
+        stale = os.path.join(out, "ngx", ngx.runtime_name(platform))
+        if os.path.isfile(stale):
+            with contextlib.suppress(OSError):
+                os.remove(stale)
+                os.rmdir(os.path.dirname(stale))
         return None
     dst = ngx.install_runtime(sdk, platform, os.path.join(out, "ngx"))
     print("NVIDIA DLSS: %s (NVIDIA's, under NVIDIA's license: never share this game folder)" % dst, flush=True)
@@ -1285,12 +1709,25 @@ def parse_args():
     p.add_argument("--jobs", type=int)
     p.add_argument("--language", default="en-US", help="the game's language: a code from LANGUAGES, written to language.txt")
     p.add_argument("--check", action="store_true")
+    p.add_argument("--prepare", action="store_true", help="for a launcher: no @@ lines, progress lines, --out ~/Games/ReLink unless given")
     p.add_argument("--update", help="a game folder built before: built again from the game files it keeps (the game's update offer)")
+    p.add_argument("--no-prepare-shaders", action="store_true",
+                   help="leave the shaders' preparation to the game's first start (the builder's \"Prepare shaders now\" unticked)")
     p.add_argument("--log", metavar="FILE", help="also save build output to a UTF-8 file (replaces the file if it exists)")
     # (NVIDIA DLSS, off unless asked: NVIDIA's SDK into RELINK_NGX_SDK first, under NVIDIA's license. scripts/ngx_sdk.py)
     p.add_argument("--fetch-ngx-sdk", action="store_true", help="download NVIDIA's DLSS SDK into RELINK_NGX_SDK before the build")
     p.add_argument("--accept-nvidia-license", action="store_true", help="NVIDIA's DLSS SDK license, accepted (with --fetch-ngx-sdk)")
+    # (AMD FSR 4, off unless asked: nothing is downloaded. gpu/vk/vk_fsr4.cpp)
+    p.add_argument("--fsr", action="store_true", help="build with AMD FSR 4 (AMD's DLLs are not included: see the readme)")
+    p.add_argument("--no-fsr", action="store_true", help="with --update: build without AMD FSR 4 even if the folder had it")
     a = p.parse_args()
+    if a.prepare:   # (first: a bad --game, game_path below, is said as the launcher's "error" line)
+        global PREPARE
+        PREPARE = True
+        a.out = a.out or os.path.join(os.path.expanduser("~"), "Games", "ReLink")
+    if a.game:   # (the copy chosen, as --nup or --exefs and --romfs, before anything else reads them)
+        game_path(a)
+        a.game_resolved = True
     a.default_work = p.get_default("work")   # (main: the builder's own work folder, stop_stray_compilers)
     return a
 
@@ -1303,6 +1740,8 @@ def game_data(bg, files_job, romfs, out):
         error = files_job.wait()
         if error:
             raise SystemExit(error)
+    # (an incomplete dump's damaged textures, in a RomFS this builder unpacked: once per unpack, before the steps that read them)
+    stand_in_damaged_files(out, romfs, progress=False)
     # every shader of the game, for its first start to translate (gpu/vk/vk_shader.cpp seed_open). Without it the game still runs, compiling them
     # as it meets them: not worth stopping a finished build for
     if run(shader_census_cmd(romfs, os.path.join(out, "relink_shaders.bin")), check=False, output=sys.stderr):
@@ -1328,19 +1767,45 @@ def game_data(bg, files_job, romfs, out):
                                        ("wheel_sounds.py", "--out", "sounds.bin", "it is silent")):
         if run(PY + [os.path.join(HERE, script), "--romfs", romfs, opt, os.path.join(wheel, name)], check=False, output=sys.stderr):
             out_line("the item wheel's %s was not made: %s" % (name, without))
+    # the button prompts of other controllers (host/prompts.c serves the face's files first, then the labels' font below): the
+    # game's icon font redrawn per controller face, with its textures, with fontTools (nx2/prompt_assets.py). Made first, into a
+    # prompts folder of its own: the labels' files go in beside them. Without it the labels' font below, or the game's own icons
+    prompts = os.path.join(out, "prompts")
+    shutil.rmtree(prompts, ignore_errors=True)
+    if importlib.util.find_spec("fontTools") is None:
+        out_line("the button prompts of other controllers were not made (no fontTools): the labels' font or the game's own icons")
+    elif run(PY + [os.path.join(HERE, "prompt_assets.py"), "--romfs", romfs, "--out", prompts], check=False, output=sys.stderr):
+        out_line("the button prompts of other controllers were not made: the labels' font or the game's own icons")
+        shutil.rmtree(prompts, ignore_errors=True)
     # (relink, issues 34, 63, 68, 20) the button prompts' fonts: the game's own button font with ReLink's Xbox and PlayStation
-    # labels, and where the host patches them for the bindings (nx2/button_glyphs.py, host/prompts.c). Without them the game
-    # shows the Switch's buttons whatever the Button prompts row says
+    # labels, and where the host patches them for the bindings (nx2/button_glyphs.py, host/prompts.c). Without them (and without
+    # the faces' files above) the game shows the Switch's buttons whatever the Button prompts row says
     if run(PY + [os.path.join(HERE, "button_glyphs.py"), "--romfs", romfs, "--out", os.path.join(out, "prompts")], check=False,
            output=sys.stderr):
         out_line("the button prompts' fonts were not made: the game shows the Switch's buttons")
+
+
+def spinning_disk(folder):
+    """True on a hard drive, False on an SSD, None when the drive cannot be told (nx2/disk.py)"""
+    return _disk.spinning(folder)
+
+
+def warn_slow_disk(*folders):
+    """A build reads and writes tens of gigabytes, and on a hard drive it takes much longer than on an SSD. Say so, and build
+    anyway: the player may have no other folder with the room. Said once, for the first folder on a hard drive."""
+    for folder in folders:
+        if spinning_disk(folder) is True:
+            # (on stderr under --prepare: RecompLauncher reads stdout's progress lines only)
+            print("Warning: %s is on a hard drive. An SSD builds the game much faster: build there if you can. "
+                  "The build goes ahead on this drive." % folder, file=sys.stderr if PREPARE else sys.stdout, flush=True)
+            return
 
 
 def main(a=None):
     if a is None:
         a = parse_args()
     progress_lines["on"] = getattr(a, "progress_lines", False)
-    if getattr(a, "game", None):
+    if getattr(a, "game", None) and not getattr(a, "game_resolved", False):   # (an a not from parse_args)
         game_path(a)
     if a.jobs is not None and a.jobs < 0:
         fail("--jobs must be 1 or more, or 0 for automatic.")
@@ -1371,7 +1836,8 @@ def main(a=None):
         fail("needs --out, and --nup or --romfs with --exefs")
     out = os.path.abspath(a.out)
     work = os.path.abspath(a.work)
-    os.makedirs(out, exist_ok=True)
+    warn_slow_disk(out, work)   # (a warning, not a stop: a hard drive still builds, only much slower)
+    check_writable(out)
     # (linux) the compiler probe waits until the compile. The game-free cache test stops at the lift, and a missing
     # compiler is still said before the long compile, not after the package has been read
     check_cpu()   # (no game read yet: the AppImage on a CPU without AVX2 stops here)
@@ -1381,12 +1847,23 @@ def main(a=None):
     drop_stale_objects(work)
     if getattr(a, "fetch_ngx_sdk", False):
         fetch_ngx_sdk(a)
+    # (AMD FSR 4: the build's switch for nx2/build.py, and the folder's mark for the next --update)
+    if fsr_wanted(a, out):
+        os.environ["RELINK_FSR"] = "1"
+        open(os.path.join(out, FSR_MARK), "w").close()
+        if os.environ.get("RELINK_VK_PREBUILT"):   # (the AppImage's back end, built without FSR 4)
+            print("--fsr: this build uses the prebuilt Vulkan back end (RELINK_VK_PREBUILT), which has no AMD FSR 4: the "
+                  "Upscaler row will not offer it", flush=True)
+    else:
+        os.environ.pop("RELINK_FSR", None)
+        if os.path.isfile(os.path.join(out, FSR_MARK)):
+            os.remove(os.path.join(out, FSR_MARK))
     exefs = os.path.join(work, "exefs")
     romfs = os.path.join(out, "romfs")
 
     say("stage", "read", "Reading your game files")
     files_job = None   # (the RomFS unpacked or linked beside the lift and the compile: Background)
-    shutil.rmtree(exefs, ignore_errors=True)
+    clear_folder(exefs)
     kept = os.path.join(out, ".relink_exefs")   # (the game's code as read, kept in the folder: what an update builds from again)
     if a.update:
         if not os.path.isdir(kept) or not os.path.isdir(romfs):
@@ -1402,7 +1879,11 @@ def main(a=None):
         good = os.path.join(out, ".relink_romfs")
         check_cache_paths(out, (game, good, kept, romfs))
         # (an update of the builder over the same .nup: nothing to read again, only what the build needs. Issues 21 and 28)
-        st = os.stat(a.nup)
+        try:
+            st = os.stat(a.nup)
+        except OSError as e:
+            fail("Could not access your .nup file %s: %s. Check that the file is still there, reconnect its drive if needed, "
+                 "or choose the file again in ReLink." % (a.nup, e))
         stamp = "unpacked by this builder: %s %d" % (os.path.basename(a.nup), st.st_size)
         same = False
         if os.path.exists(good) and os.path.isdir(romfs) and os.path.isdir(kept):
@@ -1413,27 +1894,36 @@ def main(a=None):
             shutil.copytree(kept, exefs)
         else:
             shutil.rmtree(game, ignore_errors=True)
-            # (relink) The code first (5 files, 38 MB): the lift and the compile read nothing else. The RomFS (186587 files, 26 GB)
-            # is unpacked beside them (Background) and put in place before the steps that read it; a first build waited for it
-            # before it began translating (~5 minutes here at 92 MB/s from a USB SSD, far longer from a hard disk). Its version
-            # is checked first from the package's own table of names (issue 88: said before anything is built)
-            run(PY + ["nx2/nup.py", a.nup, "--extract", game, "--only", "exefs"])
+            with contextlib.suppress(FileNotFoundError):   # (a new unpack is checked again)
+                os.remove(os.path.join(out, ".relink_romfs_checked"))
             # Keep the last usable cache until the new package has been read and validated.
             staged_exefs = os.path.join(game, "exefs")
-            check_modules(staged_exefs)
-            check_supported_build(staged_exefs)
-            import nup as nup_file
             try:
-                resource = nup_file.resource_names(a.nup)
-            except (OSError, ValueError, IndexError) as e:
-                fail("The .nup file could not be read: %s. Download or copy it again." % e)
-            if resource is None:
-                shutil.rmtree(game, ignore_errors=True)
-                fail("The package did not contain a romfs folder.")
-            why = romfs_problem(None, nup=a.nup, resource=resource)
-            if why:
-                shutil.rmtree(game, ignore_errors=True)
-                fail(why)
+                # (relink) The code first (5 files, 38 MB): the lift and the compile read nothing else. The RomFS (186587 files, 26 GB)
+                # is unpacked beside them (Background) and put in place before the steps that read it; a first build waited for it
+                # before it began translating (~5 minutes here at 92 MB/s from a USB SSD, far longer from a hard disk). Its version
+                # is checked first from the package's own table of names (issue 88: said before anything is built)
+                run(PY + ["nx2/nup.py", a.nup, "--extract", game, "--only", "exefs"])
+                check_modules(staged_exefs)
+                check_supported_build(staged_exefs)
+                import nup as nup_file
+                try:
+                    resource = nup_file.resource_names(a.nup)
+                except (OSError, ValueError, IndexError) as e:
+                    fail("The .nup file could not be read: %s. Download or copy it again." % e)
+                if resource is None:
+                    fail("The package did not contain a romfs folder.")
+                why = romfs_problem(None, nup=a.nup, resource=resource)
+                if why:
+                    fail(why)
+            except (OSError, SystemExit):   # (an unpack that did not succeed is not left behind)
+                try:
+                    shutil.rmtree(game)
+                except FileNotFoundError:
+                    pass
+                except OSError as e:
+                    print("Could not remove the incomplete extraction at %s (%s)." % (game, e), flush=True)
+                raise
             shutil.move(staged_exefs, exefs)
             shutil.rmtree(kept, ignore_errors=True)
             shutil.copytree(exefs, kept)
@@ -1450,8 +1940,10 @@ def main(a=None):
                         gb["have"] = float(m.group(1))
                         bg.state = "%.1f of %.1f GB" % (gb["have"], gb["of"]) if gb["of"] else "%.1f GB" % gb["have"]
                 if not bg.run(PY + ["nx2/nup.py", nup_path, "--extract", game, "--only", "romfs", "--yield"], on_line=line):
+                    shutil.rmtree(game, ignore_errors=True)   # (an unpack that did not succeed is not left behind)
                     return
                 if not os.path.isdir(os.path.join(game, "romfs")):
+                    shutil.rmtree(game, ignore_errors=True)
                     bg.error = "The package did not contain a romfs folder."
                     return
                 if os.path.exists(good):   # (an earlier .nup's: stopped halfway below, its files would pass for read)
@@ -1459,6 +1951,7 @@ def main(a=None):
                 if os.path.exists(romfs):
                     shutil.rmtree(romfs)
                 shutil.move(os.path.join(game, "romfs"), romfs)
+                keep_heads(out, game, stamp)   # (the damaged .zs files the extraction saw: stand_in_damaged_files opens none again)
                 shutil.rmtree(game, ignore_errors=True)
                 with open(good, "w") as f:   # (last: a build stopped before this unpacks the files again)
                     f.write(stamp + chr(10))
@@ -1468,11 +1961,13 @@ def main(a=None):
         why = romfs_problem(a.romfs)   # (issue 26: said before anything is read or built)
         if why:
             fail(why)
+        check_cache_paths(out, (kept, romfs))
+        refuse_dump_links(a.exefs)
+        refuse_dump_links(a.romfs)
         shutil.copytree(a.exefs, exefs)   # (unpacked in place: the user's copy stays as it is)
         run(PY + ["nx2/unpack.py", exefs])
         # (relink) the RomFS's 186587 links beside the lift and the compile, which do not read it (Background)
         files_job = Background("game files", lambda bg, src=a.romfs: link_or_copy(src, romfs, progress=False))
-        check_cache_paths(out, (kept,))
         shutil.rmtree(kept, ignore_errors=True)
         shutil.copytree(exefs, kept)
     check_supported_build(exefs)
@@ -1498,11 +1993,11 @@ def main(a=None):
         dst = os.path.join(work, name)
         # (copied only when it differs: a compiler still ending from a cancelled build keeps the profile mapped, WinError 1224)
         if os.path.exists(src) and not (os.path.exists(dst) and filecmp.cmp(src, dst, shallow=False)):
-            shutil.copy2(src, dst)
+            copy_writable(src, dst)
     os.makedirs(os.path.join(work, "image"), exist_ok=True)
     src = os.path.join(ROOT, "work", "image", "chunks.txt")   # (where the lifted code's files begin: addresses)
     if os.path.exists(src):
-        shutil.copy2(src, os.path.join(work, "image", "chunks.txt"))
+        copy_writable(src, os.path.join(work, "image", "chunks.txt"))
     env = {"OOT_WORK": work, "OOT_EXEFS": code, "OOT_ROMFS": romfs, "OOT_DUMP": out, "RX_RELEASE": "1", "A64_HOT_CHUNK": "1"}
     if patched.description:   # (only with patches applied: a build without them has the environment, and so the lift key, it had)
         env["OOT_EXEFS_PATCHES"] = patched.description
@@ -1511,46 +2006,55 @@ def main(a=None):
     if os.path.exists(os.path.join(work, "relink_pieces.prof")) and profile_readable(os.path.join(work, "relink_pieces.prof")):
         env["RX_PGO"] = os.path.join(work, "relink_pieces.prof")
 
-    # (relink) the camera jitter DLSS and AMD FSR need (nx2/oot_jitter.py), in every build: FSR needs no SDK. It does
-    # nothing unless one of them draws (the renderer gives the host no size to jitter by otherwise)
-    env["OOT_DLSS_JITTER"] = "1"
     say("stage", "lift", "Translating the game to PC code")
     # (the same game, tools and settings as the lift before: its C is what this lift would write, and nothing recompiles from it. A
     # rebuild after a change to host/ alone skips the minutes of the lift)
     key = lift_key(code, work, env)
     gen_dir = os.path.join(work, "sa", "gen")
-    if lifted_before(work, key):
-        print("the game was translated with these tools before: translating it again is skipped", flush=True)
-    elif restore_lift(work, key):
-        print("the translation the last build kept is this one: translating the game again is skipped", flush=True)
-    else:
-        key_file = os.path.join(work, "sa", "gen", LIFT_KEY)
+    # (a lifted file cut short, "g_module_b" where g_module_base was, stopped the compile at every try. Before the compile every one
+    # must end as a function does: one that does not is translated again, once; a second time says what to check)
+    for attempt in range(2):
+        if lifted_before(work, key):   # (never on the second pass: its key was taken away below)
+            print("the game was translated with these tools before: translating it again is skipped", flush=True)
+        elif attempt == 0 and restore_lift(work, key):
+            print("the translation the last build kept is this one: translating the game again is skipped", flush=True)
+        else:
+            key_file = os.path.join(gen_dir, LIFT_KEY)
+            if os.path.exists(key_file):
+                os.remove(key_file)   # (a lift stopped halfway leaves no key behind)
+            # (relink) the lifted C of an earlier lift goes first: a file that lift made and this one does not (another builder's
+            # naming, a chunk cut short) was compiled with the new ones, undefined or doubly defined game functions at the link.
+            # The objects stay cached by their contents, so a file this lift writes the same is not compiled again
+            if os.path.isdir(gen_dir):
+                for f in os.listdir(gen_dir):
+                    if f.startswith("code_") and (f.endswith(".c") or f.endswith(".c.whole") or f.endswith(".part")):
+                        try:
+                            os.remove(os.path.join(gen_dir, f))
+                        except FileNotFoundError:
+                            pass   # (already gone: another cleanup removed it)
+                        except OSError as e:
+                            fail("Could not remove earlier translated file %s: %s. The new translation has not started." %
+                                 (os.path.join(gen_dir, f), e))
+            stop = os.path.join(gen_dir, exefs_mods.LIFT_STOP)
+            if os.path.exists(stop):
+                os.remove(stop)
+            run(PY + ["nx2/lift.py", "--standalone", "--write", "--exefs", code, "--work", work], env, plain_stop=stop)
+            if os.path.isfile(os.path.join(gen_dir, "code_hot.c")):
+                run(PY + ["nx2/split_hot.py", gen_dir], env)   # (eight files side by side: ~6 minutes, not 79)
+            # (the key again, from the files this lift loaded (.lift_sources): what the next build computes. The one above may have
+            # been from all of nx2/, a lift before the list)
+            key = lift_key(code, work, env)
+            write_lift_key(work, key)
+        cut = lifted_cut_short(gen_dir)
+        if not cut:
+            break
+        key_file = os.path.join(gen_dir, LIFT_KEY)
         if os.path.exists(key_file):
-            os.remove(key_file)   # (a lift stopped halfway leaves no key behind)
-        # (relink) the lifted C of an earlier lift goes first: a file that lift made and this one does not (another builder's naming,
-        # a chunk cut short) was compiled with the new ones, undefined or doubly defined game functions at the link (issue 1176).
-        # The objects stay cached by their contents, so a file this lift writes the same is not compiled again
-        gen_dir = os.path.join(work, "sa", "gen")
-        if os.path.isdir(gen_dir):
-            for f in os.listdir(gen_dir):
-                if f.startswith("code_") and (f.endswith(".c") or f.endswith(".c.whole")):
-                    try:
-                        os.remove(os.path.join(gen_dir, f))
-                    except FileNotFoundError:
-                        pass   # (already gone: another cleanup removed it)
-                    except OSError as e:
-                        fail("Could not remove earlier translated file %s: %s. The new translation has not started." %
-                             (os.path.join(gen_dir, f), e))
-        stop = os.path.join(gen_dir, exefs_mods.LIFT_STOP)
-        if os.path.exists(stop):
-            os.remove(stop)
-        run(PY + ["nx2/lift.py", "--standalone", "--write", "--exefs", code, "--work", work], env, plain_stop=stop)
-        if os.path.isfile(os.path.join(work, "sa", "gen", "code_hot.c")):
-            run(PY + ["nx2/split_hot.py", os.path.join(work, "sa", "gen")], env)   # (eight files side by side: ~6 minutes, not 79)
-        # (the key again, from the files this lift loaded (.lift_sources): what the next build computes. The one above may have been
-        # from all of nx2/, a lift before the list)
-        key = lift_key(code, work, env)
-        write_lift_key(work, key)
+            os.remove(key_file)
+        print("translated files cut short (%s): the game is translated again" % ", ".join(cut[:6]), flush=True)
+    else:
+        fail("The translated game came out cut short twice (%s). Check that the drive with %s has free space, and that no antivirus "
+             "and no second ReLink build is working in that folder, then update again." % (", ".join(cut[:6]), work))
 
     # (relink) the Vulkan library's own profile, made like the game code's (work/relink_vk.profdata): passed to the compile unless
     # RX_VK_PGO is set already (gen, or another profile). Set after the lift's key: the lift does not read it
@@ -1704,7 +2208,7 @@ def main(a=None):
     place_ngx_runtime(out)
     icon = os.path.join(ROOT, "assets", "relink.png")
     if LINUX and os.path.exists(icon):   # (the window's icon: host/posix/display_sdl.c)
-        shutil.copy2(icon, os.path.join(out, "relink.png"))
+        copy_writable(icon, os.path.join(out, "relink.png"))   # (a second build overwrites the first's)
     seed_pipelines(out)
     ship_state_list(out)
     ship_compute_list(out)
@@ -1731,6 +2235,10 @@ def main(a=None):
             f.write("version=%s\n" % tag)
             if os.environ.get("RELINK_BUILDER_EXE"):
                 f.write("builder=%s\n" % os.environ["RELINK_BUILDER_EXE"])
+                # (a builder run by its Python: builder is its pythonw.exe, and these the arguments before --update,
+                # host/hos_update.c)
+                if os.environ.get("RELINK_BUILDER_ARGS"):
+                    f.write("builder_args=%s\n" % os.environ["RELINK_BUILDER_ARGS"])
     # (the game's code as read: written again by every build, so not left behind in the work folder. The translated code (sa\gen)
     # and the compiled objects stay: the next build skips the lift when nothing it reads changed (#428) and compiles only what
     # changed; the builder says how much stays and lets it go. Kept in a development checkout)
@@ -1762,6 +2270,12 @@ def main(a=None):
     print("the build took %s, compiled in %s%s" % (clock(total_seconds), clock(compile_seconds),
                                                     "" if previous is None else " (the last one %s)" % clock(previous)), flush=True)
     say("times", "%.0f" % total_seconds, "%.0f" % compile_seconds, "-1" if previous is None else "%.0f" % previous)
+    # (after the times: they stay comparable from build to build, without a GPU's minutes that can be switched off)
+    skipped = prepare_skipped(a)
+    if skipped:
+        not_prepared(skipped)
+    else:
+        prepare_shaders([os.path.join(game_dir, BESIDE[0]), "--prepare-shaders"], out)
     say("done", out)
 
 

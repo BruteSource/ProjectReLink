@@ -72,10 +72,13 @@ static class Storage
         return running.StartsWith(Path.GetFullPath(versionDir).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
     }
 
-    /// What Free lets go
-    static IEnumerable<string> Freeable()
+    /// What Free lets go. afterBuild: what goes once the game is ready, the compiled objects of the build (objcache, which make_game.py
+    /// prunes to them) and their system headers' stamp kept, and the kept lift (lift_kept, make_game.py keep_lift), so that the next
+    /// update compiles only what changed and translates nothing again (every update compiled all ~600 files again, an hour and more).
+    /// The Free up space button lets those go too
+    static IEnumerable<string> Freeable(bool afterBuild = false)
     {
-        foreach (var d in new[] { "objcache", "sa", "lift_kept", "exefs", "probe" })
+        foreach (var d in afterBuild ? new[] { "sa", "exefs", "probe" } : new[] { "objcache", "sa", "lift_kept", "exefs", "probe" })
             yield return Path.Combine(Work, d);
         foreach (var d in new[] { "downloads", "update" })
             yield return Path.Combine(Base, d);
@@ -97,12 +100,20 @@ static class Storage
         return (Math.Max(total, freeable), freeable);
     }
 
-    /// Lets go of what Measure counts as freeable; returns the bytes it could not delete (a file in use)
-    public static long Free()
+    /// Lets go of what Measure counts as freeable; returns the bytes it could not delete (a file in use). (Its own overload: callers
+    /// pass it as a method group, Task.Run(Storage.Free))
+    public static long Free() => Free(afterBuild: false);
+
+    /// afterBuild: only what Freeable(afterBuild: true) names; returns the bytes of it still there (a file in use)
+    public static long Free(bool afterBuild)
     {
-        foreach (var d in Freeable()) Delete(d);
-        Delete(Path.Combine(Work, "system_headers.txt"));   // (the stamp of the compiled objects' system headers goes with them)
-        return Measure().freeable;
+        foreach (var d in Freeable(afterBuild)) Delete(d);
+        if (!afterBuild) Delete(Path.Combine(Work, "system_headers.txt"));   // (the stamp of the compiled objects' system headers goes with them)
+        if (!afterBuild) return Measure().freeable;
+        var seen = new HashSet<(uint, ulong)>();   // (what of the after-build set is still there: a file in use)
+        long left = 0;
+        foreach (var d in Freeable(afterBuild: true)) left += Size(d, seen);
+        return left;
     }
 
     /// Free bytes on the disk a path is on (-1 when it cannot be told)

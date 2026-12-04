@@ -15,14 +15,32 @@
 extern "C" {
 #endif
 
-#define MKWVK_API_VERSION 10   /* (relink 10: region_release_gaps, guest_release) */
-enum { HOS_OPT_CHEAT_HEARTS = 32, HOS_OPT_CHEAT_FLIGHT, HOS_OPT_CHEAT_ACTION, HOS_OPT_CHEAT_CAMERA };
-/* (relink) the Controls tab's motion rows (host/pad_sdl.c reads them, vk_replay.cpp's option answers them): Motion
-   controls on or off, the horizontal's and the vertical's sensitivity in percent, and each turned around */
-enum { HOS_OPT_GYRO = 18, HOS_OPT_GYRO_SENS_X, HOS_OPT_GYRO_INV_X, HOS_OPT_GYRO_INV_Y, HOS_OPT_GYRO_SENS_Y };
+#define MKWVK_API_VERSION 15   /* (relink 10: region_release_gaps, guest_release; 15: and log_flush, prompt_face, romfs_dir,
+                                  wide_menus, jitter_sample) */
+enum { HOS_OPT_CHEAT_HEARTS = 32, HOS_OPT_CHEAT_FLIGHT, HOS_OPT_CHEAT_ACTION, HOS_OPT_CHEAT_CAMERA, HOS_OPT_CHEAT_SPEED };
+/* (relink) the Gameplay tab's Text size (host/oot_text_size.c): 0 the game's, 1 110%, 2 125%, 3 150%, 4 175%. 15: 10 and
+   11 are the stick dead zones' (vk_menu.h), 12 to 14 the menu's other rows there */
+enum { HOS_OPT_TEXT_SIZE = 15 };
+/* (relink) the Motion page's rows (host/pad_sdl.c reads them, vk_replay.cpp's option answers them): Motion controls on
+   or off, the horizontal's and the vertical's sensitivity in percent, each turned around, and the deadzone (0 to 2) */
+enum { HOS_OPT_GYRO = 18, HOS_OPT_GYRO_SENS_X, HOS_OPT_GYRO_INV_X, HOS_OPT_GYRO_INV_Y, HOS_OPT_GYRO_SENS_Y, HOS_OPT_GYRO_DEADZONE };
 /* (relink) NVIDIA DLSS's camera jitter (host/rx_backend.c, gpu/vk/vk_dlss.cpp): the scene's width and height while DLSS
-   draws, 0 when there is to be no jitter, and the jitter sequence's length. 24 on: 18 to 22 are the motion rows' */
+   draws, 0 when there is to be no jitter, and the jitter sequence's length. 24 on: 18 to 23 are the motion rows' */
 enum { HOS_OPT_DLSS_JITTER_W = 24, HOS_OPT_DLSS_JITTER_H, HOS_OPT_DLSS_JITTER_PHASES };
+/* (relink) the Audio tab's Mute in background (host/nn_audio.c reads it every 100 ms): no sound while another window has the
+   focus. The volume in percent is HOS_OPT_VOLUME, 44, in hos_volume.h: kept out of this header, which is part of the
+   shader cache's stamp */
+enum { HOS_OPT_MUTE_BACKGROUND = 28 };
+/* (relink) the Insert menu's HDR (host/nn_vi.c QueryDisplayHdrStatus and QueryDisplayHdrPaperWhite: whether the game is told
+   its display is HDR10, and the peak and paper white it is told, in nits) is HOS_OPT_HDR, _PEAK and _PAPER_WHITE, 70 to
+   72, in vk_menu.h (namespace mkwvk). These three are the renderer's answers for an HDR set to Native (vk_replay.cpp): the
+   game reads 70 to 72, so nothing asks for them yet; 75 on, clear of every other row */
+enum { HOS_OPT_HDR_NATIVE = 75, HOS_OPT_HDR_PEAK, HOS_OPT_HDR_WHITE };
+/* (HOS_OPT_DISCORD, 74: the Insert menu's Discord status row, host/discord_rpc.c: 1 on. 40 and 41 are the item wheel's
+   (oot_wheel_state.h), 43 the Travel pictures' (oot_teleport_capture.h), 44 the volume's, 73 the fullscreen key's) */
+enum { HOS_OPT_DISCORD = 74 };
+/* (HOS_OPT_DISABLE_CAMERA_CENTERING, 45: Controls' movement-follow yaw, host/mouse_native.c: 0 stock, 1 disabled) */
+enum { HOS_OPT_DISABLE_CAMERA_CENTERING = 45 };
 
 /* (relink) the controls' names (host/nn_hid.c, host/pad_sdl.c, the pad_ and key_ lines of relink_options.ini):
    the Switch's buttons in nn::hid's bit order, and a gamepad's inputs by position, SDL's order (the bottom face
@@ -32,7 +50,13 @@ enum { HOS_SW_A, HOS_SW_B, HOS_SW_X, HOS_SW_Y, HOS_SW_LS, HOS_SW_RS, HOS_SW_L, H
 enum { HOS_PAD_SOUTH, HOS_PAD_EAST, HOS_PAD_WEST, HOS_PAD_NORTH, HOS_PAD_BACK, HOS_PAD_GUIDE, HOS_PAD_START,
        HOS_PAD_LSTICK, HOS_PAD_RSTICK, HOS_PAD_LSHOULDER, HOS_PAD_RSHOULDER, HOS_PAD_UP, HOS_PAD_DOWN, HOS_PAD_LEFT,
        HOS_PAD_RIGHT, HOS_PAD_LTRIGGER, HOS_PAD_RTRIGGER, HOS_PAD_N };
+/* (relink) a DualShock 4's or DualSense's touchpad click, which opens the Insert menu as F1 does (host/pad_sdl.c,
+   gpu/vk/vk_menu.cpp): its own bit past HOS_PAD_N, so it is not one of the inputs the Controls page binds */
+enum { HOS_PAD_TOUCHPAD = 31 };
 enum { HOS_BIND_PAD, HOS_BIND_KEY };
+/* (relink) the controller faces of the button prompts (host/prompts.c): the Switch, then nx2/prompt_faces.py FACES' order;
+   the Button prompts row's value is one more (0 Auto) */
+enum { HOS_PROMPT_SWITCH, HOS_PROMPT_XBOX, HOS_PROMPT_PS4, HOS_PROMPT_PS5, HOS_PROMPT_STEAMDECK, HOS_PROMPT_N };
 /* keys only (HOS_BIND_KEY), after the Switch's buttons: the left stick's and the camera's directions */
 enum { HOS_KEY_MOVE_UP = HOS_SW_N, HOS_KEY_MOVE_DOWN, HOS_KEY_MOVE_LEFT, HOS_KEY_MOVE_RIGHT, HOS_KEY_CAM_UP,
        HOS_KEY_CAM_DOWN, HOS_KEY_CAM_LEFT, HOS_KEY_CAM_RIGHT, HOS_KEY_N };
@@ -98,7 +122,8 @@ typedef struct MkwVkHost {
        bind with button -1: all back to their defaults */
     int (*binding)(int set, int button, int slot);
     void (*bind)(int set, int button, int slot, int code);
-    /// The guest camera aspect explicitly applied at startup (0: its default aspect)
+    /// Display aspect of the presented picture, after crop: the camera aspect applied at startup.
+    /// Zero means no override; the renderer then fits the cropped texture's pixel aspect.
     float (*aspect_ratio)(void);
     int (*take_key_press)(int key);
     /* (relink) the free mouse (MkwVkPointer), read and its presses and wheel cleared: 1 when the cursor is over the
@@ -117,7 +142,25 @@ typedef struct MkwVkHost {
     /* (relink) the parts of guest [lo, hi) that the game's address regions do not hold now, decommitted (host/hos_mem.c):
        asked under the pool lock for ranges no import holds. The bytes given back */
     uint64_t (*region_release_gaps)(uint64_t lo, uint64_t hi);
+    /* (relink) the log lines queued so far written out now (host/hos_thread.c log_queue): before the back end ends
+       the process itself (replay_fatal), so a device lost's report is not lost with it */
+    void (*log_flush)(void);
+    /* (relink) the controller face of the button prompts the game was given at its start (host/prompts.c): HOS_PROMPT_*;
+       -1 none (the game's own icons), or not chosen yet */
+    int (*prompt_face)(void);
+    /* (relink) the game's romfs folder (--romfs, or romfs beside the executable): the overlays read the game's own menu font
+       from it (gpu/vk/vk_imgui.cpp), in memory only */
+    const char *(*romfs_dir)(void);
+    /* (relink) ultrawide's menus (nx2/oot_wide.py KEEP_VTABLES): keep_mask sets which of those screens keep the whole picture
+       (a bit each; HOS_WIDE_KEEP=<hex> over it); returns the margin of the middle 16:9 at either side, a fraction of the
+       picture's width (0: the picture is 16:9) */
+    float (*wide_menus)(uint32_t keep_mask);
 } MkwVkHost;
+
+/* One completed temporal-upscale sample; all zero while inactive. */
+typedef struct MkwVkJitter {
+    uint32_t width, height, phases;
+} MkwVkJitter;
 
 /* what the back end gives the executable: the rx_* functions (gpu/render/rx_nvn.h, rx_core) */
 typedef struct MkwVkRenderer {
@@ -156,8 +199,9 @@ typedef struct MkwVkRenderer {
     void (*nvn_event_signal)(uint64_t gpu, uint32_t value);
     int (*option)(int id);   /* (relink, the Insert menu) 0: game time follows the clock, 1: the menu is open, 2: dynamic resolution, 3: its fixed scale in percent, 4: the controllers count behind other windows, 5: text speed (0 normal to 3 instant), 6: native mouse look (host/mouse_native.c),
                                 7: the mouse's sensitivity in percent, 8: its up and down swapped (host/nn_hid.c),
-                                18: motion controls from a pad's gyroscope (host/pad_sdl.c), 19 and 22: their horizontal
-                                and vertical sensitivity in percent, 20 and 21: each turned around */
+                                18 to 23: the Motion page (HOS_OPT_GYRO*: motion controls from a pad's gyroscope, host/pad_sdl.c;
+                                the horizontal and vertical sensitivity in percent, each turned around, the deadzone),
+                                28: no sound while another window has the focus (host/nn_audio.c; the volume: hos_volume.h) */
     /* a submit with its queue */
     void (*nvn_submit_q)(const uint64_t *handles, int n, uint64_t queue);
     /* (relink) a fence of one queue: the value its own last submission signals (nvnQueueFenceSync) */
@@ -168,6 +212,8 @@ typedef struct MkwVkRenderer {
     /* (relink) the game freed the address region [lo, hi): the parts no import holds are decommitted now (the host's
        region_release_gaps), the rest when their imports go */
     void (*guest_release)(uint64_t lo, uint64_t hi);
+    /* (relink) one coherent camera-jitter sample, without per-axis queries */
+    void (*jitter_sample)(MkwVkJitter *out);
 } MkwVkRenderer;
 
 /* the DLL's one export: null when Vulkan is not usable (the executable then falls back to WebGPU) */
@@ -183,12 +229,14 @@ __attribute__((visibility("default"))) const MkwVkRenderer *mkwvk_init(const Mkw
 #ifndef _WIN32
 /* (linux) what start() is given in place of a window handle (host/posix/display_sdl.c): the window makes the
    surface (SDL_Vulkan_CreateSurface: X11 or Wayland) and says its size in pixels */
-#define MKWVK_WINDOW_VERSION 1
+#define MKWVK_WINDOW_VERSION 2
 typedef struct MkwVkWindow {
     uint32_t version;   /* MKWVK_WINDOW_VERSION */
     int (*create_surface)(void *window, void *instance, void *surface_out);   /* (VkInstance, VkSurfaceKHR *): 1 if made */
     void (*drawable_size)(void *window, int *width, int *height);
     void *window;
+    /* (version 2) the refresh rate of the display the window is on, in mHz; 0 when not known (frame generation's Auto) */
+    int (*refresh_mhz)(void *window);
 } MkwVkWindow;
 #endif
 

@@ -113,16 +113,6 @@ def coverage(L, img, out_dir):
     return total
 
 
-def edit_c(gen, stats, supported, whole=True, modded=None, notes=None):
-    """The edits of the written C, in this order: the game's patches (nx2/oot_patches.py, which find the lift's exact text; the
-    supported build's whole standalone lift fails when an output-size edit finds no place), then, last, the page marks of each
-    group of stores shared (a64_lift.group_marks), which changes that text. stats: the lift's, for its report. modded, notes:
-    the functions exefs mods change and the list their lines go to (nx2/exefs_mods.py)"""
-    import oot_patches
-    oot_patches.apply(gen, protect_hearts=supported, required=supported and whole, modded=modded, notes=notes)
-    a64_lift.group_marks(sorted(glob.glob(os.path.join(gen, "code_*.c"))), stats)
-
-
 def exefs_sites():
     """{ReLink's lift-time change: [the guest addresses whose instruction it checks]} (nx2/oot_wide.py and the others)"""
     import oot_wide
@@ -193,9 +183,8 @@ def main():
     if a.standalone:   # (relink) widescreen and ultrawide: C after a few of the game's instructions
         import oot_wide
         oot_wide.install(L, img)
-        import oot_jitter   # (NVIDIA DLSS's camera jitter in a build with it, none unless DLSS runs: host/rx_backend.c)
-        if oot_jitter.wanted():
-            oot_jitter.install(L, img)
+        import oot_jitter   # (the temporal upscalers' camera jitter, DLSS's and FSR's: none unless one runs, host/rx_backend.c)
+        oot_jitter.install(L, img)
         import oot_occlusion   # (no occlusion queries when RELINK_OCCLUSION_OFF=1: Fritchii's Occlusion Off)
         oot_occlusion.install(L, img)
         import oot_fov   # (relink) the Insert menu's Field of view: the camera's angle scaled as it goes into the projection
@@ -254,8 +243,8 @@ def main():
             if os.path.exists(os.path.join(gen, name)):
                 os.remove(os.path.join(gen, name))
         try:
-            edit_c(gen, L.stats, a.standalone and main_build == oot_patches.LIFE_BUILD_ID, whole=not a.max_func,
-                   modded=modded, notes=mod_notes)
+            chunks.edit_c(gen, L.stats, a.standalone and main_build == oot_patches.LIFE_BUILD_ID, whole=not a.max_func,
+                          modded=modded, notes=mod_notes)
         except oot_patches.ExefsModConflict as e:   # (said by make_game.py as it is: nx2/exefs_mods.py)
             with open(os.path.join(gen, "relink_exefs_stop.txt"), "w", encoding="utf-8", newline="\n") as f:
                 f.write(str(e) + "\n")

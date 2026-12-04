@@ -36,6 +36,10 @@ static void commit_marks(uint64_t lo, uint64_t hi) {
 static void commit_failed(uint64_t lo, uint64_t bytes);
 void hos_commit(uint64_t addr, uint64_t size) {
     if (!size) return;
+    if (!hos_guest_range(addr, size)) {   /* (relink: guest pages only; the posix layer's commit changes any page's protection) */
+        hos_log("mem: commit of %#llx bytes at %#llx: outside the guest window", (unsigned long long)size, (unsigned long long)addr);
+        return;
+    }
     const uint64_t lo = addr & ~0xFFFFULL, hi = (addr + size + 0xFFFF) & ~0xFFFFULL;
     if (!VirtualAlloc(GP(lo), (SIZE_T)(hi - lo), MEM_COMMIT, PAGE_READWRITE)) {
         commit_failed(lo, hi - lo);

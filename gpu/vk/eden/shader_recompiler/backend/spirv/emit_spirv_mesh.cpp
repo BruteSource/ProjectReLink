@@ -153,30 +153,35 @@ Id BufferWord(EmitContext& ctx, u32 member, Id word) {
     return BufferWordAt(ctx, PushU64(ctx, member), word);
 }
 
+/// (relink) A load and a store of such a word. (PhysicalStorageBuffer accesses must say their alignment: spirv-val rejects them
+/// without it.) Workgroup words take the same, which is valid there too.
+Id LoadWord(EmitContext& ctx, Id pointer) {
+    return ctx.OpLoad(ctx.U32[1], pointer, spv::MemoryAccessMask::Aligned, 4U);
+}
+
+void StoreWord(EmitContext& ctx, Id pointer, Id value) {
+    ctx.OpStore(pointer, value, spv::MemoryAccessMask::Aligned, 4U);
+}
+
 Id WorkgroupId(EmitContext& ctx) {
     return MeshFallbackSlot(ctx, ctx.OpCompositeExtract(ctx.U32[1], ctx.OpLoad(ctx.U32[3], ctx.workgroup_id), 0U));
 }
 
-/// Runs body once for each index invocation, invocation + threads, ... below count.
+/// Runs body once for each index invocation, invocation + threads, ... below count. (relink: unrolled, count and threads being
+/// known here. A loop's index variable declared at the call, mid-function, was invalid SPIR-V: a function's OpVariables must
+/// open its first block. With one thread (invocation 0) every index is below count, and no test is made: the whole payload
+/// copied by one thread is that many loads and stores in a row)
 template <typename Func>
 void Strided(EmitContext& ctx, u32 count, u32 threads, Id invocation, Func&& body) {
-    const Id header{ctx.OpLabel()};
-    const Id continue_block{ctx.OpLabel()};
-    const Id merge_block{ctx.OpLabel()};
-    const Id index_var{ctx.AddLocalVariable(
-        ctx.TypePointer(spv::StorageClass::Function, ctx.U32[1]), spv::StorageClass::Function)};
-    ctx.OpStore(index_var, invocation);
-    ctx.OpBranch(header);
-    ctx.AddLabel(header);
-    ctx.OpLoopMerge(merge_block, continue_block, spv::LoopControlMask::MaskNone);
-    ctx.OpBranch(continue_block);
-    ctx.AddLabel(continue_block);
-    const Id index{ctx.OpLoad(ctx.U32[1], index_var)};
-    If(ctx, ctx.OpULessThan(ctx.U1, index, ctx.Const(count)), [&] { body(index); });
-    const Id next{ctx.OpIAdd(ctx.U32[1], index, ctx.Const(threads))};
-    ctx.OpStore(index_var, next);
-    ctx.OpBranchConditional(ctx.OpULessThan(ctx.U1, next, ctx.Const(count)), header, merge_block);
-    ctx.AddLabel(merge_block);
+    threads = std::max(threads, 1U);
+    for (u32 first = 0; first < count; first += threads) {
+        const Id index{first ? ctx.OpIAdd(ctx.U32[1], invocation, ctx.Const(first)) : invocation};
+        if (threads == 1) {
+            body(index);
+        } else {
+            If(ctx, ctx.OpULessThan(ctx.U1, index, ctx.Const(count)), [&] { body(index); });
+        }
+    }
 }
 
 /// The raw stage buffer word of line `line` for element `element` (a vertex or a primitive).
@@ -204,13 +209,13 @@ void MeshFallbackEpilogue(EmitContext& ctx) {
                             ctx.Const(mesh.max_primitives))};
         if (ctx.runtime_info.mesh_fallback_task) {
             // (a task thread starts at most one mesh workgroup: the slots it did not start output nothing)
-            const Id started{ctx.OpLoad(
-                ctx.U32[1], BufferWordAt(ctx, PushU64(ctx, ctx.mesh_fallback_payload_member_index), slot))};
+            const Id started{LoadWord(
+                ctx, BufferWordAt(ctx, PushU64(ctx, ctx.mesh_fallback_payload_member_index), slot))};
             count = ctx.OpSelect(ctx.U32[1], ctx.OpIEqual(ctx.U1, started, ctx.u32_zero_value),
                                  ctx.u32_zero_value, count);
         }
         If(ctx, ctx.OpIEqual(ctx.U1, LocalInvocation(ctx), ctx.u32_zero_value), [&] {
-            ctx.OpStore(BufferWord(ctx, ctx.mesh_fallback_records_member_index, slot), count);
+            StoreWord(ctx, BufferWord(ctx, ctx.mesh_fallback_records_member_index, slot), count);
         });
         const Id invocation{LocalInvocation(ctx)};
         Strided(ctx, mesh.max_primitives, ctx.mesh_threads, invocation, [&](Id primitive) {
@@ -230,12 +235,12 @@ void MeshFallbackEpilogue(EmitContext& ctx) {
                                    ctx.Const(corner)))};
                     const Id word{ctx.OpIAdd(ctx.U32[1], ctx.Const(MESH_FALLBACK_CAPACITY),
                                              ctx.OpIMul(ctx.U32[1], record, ctx.Const(words)))};
-                    ctx.OpStore(BufferWord(ctx, ctx.mesh_fallback_records_member_index, word),
+                    StoreWord(ctx, BufferWord(ctx, ctx.mesh_fallback_records_member_index, word),
                                 ctx.Const(1U));
                     for (u32 line = 0; line < mesh.vertex_lines.size(); ++line) {
                         const Id value{LineWord(ctx, ctx.mesh_attributes, vertex, 0,
                                                 static_cast<u32>(mesh.vertex_lines.size()), line)};
-                        ctx.OpStore(BufferWord(ctx, ctx.mesh_fallback_records_member_index,
+                        StoreWord(ctx, BufferWord(ctx, ctx.mesh_fallback_records_member_index,
                                                ctx.OpIAdd(ctx.U32[1], word,
                                                           ctx.Const(1U + line))),
                                     value);
@@ -244,7 +249,7 @@ void MeshFallbackEpilogue(EmitContext& ctx) {
                         const Id value{LineWord(ctx, ctx.mesh_attributes, primitive,
                                                 ctx.mesh_primitive_base,
                                                 static_cast<u32>(mesh.primitive_lines.size()), line)};
-                        ctx.OpStore(
+                        StoreWord(ctx,
                             BufferWord(ctx, ctx.mesh_fallback_records_member_index,
                                        ctx.OpIAdd(ctx.U32[1], word,
                                                   ctx.Const(
@@ -294,7 +299,7 @@ void TaskEpilogue(EmitContext& ctx) {
     // (relink) at most one mesh workgroup a task thread: each thread keeps or culls one meshlet (the programs compact them by subgroup
     // ballot). It was 65535, and a payload word a task left unwritten is anything: when the task culled everything, tens of thousands of
     // mesh workgroups for a draw held the GPU past Windows' two seconds, and the device was lost, on about half the first starts
-    const Id count{ctx.OpUMin(ctx.U32[1], ctx.OpLoad(ctx.U32[1], PayloadWord(ctx, ctx.Const(1U))),
+    const Id count{ctx.OpUMin(ctx.U32[1], LoadWord(ctx, PayloadWord(ctx, ctx.Const(1U))),
                               ctx.Const(task_cap(ctx.mesh_threads)))};
     if (ctx.mesh_fallback) {
         // (no OpEmitMeshTasksEXT: the mesh workgroups are a fixed dispatch; each thread that started one writes its
@@ -307,8 +312,10 @@ void TaskEpilogue(EmitContext& ctx) {
         // and the rest stay culled.)
         const Id started{ctx.OpULessThan(ctx.U1, LocalInvocation(ctx), count)};
         If(ctx, ctx.OpULessThan(ctx.U1, slot, ctx.Const(MESH_FALLBACK_CAPACITY)), [&] {
-            ctx.OpStore(BufferWordAt(ctx, PushU64(ctx, ctx.mesh_fallback_payload_member_index), slot),
-                        started);
+            // (a u32 word: 1 when the meshlet started, 0 when culled. A bool stored there is invalid SPIR-V, which RADV's
+            // parser rejects)
+            StoreWord(ctx, BufferWordAt(ctx, PushU64(ctx, ctx.mesh_fallback_payload_member_index), slot),
+                      ctx.OpSelect(ctx.U32[1], started, ctx.Const(1U), ctx.u32_zero_value));
             If(ctx, started, [&] {
                 const Id first{ctx.OpIAdd(
                     ctx.U32[1], ctx.Const(MESH_FALLBACK_CAPACITY),
@@ -319,9 +326,9 @@ void TaskEpilogue(EmitContext& ctx) {
                 static const bool strided{std::getenv("EDEN_FALLBACK_PAYLOAD_STRIDED") != nullptr};
                 const Id invocation{strided ? LocalInvocation(ctx) : ctx.u32_zero_value};
                 Strided(ctx, ctx.mesh_info.payload_words, strided ? ctx.mesh_threads : 1U, invocation, [&](Id index) {
-                    ctx.OpStore(BufferWordAt(ctx, PushU64(ctx, ctx.mesh_fallback_payload_member_index),
+                    StoreWord(ctx, BufferWordAt(ctx, PushU64(ctx, ctx.mesh_fallback_payload_member_index),
                                              ctx.OpIAdd(ctx.U32[1], first, index)),
-                                ctx.OpLoad(ctx.U32[1], PayloadWord(ctx, index)));
+                                LoadWord(ctx, PayloadWord(ctx, index)));
                 });
             });
         });
@@ -412,7 +419,7 @@ Id MeshFallbackSlot(EmitContext& ctx, Id workgroup) {
         return workgroup;
     }
     const Id at{ctx.OpIAdd(ctx.U32[1], ctx.Const(MESH_FALLBACK_CAPACITY * (1U + ctx.mesh_info.payload_words)), workgroup)};
-    return ctx.OpLoad(ctx.U32[1], BufferWordAt(ctx, PushU64(ctx, ctx.mesh_fallback_payload_member_index), at));
+    return LoadWord(ctx, BufferWordAt(ctx, PushU64(ctx, ctx.mesh_fallback_payload_member_index), at));
 }
 
 void EmitMeshFallbackVertexBody(EmitContext& ctx) {
@@ -469,8 +476,8 @@ void EmitMeshFallbackVertexBody(EmitContext& ctx) {
     const Id within{ctx.OpUMod(ctx.U32[1], vertex, ctx.Const(per_slot))};
     const Id primitive{ctx.OpUDiv(ctx.U32[1], within, ctx.Const(corners))};
     const Id corner{ctx.OpUMod(ctx.U32[1], within, ctx.Const(corners))};
-    const Id count{ctx.OpLoad(
-        ctx.U32[1], BufferWord(ctx, ctx.mesh_fallback_records_member_index, slot))};
+    const Id count{LoadWord(
+        ctx, BufferWord(ctx, ctx.mesh_fallback_records_member_index, slot))};
     // (relink, 0.7.9.4) A vertex past its workgroup's primitive count reads nothing of its record: it is put outside the clip
     // volume at once. The draw asks for every corner each slot may hold (~380 a slot on Kakariko's programs, the capacity
     // 384), and each of those read its whole record before the count was looked at
@@ -492,12 +499,12 @@ void EmitMeshFallbackVertexBody(EmitContext& ctx) {
                                                                 corner)),
                                           ctx.Const(words)))};
     const Id first{record};
-    const Id valid{ctx.OpLoad(
-        ctx.U32[1], BufferWord(ctx, ctx.mesh_fallback_records_member_index, first))};
+    const Id valid{LoadWord(
+        ctx, BufferWord(ctx, ctx.mesh_fallback_records_member_index, first))};
     const auto read = [&](u32 word) {
         return ctx.OpBitcast(
             ctx.F32[1],
-            ctx.OpLoad(ctx.U32[1], BufferWord(ctx, ctx.mesh_fallback_records_member_index,
+            LoadWord(ctx, BufferWord(ctx, ctx.mesh_fallback_records_member_index,
                                               ctx.OpIAdd(ctx.U32[1], first, ctx.Const(word)))));
     };
     std::array<Id, 4> position{};
@@ -570,7 +577,8 @@ Id EmitIsbeRead(EmitContext& ctx, Id address) {
         self = ctx.OpIAdd(ctx.U32[1], workgroup, ctx.MeshFallbackBase());
     }
     const Id index{ctx.OpShiftRightLogical(ctx.U32[1], address, ctx.Const(2U))};
-    const Id word{ctx.OpLoad(ctx.U32[1], PayloadWord(ctx, index))};
+    const Id pointer{PayloadWord(ctx, index)};
+    const Id word{ctx.mesh_fallback ? LoadWord(ctx, pointer) : ctx.OpLoad(ctx.U32[1], pointer)};   // (the fallback's: a device address)
     return ctx.OpSelect(ctx.U32[1], ctx.OpIEqual(ctx.U1, address, ctx.u32_zero_value), self,
                         word);
 }
@@ -587,7 +595,7 @@ Id EmitIsbeReadOutput(EmitContext& ctx, Id address) {
 void EmitIsbeWriteAttribute(EmitContext& ctx, Id address, Id value) {
     const Id index{ctx.OpShiftRightLogical(ctx.U32[1], address, ctx.Const(2U))};
     if (ctx.stage == Stage::Task) {
-        ctx.OpStore(PayloadWord(ctx, index), value);
+        StoreWord(ctx, PayloadWord(ctx, index), value);
         return;
     }
     ctx.OpStore(SharedWord(ctx, ctx.mesh_attributes, Clamped(ctx, index, ctx.mesh_attribute_words)),
@@ -614,7 +622,7 @@ void EmitMeshPrologue(EmitContext& ctx) {
     if (ctx.stage == Stage::Task) {
         // (relink) the count starts at nothing: task payload memory holds whatever the last task left, and a task that keeps no meshlet
         // never writes it. The barrier: every thread has done this before any of them goes on to write the real count
-        ctx.OpStore(PayloadWord(ctx, ctx.Const(1U)), ctx.u32_zero_value);
+        StoreWord(ctx, PayloadWord(ctx, ctx.Const(1U)), ctx.u32_zero_value);
         Barrier(ctx);
     }
     if (ctx.stage != Stage::Mesh) {

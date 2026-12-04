@@ -233,6 +233,9 @@ struct TextureDescriptor {
     /// lookup table: the program gives the handle of each array slot (HandleOp::Slot) and the
     /// shader picks the slot with an index it reads for itself.
     u32 handle_program{~0U};
+    /// The type is the instruction's own (TEX, TLD, TXD...) and no answer about the bound texture set it.
+    /// False for a size query that had to ask (TexturePass, ImageQueryDimensions), and for a descriptor it shares.
+    bool type_fixed{};
 
     auto operator<=>(const TextureDescriptor&) const = default;
 };

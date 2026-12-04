@@ -17,6 +17,8 @@
 #include <unordered_map>
 #include <vector>
 
+#include "vk_work.h"   // (last: RX_VK_RECORDER=defer drains before the destructions and the invalidate below)
+
 namespace mkwvk {
 
 VmaAllocator vma;
@@ -200,6 +202,39 @@ const uint64_t kImageBlock = (getenv("RX_VK_IMAGE_BLOCK_MB") ? (uint64_t)std::ma
 thread_local int image_pool_hint = 0;
 VmaPool asset_pool = VK_NULL_HANDLE;   // (relink, RX_VK_ASSET_POOL=1: the game's compressed textures, apart)
 
+// (relink) and the render targets' images in blocks of their own (texture_get's for a target: OoT's transient ones, made and let go
+// all the time). In the same blocks as the textures that stay, each one gone left a hole beside a texture that kept its block: the
+// pool's 47-54 blocks (6-6.9 GB) held 1.9-3.6 GB of images in Kokiri Forest, VRAM sat at 93-98% of what the driver allows, and an
+// image made there then took 30-70 ms (RTX 5070). RX_VK_TARGET_BLOCKS=0: in the textures' blocks, as before
+VmaPool target_image_pool = VK_NULL_HANDLE;
+bool target_pool_tried = false;
+VmaPool images_pool();
+VmaPool target_images_pool() {
+    if (target_pool_tried) return target_image_pool;
+    target_pool_tried = true;
+    static const bool off = getenv("RX_VK_TARGET_BLOCKS") && !atoi(getenv("RX_VK_TARGET_BLOCKS"));
+    if (off || !images_pool()) return VK_NULL_HANDLE;
+    VkImageCreateInfo rep{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};   // (the image pool's representative image: the same memory type)
+    rep.imageType = VK_IMAGE_TYPE_2D;
+    rep.format = VK_FORMAT_R8G8B8A8_UNORM;
+    rep.extent = {256, 256, 1};
+    rep.mipLevels = rep.arrayLayers = 1;
+    rep.samples = VK_SAMPLE_COUNT_1_BIT;
+    rep.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    VmaAllocationCreateInfo ai{};
+    ai.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+    ai.requiredFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+    uint32_t type = 0;
+    if (vmaFindMemoryTypeIndexForImageInfo(vma, &rep, &ai, &type) != VK_SUCCESS) return VK_NULL_HANDLE;
+    VmaPoolCreateInfo pi{};
+    pi.memoryTypeIndex = type;
+    pi.blockSize = kImageBlock;
+    if (vmaCreatePool(vma, &pi, &target_image_pool) != VK_SUCCESS) target_image_pool = VK_NULL_HANDLE;
+    logf("vk: render targets' images from blocks of their own (%llu MB, memory type %u)%s", (unsigned long long)(kImageBlock >> 20),
+         type, target_image_pool ? "" : ": not made");
+    return target_image_pool;
+}
+
 VmaPool images_pool() {
     if (image_pool_tried) return image_pool;
     image_pool_tried = true;
@@ -244,10 +279,116 @@ void note_image(VmaAllocation a, const VkImageCreateInfo& ci) {
     img_kind[a] = {k, info.size};
     img_kind_bytes[k] += info.size;
 }
-bool create_image_raw(const VkImageCreateInfo& ci, VkImage& image, VmaAllocation& allocation, bool dedicated);
-bool create_image(const VkImageCreateInfo& ci, VkImage& image, VmaAllocation& allocation, bool dedicated) {
+
+// (relink) The sampled textures' own pool, when they are compacted (RX_VK_COMPACT=1): VMA's defragmentation asks to move any
+// allocation of the pool it works on, and only vk_texture.cpp's images can be moved (it knows what they hold and who uses
+// them) or kept from being freed while a pass is open. The render targets' images stay in their blocks above; DLSS's, the
+// frame interpolation's and the scratch ones in the images' pool (which the image pool's defragmentation, below, works on)
+VmaPool texture_pool = VK_NULL_HANDLE;
+bool texture_pool_tried = false;
+VmaPool textures_pool() {
+    if (texture_pool_tried) return texture_pool;
+    texture_pool_tried = true;
+    VkImageCreateInfo rep{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};   // (the image pool's representative image: the same memory type)
+    rep.imageType = VK_IMAGE_TYPE_2D;
+    rep.format = VK_FORMAT_R8G8B8A8_UNORM;
+    rep.extent = {256, 256, 1};
+    rep.mipLevels = rep.arrayLayers = 1;
+    rep.samples = VK_SAMPLE_COUNT_1_BIT;
+    rep.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    VmaAllocationCreateInfo ai{};
+    ai.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+    ai.requiredFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+    uint32_t type = 0;
+    if (vmaFindMemoryTypeIndexForImageInfo(vma, &rep, &ai, &type) != VK_SUCCESS) return VK_NULL_HANDLE;
+    VmaPoolCreateInfo pi{};
+    pi.memoryTypeIndex = type;
+    pi.blockSize = kImageBlock;
+    if (vmaCreatePool(vma, &pi, &texture_pool) != VK_SUCCESS) texture_pool = VK_NULL_HANDLE;
+    logf("vk: textures from a pool of their own, %llu MB blocks (RX_VK_COMPACT)%s", (unsigned long long)(kImageBlock >> 20),
+         texture_pool ? "" : ": not made");
+    return texture_pool;
+}
+bool textures_pool_usage(uint64_t* block_bytes, uint64_t* free_bytes) {
+    if (!texture_pool) return false;
+    VmaStatistics st{};
+    vmaGetPoolStatistics(vma, texture_pool, &st);
+    *block_bytes = st.blockBytes, *free_bytes = st.blockBytes - std::min(st.blockBytes, st.allocationBytes);
+    return true;
+}
+
+// ---- the textures' pool compacted: VMA's defragmentation context and its open pass ----
+// (relink: the images are destroyed on the reaper thread, below; while a pass is open the sources VMA listed are not destroyed
+// there but deferred to the pass's end, as for the image pool's defragmentation: destroy_or_defer)
+std::mutex defrag_mu;   // (the reaper's destructions against the start and end of a pass: both defragmentations)
+std::vector<VmaAllocation> compact_busy;   // (the open compaction pass's sources, sorted)
+std::vector<std::pair<VkImage, VmaAllocation>> compact_deferred;
+void destroy_image(VkImage image, VmaAllocation allocation);
+namespace {
+VmaDefragmentationContext compact_ctx = VK_NULL_HANDLE;
+VmaDefragmentationPassMoveInfo compact_pass{};
+bool compact_in_pass = false;
+bool compact_over(uint64_t* freed_bytes, uint32_t* freed_blocks) {
+    VmaDefragmentationStats st{};
+    vmaEndDefragmentation(vma, compact_ctx, &st);
+    compact_ctx = VK_NULL_HANDLE;
+    if (freed_bytes) *freed_bytes = st.bytesFreed;
+    if (freed_blocks) *freed_blocks = st.deviceMemoryBlocksFreed;
+    return false;
+}
+}
+bool image_compact_begin(uint64_t max_bytes_a_pass, uint32_t max_moves_a_pass) {
+    if (compact_ctx || !texture_pool) return false;
+    VmaDefragmentationInfo di{};
+    di.pool = texture_pool;
+    di.maxBytesPerPass = max_bytes_a_pass;
+    di.maxAllocationsPerPass = max_moves_a_pass;
+    return vmaBeginDefragmentation(vma, &di, &compact_ctx) == VK_SUCCESS;
+}
+bool image_compact_active() { return compact_ctx != VK_NULL_HANDLE; }
+bool image_compact_pass(std::vector<ImageCompactMove>& moves, uint64_t* freed_bytes, uint32_t* freed_blocks) {
+    moves.clear();
+    if (!compact_ctx || compact_in_pass) return false;
+    std::lock_guard lk(defrag_mu);   // (an image the reaper destroys is gone before VMA lists the pass's sources, or deferred)
+    const VkResult r = vmaBeginDefragmentationPass(vma, compact_ctx, &compact_pass);
+    if (r != VK_INCOMPLETE) return compact_over(freed_bytes, freed_blocks);   // (VK_SUCCESS: nothing left to move; or an error)
+    compact_in_pass = true;
+    compact_busy.clear();
+    for (uint32_t i = 0; i < compact_pass.moveCount; i++) {
+        moves.push_back({compact_pass.pMoves[i].srcAllocation});
+        compact_busy.push_back(compact_pass.pMoves[i].srcAllocation);
+    }
+    std::sort(compact_busy.begin(), compact_busy.end());
+    return true;
+}
+bool image_compact_bind(size_t i, VkImage image) {
+    return compact_in_pass && i < compact_pass.moveCount &&
+           vmaBindImageMemory(vma, compact_pass.pMoves[i].dstTmpAllocation, image) == VK_SUCCESS;
+}
+void image_compact_ignore(size_t i) {
+    if (compact_in_pass && i < compact_pass.moveCount)
+        compact_pass.pMoves[i].operation = VMA_DEFRAGMENTATION_MOVE_OPERATION_IGNORE;
+}
+bool image_compact_pass_end(uint64_t* freed_bytes, uint32_t* freed_blocks) {
+    if (!compact_ctx || !compact_in_pass) return false;
+    VkResult r;
+    std::vector<std::pair<VkImage, VmaAllocation>> later;
+    {
+        std::lock_guard lk(defrag_mu);
+        compact_in_pass = false;
+        r = vmaEndDefragmentationPass(vma, compact_ctx, &compact_pass);
+        compact_busy.clear();
+        later.swap(compact_deferred);
+    }
+    for (auto& [img, a] : later) destroy_image(img, a);   // (what went while the pass was open: their allocations moved)
+    if (r == VK_INCOMPLETE) return true;
+    return compact_over(freed_bytes, freed_blocks);
+}
+
+bool create_image_raw(const VkImageCreateInfo& ci, VkImage& image, VmaAllocation& allocation, bool dedicated, bool target, bool textures);
+bool create_image(const VkImageCreateInfo& ci, VkImage& image, VmaAllocation& allocation, bool dedicated, bool target, bool textures) {
     const auto t0 = std::chrono::steady_clock::now();
-    const bool ok = create_image_raw(ci, image, allocation, dedicated);
+    const bool ok = create_image_raw(ci, image, allocation, dedicated, target, textures);
     {   // (issue 136: an image's creation that holds its thread, with what it was; the block's own line, above, says if that is it)
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         static std::atomic<int> logged{0};
@@ -264,7 +405,7 @@ bool create_image(const VkImageCreateInfo& ci, VkImage& image, VmaAllocation& al
 bool create_aliasing_image(VmaAllocation over, const VkImageCreateInfo& ci, VkImage& image) {
     return vmaCreateAliasingImage(vma, over, &ci, &image) == VK_SUCCESS;
 }
-bool create_image_raw(const VkImageCreateInfo& ci, VkImage& image, VmaAllocation& allocation, bool dedicated) {
+bool create_image_raw(const VkImageCreateInfo& ci, VkImage& image, VmaAllocation& allocation, bool dedicated, bool target, bool textures) {
     VmaAllocationCreateInfo ai{};
     ai.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
     // (in VRAM or not at all: an image VMA puts in system memory when VRAM is full is read over PCIe every frame,
@@ -294,8 +435,12 @@ bool create_image_raw(const VkImageCreateInfo& ci, VkImage& image, VmaAllocation
             if (vmaCreateImage(vma, &ci, &dai, &image, &allocation, nullptr) == VK_SUCCESS) return true;
         }
     }
-    VmaPool chosen = no_pool ? VK_NULL_HANDLE : images_pool();
-    if (chosen && asset_pool && image_pool_hint == 1) chosen = asset_pool;
+    // (the compacted textures' pool, the render targets' blocks, or the images' pool; a game asset of the images' pool in the
+    // asset pool with RX_VK_ASSET_POOL=1)
+    VmaPool chosen = no_pool ? VK_NULL_HANDLE
+                     : textures && textures_pool() ? textures_pool()
+                     : target && target_images_pool() ? target_images_pool() : images_pool();
+    if (chosen && chosen == image_pool && asset_pool && image_pool_hint == 1) chosen = asset_pool;
     if (VmaPool pool = chosen) {
         VmaAllocationCreateInfo pai = ai;
         pai.pool = pool;
@@ -303,6 +448,13 @@ bool create_image_raw(const VkImageCreateInfo& ci, VkImage& image, VmaAllocation
         if (vmaCreateImage(vma, &ci, &pai, &image, &allocation, nullptr) == VK_SUCCESS) return true;
     }
     if (vmaCreateImage(vma, &ci, &ai, &image, &allocation, nullptr) == VK_SUCCESS) return true;
+    if (ai.flags & VMA_ALLOCATION_CREATE_WITHIN_BUDGET_BIT) {
+        static std::atomic<int> told_budget{0};
+        if (told_budget++ < 10) logf("vk: image over budget, retrying without WITHIN_BUDGET");
+        VmaAllocationCreateInfo vai = ai;
+        vai.flags &= ~VMA_ALLOCATION_CREATE_WITHIN_BUDGET_BIT;
+        if (vmaCreateImage(vma, &ci, &vai, &image, &allocation, nullptr) == VK_SUCCESS) return true;
+    }
     // (relink) VRAM is full (a 4 GB card at a high resolution, #96): an image left unmade is a black screen, so it goes
     // to system memory instead, slow but drawn
     if (getenv("RX_VK_IMAGES_VRAM_ONLY")) return false;
@@ -320,8 +472,7 @@ bool create_image_raw(const VkImageCreateInfo& ci, VkImage& image, VmaAllocation
 // frees the blocks that emptied. While a pass is open its sources are not destroyed (VMA's rule): destroy_image defers them
 VmaDefragmentationContext defrag_ctx = nullptr;
 VmaDefragmentationPassMoveInfo defrag_info{};
-bool defrag_open = false;
-std::mutex defrag_mu;
+bool defrag_open = false;   // (defrag_mu: with the textures' compaction, above)
 std::vector<VmaAllocation> defrag_busy;   // (the open pass's sources, sorted)
 std::vector<std::pair<VkImage, VmaAllocation>> defrag_deferred;
 void destroy_image_now(VkImage image, VmaAllocation allocation);
@@ -422,6 +573,10 @@ void destroy_or_defer(VkImage image, VmaAllocation allocation) {
     std::lock_guard lk(defrag_mu);   // (held through the destruction: no defragmentation pass starts meanwhile)
     if (allocation && defrag_open && std::binary_search(defrag_busy.begin(), defrag_busy.end(), allocation)) {
         defrag_deferred.push_back({image, allocation});   // (a source of the open pass: once it ends)
+        return;
+    }
+    if (allocation && compact_in_pass && std::binary_search(compact_busy.begin(), compact_busy.end(), allocation)) {
+        compact_deferred.push_back({image, allocation});   // (a source of the open compaction pass: once it ends)
         return;
     }
     destroy_image_now(image, allocation);
@@ -535,6 +690,9 @@ bool create_buffer_cached(uint64_t size, VkBufferUsageFlags usage, VkBuffer& buf
 void flush_mapped(VmaAllocation allocation, uint64_t size) {
     if (size) vmaFlushAllocation(vma, allocation, 0, size);
 }
+void flush_mapped_range(VmaAllocation allocation, uint64_t offset, uint64_t size) {
+    if (size) vmaFlushAllocation(vma, allocation, offset, size);
+}
 void invalidate_mapped(VmaAllocation allocation, uint64_t size) {
     if (size) vmaInvalidateAllocation(vma, allocation, 0, size);
 }
@@ -553,6 +711,19 @@ bool create_device_buffer(uint64_t size, VkBufferUsageFlags usage, VkBuffer& buf
     return vmaCreateBuffer(vma, &bi, &ai, &buffer, &allocation, nullptr) == VK_SUCCESS;
 }
 /// (every heap: what VMA has in blocks and allocations there, what the process uses of it, its budget; one line)
+/// The image pools: their blocks, the images in them, and the free ranges between them (every 600 presents, with the heaps)
+void vma_log_image_blocks() {
+    for (VmaPool pool : {image_pool, target_image_pool, texture_pool}) {
+        if (!pool) continue;
+        VmaDetailedStatistics d{};
+        vmaCalculatePoolStatistics(vma, pool, &d);
+        logf("vk: image blocks%s: %u blocks %llu MB, %u images %llu MB; %u free ranges, the largest %llu MB",
+             pool == target_image_pool ? " (render targets)" : pool == texture_pool ? " (textures, compacted)" : "", d.statistics.blockCount,
+             (unsigned long long)(d.statistics.blockBytes >> 20), d.statistics.allocationCount,
+             (unsigned long long)(d.statistics.allocationBytes >> 20), d.unusedRangeCount,
+             (unsigned long long)(d.unusedRangeSizeMax >> 20));
+    }
+}
 void vma_log_heaps() {
     VmaBudget b[VK_MAX_MEMORY_HEAPS]{};
     vmaGetHeapBudgets(vma, b);
@@ -602,6 +773,10 @@ bool vram_usage(uint64_t* used, uint64_t* budget, uint64_t* block_free) {
                  (unsigned long long)(u >> 20), (unsigned long long)(t >> 20), (unsigned long long)((u - u / 10) >> 20));
         t = u - u / 10;
     }
+    // (a test: RX_VK_TEST_ALLOWED_MB=<n> reports what the driver allows as at most n MB, so a 16 GB card plays the eviction and
+    // keep-rendered paths an 8 GB card takes when its VRAM fills (the rainbow textures players saw there were never seen here otherwise))
+    static const uint64_t test_allowed = getenv("RX_VK_TEST_ALLOWED_MB") ? (uint64_t)atoi(getenv("RX_VK_TEST_ALLOWED_MB")) << 20 : 0;
+    if (test_allowed && t > test_allowed) t = test_allowed;
     *used = u, *budget = t;
     if (block_free) *block_free = f;
     // (for the kept blocks, above: how full video memory is, read without asking VMA from inside its own calls)

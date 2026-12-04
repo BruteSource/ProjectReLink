@@ -5,13 +5,15 @@ text is in `LICENSE`.
 
 Project ReLink is a modified version of Longshot (https://git.magicbean.dev/MagicBeanDev/Longshot), which is itself a fork
 of Hookshot (https://github.com/NotRexed/Hookshot) by NotRexed; both are released under the GPL-3.0-or-later. ReLink's
-changes to their code were made in November 2026.
+changes to their code were made in November and December 2026; in December 2026 ReLink also took in Longshot's own
+later changes and those of its contributors.
 
     Hookshot: Copyright (C) 2026 NotRexed and the Hookshot contributors
     Longshot: Copyright (C) 2026 the Longshot contributors
 
 Through them it also includes code from other projects under the GPL (Eden, suyu, TOTKPort's renderer) and parts under
-licenses that work with the GPL (Sirit, the Vulkan Memory Allocator, SDL, Opus, stb (stb_dxt among them), ARM's ASTC Encoder (Apache-2.0), zbic, the a64-kit tools, and AMD FidelityFX's FSR library shipped with its license); each
+licenses that work with the GPL (Sirit, the Vulkan Memory Allocator, SDL, Opus, stb (stb_dxt among them), ARM's ASTC Encoder (Apache-2.0), zbic, the a64-kit tools, AMD FidelityFX's FSR library shipped with its license, AMD's FidelityFX SDK sources and API headers (MIT), Dear ImGui (MIT), zstd's decoder (BSD), the
+Libertinus fonts (SIL Open Font License 1.1) and Kenney's Input Prompts fonts (CC0)); each
 keeps its copyright notices and license in its files and folders.
 
 The Travel page's list of places (`gpu/vk/oot_tp_places.h`) follows the destination list of the Fast Travel mod

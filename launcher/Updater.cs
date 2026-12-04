@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Windows;
 using static ReLink.Texts;
@@ -81,7 +82,7 @@ static class Updater
         var token = w.DownloadToken;
         using var http = Client(Timeout.InfiniteTimeSpan);
         w.Note(L("Recherche de la dernière version sur GitHub", "Asking GitHub for the latest release"));
-        string? setupUrl = null, setupApiUrl = null;
+        string? setupUrl = null, setupApiUrl = null, setupDigest = null;
         long setupSize = 0;
         using (var response = await GetWithRetries(w, http, Latest, token, "application/vnd.github+json", TimeSpan.FromSeconds(30)))
         using (var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token)))
@@ -91,13 +92,14 @@ static class Updater
                     setupUrl = asset.GetProperty("browser_download_url").GetString();
                     setupApiUrl = asset.GetProperty("url").GetString();
                     setupSize = asset.GetProperty("size").GetInt64();
+                    setupDigest = DigestText(asset);
                 }
         if (setupUrl == null) throw new InvalidOperationException(L($"La dernière version n'a pas de {SetupAsset}.", $"The latest release has no {SetupAsset}."));
         var cache = Path.Combine(Storage.Base, "update");
         Directory.CreateDirectory(cache);
         var setup = Path.Combine(cache, SetupAsset);
         w.Note(L("Téléchargement du nouveau ReLink", "Downloading the new ReLink"));
-        await DownloadWithRetries(w, http, setupUrl, setupApiUrl, setup, setupSize, token);
+        await DownloadWithRetries(w, http, setupUrl, setupApiUrl, setup, setupSize, setupDigest, token);
         var si = new ProcessStartInfo(setup) { UseShellExecute = false, WorkingDirectory = cache };
         foreach (var arg in args) si.ArgumentList.Add(arg);
         Process.Start(si);
@@ -134,7 +136,7 @@ static class Updater
             var token = w.DownloadToken;
             using var http = Client(Timeout.InfiniteTimeSpan);
             w.Note(L("Recherche de la dernière version sur GitHub", "Asking GitHub for the latest release"));
-            string? newTag = null, setupUrl = null, setupApiUrl = null;
+            string? newTag = null, setupUrl = null, setupApiUrl = null, setupDigest = null;
             long setupSize = 0;
             using (var response = await GetWithRetries(w, http, Latest, token, "application/vnd.github+json", TimeSpan.FromSeconds(30)))
             using (var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token)))
@@ -146,6 +148,7 @@ static class Updater
                         setupUrl = asset.GetProperty("browser_download_url").GetString();
                         setupApiUrl = asset.GetProperty("url").GetString();
                         setupSize = asset.GetProperty("size").GetInt64();
+                        setupDigest = DigestText(asset);
                     }
             }
             if (newTag == null || setupUrl == null)
@@ -159,7 +162,7 @@ static class Updater
             Directory.CreateDirectory(cache);
             w.Note(L($"Téléchargement de la mise à jour {newTag}", $"Downloading the update for {newTag}"));
             var setup = Path.Combine(cache, SetupAsset);
-            await DownloadWithRetries(w, http, setupUrl, setupApiUrl, setup, setupSize, token, w.DownloadProgress);
+            await DownloadWithRetries(w, http, setupUrl, setupApiUrl, setup, setupSize, setupDigest, token, w.DownloadProgress);
             var si = new ProcessStartInfo(setup) { UseShellExecute = false, WorkingDirectory = cache };
             foreach (var arg in new[] { "--update", folder, "--tag", newTag, "--fetched" }) si.ArgumentList.Add(arg);
             Process.Start(si);
@@ -214,15 +217,31 @@ static class Updater
             last, (last as HttpRequestException)?.StatusCode);
     }
 
-    static async Task DownloadWithRetries(MainWindow w, HttpClient http, string url, string? apiUrl, string path, long size,
-        CancellationToken token, Action<double>? progress = null)
+    static string? DigestText(JsonElement asset) =>
+        asset.TryGetProperty("digest", out var digest) && digest.ValueKind == JsonValueKind.String ? digest.GetString() : null;
+
+    static string NoDigest => L("GitHub n'a pas fourni d'empreinte SHA-256 valide pour ce téléchargement.",
+                                "GitHub did not provide a valid SHA-256 digest for this download.");
+
+    /// The asset's SHA-256 as GitHub's release API gives it ("sha256:<64 hex>"): the download must match it, or it is not used
+    static byte[] ParseDigest(string? digest)
     {
+        if (digest == null || !digest.StartsWith("sha256:", StringComparison.Ordinal) || digest.Length != 71)
+            throw new InvalidDataException(NoDigest);
+        try { return Convert.FromHexString(digest[7..]); }
+        catch (FormatException e) { throw new InvalidDataException(NoDigest, e); }
+    }
+
+    static async Task DownloadWithRetries(MainWindow w, HttpClient http, string url, string? apiUrl, string path, long size,
+        string? digest, CancellationToken token, Action<double>? progress = null)
+    {
+        var expectedHash = ParseDigest(digest);   // Only the selected asset needs a digest; before any payload request.
         Exception? last = null;
         for (var attempt = 0; attempt <= RetryDelays.Length; attempt++)
         {
             try
             {
-                await DownloadOnce(http, url, path, size, token, progress, apiAsset: false);
+                await DownloadOnce(http, url, path, size, expectedHash, token, progress, apiAsset: false);
                 return;
             }
             catch (Exception e) when (IsTransient(e))
@@ -234,7 +253,7 @@ static class Updater
             {
                 try
                 {
-                    await DownloadOnce(http, apiUrl, path, size, token, progress, apiAsset: true);
+                    await DownloadOnce(http, apiUrl, path, size, expectedHash, token, progress, apiAsset: true);
                     return;
                 }
                 catch (Exception e) when (IsTransient(e))
@@ -254,36 +273,55 @@ static class Updater
             last, (last as HttpRequestException)?.StatusCode);
     }
 
-    static async Task DownloadOnce(HttpClient http, string url, string path, long size, CancellationToken token,
-        Action<double>? progress, bool apiAsset)
+    static async Task DownloadOnce(HttpClient http, string url, string path, long size, byte[] expectedHash,
+        CancellationToken token, Action<double>? progress, bool apiAsset)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        if (apiAsset) request.Headers.Accept.ParseAdd("application/octet-stream");
-        using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
-        if (!response.IsSuccessStatusCode) throw HttpFailure(response);
-
-        var total = response.Content.Headers.ContentLength ?? size;
-        await using var from = await response.Content.ReadAsStreamAsync(token);
-        await using var to = File.Create(path);
-        var buffer = new byte[1 << 20];
-        long have = 0;
-        var shown = DateTime.MinValue;
-        int n;
-        while (true)
+        var partial = path + ".part-" + Guid.NewGuid().ToString("N");
+        var owned = false;
+        try
         {
-            try { n = await from.ReadAsync(buffer, token); }
-            catch (IOException e) { throw new HttpRequestException(L("La connexion s'est interrompue.", "The download connection ended unexpectedly."), e); }
-            if (n == 0) break;
-            await to.WriteAsync(buffer.AsMemory(0, n), token);
-            have += n;
-            if (progress != null && total > 0 && DateTime.UtcNow - shown > TimeSpan.FromMilliseconds(200))
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            if (apiAsset) request.Headers.Accept.ParseAdd("application/octet-stream");
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
+            if (!response.IsSuccessStatusCode) throw HttpFailure(response);
+
+            var total = response.Content.Headers.ContentLength ?? size;
+            await using (var from = await response.Content.ReadAsStreamAsync(token))
+            await using (var to = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                shown = DateTime.UtcNow;
-                progress(Math.Min(1.0, (double)have / total));
+                owned = true;
+                using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                var buffer = new byte[1 << 20];
+                long have = 0;
+                var shown = DateTime.MinValue;
+                int n;
+                while (true)
+                {
+                    try { n = await from.ReadAsync(buffer, token); }
+                    catch (IOException e) { throw new HttpRequestException(L("La connexion s'est interrompue.", "The download connection ended unexpectedly."), e); }
+                    if (n == 0) break;
+                    await to.WriteAsync(buffer.AsMemory(0, n), token);
+                    hash.AppendData(buffer, 0, n);
+                    have += n;
+                    if (progress != null && total > 0 && DateTime.UtcNow - shown > TimeSpan.FromMilliseconds(200))
+                    {
+                        shown = DateTime.UtcNow;
+                        progress(Math.Min(1.0, (double)have / total));
+                    }
+                }
+                if (total > 0 && have != total)
+                    throw new HttpRequestException(L($"Le téléchargement s'est arrêté trop tôt ({have >> 20} sur {total >> 20} Mo).", $"The download ended early ({have >> 20} of {total >> 20} MB)."));
+                if (!CryptographicOperations.FixedTimeEquals(hash.GetHashAndReset(), expectedHash))
+                    throw new InvalidDataException(L("Le fichier téléchargé ne correspond pas à l'empreinte SHA-256 donnée par GitHub.",
+                                                     "The download did not match GitHub's SHA-256 digest."));
             }
+            File.Move(partial, path, overwrite: true);
         }
-        if (total > 0 && have != total)
-            throw new HttpRequestException(L($"Le téléchargement s'est arrêté trop tôt ({have >> 20} sur {total >> 20} Mo).", $"The download ended early ({have >> 20} of {total >> 20} MB)."));
+        finally
+        {
+            if (owned)
+                try { File.Delete(partial); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
     }
 
     static HttpRequestException HttpFailure(HttpResponseMessage response) =>

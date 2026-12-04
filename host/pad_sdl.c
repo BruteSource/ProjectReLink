@@ -20,6 +20,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "hos_sdl.h"
+#include "hd_rumble.h"
 #include "hos_motion.h"
 #include "hos_stick.h"
 #include "../gpu/vk/vk_api.h"   /* (HOS_PAD_*) */
@@ -28,7 +29,7 @@ void hos_host_thread_register_self(const char *name);   /* hos_prof.c */
 
 /* (BTN_A ... BTN_RIGHT are HOS_PAD_SOUTH ... HOS_PAD_RIGHT) */
 enum { BTN_A, BTN_B, BTN_X, BTN_Y, BTN_BACK, BTN_GUIDE, BTN_START, BTN_LSTICK, BTN_RSTICK, BTN_LSHOULDER, BTN_RSHOULDER,
-       BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_MISC1, BTN_N = 21 };
+       BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_MISC1, BTN_TOUCHPAD = 20, BTN_N = 21 };
 enum { AX_LX, AX_LY, AX_RX, AX_RY, AX_LT, AX_RT };
 
 #define MAX_PADS 8
@@ -40,9 +41,14 @@ static struct {
     int32_t id;
     uint16_t rumble_lo, rumble_hi;
     int64_t rumble_ns;
+    uint8_t hd, hd_kind, hd_ever;   /* HD rumble (hd_rumble.h): HD_RUMBLE_UNKNOWN / ON / OFF, the pad's kind, sent once */
+    uint8_t hd_sent[HD_RUMBLE_PACKET_SIZE];
+    int64_t hd_ns;
     int motion, motion_on;
     int64_t motion_retry_ns, used_ns;
     uint64_t input_sig;
+    unsigned rested;   /* (relink) the sticks' axes seen at rest since it was opened, a bit each: only those steer */
+    signed char held[4];   /* (the way each axis was last held, -1, 0 or 1: one held the other way has passed its rest) */
     uint32_t serial;
     float bias[3], bias_t;
     int has_bias;
@@ -52,11 +58,17 @@ static SRWLOCK state_lock = SRWLOCK_INIT;
 static uint64_t state_buttons;
 static int32_t state_stick[4];
 static int state_count;
+static char state_name[128];   /* the first controller's name (host/prompts.c: the button prompts' Auto) */
 static volatile LONG rumble_low, rumble_high;   /* 0..65535, set by the vibration HLE */
+/* the game's own vibration values per side (0 left, 1 right: {amp_low, freq_low, amp_high, freq_high}), for the pads
+   that play HD rumble; silence until the game sends one */
+static SRWLOCK hd_lock = SRWLOCK_INIT;
+static float hd_values[2][4] = {{0.0f, 160.0f, 0.0f, 320.0f}, {0.0f, 160.0f, 0.0f, 320.0f}};
 /* (motion) the pad read and its filter (the polling thread's own), then what the game is handed (under state_lock): the
    last HOS_MOTION_HISTORY readings, newest at motion_hist[motion_head]; gyro_status for the menu */
 static HosMotion motion;
-static int64_t motion_ns, motion_reading_ns, motion_log_ns, motion_readings;
+static int64_t motion_ns, motion_reading_ns, motion_log_ns, motion_readings, motion_start_ns;
+static int motion_warned;
 static int motion_pad = -1;
 static uint32_t motion_serial;
 static HosMotionSample motion_hist[HOS_MOTION_HISTORY];
@@ -119,6 +131,49 @@ static void rumble_strength(unsigned heavy, unsigned light, int percent, uint16_
     out[1] = (uint16_t)l;
 }
 
+/* A pad SDL just opened: HD rumble when it is a Switch Pro Controller or a Joy-Con and the SDL has the effect call
+   (HOS_HD_RUMBLE=0: never); whether SDL's driver takes it shows with the first packet. */
+static void hd_open(int i, void *gc) {
+    static int env_off = -1;
+    if (env_off < 0) {
+        const char *e = getenv("HOS_HD_RUMBLE");
+        env_off = e && !strcmp(e, "0");
+    }
+    pads[i].hd_kind = (uint8_t)hd_rumble_kind(hos_sdl_load(), hos_sdl_pad_type(gc));
+    pads[i].hd = (uint8_t)hd_rumble_start(pads[i].hd_kind, hos_sdl_pad_has_effect(), env_off);
+    pads[i].hd_ever = 0;
+    pads[i].hd_ns = 0;
+    const uint8_t n[4] = {0x00, 0x01, 0x40, 0x40};
+    hd_rumble_packet(HD_RUMBLE_PRO, n, n, pads[i].hd_sent);
+}
+
+/* A pad's HD rumble, each poll: its packet when due (hd_rumble_due). 1 when the pad plays HD rumble (the motor rumble
+   is not sent to it); 0 when it does not, or SDL just refused it (then it gets the motor rumble from now on). side:
+   the left side's bytes, the right's, and both merged (for a single Joy-Con, which has only one). */
+static int hd_poll(int i, const uint8_t side[3][4], long long now) {
+    if (pads[i].hd == HD_RUMBLE_OFF) return 0;
+    uint8_t packet[HD_RUMBLE_PACKET_SIZE];
+    const int single = pads[i].hd_kind == HD_RUMBLE_JOYCON_LEFT || pads[i].hd_kind == HD_RUMBLE_JOYCON_RIGHT;
+    hd_rumble_packet(pads[i].hd_kind, single ? side[2] : side[0], single ? side[2] : side[1], packet);
+    if (!hd_rumble_due(packet, pads[i].hd_sent, pads[i].hd_ever, now, pads[i].hd_ns)) return 1;
+    const int was = pads[i].hd;
+    pads[i].hd = (uint8_t)hd_rumble_after_send(hos_sdl_pad_effect(pads[i].gc, packet, sizeof packet));
+    if (pads[i].hd == HD_RUMBLE_OFF) {   /* (refused: HD rumble off for this pad until it is closed and opened again.
+                                           SDL3 queues the write, so false means the driver does not support the effect,
+                                           not a write that failed once) */
+        hos_log("hid: \"%s\" did not take HD rumble (%s): its rumble goes to its motors", hos_sdl_pad_name(pads[i].gc),
+                hos_sdl_error());
+        pads[i].rumble_lo = pads[i].rumble_hi = 0;   /* (the motor path sends what is playing at once) */
+        pads[i].rumble_ns = 0;
+        return 0;
+    }
+    if (was == HD_RUMBLE_UNKNOWN) hos_log("hid: HD rumble on \"%s\"", hos_sdl_pad_name(pads[i].gc));
+    memcpy(pads[i].hd_sent, packet, sizeof packet);
+    pads[i].hd_ns = now;
+    pads[i].hd_ever = 1;
+    return 1;
+}
+
 /* (motion) the sensors on while Motion controls is on (HOS_OPT_GYRO, on without the menu), off otherwise; the pad with
    them that was used last read into the filter. count: the pads open */
 static void motion_poll(int64_t now, int count) {
@@ -173,30 +228,49 @@ static void motion_poll(int64_t now, int count) {
             memcpy(motion.bias, pads[pick].bias, sizeof motion.bias), motion.learned_t = pads[pick].bias_t;
         motion_pad = pick, motion_serial = pads[pick].serial, motion_ns = now;
         fresh = 1;
+        motion_start_ns = now, motion_warned = 0;
         hos_log("hid: motion controls from \"%s\"", hos_sdl_pad_name(pads[pick].gc));
     }
     /* the filter runs outside the lock (the game's input calls take it); a repeat of the last reading is no reading */
     const int64_t dt_ns = now - motion_ns;
     motion_ns = now;
+    {   /* (the Motion deadzone row: the console's tight, standard and loose zero-drift thresholds, turns a second) */
+        static const float zone[3] = {HOS_MOTION_THRESHOLD_TIGHT, HOS_MOTION_THRESHOLD, HOS_MOTION_THRESHOLD_LOOSE};
+        const int z = rx_option(HOS_OPT_GYRO_DEADZONE, 1);
+        motion.threshold = zone[z < 0 ? 0 : z > 2 ? 2 : z];
+    }
     if (!hos_motion_update(&motion, a, g, (float)(dt_ns / 1e9), rx_option(HOS_OPT_GYRO_SENS_X, 100) / 100.0f,
                            rx_option(HOS_OPT_GYRO_SENS_Y, 100) / 100.0f, rx_option(HOS_OPT_GYRO_INV_X, 0),
                            rx_option(HOS_OPT_GYRO_INV_Y, 0)) && !fresh)
         return;
+    if (!motion_warned && motion.learned_t <= 0 && now - motion_start_ns > 30000000000LL) {
+        motion_warned = 1;   /* (a pad noisier than the stillness test allows: its drift is never taken off) */
+        hos_log("hid: motion: \"%s\" has not been set down yet, so its gyroscope's drift is not learned: set it on a "
+                "table for a second (if it is on a table and this stays, its sensor may be noisier than the stillness "
+                "test allows)", hos_sdl_pad_name(pads[pick].gc));
+    }
     if (debug && now >= motion_log_ns) {   /* (twice a second: what the game gets) */
         motion_log_ns = now + 500000000LL;
-        /* (relink, issue 8) and the raw readings, the gyro's spread and how long the pad has been still: a Switch Pro pad
-           whose bias was never learned, and whose left/right went the wrong way, could not be told apart from the line alone */
-        hos_log("hid: motion: up (%+.2f, %+.2f, %+.2f), pitch/yaw/roll %+.2f %+.2f %+.2f rad/s, aim tilt %+.3f, yaw "
-                "%+.3f turns/s, bias (%+.4f, %+.4f, %+.4f); raw gyro (%+.3f, %+.3f, %+.3f) rad/s, accel (%+.2f, %+.2f, %+.2f) "
-                "m/s2, gyro spread %.4f rad/s (still under %.2f), accel %.3f G spread %.4f, still %.1f s",
-                motion.up[0], motion.up[1], motion.up[2], motion.rates[0], motion.rates[1], motion.rates[2], motion.pitch,
-                motion.out.gyro[1], motion.bias[0], motion.bias[1], motion.bias[2], g[0], g[1], g[2], a[0], a[1], a[2],
-                sqrtf(motion.gvar), HOS_MOTION_STILL_GYRO, motion.amean, sqrtf(motion.avar), motion.still_t);
+        /* (relink) what the game gets, and the raw readings, the gyro's spread and how long the pad has been still: a
+           Switch Pro pad whose bias was never learned, and whose left/right went the wrong way, could not be told apart
+           from the game's values alone */
+        hos_log("hid: motion: accel (%+.2f, %+.2f, %+.2f) G, gyro (%+.3f, %+.3f, %+.3f) turns/s, direction rows "
+                "(%+.2f %+.2f %+.2f / %+.2f %+.2f %+.2f / %+.2f %+.2f %+.2f), bias (%+.4f, %+.4f, %+.4f), up (%+.2f, %+.2f, "
+                "%+.2f); raw gyro (%+.3f, %+.3f, %+.3f) rad/s, accel (%+.2f, %+.2f, %+.2f) m/s2, gyro spread %.4f rad/s "
+                "(still under %.3f), accel %.3f G spread %.4f, still %.1f s", motion.out.accel[0],
+                motion.out.accel[1], motion.out.accel[2], motion.out.gyro[0], motion.out.gyro[1], motion.out.gyro[2],
+                motion.out.direction[0], motion.out.direction[1], motion.out.direction[2], motion.out.direction[3],
+                motion.out.direction[4], motion.out.direction[5], motion.out.direction[6], motion.out.direction[7],
+                motion.out.direction[8], motion.bias[0], motion.bias[1], motion.bias[2], motion.up[0], motion.up[1],
+                motion.up[2], g[0], g[1], g[2], a[0], a[1], a[2], sqrtf(motion.gvar), HOS_MOTION_STILL_GYRO, motion.amean,
+                sqrtf(motion.avar), motion.still_t);
     }
     HosMotionSample r;
     r.st = motion.out;
     r.n = ++motion_readings;
-    r.dt_ns = fresh ? 5000000 : now - motion_reading_ns;   /* (the time since the reading before) */
+    /* (the time since the reading before, capped as the filter caps it: a stalled pad's next reading is no jump) */
+    r.dt_ns = fresh ? 5000000 : now - motion_reading_ns;
+    if (r.dt_ns > (int64_t)(HOS_MOTION_DT_MAX * 1e9)) r.dt_ns = (int64_t)(HOS_MOTION_DT_MAX * 1e9);
     motion_reading_ns = now;
     AcquireSRWLockExclusive(&state_lock);
     motion_head = (motion_head + 1) % HOS_MOTION_HISTORY;
@@ -240,10 +314,13 @@ static void pads_poll(void) {
                 pads[slot].id = hos_sdl_pad_id(gc);
                 pads[slot].rumble_lo = pads[slot].rumble_hi = 0;
                 pads[slot].rumble_ns = 0;
+                hd_open(slot, gc);
                 pads[slot].motion = hos_sdl_pad_has_sensor(gc, HOS_SDL_SENSOR_GYRO) && hos_sdl_pad_has_sensor(gc, HOS_SDL_SENSOR_ACCEL);
                 pads[slot].motion_on = 0;
                 pads[slot].motion_retry_ns = 0;
                 pads[slot].used_ns = now, pads[slot].input_sig = 0;   /* (just connected: the one about to be used) */
+                pads[slot].rested = 0;
+                memset(pads[slot].held, 0, sizeof pads[slot].held);
                 pads[slot].serial = ++pads_opened;
                 pads[slot].has_bias = 0;
                 hos_log("hid: controller \"%s\" connected (SDL)%s", hos_sdl_pad_name(gc),
@@ -254,17 +331,33 @@ static void pads_poll(void) {
         int32_t s[4] = {0};
         int count = 0;
         int rx_option(int id, int otherwise);
-        const int strength = rx_option(9, 100);   /* (the menu's Rumble strength) */
+        const int strength = rx_option(9, 100);   /* (the menu's Rumble strength: the motors' and HD rumble's) */
         const int dz_left = hos_stick_deadzone_percent(0), dz_right = hos_stick_deadzone_percent(1);
         uint16_t motors[2];
         rumble_strength((uint16_t)rumble_low, (uint16_t)rumble_high, strength, motors);
         const uint16_t lo = motors[0], hi = motors[1];
+        uint8_t side[3][4];   /* (the HD rumble pads': each side's bytes, then both merged for a single Joy-Con) */
+        {
+            float hv[2][4], felt[3][4];
+            AcquireSRWLockShared(&hd_lock);
+            memcpy(hv, hd_values, sizeof hv);
+            ReleaseSRWLockShared(&hd_lock);
+            hd_rumble_felt(hv[0], felt[0]);   /* (the game's small amplitudes, as the motors get them) */
+            hd_rumble_felt(hv[1], felt[1]);
+            hd_rumble_encode(felt[0], strength, side[0]);
+            hd_rumble_encode(felt[1], strength, side[1]);
+            hd_rumble_merge(felt[0], felt[1], felt[2]);
+            hd_rumble_encode(felt[2], strength, side[2]);
+        }
         for (int i = 0; i < MAX_PADS; i++) {
             void *gc = pads[i].gc;
             if (!gc) continue;
             count++;
             for (int k = BTN_A; k <= BTN_RIGHT; k++)   /* (SDL3's gamepad buttons are in SDL2's order) */
                 if (hos_sdl_pad_button(gc, k)) b |= 1ULL << k;
+            /* (relink) a DualShock 4's or DualSense's touchpad click: it opens the Insert menu as F1 does (vk_menu.cpp).
+               SDL numbers it 20, past the buttons above; an SDL without it answers 0 */
+            if (hos_sdl_pad_button(gc, BTN_TOUCHPAD)) b |= 1ULL << HOS_PAD_TOUCHPAD;
             if (hos_sdl_pad_axis(gc, AX_LT) > 8000) b |= 1ULL << HOS_PAD_LTRIGGER;
             if (hos_sdl_pad_axis(gc, AX_RT) > 8000) b |= 1ULL << HOS_PAD_RTRIGGER;
             const int inv_x = rx_option(16, 0);
@@ -272,7 +365,18 @@ static void pads_poll(void) {
             int32_t l[2], r[2];   /* (round dead zones, the Controls tab's: host/hos_stick.h) */
             hos_stick_apply(hos_sdl_pad_axis(gc, AX_LX), hos_sdl_pad_axis(gc, AX_LY), dz_left, l);
             hos_stick_apply(hos_sdl_pad_axis(gc, AX_RX), hos_sdl_pad_axis(gc, AX_RY), dz_right, r);
-            const int32_t v[4] = {stick_value(l[0], 0), stick_value(l[1], 1), stick_value(r[0], inv_x), stick_value(r[1], inv_y ? 0 : 1)};
+            int32_t v[4] = {stick_value(l[0], 0), stick_value(l[1], 1), stick_value(r[0], inv_x), stick_value(r[1], inv_y ? 0 : 1)};
+            /* (relink) An axis steers once it has been seen at rest (inside the dead zone) since the pad was opened. The sticks are
+               the strongest of all the pads', so a device whose axis reads held for good (a mapping that puts a trigger or an
+               unused axis on a stick, a second virtual pad) turned the camera or walked Link in circles on its own, with the
+               player's pad at rest (seen with an Xbox 360 pad on Linux and a wired GameSir pad). A real stick rests at the start. */
+            /* (a worn stick resting just past a small dead zone counts once it is pushed the other way: it went past its rest) */
+            for (int k = 0; k < 4; k++) {
+                const signed char way = (signed char)(v[k] > 0 ? 1 : v[k] < 0 ? -1 : 0);
+                if (!way || (pads[i].held[k] && way != pads[i].held[k])) pads[i].rested |= 1u << k;
+                pads[i].held[k] = way;
+                if (!(pads[i].rested >> k & 1)) v[k] = 0;
+            }
             for (int k = 0; k < 4; k++)
                 if ((v[k] < 0 ? -v[k] : v[k]) > (s[k] < 0 ? -s[k] : s[k])) s[k] = v[k];
             {   /* (motion: the pad last used; a stick counts by which way it is pushed, not by how far) */
@@ -282,6 +386,7 @@ static void pads_poll(void) {
                 for (int k = 0; k < 4; k++) sig |= (uint64_t)(v[k] > 0 ? 1 : v[k] < 0 ? 2 : 0) << (32 + 2 * k);
                 if (sig != pads[i].input_sig) pads[i].input_sig = sig, pads[i].used_ns = now;
             }
+            if (hd_poll(i, side, now)) continue;
             if (rumble_due(lo, hi, pads[i].rumble_lo, pads[i].rumble_hi, now, pads[i].rumble_ns)) {
                 hos_sdl_pad_rumble(gc, lo, hi, lo || hi ? 1000 : 0);
                 pads[i].rumble_lo = lo;
@@ -294,6 +399,13 @@ static void pads_poll(void) {
         state_buttons = b;
         memcpy(state_stick, s, sizeof s);
         state_count = count;
+        state_name[0] = 0;
+        for (int i = 0; i < MAX_PADS; i++)
+            if (pads[i].gc) {
+                const char *name = hos_sdl_pad_name(pads[i].gc);
+                snprintf(state_name, sizeof state_name, "%s", name ? name : "");
+                break;
+            }
         ReleaseSRWLockExclusive(&state_lock);
 }
 
@@ -359,6 +471,12 @@ int hos_sdl_motion_history(HosMotionSample *out, int max) {
 }
 /* (the Insert menu's Motion controls row) 0 no controller, 1 controllers with no gyroscope, 2 one with a gyroscope */
 int hos_sdl_gyro_status(void) { return (int)gyro_status; }
+/* The first open controller's name into out ("" with none) */
+void hos_sdl_pad_first_name(char *out, size_t cap) {
+    AcquireSRWLockShared(&state_lock);
+    snprintf(out, cap, "%s", state_name);
+    ReleaseSRWLockShared(&state_lock);
+}
 
 /* Vibration from the game (0..1 amplitudes of the low and high bands), for the pads that rumble. */
 void hos_sdl_rumble(float low, float high) {
@@ -368,4 +486,12 @@ void hos_sdl_rumble(float low, float high) {
     if (high > 1) high = 1;
     InterlockedExchange(&rumble_low, (LONG)(low * 65535));
     InterlockedExchange(&rumble_high, (LONG)(high * 65535));
+}
+
+/* The game's own vibration value for one side (0 left, 1 right; {amp_low, freq_low, amp_high, freq_high}), for the
+   pads that play HD rumble (hd_rumble.h); nn_hid.c's vibration_send, beside hos_sdl_rumble. */
+void hos_sdl_rumble_hd(int side, const float value[4]) {
+    AcquireSRWLockExclusive(&hd_lock);
+    memcpy(hd_values[side & 1], value, sizeof hd_values[0]);
+    ReleaseSRWLockExclusive(&hd_lock);
 }

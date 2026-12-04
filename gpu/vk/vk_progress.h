@@ -94,6 +94,13 @@ inline std::string percent_text(size_t done, size_t total) {
     if (p > 99 && done < total) p = 99;
     return std::to_string(p) + "%";
 }
+/// "32%" of a fraction: rounded down, and 99% until it is 1
+inline std::string percent_of(double f) {
+    if (f < 0) return "";
+    int p = f >= 1 ? 100 : (int)(f * 100);
+    if (p > 99 && f < 1) p = 99;
+    return std::to_string(p) + "%";
+}
 
 /// What the start-up screen shows (vk_startup_paint.h draws it): the project's mark being written, one number and one line
 struct StartupView {
@@ -119,12 +126,70 @@ struct StartupState {
     double since_finished = -1;   // (seconds since the work ended, a long start's last moment: the mark closing)
     bool prepared = false, finished = false, stopping = false;
     bool staff_shown = false;     // (the screen showed the staff open: its ending is played in full, kStartupOutro)
+    double whole = -1;   // (the one bar over every stage, PrepareBar::fraction, with left its time left; negative: the stages'
+                         // shares, startup_overall)
+};
+
+/// The whole preparation on one bar: its parts, 0 the shader programs, 1 the pipelines the notes predict, 2 the noted
+/// pipelines, each counted in what one of it costs (kCost, in shader programs' time) and each in the total from the start. The
+/// predicted pipelines were a step of their own after a full bar: the bar sat at 100% while thousands of them were built. A part
+/// not counted yet stands in the total at its guess (from the files on disk), and at its count once it reports one; a part that
+/// does not run (a start with nothing to prepare) is skipped, out of the total. The bar never goes back, and reaches 1 only when
+/// every part has
+struct PrepareBar {
+    // (an RTX 3090, 24 threads, a cold driver cache: 38,809 programs translated, their compute pipelines warmed, in 131 s, ~295 a
+    // second; 43,414 predicted pipelines built in 306 s, ~142 a second: a pipeline costs about two programs. Only the shares
+    // matter: the time left is taken from the bar's own rate)
+    static constexpr double kCost[3] = {1.0, 2.0, 2.0};
+    size_t done[3]{}, total[3]{};
+    bool counted[3]{}, skipped[3]{};
+    double shown = 0;
+
+    /// A part's guess, until it is counted
+    void guess(int part, size_t n) {
+        if (!counted[part] && !skipped[part]) total[part] = n;
+    }
+    /// A part that does not run
+    void skip(int part) { skipped[part] = true, done[part] = total[part] = 0; }
+    /// A part's progress (done of total, its count now); the parts before it are over
+    void at(int part, size_t d, size_t t) {
+        for (int k = 0; k < part; k++)
+            if (!skipped[k]) counted[k] = true, done[k] = total[k];
+        counted[part] = true, total[part] = t, done[part] = std::min(d, t);
+    }
+    /// The parts before this one over (it is not counted yet)
+    void reach(int part) {
+        for (int k = 0; k < part; k++)
+            if (!skipped[k]) counted[k] = true, done[k] = total[k];
+    }
+    /// Every part over
+    void finish() {
+        for (int k = 0; k < 3; k++)
+            if (!skipped[k]) counted[k] = true, done[k] = total[k];
+    }
+    double units_done() const { return done[0] * kCost[0] + done[1] * kCost[1] + done[2] * kCost[2]; }
+    double units_total() const { return total[0] * kCost[0] + total[1] * kCost[1] + total[2] * kCost[2]; }
+    bool over() const {
+        for (int k = 0; k < 3; k++)
+            if (!skipped[k] && (!counted[k] || done[k] < total[k])) return false;
+        return true;
+    }
+    /// 0 to 1: never back, and under 1 while any part is not over
+    double fraction() {
+        const double all = units_total();
+        double f = all > 0 ? units_done() / all : 0;
+        if (!over()) f = std::min(f, 0.999);
+        else f = 1;
+        shown = std::max(shown, f);
+        return shown;
+    }
 };
 
 /// How far the whole start is, 0 to 1. A long start's three stages by about the share of its time each took on the development
 /// PC (538 s, 93 s and 360 s): the programs to 0.55, the predicted pipelines to 0.65, the noted ones to the end. A start that
 /// prepares nothing new has the last stage alone
 inline double startup_overall(const StartupState& s) {
+    if (s.whole >= 0) return std::min(s.whole, 1.0);   // (the one bar: its own measure)
     const double f = s.total ? (double)std::min(s.done, s.total) / (double)s.total : 0;
     if (!s.prepared) return s.stage > 0 ? f : 0;
     return s.stage == 0 ? 0.55 * f : s.stage == 1 ? 0.55 + 0.10 * f : 0.65 + 0.35 * f;
@@ -134,7 +199,7 @@ inline double startup_overall(const StartupState& s) {
 /// the speed of the start so far. Negative: cannot be said yet
 inline double startup_left(const StartupState& s) {
     if (s.left < 0) return -1;
-    if (!s.prepared || s.stage >= 2) return s.left;
+    if (s.whole >= 0 || !s.prepared || s.stage >= 2) return s.left;   // (the one bar's time left is the whole start's)
     const double overall = startup_overall(s), after = s.stage == 0 ? 0.45 : 0.35;
     if (overall < 0.03 || s.secs < 5) return -1;
     return s.left + after * s.secs / overall;
@@ -160,7 +225,7 @@ inline StartupView startup_view(const StartupState& s) {
     }
     if (s.secs < 1.0) return v;
     v.label = "LOADING";
-    if (!s.total && !(s.prepared && s.stage > 0)) return v;   // (nothing counted yet: the note waits at the start)
+    if (s.whole < 0 && !s.total && !(s.prepared && s.stage > 0)) return v;   // (nothing counted yet: the note waits at the start)
     const double overall = startup_overall(s);
     v.fraction = overall;
     size_t p = (size_t)(overall * 100);

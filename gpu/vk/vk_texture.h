@@ -28,6 +28,7 @@ struct Texture {
     VkImageType type = VK_IMAGE_TYPE_2D;
     VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT;
     VkImageUsageFlags usage = 0;
+    VkImageCreateFlags create_flags = 0;   // (relink: as its image was made, for the compaction's copy of it)
     uint32_t width = 1, height = 1, depth = 1, levels = 1, layers = 1;   // the image's (after skip)
     uint32_t skip = 0;        // top levels of the texture left out (huge textures: RX_VK_TEX_MAX_DIM, _MAX_MB)
     // (a huge array kept whole as a sparse resident image instead: each layer gets device memory when it is first
@@ -57,6 +58,7 @@ struct Texture {
     // contents
     bool uploaded = false;    // from guest memory, as of upload_gen
     uint32_t upload_gen = 0;
+    uint64_t bc_retry_frame = 0;   // (relink) a BC3 image whose upload failed: tried again from this frame (vk_texture.cpp)
     uint64_t map_sig = 0;     // (a texture in a virtual pool: its pages' mapping when last uploaded)
     std::vector<uint64_t> page_map;   // (and each 64 KB page's guest address then: what a remap changed)
     struct Run { uint64_t off, guest, n; };   // (and its storage as runs of contiguous guest memory)
@@ -87,6 +89,7 @@ struct Texture {
     uint64_t prefetched_frame = 0;   // (relink, RX_VK_PREFETCH: the present it was made ahead at, 0: made by a draw)
     bool drawn = false;              // (and whether a draw used it since)
     bool keytex_wait = false;  // (relink) one of the HUD cross's letters, uploaded before its family was known (prompt_tex.h)
+    uint64_t pool_key = 0;    // (a render target's image: its create info's key in the pool it goes to when the texture does)
     std::unordered_map<uint64_t, VkImageView> views;
     // (relink, issue 21) a compressed image the game renders into through raw views (one texel a block): a plain image of
     // the view's format, a level's size in blocks, stands in for that level as the attachment (vk_texture.cpp stand-ins)
@@ -101,6 +104,7 @@ struct Texture {
     // (igpu-fix) a background decode of its ASTC under way (vk_texture.cpp upload_astc_async): its texels come in a few
     // frames later; the image reads zero till then
     std::shared_ptr<struct AsyncTex> async;
+    uint64_t view_failed_frame = 0;   // (transient allocation failure: retry uncached views next frame, keep cached ones usable)
 };
 
 /// Makes texels [x, x + w) x [y, y + h) of level `level`, layers [first, first + count), of a sparse texture resident
@@ -161,6 +165,11 @@ VkImageView texture_view(Texture* tex, const nvn_tex* t, const nvn_view* v, VkIm
 /// view): the pass copies the compressed level's layer into it before (into = true) and back after (texture_stand_in_copy)
 bool texture_is_stand_in(Texture* tex, VkImageView view);
 bool texture_stand_in_copy(VkCommandBuffer cmd, Texture* tex, VkImageView view, bool into);
+/// (relink) The format rules texture_get and texture_view follow (vk_texture.cpp), shared with the pipeline state list
+VkFormat image_format_of(VkFormat vf, bool astc_decoded);
+VkFormat view_format_of(VkFormat image, bool astc_decoded, bool bc, int view_nvn, ViewUse use, VkFormat force_format);
+/// The format a draw renders in on this device, into a texture of NVN format tex_nvn through a view of NVN format view_nvn
+VkFormat attachment_format(int tex_nvn, int view_nvn);
 /// The view format an NVN texture and view sample / render in
 int view_nvn_format(const nvn_tex* t, const nvn_view* v);
 /// The level and layer a view starts at (the texture's levels)
@@ -169,7 +178,7 @@ unsigned view_level(const nvn_view* v);
 unsigned image_level(const Texture* tex, unsigned level);
 unsigned view_layer(const nvn_view* v);
 /// The GPU wrote it (in the submission being recorded)
-void texture_written(Texture* tex);
+void texture_written(Texture* tex, const char* why = "?");   // (why: who wrote it, for the parallel replay's order warning)
 /// The GPU writes [gpu, gpu + size) in the submission being recorded (a storage buffer, a buffer copy): textures over
 /// it are uploaded again from guest memory once that submission is done
 void texture_gpu_wrote(uint64_t gpu, uint64_t size);
@@ -191,6 +200,8 @@ bool texture_prefetch_pop(nvn_tex* out);   // vk_bank.cpp
 void texture_prefetch_some();   // vk_bank.cpp (diagnostic): the frame its storage was first registered in
 /// A texel buffer view over guest memory (texture targets of NVN_TEXTURE_TARGET_BUFFER, and image buffers)
 VkBufferView texel_buffer_view(const nvn_tex* t, const nvn_view* v, bool storage);
+/// Release an imported buffer's views immediately before its completed destruction (memory.cpp).
+void release_texel_buffer_views(VkBuffer buffer);
 /// The texture whose image was rendered for the window (present): t's own, or one rendered at its storage
 Texture* texture_for_present(const nvn_tex* t);
 /// (relink, RX_VK_DEFRAG) at a submission's first recording, nothing recorded yet: a pass of the image pool's defragmentation
@@ -219,7 +230,22 @@ uint64_t texture_bytes();
 void full_barrier(VkCommandBuffer cmd, const char* why = "barrier (other)");
 /// Full barriers recorded and left out (RX_VK_BARRIER_DEDUPE_OFF=1: none), since the start
 void barrier_stats(int64_t* made, int64_t* left_out);
+/// (relink) Set around a draw's sampled-texture lookups (vk_draw.cpp): a new ASTC texture there may wait for a later frame
+/// once this frame's uploads passed their budget (texture_touch). Never for compute: a dispatch may bake what it reads once
+extern thread_local bool upload_defer_ok;
+/// A draw pass just ended on cmd (end_pass): pass_start_barrier knows nothing else ran after it
+void note_pass_end(VkCommandBuffer cmd);
+/// The barrier a draw pass starts with. Full, unless RX_VK_PASS_BARRIER=game and the last thing on cmd was a draw pass with no
+/// barrier of the game's after it: then the new pass waits for the earlier work in its fragment stages only, so its vertex work
+/// may overlap the previous pass's fragments (NVN asks for a barrier before rendering results are read; only vertex-stage
+/// reads of the previous pass's output with no barrier from the game can change order)
+void pass_start_barrier(VkCommandBuffer cmd);
+/// Pass starts with the fragment-stage barrier, since the start
+int64_t pass_barriers_relaxed();
 void texture_stats(int64_t* uploads, int64_t* astc_gpu, int64_t* bytes_uploaded);
+/// (relink) whether texture_read_texels' walk of r at that row stride (0: the region's own) and its own image stride
+/// stays within avail bytes of the data it is given (overflow-checked: the stride is the game's)
+bool texels_fit(const nvn_tex* t, const NVNcopyRegion* r, uint64_t row, uint64_t avail);
 /// RX_VK_DUMP_TEX: the textures uploaded next written to that folder as PPM (diagnostics)
 void texture_read_texels(const nvn_tex* t, unsigned level, unsigned layer0, const NVNcopyRegion* r, uint8_t* dst,
                          uint64_t row, uint64_t img, bool write);
