@@ -2252,6 +2252,11 @@ WIDE_OUT_LINE = ("{ extern volatile uint64_t hos_wide_out; const uint64_t _s = h
 if os.environ.get("RELINK_NX2_EDITS", "").strip() != "1":
     assert all(WIDE_OUT_LINE in t for t in OUT_EDITS[1])
     OUT_EDITS[1] = tuple(t.replace(WIDE_OUT_LINE, "") for t in OUT_EDITS[1])
+    # (relink, T7) with the game's sites in the lift (nx2/sites.py, RELINK_SITES unset), each of these edits is a site of
+    # game/sites/sites.toml (output.nativeRebuild, output.windowSize ... output.afterGraphicsHeap), whose callbacks do the
+    # same: made here as well, the heap would grow twice and the native output's rebuild be deferred twice
+    if os.environ.get("RELINK_SITES", "1").strip() != "0":
+        OUT_EDITS = []
 
 
 def output_size_file(s, name):

@@ -44,6 +44,7 @@ import discover   # (relink) the discovery's walks in new processes where there 
 import lift_fixes
 import suyu_rt_fixes
 import entry_hooks
+import sites   # (relink, T7) the game's hook sites (game/sites, game/mods/*/sites.toml), placed by builder/crates/sites
 import suyu_rt_fixes
 import fpxkeep   # (relink) NaN and infinite operands, exact-zero multiply-adds kept off the software bodies (A64_FPXKEEP)
 import chunks
@@ -70,6 +71,7 @@ walk.install()
 lift_fixes.install()
 suyu_rt_fixes.install()
 entry_hooks.install()   # (host/*.c's ENTRY_HOOK_SYM hooks at the entry of their SDK functions: add() below)
+sites.install()   # (the sites' hooks at a function's entry, its return and its wrapper; a function with none is written as before)
 suyu_rt_fixes.install()
 fpxkeep.install()   # (after fastvec's: it edits the kit's lane routes and wraps fpx_header around fastvec's)
 
@@ -191,6 +193,10 @@ def main():
         img.entries |= new
         print("ADR / ADRP+ADD code addresses outside the %d unwind-covered functions: %d, %d of them new entries" % (
             len(spans), len(refs), len(new)))
+    # (relink, T7) the game's sites placed over this image by the builder's own crate, while nx2 discovers its functions
+    site_job = None
+    if a.standalone and sites.enabled():
+        site_job = sites.start(img_dir, os.path.join(out_dir, "sites_placement.json"))
     L = a64_lift.Lifter(img)
     if a.standalone:   # (relink) the host's memcpy, memset, ... first, the SDK's own kept behind them (nx2/entry_hooks.py)
         entry_hooks.add(L, img)
@@ -198,9 +204,12 @@ def main():
     # edits of the game (widescreen, FOV, shadows, occlusion, texture moves, nx2/oot_patches.py) call host code that went
     # with them, so they are off until each is ported (RELINK_NX2_EDITS=1: on, for a comparison with a host that has them).
     # The upscalers' camera jitter stays: its host side is the renderer's (host/rx_backend.c)
-    if a.standalone and not NX2_EDITS:
+    if a.standalone and not NX2_EDITS and not site_job:   # (with the sites, the jitter is the jitter.view* sites')
         import oot_jitter
         oot_jitter.install(L, img)
+    if site_job and NX2_EDITS:
+        raise SystemExit("lift: RELINK_NX2_EDITS=1 with the game's sites: both would edit the same places (RELINK_SITES=0 "
+                         "for nx2's edits alone)")
     if a.standalone and NX2_EDITS:   # (relink) widescreen and ultrawide: C after a few of the game's instructions
         import oot_wide
         oot_wide.install(L, img)
@@ -217,6 +226,8 @@ def main():
         import oot_tex_move   # (relink, issues 47 and 72) the renderer told before the compaction moves a texture: the striped ground
         oot_tex_move.install(L, img)
     discover.discover(L, img_dir, chunks.file_jobs(), max_insns=a.max_func)
+    if site_job:   # (each hook recorded for the emit before the locals are decided: a hook keeps its function in the context)
+        sites.apply(L, sites.wait(site_job))
     if a64_lift.local_regs() or a64_lift.local_flags():   # (C spliced after an instruction reads and writes the context)
         print("locals: %d functions with spliced code kept in the context" % local_regs.keep_spliced(L))
         print("locals: %d functions entered above their first block kept in the context" % local_regs.keep_entered_below(L))
