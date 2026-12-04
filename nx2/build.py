@@ -688,7 +688,10 @@ def vk_jobs_key(vk_jobs):
             seen[id(deps)] = hashlib.sha1(deps).digest()
         with open(src, "rb") as f:
             body = hashlib.sha1(f.read()).digest()
-        rel = os.path.relpath(src, kit.ROOT).replace(os.sep, "/")
+        try:
+            rel = os.path.relpath(src, kit.ROOT).replace(os.sep, "/")
+        except ValueError:   # (a generated source on another drive than the sources, e.g. a work folder on F: and the tree on E:)
+            rel = os.path.abspath(src).replace(os.sep, "/")
         text = flag_text([f for f in fl if not f.startswith("-fprofile-instr-use=")])
         h.update(("%s\0%s\0%s\0%s\0" % (rel, os.path.basename(c).lower(), os.path.basename(obj), text)).encode() + body + seen[id(deps)])
     return h.hexdigest()

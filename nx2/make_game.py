@@ -1353,7 +1353,8 @@ def link_or_copy(src, dst, progress=True):
     total = max(1, sum(len(fs) for _, _, fs in walked))
     i = 0
     for d, _, fs in walked:
-        t_dir = os.path.join(dst, os.path.relpath(d, src))
+        rel = os.path.relpath(d, src)
+        t_dir = dst if rel == "." else os.path.join(dst, rel)   # (no "." component: an extended-length path takes none)
         os.makedirs(t_dir, exist_ok=True)
         for f in fs:
             s, t = os.path.join(d, f), os.path.join(t_dir, f)
