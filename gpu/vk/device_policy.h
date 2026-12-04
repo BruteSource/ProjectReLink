@@ -122,7 +122,7 @@ inline bool native_fadd_listed(VkDriverId driver, uint32_t device, uint32_t vers
 /// Intel's Windows driver needs 64 units on older/integrated families where depth and colour programs do not match to the
 /// last bit (issue 17, Arc B390). On discrete Battlemage (0xE2xx, e.g. Arc B570 / B580) the margin's LESS_OR_EQUAL lets
 /// alpha-tested Z-prepass cutouts (fallen leaves, Link's hair, distant tree cards) pass depth where the prepass
-/// discarded them, rendering opaque rectangles (issue #1413); keep it 0 there. Lunar Lake (0x64xx, Arc 140V, 101.8991) the
+/// discarded them, rendering opaque rectangles; keep it 0 there. Lunar Lake (0x64xx, Arc 140V, 101.8991) the
 /// same: the ivy, leaves and grass of Kokiri Forest drew their whole quads, and with the game's EQUAL the ground has no holes.
 inline float equal_depth_bias(VkDriverId driver, uint32_t device) {
     if (driver != VK_DRIVER_ID_INTEL_PROPRIETARY_WINDOWS) return 0.0f;
@@ -301,7 +301,7 @@ struct DevicePolicy {
     // with explicit bufferRowLength/bufferImageHeight. Splitting non-4-aligned multi-layer copies into one
     // VkBufferImageCopy region per layer inside the same call uses the single-layer copy path at zero measurable cost while
     // keeping 8-layer decode/encode runs intact; enabled across AMD's Windows driver (matching bc_small_runs) so untested
-    // AMD Windows generations (RDNA 1, RDNA 3, GCN) cannot regress #2006. RX_VK_BC_COPY_PER_LAYER. Read
+    // AMD Windows generations (RDNA 1, RDNA 3, GCN) cannot regress. RX_VK_BC_COPY_PER_LAYER. Read
     // (vk_texture.cpp bc_encode_into)
     bool bc_copy_per_layer = false;
     // AMD's and Intel's drivers and the mobile ones Eden runs on: gathers nudged by 1/512 of a texel, so that the four
@@ -323,7 +323,7 @@ struct DevicePolicy {
     // gate and trail without a hole) and not Battlemage (Arc B570, 101.9175: Castle Town Market and Hyrule Field without
     // a hole) or Lunar Lake (Arc 140V, 101.8991: Kokiri Forest foliage cut out and ground without holes with the margin
     // off), where the margin's LESS_OR_EQUAL passes discarded alpha-tested Z-prepass cutouts as opaque rectangles
-    // (issue #1413) or draws terrain in front of rocks. RX_VK_EQ_BIAS=<units>, 0 off. Read (vk_draw.cpp dynamic_state)
+    // or draws terrain in front of rocks. RX_VK_EQ_BIAS=<units>, 0 off. Read (vk_draw.cpp dynamic_state)
     float equal_depth_bias = 0;
     // AMD but RADV: task and mesh programs built without the driver's optimizer, which hangs the GPU; on RADV they
     // reset it built without. RX_VK_MESH_OPT. Site (vk_draw.cpp), step 4
@@ -462,7 +462,7 @@ struct DevicePolicy {
     // screen), and with the image asked for a present ahead 0.24, its image free at 588-600 of 600 presents (RX 9070 XT,
     // 26.11.2, a 1280x720 window on a 144 Hz desktop, uncapped: +7.9% fps). Drivers that wait in the acquire itself
     // (NVIDIA's, Mesa's) get a timeout of 0 there, so it never holds the presenter: an RTX 3090 on Linux in a 2560x1440
-    // window measured +3.8% fps by median. RX_VK_ACQUIRE_AHEAD: 0 off (#1458's order, each image asked for at its
+    // window measured +3.8% fps by median. RX_VK_ACQUIRE_AHEAD: 0 off (the earlier order, each image asked for at its
     // present), anything else on. Read (vk_replay.cpp acquire_ahead_on)
     bool acquire_ahead = false;
     // Linux with NVIDIA's own driver and 20 GB of RAM or less: the pipeline cache's file may be left unread, where
@@ -550,7 +550,7 @@ struct DevicePolicy {
     // Linux with 20 GB of RAM or less: the shader modules are let go after the precompile (1.5-1.8 GB); a memory shortfall
     // then does the same on any PC, at the site. RX_VK_DROP_MODULES, RX_VK_KEEP_MODULES. Site (vk_draw.cpp), step 2
     bool drop_modules_small_ram = false;
-    // An unset HOS_NATIVE_ZSTD keeps the zstd decode's virtual core on an Intel integrated GPU (#1632's load freezes) and gives
+    // An unset HOS_NATIVE_ZSTD keeps the zstd decode's virtual core on an Intel integrated GPU (load freezes) and gives
     // it up elsewhere. Site (host/hos_zstd.c, through HOS_OPT_NATIVE_ZSTD)
     bool native_zstd_keep_core = false;
 };

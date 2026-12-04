@@ -4,7 +4,7 @@ megabytes of the new one, which the compile would then stop on at every try ("g_
 
 The move only covers a process that stops: a PC that goes down (power, a crash) can keep the move and lose the data that was still
 in memory, and Windows then shows the file at its size full of null bytes. sync=True writes the data to the disk before the move,
-for a small file that later runs read back (chunks.txt, issue #765). The lifted C is not synced (a gigabyte, every lift):
+for a small file that later runs read back (chunks.txt). The lifted C is not synced (a gigabyte, every lift):
 make_game.py lifted_cut_short reads each file's end, and a file of null bytes has no closing brace there."""
 import os
 import time

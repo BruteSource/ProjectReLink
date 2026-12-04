@@ -678,7 +678,7 @@ def vk_sources():
         for d, _, files in os.walk(os.path.join(vk, sub)):
             out += [os.path.join(d, f) for f in files if f.endswith(".cpp")]
     out += [os.path.join(vk, f) for f in os.listdir(vk) if f.endswith(".cpp") and f != NGX_MSVC_RT]
-    menu = os.path.join(vk, "menu")   # (the Insert menu's feature modules, gpu/vk/menu_module.h: #1633)
+    menu = os.path.join(vk, "menu")   # (the Insert menu's feature modules, gpu/vk/menu_module.h)
     out += [os.path.join(menu, f) for f in os.listdir(menu) if f.endswith(".cpp")] if os.path.isdir(menu) else []
     td = os.path.join(vk, "texdecode")   # (the CPU texture decoders, texdecode/texdecode.h)
     out += [os.path.join(td, f) for f in os.listdir(td) if f.endswith(".cpp")] if os.path.isdir(td) else []

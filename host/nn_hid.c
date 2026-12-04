@@ -748,8 +748,8 @@ static void binds_load(void) {
             }
         }
         /* Plus was Tab and Enter until options_version 8. Enter is the key Steam Input's Desktop layout sends for a
-           pad's A when the game is started outside Steam, so every A press also opened the game's pause menu (#1992,
-           #1563): the old default pair moves to Tab alone. A file whose Plus is not that pair was chosen and is kept */
+           pad's A when the game is started outside Steam, so every A press also opened the game's pause menu:
+            the old default pair moves to Tab alone. A file whose Plus is not that pair was chosen and is kept */
         if (version < 8 && key_bind[HOS_SW_PLUS][0] == VK_TAB && key_bind[HOS_SW_PLUS][1] == VK_RETURN) {
             key_bind[HOS_SW_PLUS][1] = 0;
             hos_log("hid: Plus is Tab alone: Enter, which controller software sends for a pad's A, is no longer its "

@@ -1267,8 +1267,8 @@ uint32_t bc_layers() {
 /// RADV, NVIDIA's driver and AMD's Windows driver, 1 (no small scratch, every run one layer, and no groups of levels) on
 /// every other (device_policy.h bc_small_runs); RX_VK_BC_SMALL_LAYERS=<n> over that. On AMD's Windows driver (diagnosed
 /// on RDNA 2: RX 6700 XT, RX 6600), a multi-layer VkBufferImageCopy into a non-4-aligned compressed mip tail (e.g. 5x5
-/// mip 8) truncates to floor(w/4) x floor(h/4) blocks, leaving edge blocks zeroed (Hyrule Field's grid lines: ec89f92e,
-/// #2110); dev.policy.bc_copy_per_layer splits those copies into one region per layer in bc_encode_into so
+/// mip 8) truncates to floor(w/4) x floor(h/4) blocks, leaving edge blocks zeroed (Hyrule Field's grid lines);
+/// dev.policy.bc_copy_per_layer splits those copies into one region per layer in bc_encode_into so
 /// 8-layer runs stay clean across AMD's Windows driver. Runs still never hold a repacked level (upload_astc_gpu)
 constexpr uint32_t kBcSmallDim = 1024;
 /// (relink) The small scratch on a card of small VRAM (low_vram_texture_mips), where the 1024 x 1024 one (36 MB) was not
@@ -5712,8 +5712,9 @@ bool flush_record(Flush& f, VkCommandBuffer cmd = VK_NULL_HANDLE) {
         f.buf = VK_NULL_HANDLE, f.alloc = nullptr, f.map = nullptr;
         return f.ok = false;
     }
-    {   // (igpu-fix, diagnostic) a read-back is a submission of its own between the recordings: marked (RX_VK_CHECKPOINTS)
-        checkpoint_note(rb_cmd, t.gpu, 'K', "#%u %ux%u x%u levels %u, %llu KB: VERY FIRST command", t.id, t.width, t.height,
+    {   // (igpu-fix, diagnostic) a read-back is a submission of its own between the recordings: marked (RX_VK_CHECKPOINTS).
+        // (relink) In the command buffer it records into: texture_frame passes its own, and rb_cmd is then not recording
+        checkpoint_note(cmd, t.gpu, 'K', "#%u %ux%u x%u levels %u, %llu KB: VERY FIRST command", t.id, t.width, t.height,
                         t.layers, t.levels, (unsigned long long)(f.total >> 10));
     }
     std::vector<VkBufferImageCopy> c;

@@ -89,7 +89,7 @@ uint64_t program_cache_stamp() {
 /// Whether a file of the pipeline side stamped `stamp` was made for this translator, by this program cache format or an earlier
 /// one. A format change is about how relink_programs.bin lays out its records, not about the SPIR-V: the pipelines the driver
 /// keeps, the notes of which ones play made, the module identifiers and the prediction's keys are all as good as before.
-/// (#1809 raised the format from 1 to 3 and nightly-622's first start dropped them all with the program file: the preparation
+/// (raising the format from 1 to 3, the first start after it dropped them all with the program file: the preparation
 /// built every pipeline again with nothing in the driver's cache, hours on AMD, though every one of them was still there)
 bool pipelines_stamp_ok(uint64_t stamp) {
     if (stamp == program_cache_stamp()) return true;

@@ -240,7 +240,7 @@ def wait_of(retry_after):
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     """urllib follows a 302 by turning the POST into a GET of the Location — a redirect's 200 at the far end is not the
-    relay taking the summary: the answer to judge is the 3xx itself (issue #1265, review)"""
+    relay taking the summary: the answer to judge is the 3xx itself"""
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
 
@@ -368,7 +368,7 @@ def _lock_holds(path):
     touches the lock every BEAT, so its mtime walks with its beats and the lock keeps holding, while a dead one (or
     a pid recycled by an unrelated process) goes quiet and is claimable once 2*BEAT pass without a touch. The round-
     three review's four windows on 81926bf5 all needed a live, working holder's lock to read stale; under these two
-    rules none can. (issue #1265, reviews)"""
+    rules none can."""
     pid, lease = _lock_read(path)
     if pid is None:
         # (a body we cannot parse. A directory (older or broken form): not a holder. A regular file whose body is
@@ -409,7 +409,7 @@ def take_send_lock(folder):
     SD cards a Deck game folder may live on (hard links, which an earlier draft used, do not exist there) — so two
     racing takers cannot both reclaim one stale lock and post the same summaries twice; and what the claim moved is
     inspected before it is discarded, so a taker can never step on a fresh lock installed in the breath it spent
-    judging (issue #1265, reviews). A folder that can't hold a lock at all (read-only, gone): True — nothing can be
+    judging. A folder that can't hold a lock at all (read-only, gone): True — nothing can be
     asked twice under that, and losing summaries to a lock it can't make would be worse."""
     path = os.path.join(folder, PENDING, LOCK)
     for _ in range(3):
@@ -459,7 +459,7 @@ def take_send_lock(folder):
             except IsADirectoryError:
                 try:
                     os.rmdir(mine)   # (a .sending left as a directory by an older or broken form: clear it, don't
-                except OSError:      #  wedge every later sender forever (issue #1265, review))
+                except OSError:      #  wedge every later sender forever)
                     pass
             except OSError:
                 pass
@@ -496,7 +496,7 @@ def take_send_lock(folder):
             try:
                 os.remove(path)   # (never hand out a lock whose body didn't get written: an unreadable body wedges
             except OSError:       #  taking over, and the sender that couldn't write it may not be back (ENOSPC left
-                pass              #  the lock and shut out the immediate retry; issue #1265, review))
+                pass              #  the lock and shut out the immediate retry))
             return True
         os.close(fd)
         return True
@@ -505,7 +505,7 @@ def take_send_lock(folder):
 
 def release_send_lock(folder):
     """remove only OUR lock: a remove by pathname deleted the lock a takeover had handed to the next sender, and a
-    third sender then posted the same summaries a second time (issue #1265, review). the body's pid must be ours."""
+    third sender then posted the same summaries a second time. the body's pid must be ours."""
     path = os.path.join(folder, PENDING, LOCK)
     if _lock_read(path)[0] != os.getpid():
         return   # (gone, replaced, or someone else's: nothing of ours to remove)
@@ -518,7 +518,7 @@ def release_send_lock(folder):
 def _heartbeat(folder, stop):
     """every BEAT the holder renews its lease (rewrite OUR lock's body, by name: a lock whose body is no longer ours
     was taken over and is not ours to rewrite). A send slower than any single lease (a relay that trickles) keeps its
-    lock — the wall clock's age was never liveness (issue #1265, review)."""
+    lock — the wall clock's age was never liveness."""
     path = os.path.join(folder, PENDING, LOCK)
     while not stop.wait(BEAT):
         if _lock_read(path)[0] != os.getpid():
@@ -557,7 +557,7 @@ def send_waiting(folder, url=None, timeout=None):
     stop = threading.Event()
     beat = threading.Thread(target=_heartbeat, args=(folder, stop), daemon=True)
     beat.start()   # (the send outlives one lease on a slow relay: a live sender keeps its lock; a killed holder's
-                   #  thread dies with the process and its lease runs out (issue #1265, review))
+                   #  thread dies with the process and its lease runs out)
     try:
         return send_unlocked(folder, url, timeout, most, backoff, counts)
     finally:
@@ -606,7 +606,7 @@ def send_these(folder, names, relay, version, release, counts, backoff):
     """send_waiting's loop: True when the relay took or refused each one, False when it stopped (busy: noted, unless
     RELINK_PERF_BACKOFF is off; not reached: tried again at the next start). Mid-send the player can turn the tick off:
     set_sending(False) deletes what waits and the busy note, and anything this loop writes after that (an answer's
-    .next, a kept copy) must not be left behind — the sweep runs again when we notice (issue #1265, review)"""
+    .next, a kept copy) must not be left behind — the sweep runs again when we notice"""
     for name in names:
         if not sending(folder):
             remove_all(folder, PENDING, (".json", ".tmp", NEXT))

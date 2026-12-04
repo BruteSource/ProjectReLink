@@ -8407,7 +8407,7 @@ bool mesh_indirect_convert(VkCommandBuffer cmd, const DrawArgs& d) {
     if (mesh_args_rewrite() || !d.mesh || !d.indirect) return false;
     const int mode = mesh_mode;
     // (relink) Converted without mesh shaders too: the compute fallback dispatches the draw's workgroups from these records
-    // (fallback_record: vkCmdDispatchIndirect from mesh_conv_buf), and leaves out an indirect mesh draw that has none. #1846
+    // (fallback_record: vkCmdDispatchIndirect from mesh_conv_buf), and leaves out an indirect mesh draw that has none.
     // returned here when the device had no mesh shaders, which is where the fallback runs: every RADV GPU by default (the Steam
     // Deck: Automatic is the compute path there, and dev.mesh_shader false), cards without mesh shaders, RX_VK_MESH_SHADERS=compute.
     // There every GPU-culled mesh draw was left out: no grass, ferns, falling leaves or fireflies, and leaf cards whose depth was

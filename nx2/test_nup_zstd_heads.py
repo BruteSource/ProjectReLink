@@ -103,7 +103,7 @@ class Heads(unittest.TestCase):
             self.assertEqual(Path(romfs, "Model", "damaged.bntx.zs").read_bytes(), WHOLE)
 
     def test_a_stamp_keeps_a_name_outside_the_code_page(self):
-        """#2246: "Zelda™⁚ Ocarina.nup" stopped the build with a UnicodeEncodeError where Windows' code page is cp1252"""
+        """A file named "Zelda™⁚ Ocarina.nup" stopped the build with a UnicodeEncodeError where Windows' code page is cp1252"""
         with tempfile.TemporaryDirectory() as d, mock.patch("locale.getencoding", return_value="cp1252"):
             stamp = "unpacked by this builder: Zelda™⁚ Ocarina.nup 123\n"
             path = os.path.join(d, ".relink_romfs")

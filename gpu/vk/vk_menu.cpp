@@ -51,7 +51,7 @@
 #include "../../host/hos_wide_size.h"   // (the widescreen picture's size, as host/hos_main.c works it out)
 #include "../../host/audio_output_devices.h"
 #include "monitor_choice.h"
-#include "menu/controller.h"   // (the host's report of what plays the controller, which Test vibration shows: #1633)
+#include "menu/controller.h"   // (the host's report of what plays the controller, which Test vibration shows)
 #include "vk_fsr3.h"      // (the Upscaler row: whether AMD FSR 3.1 runs on this GPU)
 #include "vk_fsr3fi.h"    // (the Frame generation row: whether FSR 3.1 makes the frame)
 #include "vk_fsr4.h"
@@ -1065,6 +1065,7 @@ void save() {
                         key == "microphone_device" || key == "options_version" || key == "memory_budget" || key == "auto_for" ||
                         key == "auto_tuned" || key == "auto_output" || key == "auto_steps";
             mine |= key == "sprint_auto_bind";
+            mine |= key == "upscaler_rev";   // (relink: written below)
             mine |= key == "fullscreen_monitor_id";
             mine |= key == "fullscreen_monitor_name";
             // (and the Mesh shaders row's line, no longer read (gpu/vk/mesh_mode.h): dropped, not kept for nothing)
@@ -1120,6 +1121,9 @@ void save() {
         // screen narrower than 16:9, see menu_init and host/hos_wide_size.h; 7: Sprint's Toggle on by default, see
         // menu_init; 8: Plus is Tab alone, Enter no longer its second key, see host/nn_hid.c binds_load)
         fprintf(f, "options_version=8\n");
+        // (relink) the Upscaler line in this list's numbers (upscaler_rows.h), not ReLink 0.7.x's: see menu_init. The launcher
+        // writes it too
+        fprintf(f, "upscaler_rev=2\n");
         fputs(others.c_str(), f);
         if (!can_bind()) fputs(kept.c_str(), f);
         else if (const int sprint_auto = host->binding(HOS_BIND_SPRINT_AUTO, 0, 0))
@@ -4231,6 +4235,7 @@ void menu_init() {
         bool has_vibration = false;   // (relink: an options file from before the Vibration row has no vibration= line)
         bool v2 = false;
         int version = 0;
+        bool up_rev = false;   // (relink: an upscaler_rev line, the Upscaler in this list's numbers)
         int old_dynres = -1;   // (the row before Resolution: 0, the full scale, is its 100%; 1 is Auto)
         bool menu_auto = false;   // (menu_size=0, the Menu size Auto there was before: Medium, not the Small the row's clamp gives)
         while (fgets(line, sizeof line, f)) {
@@ -4262,6 +4267,7 @@ void menu_init() {
             has_vibration |= !strcmp(line, "vibration");   // (relink)
             has_output |= !strcmp(line, "output_res");
             v2 |= !strcmp(line, "options_version");
+            up_rev |= !strcmp(line, "upscaler_rev");   // (relink)
             if (!strcmp(line, "options_version")) version = atoi(eq + 1);
             if (!strcmp(line, "dynamic_resolution")) old_dynres = atoi(eq + 1);
             if (!strcmp(line, "menu_size") && atoi(eq + 1) == 0) menu_auto = true;
@@ -4323,6 +4329,16 @@ void menu_init() {
         // (Sprint's Toggle is on by default from options_version 7: a file from before wrote toggle_sprint=0, the held
         // default then, whether chosen or not)
         if (version < 7) opts.sprint_toggle = 1;
+        // (relink) The Upscaler of a ReLink 0.7.x file (no upscaler_rev line, options_version 3 or none): its 4 was AMD FSR
+        // 3.1's native anti-aliasing and its 5 no upscaler at all, the 3D at the output's size. Here 4 and 5 are FSR 4's and 6
+        // is Off: FSR 3.1 and Off at 100 % draw what those did. The launcher does the same when it reads the file first and
+        // writes upscaler_rev, so the move is made once
+        if (!up_rev && version < 8 && (opts.dlss == 4 || opts.dlss == 5)) {
+            const int was = opts.dlss;
+            opts.dlss = was == 4 ? (int)ur::FSR3 : (int)ur::OFF, opts.resolution = 1;
+            logf("menu: the Upscaler of a ReLink 0.7.x options file: its %d (%s) is %s at a Render resolution of 100%% here", was,
+                 was == 4 ? "AMD FSR native AA" : "no upscaling", was == 4 ? "AMD FSR 3.1" : "Off");
+        }
     }
     toggle_set(HOS_KEY_SPRINT, opts.sprint_toggle != 0);   // (the host's as loaded: the default with no line)
     first_start = !has_options;

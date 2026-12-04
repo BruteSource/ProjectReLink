@@ -714,8 +714,7 @@ static void pads_poll(void) {
             /* (relink) a DualShock 4's or DualSense's touchpad click: it opens the Insert menu as F1 does (vk_menu.cpp).
                SDL numbers it 20, past the buttons above; an SDL without it answers 0 */
             if (hos_sdl_pad_button(gc, BTN_TOUCHPAD)) b |= 1ULL << HOS_PAD_TOUCHPAD;
-            /* (relink) A trigger presses once it has read let go for a second since the pad was opened (trigger_pull,
-               #2327). */
+            /* (relink) A trigger presses once it has read let go for a second since the pad was opened (trigger_pull). */
             int pull[2];   /* (each trigger's axis, 0 until it counts: HD Haptics' triggers below too) */
             for (int t = 0; t < 2; t++) {
                 pull[t] = trigger_pull(i, t, hos_sdl_pad_axis(gc, AX_LT + t), now);

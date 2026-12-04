@@ -8,7 +8,7 @@
 //    compiled for (FFX_FSR3UPSCALER_OPTION_INVERTED_DEPTH, FFX_FRAMEINTERPOLATION_OPTION_INVERTED_DEPTH)
 //  - motion: where each pixel was in the frame before, in render pixels (x right, y down), the jitter taken off: the depth
 //    taken back to clip space and through pc.reproject (this frame's jittered clip space to the frame before's without its
-//    jitter: dlss_math.h). The camera's motion only, as #841's before its actor motion: what moves by itself gets the motion
+//    jitter: dlss_math.h). The camera's motion only, as before its actor motion: what moves by itself gets the motion
 //    of what is behind it. pc.flags bit 0: motion (none on the first frame of a history)
 // The game's clip space: depth from -1 to 1 (NVN's default), y up, the picture's rows top down.
 layout(local_size_x = 8, local_size_y = 8) in;

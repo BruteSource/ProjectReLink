@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory() as romfs:
     write(os.path.join(romfs, "Lonely", "Only_One_Nrm.bntx.zs"), bytes(16))             # nothing of its kind beside it
     write(os.path.join(romfs, "Other", "plain.txt"), bytes(16))                         # not a .zs: not looked at
     write(os.path.join(romfs, "Other", "Skip_A.bntx.zs"), b"\x5a\x2a\x4d\x18" + bytes(8) + ZSTD)  # a skippable frame first
-    # (still in the .nup's frame, as builders before #456 wrote them: content as large as the file, then other bytes)
+    # (still in the .nup's frame, as older builders wrote them: content as large as the file, then other bytes)
     def wrapped(content):
         frame = zstandard.ZstdCompressor().compress(content)
         return frame + b"x" * (len(content) - len(frame))
@@ -106,7 +106,7 @@ with tempfile.TemporaryDirectory() as out:
     with open(os.path.join(out, ".relink_romfs"), "rb") as f:
         stamp = f.read()
     with open(os.path.join(out, ".relink_romfs_checked"), "wb") as f:
-        f.write(b"resolved-v1\n" + stamp)   # (as builders before #2361 wrote it)
+        f.write(b"resolved-v1\n" + stamp)   # (as older builders wrote it)
     make_game.stand_in_damaged_files(out, romfs)
     make_game.stand_in_damaged_files(out, romfs)
     check("an older check: checked again, once", calls, [romfs, romfs, romfs])

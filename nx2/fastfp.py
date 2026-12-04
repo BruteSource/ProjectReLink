@@ -62,7 +62,7 @@ FF_PURE = {"recomp_load8", "recomp_load16", "recomp_load32", "recomp_load64", "r
            "RECOMP_FPX_FZ", "a64_fcmp32k", "a64_fcmp64k"}
 # ((relink) nx2/fastvec.py's whole-register moves and byte shuffles: LDR Q as a64_vld16 (a guest load: FF_LOAD),
 # DUP by element as a64_vdup, EXT as A64_EXT16 / A64_EXT8, TBL as a64_tbl1. Integer SSE on the registers, no float flag;
-# before #1576 the same instructions were recomp_ldp64 and memcpy / a64_vst16 blocks, which joined. Named after FF_PURE was
+# before, the same instructions were recomp_ldp64 and memcpy / a64_vst16 blocks, which joined. Named after FF_PURE was
 # written, they ended runs: in the lifted C of 89c3d21e's base, ~23,700 run ends within 6 statements of float ops on both
 # sides in the functions play runs (8,100 a64_vld16, 7,500 a64_vdup, 6,700 A64_EXT16). A64_FASTFP_VMOVES=0 at lift time:
 # they end a run again)

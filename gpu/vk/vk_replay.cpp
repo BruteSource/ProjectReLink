@@ -6877,12 +6877,12 @@ static bool acquire_ahead_on() {
         const bool v = dev.policy.acquire_ahead;
         if (dev.policy.set(Sw::acquire_ahead))
             logf("vk: acquire ahead: %s, set by RX_VK_ACQUIRE_AHEAD",
-                 v ? "on: the next image asked for right after each present" : "off: each image asked for at its present (#1458's order)");
+                 v ? "on: the next image asked for right after each present" : "off: each image asked for at its present (the earlier order)");
         else if (v)
             logf("vk: acquire ahead: on by default: the next image asked for right after each present "
                  "(RX_VK_ACQUIRE_AHEAD=0: off)");
         else
-            logf("vk: acquire ahead: off by default with this driver: each image asked for at its present, #1458's order "
+            logf("vk: acquire ahead: off by default with this driver: each image asked for at its present, the earlier order "
                  "(RX_VK_ACQUIRE_AHEAD=1: on)");
         return v;
     }();
@@ -7413,7 +7413,7 @@ void present_image_with_trial(VkImage src, uint32_t sw, uint32_t sh, const int c
 }
 
 // (relink) Acquire ahead: on by default with every driver (device_policy.h acquire_ahead); RX_VK_ACQUIRE_AHEAD=0 turns it
-// off (each image asked for at its own present, #1458's order), for A/B runs and as the off switch. Since #1376 the
+// off (each image asked for at its own present, the earlier order), for A/B runs and as the off switch. Since then the
 // window's image is waited for on the CPU, at its present, on every GPU: in its fence
 // (image_free) where the driver hands the image back from vkAcquireNextImageKHR at once (AMD's on Windows), in the acquire
 // itself where it waits there (NVIDIA's, Mesa's). Asked for right after the present before, the image has the next frame's
@@ -7436,7 +7436,7 @@ void present_image_with_trial(VkImage src, uint32_t sw, uint32_t sh, const int c
 // - At most one image asked for ahead, none while one is held, and only with an unsignaled fence that is not in use
 //   (acquire_fence_ready). Right after frame generation is turned off its last presents ahead may still hold images of
 //   their own; the image asked for ahead is then one more out, as the next present's own acquire would be when it is off.
-// - Its present waits for it up to kImageFreeNs as for an image acquired then, and only then holds it (#1376's path). A
+// - Its present waits for it up to kImageFreeNs as for an image acquired then, and only then holds it. A
 //   swapchain made again meanwhile lets it go (held_image_drop: its fence reused if signaled, else kept in fences_let_go
 //   until it is).
 // - Not while frame generation runs (its presents ahead hold images of their own, and are made by its display thread), under

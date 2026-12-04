@@ -1,7 +1,7 @@
 // The Insert menu's rows for the renderer's threads and queues, in the Debug tab's Developer section: Threaded
 // rendering (threaded_rendering.h: the render thread and the recorder thread, one row: On both, Auto by the cores, Off; its
 // texts V-Sync's, tx_vsync; read once at the start, vk_menu.cpp threaded_choice) and Present queue (the presents on a queue of
-// their own, vk_main.cpp create_device; off by default since #1549, here so a player can try it; RX_VK_PRESENT_QUEUE holds it
+// their own, vk_main.cpp create_device; off by default, here so a player can try it; RX_VK_PRESENT_QUEUE holds it
 // for the run).
 #include "menu_module.h"
 

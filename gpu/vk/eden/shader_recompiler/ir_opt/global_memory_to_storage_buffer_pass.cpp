@@ -59,7 +59,7 @@ bool PointerDiagOn() {
 }
 // (EvilOOT) a split address (see PointerDiag) is not bound to the constant buffer pointer on one side of its select or phi;
 // it is left to the run-time search (CollectStorageBuffers, origins.split), which finds whichever bound buffer (or table
-// entry, or pointer table pool) the address really falls in. #410's bug class (EvilOOT's near leaves): bound to one side,
+// entry, or pointer table pool) the address really falls in. The near leaves' bug class: bound to one side,
 // the other side's reads went to the wrong buffer. The search covers whole pools (OoT's culling: characters, fallen
 // leaves and fireflies came back).
 
@@ -81,7 +81,7 @@ bool GmLegacy() {
 }
 /// (relink) The tracking a stage gets. EDEN_NX2_GM_LEGACY=0/1: the port / the tracking as before, for every stage. Unset: the port
 /// for the geometry and compute stages, the tracking as before for the fragment stage. The port placed the trees and terrain right
-/// (v2.0.3: no floating trees, issue #729) and the dark characters were lighting, which the fragment stage reads (light probes).
+/// (v2.0.3: no floating trees) and the dark characters were lighting, which the fragment stage reads (light probes).
 /// EDEN_NX2_GM_SPLIT=1: that split; unset or 0: the tracking as before everywhere (v2.0.4/v2.0.5's default). Off by default again
 /// (2026-11-08 test): with it the cold precompile of the 10340 compute programs took 650 s instead of ~130 s.
 /// (floating trees: the full split removed them but tore the cliffs) EDEN_NX2_GM_SPLIT=2: the port for the geometry
@@ -1192,7 +1192,7 @@ small_vector<StorageBufferAddr, 4> NativePointerCandidates(const IR::U32& low_ad
 
 /// (EvilOOT, RX_VK_PTR_DIAG) Where an address comes from: constant buffer words, memory (a global load: a pointer loaded
 /// from memory), and whether a select or phi joins values on the way. The walk stops at both kinds of source.
-/// split: a select or phi with a side from constant buffer words only and a side from memory (#410's pattern: the
+/// split: a select or phi with a side from constant buffer words only and a side from memory (the near leaves' pattern: the
 /// pointer is c0[x] or *c0[x], and only c0[x] gets bound). An index loaded from memory into a constant buffer
 /// pointer's offset is not split.
 struct AddrOrigins {

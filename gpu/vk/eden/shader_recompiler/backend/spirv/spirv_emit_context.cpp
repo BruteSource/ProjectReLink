@@ -1724,7 +1724,7 @@ void EmitContext::DefineGlobalMemoryFunctions(const Info& info) {
                                                                     spv::StorageClass::Function)};
         const auto cas_loop{[&](Id pointer) {
             OpStore(expected_var, OpLoad(U32[1], pointer, spv::MemoryAccessMask::Aligned, 4U));
-            OpStore(tries_var, u32_zero_value);   // (a ceiling of attempts, as every compare-exchange loop has: #548)
+            OpStore(tries_var, u32_zero_value);   // (a ceiling of attempts, as every compare-exchange loop has)
             const Id scope_device{Const(static_cast<u32>(spv::Scope::Device))};
             const Id ordering_relaxed{u32_zero_value};
             const Id begin_label{OpLabel()};
