@@ -292,10 +292,11 @@ fn log_lines(folder: &Path) -> Vec<String> {
 /// The version the game's last run said (its log's first lines), else `relink_version.txt`'s.
 fn version_text(folder: &Path, log: &[String]) -> String {
     for line in log.iter().take(5) {
-        if let Some(i) = line.find("relink ")
+        // (any case: the game's first line is "Project ReLink <version>"; ASCII lowering keeps the byte positions)
+        if let Some(i) = line.to_ascii_lowercase().find("relink ")
             && (i == 0 || !line.as_bytes()[i - 1].is_ascii_alphanumeric())
         {
-            let rest = &line[i + 9..];
+            let rest = &line[i + "relink ".len()..];
             let word: String = rest.chars().take_while(|c| !c.is_whitespace()).collect();
             if word.is_empty() {
                 continue;

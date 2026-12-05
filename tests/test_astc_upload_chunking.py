@@ -131,6 +131,7 @@ struct Texture {
     uint32_t width = 1, height = 1, depth = 1, levels = 1, layers = 1, skip = 0;
     int block_w = 8, block_h = 8, bpb = 16, nvn_format = 0;
     bool bc = true, bc_resized = false;
+    uint32_t id = 1;   // (checkpoint_note's text names it)
     uint64_t gpu = 0x100000;
     VkImage image = nullptr;
     struct { uint64_t layer_size = 0; } L;
@@ -242,6 +243,8 @@ static void full_barrier(VkCommandBuffer cmd) {
     events.push_back('B');
 }
 static void descriptors_disturbed() {}
+static void checkpoint_note(...) {}   // (vk_draw.cpp: a line beside a checkpoint, igpu-fix)
+static void texture_async_install() {}   // (igpu-fix: background decodes copied in as a recording begins; none here)
 static void replay_upload_begin() {}   // (vk_replay.cpp: the recording's upload command buffer begun, RX_VK_PART_ADAPTIVE)
 static int tex_btree_fast_refresh_mode() { return 0; }   // (vk_texture.cpp, RX_VK_TEX_BTREE_GET_FAST: off)
 static int tex_btree_fast_last_begin_mode = -1;

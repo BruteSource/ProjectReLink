@@ -420,7 +420,7 @@ def wiring_checks():
             ("int (*ab_value)(const char *name, int normal);\n"
              "    /* Version 41: request a live output preview. */\n"
              "    int (*output_preview_request)(uint32_t width, uint32_t height);\n") not in api or \
-            not re.search(r"int \(\*output_preview_request\)\(uint32_t width, uint32_t height\);\n    /\* \(version 42, relink\)"
+            not re.search(r"int \(\*output_preview_request\)\(uint32_t width, uint32_t height\);\n    /\* \(version 42(?:, relink)?\)"
                           r".*?\*/\n    int \(\*input_record\)\(int start\);\n    int \(\*input_play\)\(int start, int sync, const char \*path\);\n"
                           r"    void \(\*input_status\)\(MkwVkInputStatus \*out\);\n"
                           r"    int \(\*input_recording\)\(int i, char \*out, size_t cap\);\n", api, re.S) or \

@@ -58,6 +58,8 @@ static void bc_claim(void) {}
 void hos_game_layout(void) {}
 void hos_relaunch_keep_env(void) {}
 static void load_relink_env(void) {}
+static int standalone;   /* (relink, host/hos_main.c: started from its icon, no builder: not here) */
+static void standalone_start(int argc, char **argv) { (void)argc; (void)argv; }
 static void profile_start_slot(void) {}
 static void hos_profiling_env(void) {}
 void hos_options_choose(void) {}

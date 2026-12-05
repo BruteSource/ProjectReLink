@@ -42,7 +42,8 @@ def main():
     shader = (args.source / "gpu" / "vk" / "vk_shader.cpp").read_text(encoding="utf-8")
     stamp = block(shader, "uint64_t translator_stamp(")   # (disk_stamp before the program cache moved to vk_progcache.cpp)
     loop = stamp[stamp.index("_environ"):]
-    prefixes = re.findall(r'"([A-Z0-9_]+)"', loop[:loop.index("add(*e")])
+    end = loop.index("add(*e") if "add(*e" in loop else loop.index("vars.push_back(*e)")   # (relink: taken in name order)
+    prefixes = re.findall(r'"([A-Z0-9_]+)"', loop[:end])
     if "EDEN_" not in prefixes:
         raise SystemExit("translator_stamp: the list of prefixes was not found")
 
@@ -65,7 +66,7 @@ def main():
         raise SystemExit("switches that change the translation but not the program cache's stamp (vk_shader.cpp translator_stamp):\n" +
                          "\n".join("  %s (%s)" % m for m in missing))
     # (a removed switch is none of the stamp's: the names are passed over before the list is asked)
-    text = loop[:loop.index("add(*e")]
+    text = loop[:end]
     if "switches::find_gone(" not in text or "continue;" not in text:
         raise SystemExit("vk_shader.cpp translator_stamp hashes a set name that is no longer a switch (switches.def's GONE rows): "
                          "a run that still sets one would get a program cache of its own for nothing")

@@ -62,14 +62,19 @@ def source_contract():
         wrapper = block(threads, marker)
         assert "hos_vlog(" in wrapper and "hos_crash_record_fatal(" not in wrapper
     main = (ROOT / "host/hos_main.c").read_text(encoding="utf-8")
+    # (ReLink: a game started from its icon, with no builder, opens relink_log.txt itself: standalone_log alone)
+    own = main.index("static void standalone_log(int argc, char **argv) {")
+    main = main[:own] + main[main.index("\n}\n", own):]
     # (every start maps the builder's block, else records nothing: the game opens no log or record of its own)
-    assert "hos_crash_record_start(RELINK_VERSION);" in main
+    # (relink: a start with no builder (standalone) has no block to map, and keeps its own log: standalone_log)
+    assert "    else hos_crash_record_start(RELINK_VERSION);" in main
     assert "RELINK_LOG_PATH" not in main and "hos_crash_record_log_notes" not in main
     assert 'freopen(path, "w", stderr)' not in main and "relink_log.txt\", 17" not in main
-    banner = main[main.index('    hos_log("relink %s", RELINK_VERSION);'):main.index("    void hos_control_start(const char *version);")]
-    assert re.findall(r'hos_log\("([^"]+)"', banner)[:2] == ["relink %s", "run_id: %s"]
+    banner = main[main.index('    hos_log("Project ReLink %s", RELINK_VERSION);'):main.index("    void hos_control_start(const char *version);")]
+    # (relink: the line of relink_env.txt's switches, when it gave any, between the two)
+    assert [t for t in re.findall(r'hos_log\("([^"]+)"', banner) if t != "%s"][:2] == ["Project ReLink %s", "run_id: %s"]
     assert banner.index('hos_log("run_id: %s",') < banner.index("hos_game_layout_log();")
-    assert main.index("hos_crash_record_start(RELINK_VERSION);") < main.index('    hos_log("relink %s", RELINK_VERSION);')
+    assert main.index("hos_crash_record_start(RELINK_VERSION);") < main.index('    hos_log("Project ReLink %s", RELINK_VERSION);')
     linux_main = main[main.rindex("int main(int argc, char **argv) {"):]
     assert linux_main.index("hos_game_layout();") < linux_main.index("hos_display_init();")
     assert "hos_crash_clean_end();" in block(main, "static DWORD WINAPI game_thread(")
@@ -94,6 +99,9 @@ def source_contract():
         # restart through the builder too: game_restart_via_builder, then a normal exit)
         "hos_close.c": ["ExitProcess((UINT)quit_code);", "ExitProcess((UINT)code);", "ExitProcess(0);"],
         "hos_svc.c": ["ExitProcess(0);"],
+        # (relink) the update offer: the builder started, the game closes (a clean end); the two forked children whose exec
+        # failed (Linux) end with 127
+        "hos_update.c": ["ExitProcess(0);", "_exit(127);", "_exit(127);", "_exit(0);"],
         "hos_thread.c": ["ExitProcess(3);"],  # fatal: record, not a clean end
         "posix/display_sdl.c": ["ExitProcess(1);", "ExitProcess(1);", "ExitProcess(1);"],  # the renderer did not start; no window
         "windows_stop.c": ["TerminateProcess(GetCurrentProcess(), 0);",
@@ -117,14 +125,14 @@ def source_contract():
                 rel == "windows_stop.c" and match.group() == "TerminateProcess(GetCurrentProcess(), STOP_TIMEOUT_EXIT);") or (
                 match.group() in ("TerminateProcess(GetCurrentProcess(), SBXW_PROBE_EXIT);",
                                   "TerminateProcess(GetCurrentProcess(), SBXW_NEED_EXIT);")) or (
-                match.group().startswith("TerminateProcess(") and not match.group().startswith("TerminateProcess(GetCurrentProcess(),"))
+                match.group().startswith("TerminateProcess(") and not match.group().startswith("TerminateProcess(GetCurrentProcess(),")) or (
+                rel == "hos_update.c" and match.group() == "_exit(127);")   # (relink: a forked child whose exec failed, not the game)
             if not exempt:
                 clean = "hos_close_finish();" if rel in ("control.c", "hos_close.c", "windows_stop.c") else "hos_crash_clean_end();"
                 assert clean in text[max(0, match.start() - 180):match.start()], rel
         if calls:
             observed[rel] = calls
     assert observed == expected, (observed, expected)
-    assert not (ROOT / "host/hos_update.c").exists(), "the removed in-game updater must not return"
     # no start is refused with a code of its own: the builder makes and tries the profile's folders before it starts the
     # game (build_driver::play::prepare_profile), and an unusable save folder is a plain fatal error of the game's
     main_src = (ROOT / "host/hos_main.c").read_text(encoding="utf-8")

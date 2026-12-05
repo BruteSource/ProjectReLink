@@ -44,9 +44,12 @@ static struct { int stick_dead_zone, invert_camera_x, invert_camera_y, stick_ran
 static int setting_value(const char *field, int fallback) {
     (void)fallback;
     return !strcmp(field, "stick_dead_zone") ? options.stick_dead_zone : !strcmp(field, "invert_camera_x") ? options.invert_camera_x
-         : !strcmp(field, "invert_camera_y") ? options.invert_camera_y : !strcmp(field, "stick_range") ? options.stick_range : 0;
+         : !strcmp(field, "invert_camera_y") ? options.invert_camera_y : !strcmp(field, "stick_range") ? options.stick_range
+         : fallback;   /* (ReLink's own stick rows, left_stick_dead_zone and right_stick_dead_zone: unset, -1) */
 }
 ''' + HOS_SETTING_C + r'''
+/* (ReLink's scaling past the dead zone, host/hos_stick.h: not this check's; the sticks as the gate leaves them here) */
+#define hos_stick_scale(v, zone) ((void)(v), (void)(zone))
 typedef long LONG;
 #define InterlockedExchange(p, v) (*(p) = (v))
 static volatile LONG pad_left_raw[2];

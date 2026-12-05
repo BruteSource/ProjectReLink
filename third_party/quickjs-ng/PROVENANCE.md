@@ -7,12 +7,12 @@ and LICENSE. MIT license (LICENSE).
 
 ReLink's own, beside upstream's files (local: below; none of upstream's is changed): relink_quickjs.c, the
 interpreter's translation unit as nx2/build.py compiles it, which includes quickjs.c whole and adds two functions after
-it that only quickjs.c's own layout reaches: longshot_qjs_poll_soon (the interpreter asks its interrupt handler at its next
-step: it stores 0 into the context's step count) and longshot_qjs_poll_every (it asks again after a given number of steps,
+it that only quickjs.c's own layout reaches: relink_qjs_poll_soon (the interpreter asks its interrupt handler at its next
+step: it stores 0 into the context's step count) and relink_qjs_poll_every (it asks again after a given number of steps,
 for the site runtime's fine budget). Built in place of quickjs.c.
 
 Not taken: quickjs-libc (the std and os modules: files, processes, timers), qjs and qjsc, the tests and the build files.
-The modding API spec (sections 7.2 and 12.3) gives a mod's script the language and `longshot` only.
+The modding API spec (sections 7.2 and 12.3) gives a mod's script the language and `relink` only.
 
 The script runtime of script mods (host/modapi/runtime.c, host/modapi/bindings.c; the Modding API Plan's M4 piece 3 and
 its spike S6). Built by nx2/build.py (QUICKJS_SOURCES, QUICKJS_FLAGS) into every game, and used only when a script mod is
@@ -26,7 +26,7 @@ on: with none, no runtime is created. How it is held in (docs/modding/scripting.
   mod's code runs;
 - an interrupt handler, polled by the interpreter every 10,000 ticks (and by regular expressions), stops a callback past its
   budget, and a watchdog thread of Longshot's has the interpreter poll at its next tick once a call's budget has passed
-  (longshot_qjs_poll_soon), so a loop of slow builtins is stopped after the builtin it is in; that builtin itself, the
+  (relink_qjs_poll_soon), so a loop of slow builtins is stopped after the builtin it is in; that builtin itself, the
   garbage collector and ReLink's own bindings are not polled, so an overrun there is counted when they return. Array.prototype's methods walk ToLength(this.length) without polling, so the prelude refuses
   lengths above 2^22 before they start, and does the searches and sorts whose C is quadratic (string_indexof, the default
   sort's comparisons) in steps the interrupt sees past a size; BigInt maths up to the engine's million bits is not capped (a fault on return);
@@ -39,4 +39,4 @@ upstream-sha256: 28bcd89aa3683fd2a946537e5ce3f11cc46b5cbf3383c7561aaef3df5ff9f1d
 upstream-root: quickjs-0.18.0
 local: relink_quickjs.c
 
-tree-sha256: 95f9e4d25451c9a64fc7c7d46c7ee002c3ab1a8ddb123711aee636d4f82882e8
+tree-sha256: 8fb5c394790d93865112dd1a3ff808ee63557d0a3aa5ba538a73b4850568ffef

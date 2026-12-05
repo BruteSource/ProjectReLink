@@ -537,7 +537,7 @@ bool import_pool(uint64_t lo, uint64_t hi, Pool& p) {
     ai.allocationSize = bytes;
     ai.memoryTypeIndex = type;
     const VkResult allocated = vkAllocateMemory(dev.device, &ai, nullptr, &p.memory);
-    if (allocated != VK_SUCCESS && getenv("RX_VK_IMPORT_DIAG")) {
+    if (allocated != VK_SUCCESS && env_on("RX_VK_IMPORT_DIAG")) {
         // (diagnostics, RX_VK_IMPORT_DIAG=1: every refused import, with what overlaps it and the pages' Windows state)
         size_t live_over = 0;
         uint64_t live_bytes = 0;
@@ -1127,7 +1127,7 @@ void memory_drop_shadow(uint64_t guest, uint64_t size);
 // RX_VK_POOL_HASH_OFF=1: the identity, as before.
 struct AlignedKeyHash {
     size_t operator()(uint64_t k) const noexcept {
-        static const bool off = getenv("RX_VK_POOL_HASH_OFF") != nullptr;
+        static const bool off = env_on("RX_VK_POOL_HASH_OFF");
         if (off) return (size_t)k;
         k *= 0x9E3779B97F4A7C15ull;
         return (size_t)(k ^ (k >> 32));
@@ -2118,7 +2118,7 @@ void memory_drop_shadow(uint64_t guest, uint64_t size) {
 // from a mirror, and small bindings written in place).
 // (relink: opt-in, RX_VK_READBACK_WAIT=1 / RX_VK_CAPTURE_WAIT=1; vk_internal.h)
 bool memory_readback_wait_on() {
-    static const bool on = getenv("RX_VK_READBACK_WAIT") && atoi(getenv("RX_VK_READBACK_WAIT")) != 0 && !getenv("RX_VK_NO_READBACK_WAIT");
+    static const bool on = getenv("RX_VK_READBACK_WAIT") && atoi(getenv("RX_VK_READBACK_WAIT")) != 0 && !env_on("RX_VK_NO_READBACK_WAIT");
     return on;
 }
 bool memory_capture_wait_on() {
@@ -6492,7 +6492,7 @@ int64_t st_released_calls = 0;
 uint64_t st_released_bytes = 0;
 void release_uncovered(uint64_t lo, uint64_t hi) {   // (pools_mu held)
 #ifdef _WIN32
-    static const bool off = getenv("RX_VK_KEEP_FREED") || getenv("RX_VK_BG_IMPORT") ||
+    static const bool off = env_on("RX_VK_KEEP_FREED") || env_on("RX_VK_BG_IMPORT") ||
                             (getenv("RX_VK_PREFETCH_CHUNKS") && atoi(getenv("RX_VK_PREFETCH_CHUNKS")) > 0);
     if (off || !host->region_release_gaps || hi <= lo) return;
     std::vector<std::pair<uint64_t, uint64_t>> held;
@@ -6603,7 +6603,7 @@ void imports_give_back() {   // (pools_mu held)
         // for kDeadFor submissions (a pool made again at the same place every few frames keeps its import) and it is idle
         // as the ones below; a pool made there later imports its chunk again. NOT YET MEASURED: off unless
         // RX_VK_DROP_DEAD_IMPORTS=1 (written 06:30, the build it went into was for the exposure fix)
-        static const bool keep_dead = getenv("RX_VK_DROP_DEAD_IMPORTS") == nullptr;
+        static const bool keep_dead = !env_on("RX_VK_DROP_DEAD_IMPORTS");
         constexpr uint64_t kDeadFor = 1800;   // (~5 s of play at 6 submissions a frame)
         std::vector<std::map<uint64_t, Pool>::iterator> dead;
         for (auto it = imported.begin(); !keep_dead && it != imported.end(); ++it) {

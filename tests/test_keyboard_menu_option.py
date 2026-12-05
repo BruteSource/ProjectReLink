@@ -101,6 +101,7 @@ static int hos_input_held() { return 0; }   // (as main's fixture: the policy se
 static int mkw_vk_key_press_counts(int taken, int focused) { return taken == 2 || (taken != 0 && focused); }
 // POLICY
 static void mic_test_tick(bool) {}   // (menu_tick's MicTick guard)
+static void relink_menu_tick(bool) {}   // (ReLink's Screenshot key, menu/relink.cpp: none here)
 static int GetForegroundWindow() { return 1; }
 static DWORD GetCurrentProcessId() { return 1; }
 static void GetWindowThreadProcessId(HWND, DWORD *pid) { *pid=focused ? 1 : 2; }

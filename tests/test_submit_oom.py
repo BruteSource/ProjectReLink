@@ -216,6 +216,8 @@ static VkResult vkQueueSubmit2(VkQueue, int, const VkSubmitInfo2*, VkFence) {
     driver_calls++;
     return script[std::min(script_at++, 7)];
 }
+// (relink: a recording is not handed to a lost device; the driver's answer as it is here)
+static VkResult submit_recording_to_queue(const VkSubmitInfo2* si, VkFence fence) { return vkQueueSubmit2(nullptr, 1, si, fence); }
 // (vk_replay.cpp's device_lost never returns: it writes the report and ends the process. Here it throws, so the test sees it)
 struct DeviceLost { std::string why; };
 static int lost_calls = 0;
@@ -310,7 +312,11 @@ def check_source():
     queue's lock, and the present after a refusal freeing what it can"""
     problems = []
     replay = (VK / "vk_replay.cpp").read_text(encoding="utf-8")
-    direct = len(re.findall(r"\bvkQueueSubmit2\(dev\.queue", replay))
+    # (relink: submit_or_retry's one call goes through submit_recording_to_queue, which sends nothing to a lost device;
+    # the driver's calls are its own)
+    wrapper = block(replay, "VkResult submit_recording_to_queue(const VkSubmitInfo2* si, VkFence fence) {")
+    outside = replay.replace(wrapper, "")
+    direct = len(re.findall(r"\bvkQueueSubmit2\(dev\.queue", outside)) + len(re.findall(r"\bsubmit_recording_to_queue\(&", outside))
     if direct != 1:
         problems.append("vk_replay.cpp calls vkQueueSubmit2 directly %d times: only submit_or_retry should" % direct)
     give = block(replay, "void submit_give_back(int tried, VkResult res)")

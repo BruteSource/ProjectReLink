@@ -102,6 +102,11 @@ static int show(BOOL){return 0;}
 #define GetCapture capture
 #define WindowFromPoint under_cursor
 int setting_value(const char*, int otherwise) { return otherwise; }   // (the game's settings: defaults; mouse_capture asks mouse_camera)
+// (ReLink: a key's or button's state is the window's, display.c hos_key_state: Windows' state where it answers; the item
+// wheel closed, its pointer shown)
+static int hos_key_state(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
+static int wheel_open_now, wheel_cursor_hidden, wheel_mx, wheel_my;
+static void wheel_cursor(int hidden) { wheel_cursor_hidden = hidden; }
 /* ACTUAL_WINDOWS */
 /* ACTUAL_MOVE */
 /* ACTUAL_WHEEL */
@@ -141,7 +146,7 @@ static void mouse_capture(int on){mouse_captured=on;}
 [[maybe_unused]] static void hos_sdl_pixel_size(void*, int* w, int* h) { ui_only(); *w = pw, *h = ph; }
 [[maybe_unused]] static void hos_sdl_mouse_position(float* a, float* b) { ui_only(); *a = x, *b = y; }
 static int esc_had_capture, captured_before_menu;
-static int fullscreen_asked=-1, menu_asked=-1, restart_asked, close_asked;
+[[maybe_unused]] static int fullscreen_asked=-1, menu_asked=-1, restart_asked, close_asked, quit_asked;   // (quit_asked: ReLink's Quit game)
 #ifndef WM_APP
 constexpr uint32_t WM_APP=0x8000;
 #endif

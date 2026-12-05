@@ -38,6 +38,8 @@ static struct { unsigned rested; signed char held[4]; } pads[1];
 ''' + filter_fn + r'''
 static void step(int i, int v[4]) {
     const int z = 0;   /* (Default: 7849) */
+    const int zl = z, zr = z;   /* (ReLink: each stick's zone, hos_stick_zone: the Stick dead zone here) */
+    (void)zl, (void)zr;
 ''' + block + r'''
 }
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL:%d %s\n", __LINE__, #x); return 1; } } while (0)

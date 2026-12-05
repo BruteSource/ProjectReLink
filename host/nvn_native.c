@@ -693,33 +693,23 @@ static int no_builder(Ctx *c, const char *what) {
     if (told++ < 4) hos_log("nvn: %s of no texture builder (lr %#llx): 0", what, (unsigned long long)c->x[30]);
     return 1;
 }
-/* (relink) A character's shadow map (a square depth texture, one level, NVN format 0x34, side 385..1920) has a side that
-   changes by a few pixels from frame to frame with the camera. The game makes a frame's render targets one after another in a
-   first-fit heap, asking each one's size and alignment here, so a map a few pixels larger shifted every target made after it
-   to a new address: each a new texture for the game and a new image for the renderer (15 made a frame in the market). Such a
-   map is answered the storage of the next multiple of 384 up instead, so the targets after it keep their addresses until the
-   side crosses a step. The texture itself keeps its own size and layout. HOS_SHADOW_BUCKET=<step>, 0: every map its own size.
-   The layout of the side reserved, or 0 when the texture reserves its own */
+/* (relink, 0.7.9.4) HOS_SHADOW_BUCKET_ALL=1 (opt-in): the other square depth formats (0x32 to 0x36) and the small sides
+   too, which follow the camera the same way in a smaller range: 64 to 384 up to the next of 96, 128, 192, 256, 384, and the
+   other formats' larger sides up to the next step. The character's map (0x34, 385..1920) is shadow_slot_layout's below, with
+   the same step (system/host-settings' shadow_bucket, HOS_SHADOW_BUCKET). The layout of the side reserved, or 0 */
 static int shadow_bucket_layout(const nvn_texdesc *d, nvn_texlayout *out) {
-    static int step = -1;
-    if (step < 0) {
-        const char *e = getenv("HOS_SHADOW_BUCKET");
-        step = e && *e ? atoi(e) : 384;
-        if (step < 0) step = 0;
-    }
-    /* (0.7.9.4) HOS_SHADOW_BUCKET_ALL=1: every square depth format (0x32 to 0x36) and the small sides too, 64 to 384 up to the
-       next of 96, 128, 192, 256, 384 (other objects' maps follow the camera the same way, in a smaller range) */
-    static int all = -1;
+    static int step = -1, all = -1;
     if (all < 0) {
-        const char *e = getenv("HOS_SHADOW_BUCKET_ALL");
-        all = e && atoi(e) ? 1 : 0;
+        all = env_on("HOS_SHADOW_BUCKET_ALL");
+        const int set = HOS_SETTING_START(shadow_bucket, 0);   /* (0 Auto, n + 1 n) */
+        step = set > 0 ? set - 1 : HOS_SHADOW_SLOT_STEP;
     }
-    const int depth_fmt = all ? d->format >= 0x32 && d->format <= 0x36 : d->format == 0x34;
-    if (!step || d->target != NVN_TEXTURE_TARGET_2D || !depth_fmt || d->levels != 1 || d->depth > 1 ||
-        d->width != d->height || d->width <= (all ? 64u : 384u) || d->width > 1920)
+    if (!all || !step || d->target != NVN_TEXTURE_TARGET_2D || d->format < 0x32 || d->format > 0x36 || d->levels != 1 ||
+        d->depth > 1 || d->width != d->height || d->width <= 64u || d->width > 1920)
         return 0;
+    if (d->format == HOS_SHADOW_SLOT_FORMAT && d->width > 384) return 0;   /* (shadow_slot_layout's) */
     uint32_t side = (d->width + (uint32_t)step - 1) / (uint32_t)step * (uint32_t)step;
-    if (all && d->width <= 384) {
+    if (d->width <= 384) {
         static const uint32_t ladder[] = {96, 128, 192, 256, 384};
         for (unsigned i = 0; i < sizeof ladder / sizeof *ladder; i++)
             if (d->width <= ladder[i]) {
@@ -1925,7 +1915,7 @@ NV(nvnCommandBufferEndRecording) {
        ~55000 live copies would each keep a big block. NVN_NO_STEAL=1: every recording copied, as before */
     cmd_rec *r = cmd_host(o);
     static int steal = -1;
-    if (steal < 0) steal = getenv("NVN_NO_STEAL") == NULL;
+    if (steal < 0) steal = !env_on("NVN_NO_STEAL");
     const size_t rec_bytes = (size_t)(r->cur - r->seg), block = seg_block_size(r);
     uint8_t *copy;
     if (steal && rec_bytes >= (32u << 10) && rec_bytes >= block / 4) {
@@ -2846,8 +2836,7 @@ static uint64_t ahead_n;
 static int frames_ahead(void) {
     static int v = -1;
     if (v < 0) {
-        const char *e = getenv("HOS_FRAMES_AHEAD");
-        v = e ? atoi(e) : 0;
+        v = env_int("HOS_FRAMES_AHEAD", 0);
         if (v < 0) v = 0;
         if (v > 15) v = 15;
         if (v) hos_log("nvn: the game at most %d frame(s) ahead of the GPU (HOS_FRAMES_AHEAD)", v);

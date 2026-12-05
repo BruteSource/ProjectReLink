@@ -43,6 +43,8 @@ static SIZE_T tracked_query(LPCVOID p, PMEMORY_BASIC_INFORMATION info, SIZE_T n)
 #define VirtualAlloc tracked_alloc
 #define VirtualQuery tracked_query
 static void commit(uint8_t* ptr, uint64_t bytes) {
+    uint64_t committed = 0;   // (relink: the import's timing line counts the bytes committed here)
+    (void)committed;
 COMMIT
 }
 #undef VirtualAlloc

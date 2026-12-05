@@ -7,6 +7,8 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from srccut import block
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import relink_sync_stubs   # noqa: E402  (relink: the fast mutexes and HOS_DELAY, off)
 
 RUN_ALL_ARGS = ["--cxx", "{cxx}"]
 ROOT = Path(__file__).resolve().parents[1]
@@ -130,7 +132,7 @@ int main() {
     with tempfile.TemporaryDirectory() as tmp:
         cpp = Path(tmp) / "handoff.cpp"
         exe = cpp.with_suffix(".exe")
-        cpp.write_text(harness + functions + cases)
+        cpp.write_text(relink_sync_stubs.add(harness + functions + cases))
         subprocess.run([args.cxx, "-std=c++17", "-O2", "-pthread", str(cpp), "-o", str(exe)], check=True)
         subprocess.run([str(exe)], check=True, timeout=15)
 

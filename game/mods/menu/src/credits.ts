@@ -12,6 +12,7 @@ export interface Credit {
 }
 
 export const CREDITS: readonly Credit[] = [
+  { folder: "a64-kit", name: "a64-kit, the AArch64 lifter (suyu's instruction translator)", licence: "GPL-2.0-or-later", url: "https://git.suyu.dev/suyu/suyu" },
   { folder: "crt_shaders", name: "libretro slang-shaders (CRT filters)", licence: "Public domain, MIT and GPL-2.0-or-later", url: "https://github.com/libretro/slang-shaders" },
   { folder: "fidelityfx", name: "AMD FidelityFX SDK, FSR API headers", licence: "MIT", url: "https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK" },
   { folder: "fidelityfx-sdk", name: "AMD FidelityFX SDK", licence: "MIT", url: "https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK" },

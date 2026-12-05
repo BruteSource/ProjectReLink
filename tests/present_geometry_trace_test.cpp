@@ -48,6 +48,9 @@ void logf(const char* format, ...) {
 void vkCmdClearColorImage(int, VkImage, int, const VkClearColorValue*, int, const VkImageSubresourceRange*) { ++clears; }
 void image_barrier(int, VkImage, int, int) {}
 void full_barrier(int) {}
+uint64_t presents = 0;   // (vk_ui.cpp; the checkpoint's note below names it)
+bool framelog_on() { return false; }
+void checkpoint_note(...) {}   // (igpu-fix: a line beside a checkpoint)
 void dlssg_backbuffer(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {}   // (vk_dlssg.cpp: Streamline's, not traced)
 VkImageView framegen_scaled_view() { return 19; }
 VkImage framegen_hdr(int, VkImageView, uint32_t, uint32_t, const int*, uint32_t, uint32_t, bool, int mode = 0) {

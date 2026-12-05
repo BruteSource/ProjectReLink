@@ -24,7 +24,7 @@ STOPS = {"microphone_gain", "pad_speaker_volume", "pad_speaker_sync", "pad_speak
          "sim_turf_actor_blades", "sim_turf_actor_reach", "sim_turf_actor_fade_start",
          "dlss5_resolution", "dlss5_detail", "dlss5_colour", "dlss5_intensity", "dlss5_local_structure", "dlss5_local_tone",
          "dlss5_skin", "dlss5_highlight", "stick_range"}
-WRAPS = {"sharpness"}
+WRAPS = {"sharpness", "upscaler_sharpness"}   # (upscaler_sharpness: ReLink's DLSS row, as the FSR one)
 
 
 def fail(why):

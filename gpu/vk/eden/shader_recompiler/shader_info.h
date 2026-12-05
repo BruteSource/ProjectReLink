@@ -253,7 +253,7 @@ struct TextureDescriptor {
     /// The type is the instruction's own (TEX, TLD, TXD...) and no answer about the bound texture set it.
     /// False for a size query that had to ask (TexturePass, ImageQueryDimensions), and for a descriptor it shares.
     bool type_fixed{};
-    /// (Lichii 282a585a) The constant buffer word above reaches the handle only as the address of a
+    /// (from Lichii) The constant buffer word above reaches the handle only as the address of a
     /// load: a pointer, never a texture handle, which binds no texture (vk_draw.cpp)
     bool handle_is_pointer_word{};
 

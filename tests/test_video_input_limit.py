@@ -34,6 +34,13 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+RELINK_ACQUIRE = r"""
+/* (ReLink's additions to dec_acquire: the playing mark (hos_video_playing) and the credits' end hold, off here) */
+#define video_playing_mark() ((void)0)
+#define end_hold_left(d) ((void)(d), 0)
+#define end_hold_mode() 0
+static char hos_last_movie[64];
+"""
 # (env_on, the switches' rule, before the code cut out of the sources)
 ENV_ON_H = str(ROOT / "gpu" / "vk" / "compat" / "relink_env.h")
 
@@ -345,7 +352,7 @@ def main():
                       block(src, "static int submit_refused(Dec *d, int last) {"),
                       block(src, "static void dec_submit(Ctx *c) {"),
                       block(src, "static void dec_flush(Ctx *c, const char *what) {"),
-                      block(src, "static void dec_acquire(Ctx *c) {"),
+                      RELINK_ACQUIRE + block(src, "static void dec_acquire(Ctx *c) {"),
                       block(src, "static void dec_release(Ctx *c) {"),
                       through(src, "static SRWLOCK ready_lock", "static int nready_spare;"),
                       block(src, "static void ready_event_give_back(uint64_t event) {"),

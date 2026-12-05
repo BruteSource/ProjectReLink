@@ -36,7 +36,9 @@ def main():
     calls = CALLS
     if not re.search(r"\bvkQueueSubmit2\(", present) and re.search(r"\bsubmit_or_retry\(", present):
         retry = re.search(r"^VkResult submit_or_retry\(const VkSubmitInfo2& si, VkFence fence\) \{$.*?^\}$", text, re.M | re.S)
-        if not retry or not re.search(r"\bvkQueueSubmit2\(dev\.queue, 1, &si, fence\)", retry.group(0)) \
+        # (ReLink: through submit_recording_to_queue, which sends nothing to a lost device and returns vkQueueSubmit2's result)
+        if not retry or not re.search(r"\b(?:vkQueueSubmit2\(dev\.queue, 1, &si, fence\)|submit_recording_to_queue\(&si, fence\))",
+                                      retry.group(0)) \
                 or "    return res;\n}" not in retry.group(0):
             raise SystemExit("FAIL: submit_or_retry does not return its vkQueueSubmit2's result")
         calls = tuple("submit_or_retry" if call == "vkQueueSubmit2" else call for call in CALLS)

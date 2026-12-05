@@ -180,7 +180,7 @@ class BoundKeysTests(unittest.TestCase):
         if not compiler:
             self.skipTest("no C compiler")
         hid = (ROOT / "host" / "nn_hid.c").read_text(encoding="utf-8")
-        code = [block(hid, "static int kmap_down("),
+        code = [block(hid, "static int kmap_down("), "static int kpos(int us) { return key(us); }   /* (ReLink: keys by their place; a US layout here) */",
                 between(hid, "static volatile LONG toggle_reset, hud_bind_generation;", "static int sampled_pad(int i, int k) {"),
                 hid[hid.index("volatile uint64_t hos_oc_note_bits;"):hid.index("/* The shortcut owns its physical inputs")],
                 block(hid, "static uint64_t hud_pad_mask("), block(hid, "static uint64_t bound_pad_buttons("),

@@ -12,12 +12,15 @@ python -I -B tests/test_target_image_reuse.py [--cxx g++]
 """
 import argparse
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 RUN_ALL_ARGS = ["--cxx", "{cxx}"]
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tests"))
+import relink_dead_stubs   # noqa: E402  (relink: what its dead list adds)
 
 FIXTURE = r"""
 #include <algorithm>
@@ -59,8 +62,8 @@ static std::set<VkImage> freed, pooled;
 static void destroy_image(VkImage i, VmaAllocation) { if (i) freed.insert(i); }
 static void destroy_buffer(VkBuffer, VmaAllocation) {}
 // (vk_vma.cpp: the reaper's thread destroys it; here at once, as RX_VK_REAPER=0 does)
-static void destroy_image_later(VkImage i, VmaAllocation a, std::vector<VkImageView>, VkBuffer, VmaAllocation,
-                                std::vector<VkDeviceMemory>) { destroy_image(i, a); }
+static void destroy_image_later(VkImage i, VmaAllocation a, std::vector<VkImageView> = {}, VkBuffer = {}, VmaAllocation = {},
+                                std::vector<VkDeviceMemory> = {}) { destroy_image(i, a); }
 struct { bool in_pass = false; } compact;
 
 namespace {
@@ -151,9 +154,10 @@ def main():
         block(source, "void gone_note(uint32_t id)")
     fixture = (FIXTURE.replace("/* GONE */", gone).replace("/* DEAD */", block(source, "struct Dead {") + ";")
                .replace("/* DESTROY_LATER */", block(source, "void destroy_later(Texture& tex, uint64_t completed)"))
-               .replace("/* DEAD_LOOP */", block(frame, "    for (auto it = dead.begin(); it != dead.end();)")))
+               .replace("/* DEAD_LOOP */", block(frame, "    for (auto it = dead.begin(); it != dead.end()")))
     with tempfile.TemporaryDirectory(prefix="relink-target-reuse-") as temp:
         cpp, exe = Path(temp) / "fixture.cpp", Path(temp) / "fixture.exe"
+        fixture = relink_dead_stubs.add(fixture, frame_no=True)
         cpp.write_text(fixture, encoding="utf-8")
         subprocess.run([a.cxx, "-std=c++20", "-O1", "-Wall", "-Wextra", "-Werror", "-Wno-missing-field-initializers",
                         "-Wno-unused-function", "-Wno-unused-variable", str(cpp), "-o", str(exe)], check=True)

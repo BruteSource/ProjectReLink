@@ -63,7 +63,7 @@ LANGUAGE = "en-US"
 OWN_WORK = "pack-work.d"   # (a base's per-pack work folders, `packs pack --own-work`: <base>/pack-work.d/<name>/work)
 # (the game folder's program by this tree's name and an older one's: a seed that has one is a game folder, whose loose
 # files are the game's, not caches)
-GAME_PROGRAMS = ("relink-game", "relink-game.exe", "relink", "relink-game.exe")
+GAME_PROGRAMS = ("relink-game", "relink-game.exe", "relink", "relink.exe")
 
 
 def store():

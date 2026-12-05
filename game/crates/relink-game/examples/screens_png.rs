@@ -44,7 +44,7 @@ fn main() {
     let dir = std::path::PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| ".".into()));
     let mut v = LsStartupView { on: 1, fraction: 0.32, ..LsStartupView::default() };
     put(&mut v.version, "Nightly 46 \u{b7} 434712bb");
-    put(&mut v.run_name, "#2434 l12: the start-up screen on UI");
+    put(&mut v.run_name, "l12: the start-up screen on UI");
     put(&mut v.step, "Step 1 of 2");
     put(&mut v.title, "Preparing shaders");
     put(&mut v.pct, "32%");
@@ -83,7 +83,7 @@ fn main() {
             help: "The size of the picture the game draws, before it is scaled to the window.".into(),
             typing,
             version: "Nightly 46 \u{b7} 434712bb".into(),
-            run_name: "#2434 l12".into(),
+            run_name: "l12".into(),
             lang: lang.into(),
             keys: true,
             compact,

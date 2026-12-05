@@ -26,6 +26,8 @@ DRIVER = r"""
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <condition_variable>
+#include <deque>
 #include <map>
 #include <mutex>
 #include <thread>
@@ -241,6 +243,18 @@ void submit_job(std::vector<uint64_t>&, uint64_t, uint64_t, const TurfActorSnaps
 void do_submit(const uint64_t*, int, const TurfActorSnapshot& snapshot) { synchronous_snapshot = snapshot; }
 Job pending{JOB_SUBMIT};
 void enqueue(Job job) { pending = std::move(job); }
+// (relink, RX_VK_DEFER_MAIN_REPLAY=1, an experiment, off: another thread's submits replayed off the presenting one)
+bool defer_main_replay_on() { return false; }
+void defer_worker_main() {}
+void logf(const char*, ...) {}
+using DWORD = unsigned long;
+std::atomic<DWORD> present_tid{0};
+DWORD GetCurrentThreadId() { return 1; }
+std::mutex q_map_mu, defer_mu;
+std::condition_variable defer_cv, defer_done_cv;
+uint64_t defer_next_ticket = 0, defer_served_ticket = 0, defer_served_max_value = 0;
+struct DeferJob { std::vector<uint64_t> handles; uint64_t value, queue, ticket; TurfActorSnapshot turf_actor; };
+std::deque<DeferJob> defer_jobs;
 @SUBMIT@
 
 void check() {

@@ -91,10 +91,10 @@ using VkSemaphore=uint64_t; using VkImage=uint64_t; using VkSwapchainKHR=uint64_
 constexpr uint64_t VK_NULL_HANDLE=0;
 constexpr int VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO=1, VK_SUCCESS=0, VK_TRUE=1;
 constexpr VkResult VK_ERROR_SURFACE_LOST_KHR = -1000000000;
-constexpr int VK_PRESENT_MODE_MAILBOX_KHR=1, VK_PRESENT_MODE_IMMEDIATE_KHR=2;
+constexpr int VK_PRESENT_MODE_FIFO_KHR=0, VK_PRESENT_MODE_MAILBOX_KHR=1, VK_PRESENT_MODE_IMMEDIATE_KHR=2;
 struct VkSemaphoreCreateInfo { int type; };
 struct Extent { uint32_t width,height; };
-struct Device { int device=1;uint64_t swapchain=0;int swap_format=0;Extent swap_extent{};bool swap_mutable=false;std::atomic<uint32_t> swap_spare{0};std::atomic<uint32_t> swap_slots{3};
+struct Device { int device=1;uint64_t swapchain=0;int swap_format=0;Extent swap_extent{};bool swap_mutable=false;std::atomic<uint32_t> swap_spare{0};std::atomic<uint32_t> swap_slots{3};int swap_mode=VK_PRESENT_MODE_FIFO_KHR;
     std::vector<VkImage> swap_images;std::vector<VkSemaphore> swap_rendered;
     struct { uint32_t vendorID=0; } props;
     std::atomic<uint64_t> swap_resize{0};std::mutex present_mu;uint64_t swapchain_generation=0;

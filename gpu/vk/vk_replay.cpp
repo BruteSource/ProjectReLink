@@ -277,7 +277,7 @@ TlSignal tl_ring[64];
 uint64_t tl_ring_n = 0;
 std::mutex tl_mu;
 bool tl_log_on() {
-    static const bool on = getenv("RX_VK_LOG_TLWAIT") != nullptr;
+    static const bool on = env_on("RX_VK_LOG_TLWAIT");
     return on;
 }
 int64_t tl_now_us() {
@@ -437,7 +437,7 @@ VkResult submit_recording_to_queue(const VkSubmitInfo2* si, VkFence fence) {
     }
     DriverTurn turn;   // (the reaper waits for it: vk_vma.cpp reap_wait_turn)
     // (0.7.9.4, RX_VK_SUBMIT_STATS=1, diagnostic: how long the driver holds a submit, every 2000 of them)
-    static const bool stats = getenv("RX_VK_SUBMIT_STATS") != nullptr;
+    static const bool stats = env_on("RX_VK_SUBMIT_STATS");
     if (!stats) return vkQueueSubmit2(dev.queue, 1, si, fence);
     const auto t0 = std::chrono::steady_clock::now();
     const VkResult r = vkQueueSubmit2(dev.queue, 1, si, fence);
@@ -1673,7 +1673,7 @@ void gpu_write(VkCommandBuffer cmd, uint64_t gpu, const void* data, uint64_t n) 
     {   // (relink) two inline updates of the same bytes with nothing between them may land in either order. One that overlaps
         // the thread's last write on this command buffer gets a barrier first (full_barrier leaves it out when one already
         // stands after that write). RX_VK_UB_ORDER_OFF=1: none, as before
-        static const bool off = getenv("RX_VK_UB_ORDER_OFF") != nullptr;
+        static const bool off = env_on("RX_VK_UB_ORDER_OFF");
         static thread_local VkCommandBuffer last_cmd = VK_NULL_HANDLE;
         static thread_local uint64_t last_lo = 0, last_hi = 0;
         if (!off && n) {
@@ -3647,12 +3647,10 @@ void stall_watch_start() {
                 gpu_stall_report(0.0, done, sent);
                 return;
             }
-            if (r == VK_ERROR_DEVICE_LOST) {
-                logf("vk: the stall watch finds the device lost (recordings sent %llu, finished %llu)", (unsigned long long)sent,
-                     (unsigned long long)done);
-                device_lost();
-                return;
-            }
+            const bool lost = r == VK_ERROR_DEVICE_LOST;
+            if (lost) logf("vk: the stall watch finds the device lost (recordings sent %llu, finished %llu)", (unsigned long long)sent,
+                           (unsigned long long)done);
+            if (r == VK_ERROR_DEVICE_LOST) device_lost();
             const int64_t now = tl_now_us() / 1000;
             if (r != VK_SUCCESS || done != last_done || done >= sent) {
                 last_done = done, since = now;
@@ -3679,10 +3677,7 @@ bool vk_rec_wait(uint64_t seq, uint32_t ms) {
     // ended: a GPU that hung under 0.7.9.2 (an RX 6800 XT on RADV, two runs) left no "THE GRAPHICS CARD STOPPED" and no report
     // of the work that stopped, where 0.7.8 and RX_VK_FAST_SYNC=0 gave both (vk_timeline_wait's). A lost device is reported
     // from here too, and a wait that gives up counts toward the stall report: nothing finished for RX_VK_STALL_REPORT_MS
-    if (r == VK_ERROR_DEVICE_LOST) {
-        device_lost();
-        return false;
-    }
+    if (r == VK_ERROR_DEVICE_LOST) device_lost();
     {
         static std::mutex stall_mu;
         static uint64_t stall_value = UINT64_MAX;
@@ -4679,7 +4674,7 @@ void invalidate(uint64_t gpu, uint64_t size) {
         }
     }
     if (size && size <= 0x4000 && !memory_readback_wait_on()) {
-        static const bool pace_off = getenv("RX_VK_READBACK_PACE") == nullptr;
+        static const bool pace_off = !env_on("RX_VK_READBACK_PACE");
         static const uint64_t pace_ns = (uint64_t)(getenv("RX_VK_READBACK_PACE_MS") ? std::max(0, atoi(getenv("RX_VK_READBACK_PACE_MS"))) : 10) * 1000000ull;
         bool ever = false;
         if (!pace_off && pace_ns && (memory_writeback_value(host->gpu_guest(gpu), size, &ever), ever)) {
@@ -4962,7 +4957,8 @@ int invalidate_quick(uint64_t gpu, uint64_t size) {
     static const bool on = [] {
         const char* q = getenv("RX_VK_INVALIDATE_QUICK");
         const char* rb = getenv("RX_VK_LOG_READBACK");
-        const bool v = (!q || atoi(q) != 0) && !env_on("RX_VK_LOG_INVALIDATE") && !(rb && atoll(rb) >= 0);
+        const bool v = (!q || atoi(q) != 0) && !env_on("RX_VK_LOG_INVALIDATE") && !(rb && atoll(rb) >= 0) &&
+                       !getenv("RX_VK_LOG_METER");   // (relink: invalidate's log of the small results read, from a present on)
         logf("vk: invalidates with nothing to wait for keep their virtual core: %s",
              v ? "on" : "off (RX_VK_INVALIDATE_QUICK=0 or invalidate's logs)");
         return v;
@@ -6630,12 +6626,13 @@ void do_present(const nvn_tex* t, const int crop[4], uint64_t native_generation 
             static uint64_t values[8];
             static const int ahead = [] {
                 const char* e = getenv("RX_VK_WAIT_GPU");
-                if (!e) {
+                char* end = nullptr;
+                const long count = e ? std::strtol(e, &end, 10) : 0;
+                if (!e || end == e) {   // (unset, empty or no number: the default, never a wait at each frame by mistake)
                     if (!amd_igpu()) return -1;
                     logf("vk: an AMD integrated GPU: each present waits for its frame's GPU work (RX_VK_WAIT_GPU=-1: not)");
                     return 0;
                 }
-                const long count = std::strtol(e, nullptr, 10);
                 constexpr long capacity = sizeof(values) / sizeof(values[0]);
                 if (count > capacity) logf("vk: RX_VK_WAIT_GPU=%ld exceeds the ring capacity; using %ld", count, capacity);
                 return (int)std::clamp<long>(count, -1, capacity);
@@ -9442,7 +9439,7 @@ void submit_q(const uint64_t* handles, int n, uint64_t queue) {
     if (!async_on()) {
         if (sync_waits_on() && defer_main_replay_on()) {
             static std::once_flag watch, dwork;
-            std::call_once(watch, [] { std::thread(sync_watch).detach(); });
+            std::call_once(watch, [] { ::mkwvk::cxx_escape::spawn_needed("order", sync_watch); });
             std::call_once(dwork, [] {
                 std::thread(defer_worker_main).detach();
                 logf("vk: non-presenting thread submits captured synchronously, replayed off Chain A (RX_VK_DEFER_MAIN_REPLAY=1)");
@@ -9539,9 +9536,9 @@ void submit(const uint64_t* handles, int n) {
     submit_q(handles, n, 0);
 }
 void present_tagged(const nvn_tex* t, const int crop[4], uint64_t generation) {
+    fps_presented();   // (the FPS counter: the game's frame ends here, on its presenting thread)
     present_tid.store(GetCurrentThreadId(), std::memory_order_relaxed);
     value_at_present.store(value_begun.load(std::memory_order_relaxed), std::memory_order_relaxed);   // (vk_present_value)
-    fps_presented();   // (the FPS counter: the game's frame ends here, on its presenting thread)
     // (frame generation's timeline: the game's own presents, before the CPU's signal and the replay put them off,
     // vk_framegen.cpp fixed_clock)
     const int64_t game_at = bh_now();

@@ -100,6 +100,8 @@ SHORT GetAsyncKeyState(int vk) {
     const int button = vk >= 0x01 && vk <= 0x06 && vk != 0x03;
     return (button ? mouse_button : key_down) ? (SHORT)0x8000 : 0;
 }
+/* (ReLink: a key's state is the window's, display.c hos_key_state: Windows' state where it answers) */
+static int hos_key_state(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
 """
 
     body = constants + counts + "\n" + key + """

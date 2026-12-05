@@ -944,5 +944,22 @@
  "Fast-forward trigger": "Курок ускорения",
  "Fast-forward speed": "Скорость ускорения",
  "Hold this trigger or key to speed up gameplay while held.": "Удерживайте этот курок или клавишу, чтобы ускорить игру, пока они нажаты.",
- "How fast gameplay runs while holding the fast-forward trigger.": "Насколько быстро идёт игра, пока удерживается курок ускорения."
+ "How fast gameplay runs while holding the fast-forward trigger.": "Насколько быстро идёт игра, пока удерживается курок ускорения.",
+ "+Bombs": "+Бомбы",
+ "+Tools": "+Инструменты",
+ "As Stick dead zone": "Как Мёртвая зона стика",
+ "Changes the item on ZR with a tap of R or L, within its group. Holding R or L still opens the row.": "Меняет предмет на ZR коротким нажатием R или L в пределах его группы. Удержание R или L по-прежнему открывает ряд.",
+ "Cycle items": "Смена предметов",
+ "Fullscreen key": "Клавиша полного экрана",
+ "Hold R or L for a wheel of your items: point at one with either stick and let go to equip it.": "Удерживайте R или L, чтобы открыть колесо предметов: укажите на предмет любым стиком и отпустите, чтобы экипировать его.",
+ "How far the left stick must move before Link walks, when it should differ from Stick dead zone. Raise it if Link moves on his own (stick drift).": "Насколько нужно отклонить левый стик, прежде чем Линк пойдёт, если значение должно отличаться от Мёртвой зоны стика. Увеличьте, если Линк движется сам (дрифт стика).",
+ "How far the right stick must move before the camera turns, when it should differ from Stick dead zone. Raise it if the camera drifts on its own.": "Насколько нужно отклонить правый стик, прежде чем камера повернётся, если значение должно отличаться от Мёртвой зоны стика. Увеличьте, если камера смещается сама.",
+ "Item wheel": "Колесо предметов",
+ "Last used": "Последний",
+ "Left stick dead zone": "Мёртвая зона левого стика",
+ "Right stick dead zone": "Мёртвая зона правого стика",
+ "Saves a picture of the game, without this menu, in the game folder's screenshots folder.": "Сохраняет снимок игры без этого меню в папку screenshots в папке игры.",
+ "Screenshot key": "Клавиша снимка экрана",
+ "Sharpens the 3D under the HUD while DLSS or DLAA draws it. 40% by default; too much shows halos.": "Повышает резкость 3D под HUD, пока его рисует DLSS или DLAA. По умолчанию 40%; слишком много даёт ореолы.",
+ "Switches between the window and fullscreen. Alt+Enter does too.": "Переключает между окном и полным экраном. Alt+Enter тоже."
 }

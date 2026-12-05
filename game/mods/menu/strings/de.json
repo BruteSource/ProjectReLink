@@ -931,5 +931,22 @@
  "Fast-forward trigger": "Vorspul-Taste",
  "Fast-forward speed": "Vorspul-Tempo",
  "Hold this trigger or key to speed up gameplay while held.": "Halte diesen Trigger oder diese Taste gedrückt, um das Spiel zu beschleunigen, solange du sie hältst.",
- "How fast gameplay runs while holding the fast-forward trigger.": "Wie schnell das Spiel läuft, während die Vorspul-Taste gehalten wird."
+ "How fast gameplay runs while holding the fast-forward trigger.": "Wie schnell das Spiel läuft, während die Vorspul-Taste gehalten wird.",
+ "+Bombs": "+Bomben",
+ "+Tools": "+Werkzeuge",
+ "As Stick dead zone": "Wie Stick-Totzone",
+ "Changes the item on ZR with a tap of R or L, within its group. Holding R or L still opens the row.": "Wechselt den Gegenstand auf ZR mit einem Tippen auf R oder L, innerhalb seiner Gruppe. R oder L gedrückt halten öffnet weiterhin die Leiste.",
+ "Cycle items": "Gegenstände wechseln",
+ "Fullscreen key": "Vollbild-Taste",
+ "Hold R or L for a wheel of your items: point at one with either stick and let go to equip it.": "Halte R oder L für ein Rad deiner Gegenstände: Zeige mit einem der Sticks auf einen und lass los, um ihn auszurüsten.",
+ "How far the left stick must move before Link walks, when it should differ from Stick dead zone. Raise it if Link moves on his own (stick drift).": "Wie weit sich der linke Stick bewegen muss, bevor Link läuft, wenn es von der Stick-Totzone abweichen soll. Erhöhe sie, wenn Link sich von selbst bewegt (Stick-Drift).",
+ "How far the right stick must move before the camera turns, when it should differ from Stick dead zone. Raise it if the camera drifts on its own.": "Wie weit sich der rechte Stick bewegen muss, bevor sich die Kamera dreht, wenn es von der Stick-Totzone abweichen soll. Erhöhe sie, wenn die Kamera von selbst wandert.",
+ "Item wheel": "Gegenstandsrad",
+ "Last used": "Zuletzt benutzt",
+ "Left stick dead zone": "Totzone linker Stick",
+ "Right stick dead zone": "Totzone rechter Stick",
+ "Saves a picture of the game, without this menu, in the game folder's screenshots folder.": "Speichert ein Bild des Spiels ohne dieses Menü im Ordner screenshots des Spielordners.",
+ "Screenshot key": "Screenshot-Taste",
+ "Sharpens the 3D under the HUD while DLSS or DLAA draws it. 40% by default; too much shows halos.": "Schärft die 3D-Grafik unter dem HUD, während DLSS oder DLAA sie zeichnet. Standard 40 %; zu viel erzeugt Halos.",
+ "Switches between the window and fullscreen. Alt+Enter does too.": "Wechselt zwischen Fenster und Vollbild. Alt+Eingabe tut das auch."
 }

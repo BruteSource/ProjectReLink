@@ -73,6 +73,10 @@ def main():
     args = parser.parse_args()
     src = (ROOT / "host" / "hos_sdl.c").read_text(encoding="utf-8")
     m = re.search(r'^int hos_sdl_desktop_size\(int \*width, int \*height\) \{\n.*?^\}\n', src, re.S | re.M)
+    if not m:   # (ReLink: desktop_mode reads the size and the refresh rate, hos_sdl_desktop_size and hos_sdl_desktop_hz ask it)
+        m = re.search(r'^static int desktop_mode\(int \*width, int \*height, int \*refresh_rate\) \{\n.*?^\}\n'
+                      r'int hos_sdl_desktop_size\(int \*width, int \*height\) \{ return desktop_mode\(width, height, NULL\); \}\n',
+                      src, re.S | re.M)
     if not m:
         raise SystemExit("FAIL: host/hos_sdl.c has no hos_sdl_desktop_size")
     with tempfile.TemporaryDirectory(prefix="sdl-desktop-size-") as tmp:

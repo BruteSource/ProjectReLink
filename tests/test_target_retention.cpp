@@ -28,6 +28,7 @@
 #include "../gpu/vk/target_overlap.h"
 #include "../gpu/vk/tex_btree_get_fast.h"
 #include "../gpu/vk/vram_compact.h"
+#include "../gpu/vk/compat/relink_env.h"   // (env_on: the cut pass's switches)
 
 namespace mkwvk {
 struct Texture {   // (the fields the pass and finalized_obsolete read)
@@ -38,8 +39,11 @@ struct Texture {   // (the fields the pass and finalized_obsolete read)
     bool gpu_written = false, released = false, retiring = false;
     std::atomic<uint8_t> sieve_visited{0};
     bool flush_ok = true;   // (flushable(): its texels can be written back)
+    uint32_t upload_gen = 0;   // (relink: the memory generation its texels were uploaded at; release_gen's type here)
 };
+std::atomic<int64_t> st_lost[4], st_lost_sampled{0}, st_lost_drawn{0};   // (relink: the lost textures' counts, logged)
 using Ranges = std::vector<std::pair<uint64_t, uint64_t>>;
+bool texture_dirty(Texture&, uint64_t, Ranges&) { return false; }   // (relink: its storage rewritten since its upload; not here)
 uint64_t frame_no = 1, total_bytes = 0;
 uint64_t retiring_bytes = 0;   // (none retire here: the pass's choice alone)
 std::map<uint64_t, std::unique_ptr<Texture>> textures;

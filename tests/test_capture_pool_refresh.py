@@ -30,7 +30,8 @@ static uint64_t captures_made, pool_cap_built, cap_ranges_ver = 1, expiry;
 static uint32_t pool_cap_gen, generation = 1;
 static unsigned scans;
 static std::vector<Range> pool_cap_ranges;
-static std::unordered_map<uint64_t, uint64_t> pool_first_seen;
+struct AlignedKeyHash { size_t operator()(uint64_t k) const noexcept { k *= 0x9E3779B97F4A7C15ull; return (size_t)(k ^ (k >> 32)); } };   // (vk_memory.cpp's, its switch left out)
+static std::unordered_map<uint64_t, uint64_t, AlignedKeyHash> pool_first_seen;
 static std::vector<Range> pools = {{0x2000, 0x1000}};
 static uint64_t capture_pool_max() { return 1u << 20; }
 static uint64_t eager_captures() { return expiry; }

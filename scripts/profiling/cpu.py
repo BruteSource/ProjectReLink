@@ -94,7 +94,7 @@ class Names:
     def __init__(self, maps_dir, readobj=None, game_detail=False):
         self.game_detail = game_detail   # (False: every lifted function is one row, LIFTED; no guest address is printed)
         self.syms = {}
-        for mod, mp in (("relink-game.exe", "relink-game.map"), ("relink-game.exe", "relink.map"),
+        for mod, mp in (("relink-game.exe", "relink-game.map"), ("relink.exe", "relink.map"),
                         ("relink_vk.dll", "relink_vk.map")):
             p = os.path.join(maps_dir, mp)
             if os.path.exists(p):

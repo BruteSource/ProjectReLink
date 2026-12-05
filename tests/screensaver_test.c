@@ -190,6 +190,16 @@ static int hos_fullscreen_refuses_command(int in_fullscreen, int framed, int min
 
 /* (host/display.c's window icons: none here) */
 static void set_window_icons(HWND w, UINT dpi) { (void)w; (void)dpi; }
+/* (ReLink's own in the window procedure: the window's record of its keys, the item wheel closed with its pointer shown) */
+static void key_messages(UINT msg, WPARAM wp, LPARAM lp) { (void)msg; (void)wp; (void)lp; }
+static int wheel_open_now, wheel_cursor_hidden, wheel_mx, wheel_my;
+static void wheel_cursor(int hidden) { wheel_cursor_hidden = hidden; }
+static volatile LONG wheel_click, wheel_click_x, wheel_click_y;
+static void wheel_mouse(HWND w, int open) { (void)w; (void)open; }
+#define InterlockedExchange(p, v) (*(p) = (v))
+/* (the Fullscreen key row, system/relink's fullscreen_key: its default, F11, as the game's settings say before the first) */
+#define HOS_SETTING(field, otherwise) (otherwise)
+enum { VK_F2 = 0x71, VK_F3, VK_F4, VK_F5, VK_F6, VK_F7, VK_F8, VK_F9, VK_F12 = 0x7b, VK_PAUSE = 0x13, VK_SCROLL = 0x91 };
 /* ACTUAL_WNDPROC */
 
 static void reset(void) {

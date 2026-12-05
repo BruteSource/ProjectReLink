@@ -51,7 +51,8 @@ def main():
         block(nvn, "static cmd_rec *cmd_slot("),
         block(nvn, "static cmd_rec *cmd_adopt("),
         block(nvn, "static cmd_rec *cmd_host("),
-        "static volatile LONG64 seg_bytes, seg_count;",
+        # (relink: a segment's block starts SEG_PREFIX bytes before its records: seg_block, seg_block_size)
+        nvn[nvn.index("static volatile LONG64 seg_bytes, seg_count;"):nvn.index("static void cmd_release(")],
         block(nvn, "static void cmd_release("),
         live_decls,
         block(nvn, "static void live_handle_add("),
@@ -126,7 +127,7 @@ int main(void) {
     nvn_cmd *a = (nvn_cmd *)GP(0x4000), *b = (nvn_cmd *)GP(0x5000);
     cmd_rec *ra = cmd_adopt(a), *rb = cmd_adopt(b);
     require(ra != rb && a->slot && b->slot && a->slot != b->slot, "two command buffers share a slot");
-    ra->seg = ra->cur = malloc(64), ra->end = ra->seg + 64;
+    ra->seg = ra->cur = (uint8_t *)malloc(64 + SEG_PREFIX) + SEG_PREFIX, ra->end = ra->seg + 64;
     require(cmd_host(a) == ra, "a command buffer lost its own slot");
     const uint32_t a_slot = a->slot;
     b->slot = a_slot;   /* b's memory names a's slot */

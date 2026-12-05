@@ -115,12 +115,16 @@ static unsigned WaitForSingleObject(HANDLE h, unsigned timeout) {
     ++waited;
     return WAIT_OBJECT_0;
 }
-static volatile int restart_asked, close_asked;   // (display_sdl.c's: the menu's Restart now and Quit, not asked here)
+static volatile int restart_asked, quit_asked;   // (display_sdl.c's: the menu's Restart now and Quit, not asked here)
 static void hos_restart_ask() {}
 static void rx_close_asked() {}
 static void hos_window_closed_exit() {}
 static int game_module_first(int, char**) { return 1; }   // (host/hos_main.c: the game module's table, loaded)
 static int started_by_builder() { return 1; }   // (host/hos_main.c: the builder's channel, here as though it started the game)
+static int standalone;   // (ReLink, host/hos_main.c: started from its icon, no builder: not here)
+static void standalone_start(int, char **) {}
+static void load_relink_env() {}
+void hos_relaunch_keep_env() {}
 static void wait_for_debugger() {}   // (host/hos_main.c: RELINK_WAIT_FOR_DEBUGGER, not set here)
 static void hos_start_mark(const char*) {}   // (host/start_timeline.h: the start's marks, none kept here)
 static void hos_game_layout() {}   // (relink-game's layout.rs: the game folder's cache/ and logs/)

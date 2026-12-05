@@ -50,13 +50,18 @@ def main():
     settings = (ROOT / "docs" / "user" / "graphics-and-controls.md").read_text(encoding="utf-8")
 
     pads = block(hid, "static int xinput_poll(")   # (XInput's pads, read off the game's thread)
-    check("HOS_SETTING(stick_dead_zone, 0)" in pads and "hos_filter_stick(thumb[0], thumb[1], zone, v)" in pads and
-          "hos_filter_stick(thumb[2], thumb[3], zone, v + 2)" in pads,
+    # (ReLink: each stick's zone is its own row's, or the menu's Stick dead zone: host/hos_stick.h hos_stick_zone)
+    stick_h = (ROOT / "host" / "hos_stick.h").read_text(encoding="utf-8")
+    check("HOS_SETTING(stick_dead_zone, 0)" in block(stick_h, "static inline int hos_stick_zone("),
+          "hos_stick_zone does not fall back to the menu's Stick dead zone")
+    zones = "const int zl = hos_stick_zone(0), zr = hos_stick_zone(1);"
+    check(zones in pads and "hos_filter_stick(thumb[0], thumb[1], zl, v)" in pads and
+          "hos_filter_stick(thumb[2], thumb[3], zr, v + 2)" in pads,
           "XInput must filter both sticks with the menu's dead zone")
     poll = block(sdl, "static void pads_poll")
-    check("HOS_SETTING(stick_dead_zone, 0)" in poll and
-          "hos_filter_stick(hos_sdl_pad_axis(gc, AX_LX), hos_sdl_pad_axis(gc, AX_LY), z, v)" in poll and
-          "hos_filter_stick(hos_sdl_pad_axis(gc, AX_RX), hos_sdl_pad_axis(gc, AX_RY), z, v + 2)" in poll,
+    check(zones in poll and
+          "hos_filter_stick(hos_sdl_pad_axis(gc, AX_LX), hos_sdl_pad_axis(gc, AX_LY), zl, v)" in poll and
+          "hos_filter_stick(hos_sdl_pad_axis(gc, AX_RX), hos_sdl_pad_axis(gc, AX_RY), zr, v + 2)" in poll,
           "SDL must filter both sticks with the menu's dead zone")
     check("t.option = " not in replay, "vk_replay.cpp: the renderer still answers settings by number (t.option)")
     # (the game owns the setting; system/controls declares it, the host reads the game's snapshot)

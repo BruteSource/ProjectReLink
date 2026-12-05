@@ -48,11 +48,13 @@ typedef long LONG;
 static int restart_asked, order, exited, window_logs, not_taken, clean_ends, speaker_closed, vibration_closed;
 static int via_builder, restart_asks, exit_code;   /* (game/game.h game_restart_via_builder: the builder's channel took it) */
 int game_restart_via_builder(void) { assert(order == 1 && restart_asked); restart_asks++; return via_builder; }
+static int relaunches;   /* (relink, host/hos_relaunch.c: with no builder the game starts itself again, after the close's work) */
+void hos_relaunch_now(void) { assert(order == 4); relaunches++; }
 static void rx_close_asked(void) { assert(order == 0); order = 1; }
 static void hos_log(const char *fmt, ...) {
     if (strstr(fmt, "close work done")) { assert(order == 1); order = 2; }
     if (strstr(fmt, "display: window closed")) window_logs++;
-    if (strstr(fmt, "did not take the restart")) { assert(order == 1); not_taken++; }
+    if (strstr(fmt, "did not take the restart") || strstr(fmt, "no builder took the restart")) { assert(order == 1); not_taken++; }
 }
 void hos_pad_speaker_shutdown(void) { assert(order == 1); speaker_closed++; }   /* (before the last log lines) */
 void hos_sdl_vibration_shutdown(void) { assert(order == 1 && speaker_closed == vibration_closed + 1); vibration_closed++; }
@@ -81,14 +83,14 @@ int main(void) {
     puts("PASS: control quit flushes the shared tail, ignores pending restart and does not claim a window closed");
     order = 1; exited = 0;
     ENDS(hos_window_closed_exit());
-    assert(exited == 1 && window_logs == 1 && clean_ends == 3 && vibration_closed == 3 && restart_asks == 1 && not_taken == 1);
+    assert(exited == 1 && window_logs == 1 && clean_ends == 3 && vibration_closed == 3 && restart_asks == 1 && not_taken == 1 && relaunches == 1);
     order = 1; exited = window_logs = 0; restart_asked = 0;
     ENDS(hos_window_closed_exit());
-    assert(exited == 1 && window_logs == 1 && clean_ends == 4 && restart_asks == 1 && not_taken == 1);
+    assert(exited == 1 && window_logs == 1 && clean_ends == 4 && restart_asks == 1 && not_taken == 1 && relaunches == 1);
     order = 1; exited = window_logs = 0; restart_asked = 1; via_builder = 1;
     ENDS(hos_window_closed_exit());
-    assert(exited == 1 && window_logs == 1 && clean_ends == 5 && restart_asks == 2 && not_taken == 1 && exit_code == 0);
-    puts("PASS: window close asks the builder for a pending restart once, then flushes and exits with 0; the game never starts itself");
+    assert(exited == 1 && window_logs == 1 && clean_ends == 5 && restart_asks == 2 && not_taken == 1 && relaunches == 1 && exit_code == 0);
+    puts("PASS: window close asks the builder for a pending restart once, then flushes and exits with 0; with no builder taking it the game starts itself again after the close's work");
 }
 '''
     chain = chain.replace("/* ACTUAL_FINISH */", function(close_c, "void hos_close_finish(void)"))

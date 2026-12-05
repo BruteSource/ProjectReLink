@@ -22,6 +22,9 @@ Changes made here after the copy (against Hookshot's first import of it, commit 
   `HOOKSHOT_MINGW` (marked `(longshot)`). The `(hookshot)` markers and comments stay as Hookshot wrote them.
 - Longshot: `lift/a64_lift.py`'s header helpers are all `always_inline` (marked `(longshot)`): without the module inliner
   (nx2/build.py `LONGSHOT_LIGHT_PASSES`) VFPX_HEADER's 7 `a64_v_*` fell out of line, as real calls.
+- ReLink (2026-11-19, 0.7.9.2): `lift/a64_lift.py` lifts the hot functions' floating point (the pieces built with the
+  play profile) to the processor's own instructions, without Arm's bit-exact results and FPSR flags (nx2/fastfp.py
+  chooses the functions; marked `(relink)`).
 
 So the copy can no longer be refreshed by copying the files again: a refresh keeps these changes, and the tree-sha256
 below is this folder's, not upstream's (python -I scripts/check_third_party.py).
@@ -29,4 +32,4 @@ below is this folder's, not upstream's (python -I scripts/check_third_party.py).
 Licensing: `lift/suyu/arm64_to_c.h` is suyu's (GPL-2.0-or-later, texts in `lift/suyu/`), so `a64emit.dll`, the
 generated runtime and all lifted C are GPL. See `NOTICE.TOTKPort.md`.
 
-tree-sha256: 6164061ea8dc7896da53490df9ebc5e43b50faa50c1da61cdf9fc5e207773f7d
+tree-sha256: 5e6bfa2a13c3124ee6cfa15cdfcb1fd7f6f2b2ded3127aa0272a98f346cd63e3

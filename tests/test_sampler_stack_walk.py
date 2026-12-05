@@ -46,6 +46,9 @@ def sources():
              ("static DWORD WINAPI sample_all_thread(void *p)", "thread_stack(th[i])", "unwind_step(&ctx, stack)"))
     for marker, stack_of, call in walks:
         body = block(src, marker)
+        if "sample_walk(&ctx, stack" in body:   # (ReLink: the all-thread walk in sample_walk, under a fault guard)
+            body += block(src, "static void sample_walk(CONTEXT *ctx, StackRange stack, char *line, int cap)").replace(
+                "unwind_step(ctx, stack)", "unwind_step(&ctx, stack)")
         need(stack_of in body and call in body, "%s does not walk through unwind_step on its thread's stack" % marker)
     return src
 

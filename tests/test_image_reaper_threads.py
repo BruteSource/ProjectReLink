@@ -160,6 +160,7 @@ static VkResult vmaEndDefragmentationPass(VmaAllocator, VmaDefragmentationContex
 static void vmaEndDefragmentation(VmaAllocator, VmaDefragmentationContext, VmaDefragmentationStats* s) { *s = {}; }
 static VkResult vmaBindImageMemory(VmaAllocator, VmaAllocation, VkImage) { return VK_SUCCESS; }
 
+static void reap_wait_turn() {}   // (relink: the reaper waits out the replay's submits and presents; none here)
 /* COMPACTION */
 
 /* REAPER */

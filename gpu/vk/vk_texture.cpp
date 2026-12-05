@@ -442,7 +442,7 @@ bool same_image(const VkImageCreateInfo& a, const VkImageCreateInfo& b) {
            a.arrayLayers == b.arrayLayers && a.samples == b.samples && a.tiling == b.tiling && a.usage == b.usage && !a.pNext && !b.pNext;
 }
 bool recycle_on() {
-    static const bool on = getenv("RX_VK_NO_RECYCLE") == nullptr;
+    static const bool on = !env_on("RX_VK_NO_RECYCLE");
     return on;
 }
 
@@ -1173,9 +1173,21 @@ uint32_t astc_cpu_threads() {
                                         // shader translation's workers and the game's own need the rest)
     return threads;
 }
-void texdecode_refused(const char* what, const char* then);   // (below)
-void unswizzle_upload(std::span<uint8_t> dest, std::span<const uint8_t> src, uint32_t bpb, uint32_t width, uint32_t height,
-                      uint32_t depth, uint32_t tile_h, uint32_t tile_d);   // (below)
+/// texdecode refused a call (an argument out of range, or a span shorter than the level needs: no caller here makes either, and
+/// nothing falls back to another decoder): said at most 5 times. What the caller does is in `then`
+void texdecode_refused(const char* what, const char* then) {
+    static std::atomic<int> told{0};
+    if (told.fetch_add(1) < 5) logf("vk: texdecode refused its arguments for the %s (%s)", what, then);
+}
+void unswizzle_upload(std::span<uint8_t> dest, std::span<const uint8_t> src, uint32_t bpb,
+                      uint32_t width, uint32_t height, uint32_t depth, uint32_t tile_h, uint32_t tile_d) {
+    if (depth == 1 && !tile_d && texture_tiles::unswizzle(dest, src, uint64_t(width) * bpb, height, tile_h)) return;
+    // level_geo counts GOB columns from width * bpb, including for odd-width RGB textures.
+    if (!texdecode::deswizzle(dest, src, bpb, width, height, depth, tile_h, tile_d)) {
+        std::memset(dest.data(), 0, dest.size());   // (never what the staging memory held before)
+        texdecode_refused("unswizzle", "the texels are zero");
+    }
+}
 void astc_decode_cpu(const uint8_t* blocks, uint64_t block_bytes, uint32_t w, uint32_t h, uint32_t d, uint32_t bw, uint32_t bh,
                      uint8_t* out) {
     const uint32_t threads = astc_cpu_threads();
@@ -1238,7 +1250,7 @@ bool astc_on_cpu() {
         const bool v = dev.policy.astc_on_cpu;   // (device_policy.h: off by default, then RX_VK_ASTC_CPU)
         if (v) logf("vk: ASTC decoded on the CPU (RX_VK_ASTC_CPU=1; unset: by the GPU)");
         // (igpu-fix) and on an AMD integrated GPU unless RX_VK_ASTC_CPU says otherwise: the GPU decoder held the replay there
-        if (!v && !getenv("RX_VK_ASTC_CPU") && amd_igpu()) {
+        if (!v && !env_on("RX_VK_ASTC_CPU") && amd_igpu()) {
             logf("vk: an AMD integrated GPU: ASTC textures decoded on the CPU (RX_VK_ASTC_CPU=0: on the GPU)");
             return true;
         }
@@ -2953,7 +2965,7 @@ uint64_t gpu_owned_since(uint64_t gpu, uint64_t n) {
 // sample ASTC, instead of at the first ASTC texture's upload, on the presenting thread in the title's first seconds (a cold
 // driver cache builds them there). RX_VK_TEX_PIPES_LATE=1: at the first upload, as before
 void texture_pipelines_ahead() {
-    if (getenv("RX_VK_TEX_PIPES_LATE")) return;
+    if (env_on("RX_VK_TEX_PIPES_LATE")) return;
     VkFormatProperties p{};
     vkGetPhysicalDeviceFormatProperties(dev.physical, VK_FORMAT_ASTC_4x4_UNORM_BLOCK, &p);
     if (p.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) return;   // (sampled as they are)
@@ -3896,21 +3908,6 @@ bool upload_all_zero(Texture& tex, uint64_t total, const Ranges* dirty, bool wid
         logf("vk: upload: %ux%u NVN %#x (%llu MB) is all zero: cleared on the GPU (checked in %.1f ms, %s)", tex.width, tex.height,
              tex.nvn_format, (unsigned long long)(total >> 20), ms, what);
     return true;
-}
-/// texdecode refused a call (an argument out of range, or a span shorter than the level needs: no caller here makes either, and
-/// nothing falls back to another decoder): said at most 5 times. What the caller does is in `then`
-void texdecode_refused(const char* what, const char* then) {
-    static std::atomic<int> told{0};
-    if (told.fetch_add(1) < 5) logf("vk: texdecode refused its arguments for the %s (%s)", what, then);
-}
-void unswizzle_upload(std::span<uint8_t> dest, std::span<const uint8_t> src, uint32_t bpb,
-                      uint32_t width, uint32_t height, uint32_t depth, uint32_t tile_h, uint32_t tile_d) {
-    if (depth == 1 && !tile_d && texture_tiles::unswizzle(dest, src, uint64_t(width) * bpb, height, tile_h)) return;
-    // level_geo counts GOB columns from width * bpb, including for odd-width RGB textures.
-    if (!texdecode::deswizzle(dest, src, bpb, width, height, depth, tile_h, tile_d)) {
-        std::memset(dest.data(), 0, dest.size());   // (never what the staging memory held before)
-        texdecode_refused("unswizzle", "the texels are zero");
-    }
 }
 /// An ASTC texture's blocks the specification calls illegal (the decoder wrote transparent black for each, as main's decoder and the GPU shader do): its count, said once per
 /// texture and for the first 16 textures only. Counts only, never texel values
@@ -4969,7 +4966,7 @@ Texture* create(const Key& key, const nvn_tex* t, VkFormat vf, bool astc, int bw
             // (0.7.9.4, RX_VK_ASTC_ALPHA_SCAN=1, diagnostic) how many of the textures kept as BC3 have no ASTC block that can
             // carry alpha (every block's colour endpoint modes among L / RGB ones, or a void-extent block of full alpha): what
             // BC1 (8 bytes a block, BC3's colour half) would save on them
-            static const bool scan = getenv("RX_VK_ASTC_ALPHA_SCAN") != nullptr;
+            static const bool scan = env_on("RX_VK_ASTC_ALPHA_SCAN");
             if (scan) {
                 static std::mutex smu;
                 static uint64_t n_all, n_opaque, mb_all_b, mb_opaque_b, scan_ns;
@@ -5256,7 +5253,7 @@ Texture* create(const Key& key, const nvn_tex* t, VkFormat vf, bool astc, int bw
     if (tl_prefetching) p->prefetched_frame = frame_no;
     else if (!pf_evicted_gpu.empty() && pf_evicted_gpu.erase(p->gpu)) st_pf_remade++;
     {   // (relink, diagnostic: RX_VK_LOG_PREFETCH=1) a frame that makes many textures: how long before had each been registered
-        static const bool on = getenv("RX_VK_LOG_PREFETCH") != nullptr;
+        static const bool on = env_on("RX_VK_LOG_PREFETCH");
         static uint64_t at_frame = ~0ull;
         static int64_t hist[8], mb[8], n;
         static int logged;
@@ -6044,7 +6041,7 @@ Texture* texture_touch(Texture* tex, bool for_sampling) {
     // 2-3 times in EVERY pass, the serial replay's too; trace: upl_3189_passes.txt, hs1790). On the console that memory still
     // holds the image. RX_VK_UPLOAD_OVER_TARGET=1: uploaded, as before
     if (tl_write_n && tex->gpu_written && tex->released) {
-        static const bool as_before = getenv("RX_VK_UPLOAD_OVER_TARGET") != nullptr;
+        static const bool as_before = env_on("RX_VK_UPLOAD_OVER_TARGET");
         for (int i = 0; i < tl_write_n && !as_before; i++)
             if (tl_write_targets[i] == tex) {
                 static std::atomic<int64_t> n{0};
@@ -8765,8 +8762,8 @@ void texture_frame(uint64_t completed) {
             if (spare) st_newest_kept++, st_newest_tight += keep_tight;
         }
         if (spare) {
-        if (!it->views.empty())   // (relink: on the reaper, before the image's own end: vk_vma.cpp)
-            reap([views = std::move(it->views)] { for (VkImageView v : views) vkDestroyImageView(dev.device, v, nullptr); });
+            if (!it->views.empty())   // (relink: on the reaper, before the image's own end: vk_vma.cpp)
+                reap([views = std::move(it->views)] { for (VkImageView v : views) vkDestroyImageView(dev.device, v, nullptr); });
             spares.push_back({it->ci, it->image, it->allocation, frame_no, it->bytes});   // (relink: kept for the next of its kind)
             spare_bytes += it->bytes;
             destroyed += strict ? 0 : 1;
@@ -8788,7 +8785,7 @@ void texture_frame(uint64_t completed) {
                             : frame_no - spares[i].frame > 300 || spare_bytes > kSpareBytes || tight;
         if (go && destroyed < per_frame) {
             destroyed++;
-            destroy_image(spares[i].image, spares[i].allocation);
+            destroy_image_later(spares[i].image, spares[i].allocation);   // (on the reaper, as the dead ones above)
             spare_bytes -= std::min(spare_bytes, spares[i].bytes);
             spares.erase(spares.begin() + (ptrdiff_t)i);
         } else {
@@ -9266,8 +9263,12 @@ void texture_frame(uint64_t completed) {
             }
             if (!gone.empty()) {
                 std::unordered_set<Texture*> g(gone.begin(), gone.end());
-                for (auto it = textures.begin(); it != textures.end();)
-                    it = g.count(it->second.get()) ? textures.erase(it) : std::next(it);
+                // (out of rendered_targets before the table frees them: the sweep below walks that list)
+                rendered_forget(g);
+                for (auto it = textures.begin(); it != textures.end() && !g.empty();) {
+                    if (g.erase(it->second.get())) it = textures.erase(it);
+                    else ++it;
+                }
                 static int logged;
                 if (logged++ < 200)
                     logf("vk: trimmed %zu textures unused for %d s (%llu MB): VRAM %llu MB used of %llu MB allowed", gone.size(),
@@ -9578,7 +9579,7 @@ void texture_frame(uint64_t completed) {
         // (a texture the GPU drew that still holds the game's content goes into the game's memory first: made again later, it is
         // uploaded from there with what the GPU drew. Evicted without it, it comes back empty or stale: a terrain chunk dark, a
         // tiled pattern over the Deku Tree's planks and Hyrule Field's path. RX_VK_EVICT_NO_FLUSH=1: not written back)
-        static const bool no_flush = getenv("RX_VK_EVICT_NO_FLUSH") != nullptr;
+        static const bool no_flush = env_on("RX_VK_EVICT_NO_FLUSH");
         evict.push_back({tex, !no_flush && !overwritten && tex->gpu_written && !tex->released && flushable(*tex), shifted,
                          overwritten || obsolete, past_cap});
         pending_bytes += tex->bytes + tex->pad;
@@ -9644,7 +9645,7 @@ void texture_frame(uint64_t completed) {
         const bool needs_copy = tex->gpu_written && !e.overwritten && !e.written_back && !(tex->released && (storage_taken(tex) || rewritten(tex)));
         // (relink) a batch's read-back that timed out is still on the GPU: the write-backs after it, and the parking below, could not
         // copy this one out; evicted now it would go with no copy and come back empty. It stays for a later pass, as above
-        static const bool no_flush_kept = getenv("RX_VK_EVICT_NO_FLUSH") != nullptr;
+        static const bool no_flush_kept = env_on("RX_VK_EVICT_NO_FLUSH");
         if (needs_copy && !no_flush_kept && readback_busy()) {
             static std::atomic<int> busy_logged{0};
             if (busy_logged.fetch_add(1) < 10)

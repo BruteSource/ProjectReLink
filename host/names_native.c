@@ -15,6 +15,7 @@
    HOS_NAMES_NATIVE: 1 (default) native; 0 the lifted code; 2 each native iteration predicted, the lifted one run and the two
    compared where the loop goes next (registers, slots and flags). */
 #include "hos.h"
+#include "../gpu/vk/compat/relink_env.h"   /* (env_on, env_int: the switches' rule) */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>   /* (GetTickCount64: loop_watch) */
 #include <stdlib.h>
@@ -150,8 +151,7 @@ volatile int hos_names_checking = 0;   /* (HOS_NAMES_NATIVE=2: the exits' splice
 static int names_mode(void) {
     static int m = -1;
     if (m < 0) {
-        const char *e = getenv("HOS_NAMES_NATIVE");
-        m = e ? atoi(e) : 1;
+        m = env_int("HOS_NAMES_NATIVE", 1);
         hos_names_checking = m == 2;
         hos_log("names: the name searches of f_805aeea0 %s (HOS_NAMES_NATIVE=%d)",
                 m == 0 ? "lifted" : m == 2 ? "lifted, each iteration checked against the native one" : "native", m);

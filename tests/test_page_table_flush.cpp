@@ -41,6 +41,7 @@ void vkCmdUpdateBuffer(int cmd, int buffer, size_t off, size_t bytes, const void
     last_end = off + bytes;
 }
 
+static void checkpoint_note(...) {}   // (vk_draw.cpp: a line beside a checkpoint, igpu-fix)
 /* FLUSH */
 
 void check(std::vector<TableRun> writes, bool limit_scratch = false) {

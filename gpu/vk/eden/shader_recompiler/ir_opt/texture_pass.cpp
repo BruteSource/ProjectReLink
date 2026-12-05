@@ -34,7 +34,7 @@ struct TextureInst {
     ConstBufferAddr cbuf;
     IR::Inst* inst;
     IR::Block* block;
-    /// (Lichii 282a585a) The handle word reaches the handle only as the address of a load (ReachesOutsideLoads)
+    /// (from Lichii) The handle word reaches the handle only as the address of a load (ReachesOutsideLoads)
     bool pointer_word{};
 };
 
@@ -452,7 +452,7 @@ std::optional<ConstBufferAddr> Track(const IR::Value& value, Environment& env, c
         if (IsMemoryLoad(inst->GetOpcode())) {
             continue;
         }
-        // (Lichii bd0171f7) Nor into a texture instruction or floating-point math: no handle is
+        // (from Lichii) Nor into a texture instruction or floating-point math: no handle is
         // made from them, while a register the program reuses for the handle and for a sample
         // result (a Phi of both: the game's clustered lights) would lead the search through the
         // sample's coordinates to an unrelated word (c6[0x430], a float). With handle tables only
@@ -475,7 +475,7 @@ std::optional<ConstBufferAddr> Track(const IR::Value& value, Environment& env, c
     return std::nullopt;
 }
 
-// (Lichii 282a585a) Whether target is reachable from value without passing through a memory load.
+// (from Lichii) Whether target is reachable from value without passing through a memory load.
 // A word reached only through loads is part of an address the program dereferences, never the
 // handle itself.
 bool ReachesOutsideLoads(const IR::Value& value, const IR::Inst* target, const IR::Block* block) {
@@ -525,7 +525,7 @@ thread_local std::unordered_map<const IR::Inst*, u32> g_handle_slots;
 thread_local u32 g_handle_slot_count{};
 thread_local int g_handle_depth{};
 
-// (Lichii bd0171f7) A handle read from a table at an index each invocation reads for itself (a
+// (from Lichii) A handle read from a table at an index each invocation reads for itself (a
 // light index from a per-pixel light list: the game's clustered lights' shadow maps) has no single
 // value for a draw. With g_handle_index_allowed, the build takes that index word as the element
 // index of a descriptor array instead (HandleOp::Index), and g_handle_index is the word, which the
@@ -1210,7 +1210,7 @@ TextureInst MakeInst(Environment& env, IR::Block* block, IR::Inst& inst, const H
             const bool sampled{!IsStorageImageOpcode(IndexedInstruction(inst)) &&
                                inst.Flags<IR::TextureInstInfo>().type != TextureType::Buffer};
             if (!built && g_handle_programs && sampled && host_info.support_handle_table_arrays) {
-                // (Lichii bd0171f7) Read from a table at an index each invocation reads for itself
+                // (from Lichii) Read from a table at an index each invocation reads for itself
                 // (the game's clustered lights: a light index from the pixel's list, then that light's
                 // shadow map from the light table): a descriptor array of the table's entries,
                 // which the shader indexes with that index.
@@ -1255,7 +1255,7 @@ TextureInst MakeInst(Environment& env, IR::Block* block, IR::Inst& inst, const H
                     throw NotImplementedException("Failed to track bindless texture constant buffer (stopped at {}, budget {})",
                                                   g_handle_failure, budget);
                 }
-                // (Lichii 282a585a) The word the search found may be the pointer a load reads the
+                // (from Lichii) The word the search found may be the pointer a load reads the
                 // handle through (a light table's address): that binds no texture (vk_draw.cpp).
                 // With handle tables only: RX_VK_HANDLE_TABLES=0 binds that word's texture, as before.
                 const bool pointer_word{host_info.support_handle_table_arrays &&

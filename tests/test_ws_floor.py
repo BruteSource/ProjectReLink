@@ -1,9 +1,9 @@
 """The game's memory kept in RAM: the soft working-set minimum (host/ws_floor.h, HOS_WS_FLOOR_MB), Windows only.
 
 Under memory pressure Windows trimmed a player's game to about 1.1 GB of its 20 GB, and the game's frames waited on its
-threads' page faults. The host now asks for a working-set minimum at start: a quarter of the RAM, at most 4096 MB, never over
-half; HOS_WS_FLOOR_MB=<MB> another (at most half the RAM), 0/off/no/false none (Windows' own minimum), anything else the
-default.
+threads' page faults. HOS_WS_FLOOR_MB=<MB> asks for a working-set minimum at start (at most half the RAM; upstream's
+default, a quarter of the RAM up to 4096 MB, is a value of it); unset, 0/off/no/false or anything else: none, Windows' own
+minimum (ReLink's default: a soft minimum lost the GPU where memory was really short, host/ws_floor.h).
 
 The rule (the header, compiled alone): the default by the RAM, the switch's values, the half-RAM cap. On Windows the call too,
 in a process of its own: the minimum Windows reports afterwards is the rule's and is a soft one (QUOTA_LIMITS_HARDWS_MIN_DISABLE,
@@ -30,12 +30,12 @@ RULE = r"""
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
 int main(void) {
-    /* (the default: a quarter of the RAM, at most 4096 MB) */
-    CHECK(ws_floor_mb(32768, NULL) == 4096);
-    CHECK(ws_floor_mb(65536, "") == 4096);
-    CHECK(ws_floor_mb(16384, NULL) == 4096);
-    CHECK(ws_floor_mb(12288, NULL) == 3072);
-    CHECK(ws_floor_mb(8192, NULL) == 2048);
+    /* (the default, ReLink's: none, host/ws_floor.h says why; upstream's quarter of the RAM is HOS_WS_FLOOR_MB=<MB>) */
+    CHECK(ws_floor_mb(32768, NULL) == 0);
+    CHECK(ws_floor_mb(65536, "") == 0);
+    CHECK(ws_floor_mb(16384, NULL) == 0);
+    CHECK(ws_floor_mb(12288, NULL) == 0);
+    CHECK(ws_floor_mb(8192, NULL) == 0);
     CHECK(ws_floor_mb(0, NULL) == 0);
     /* (the switch: a number of MB, at most half the RAM; 0 and the words for off: none; anything else the default) */
     CHECK(ws_floor_mb(32768, "6000") == 6000);
@@ -46,8 +46,8 @@ int main(void) {
     CHECK(ws_floor_mb(32768, "off") == 0);
     CHECK(ws_floor_mb(32768, "no") == 0);
     CHECK(ws_floor_mb(32768, "false") == 0);
-    CHECK(ws_floor_mb(32768, "on") == 4096);
-    CHECK(ws_floor_mb(32768, "lots") == 4096);
+    CHECK(ws_floor_mb(32768, "on") == 0);   /* (anything else: the default, none) */
+    CHECK(ws_floor_mb(32768, "lots") == 0);
 #ifdef _WIN32
     {   /* (the call, in this process: the minimum Windows reports is the rule's, soft; the maximum soft and above it) */
         uint64_t mb = 0, ram = 0;
@@ -66,9 +66,10 @@ int main(void) {
         CHECK(hi >= lo);
         CHECK(fl & QUOTA_LIMITS_HARDWS_MIN_DISABLE);
         CHECK(fl & QUOTA_LIMITS_HARDWS_MAX_DISABLE);
-        CHECK(ws_floor_apply(NULL, &mb, &ram, &err) == 1 && mb == ws_floor_mb(ram, NULL));
+        /* (unset, ReLink's default: nothing asked for, the minimum left as it was) */
+        CHECK(ws_floor_apply(NULL, &mb, &ram, &err) == 0 && mb == 0 && mb == ws_floor_mb(ram, NULL));
         GetProcessWorkingSetSizeEx(GetCurrentProcess(), &lo, &hi, &fl);
-        CHECK(lo == ((SIZE_T)mb << 20));
+        CHECK(lo == ((SIZE_T)512 << 20));
     }
 #endif
     printf(fails ? "%d failed\n" : "ok\n", fails);

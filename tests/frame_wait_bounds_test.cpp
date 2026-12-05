@@ -31,6 +31,7 @@ static void check_ahead(int ahead, std::size_t capacity) {
     require((ahead > 0 ? ahead : 0) == expected_ahead, "unexpected effective parsed setting");
 }
 static void wait_value(uint64_t value) { waited.push_back(value); }
+static bool amd_igpu() { return false; }   // (vk_texture.cpp: an AMD integrated GPU waits by default; not here)
 static void replay_frame(uint64_t presents, uint64_t value) {
 #include "frame_wait_actual.inc"
 }
@@ -72,10 +73,12 @@ int main(int argc, char** argv) {
             if (frame == 5) setting(expected_ahead ? "0" : "8");
             const auto before = waited.size();
             replay_frame(frame, 101 + frame);
-            const bool should_wait = expected_ahead > 0 && frame >= static_cast<unsigned>(expected_ahead);
+            // (=0 here: each present waits for its own frame's GPU work; unset, empty or no number: no wait)
+            const bool own = mode == "zero";
+            const bool should_wait = own || (expected_ahead > 0 && frame >= static_cast<unsigned>(expected_ahead));
             require(waited.size() == before + (should_wait ? 1 : 0), "changed wait count");
             if (should_wait)
-                require(waited.back() == 101 + frame - expected_ahead, "changed ring wait ordering");
+                require(waited.back() == 101 + frame - (own ? 0 : expected_ahead), "changed ring wait ordering");
         }
         require(observations == 40, "pre-index observer did not see every frame");
         const bool clamped = mode == "nine" || mode == "int_max" || mode == "positive_overflow";

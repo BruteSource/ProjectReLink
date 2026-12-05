@@ -120,7 +120,7 @@ static void region_count(int64_t *what, int64_t by) { __atomic_fetch_add(what, b
 static void region_note(void) {
     static int on = -1;
     static int64_t last;
-    if (on < 0) on = getenv("HOS_REGION_LOG") != NULL;
+    if (on < 0) on = env_on("HOS_REGION_LOG");
     if (!on) return;
     int64_t before = __atomic_load_n(&last, __ATOMIC_RELAXED);
     const int64_t now = hos_now_ns();
@@ -388,7 +388,7 @@ void hos_region_free(uint64_t addr) {
        an area). It touches no guest state, so the core goes to another thread meanwhile, as around a file read.
        HOS_DISCARD_HOLDS_CORE=1: the core kept, as before */
     static int holds = -1;
-    if (holds < 0) holds = getenv("HOS_DISCARD_HOLDS_CORE") ? 1 : 0;
+    if (holds < 0) holds = env_on("HOS_DISCARD_HOLDS_CORE") ? 1 : 0;
     const int away = holds ? 0 : hos_vcore_away();
     discard_pages(addr, size);   /* (nothing for a region of no size) */
     if (size) {   /* (relink) and its pages given back, but for those a GPU import holds: those go when the import does */
@@ -452,7 +452,7 @@ static int heap_lazy(void) {
     extern int hos_large_pages;
     if (hos_large_pages) return 0;
     const char *e = getenv("HOS_HEAP_LAZY");
-    if (e && *e) return atoi(e) != 0;
+    if (e && *e) return !env_value_off(e);
     if (env_on("HOS_HEAP_COMMIT")) return 0;   /* (the other name of HOS_HEAP_LAZY=0) */
     MEMORYSTATUSEX ms;
     ms.dwLength = sizeof ms;
@@ -538,7 +538,7 @@ HLE(_ZN2nn2os21AllocateAddressRegionEPmm) {
        HOS_REGION_COMMIT=1: committed whole, as before */
     static int whole = -1;
     if (whole < 0) {
-        whole = getenv("HOS_REGION_COMMIT") != NULL;
+        whole = env_on("HOS_REGION_COMMIT");
         hos_log("mem: the game's address regions are committed %s", whole ? "whole (HOS_REGION_COMMIT)" : "as the game maps their pages");
     }
     G64(ARG(0)) = region_alloc(ARG(1), 0x10000, whole, 0, 0);

@@ -1645,12 +1645,11 @@ inline LoweredProgram LowerToMaxwellWith(std::span<const Instruction> code, u32 
             const u32 data = opcode == 0x388 ? insn.Bits(32, 8) : static_cast<u32>(dest);
             // (relink) The Switch runs a warp's shared memory accesses in order; Vulkan orders another lane's store and this lane's
             // load only through a barrier, and the driver may move them past each other (bright 16x2 bars with the game's upscaler
-            // below 100% on NVIDIA). A subgroup barrier before the first LDS after an STS, only where the LDS is not predicated
-            // (every lane reaches it). RX_VK_SHARED_NO_LDS_BARRIER=1: none (the RX_VK_SHARED prefix is in disk_stamp)
-            static const bool lds_barrier = std::getenv("RX_VK_SHARED_NO_LDS_BARRIER") == nullptr;
+            // below 100% on NVIDIA). A subgroup barrier before the first LDS after an STS, always, only where the LDS is not
+            // predicated (every lane reaches it)
             if (opcode == 0x388) {
                 shared_store_pending = true;
-            } else if (shared_store_pending && lds_barrier && native_predicate == 7) {
+            } else if (shared_store_pending && native_predicate == 7) {
                 emit(0xef98000000000000ULL | predicate | (u64{1} << 20)); // MEMBAR, bit 20: subgroup barrier
                 shared_store_pending = false;
             }

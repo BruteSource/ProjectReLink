@@ -70,6 +70,7 @@ struct {
     uint32_t cropped_w = 0, cropped_h = 0, scaled_w = 0, scaled_h = 0;
 } fg;
 bool dlssg_active() { return false; }   // (vk_dlssg.cpp: NVIDIA DLSS Frame Generation not running; framegen_on asks)
+bool pace_only() { return false; }   // (relink: the Frame pacing row without the interpolation; off here)
 bool vkCmdPushDescriptorSetKHR = true;
 int pipe_calls = 0, sampler_calls = 0, image_calls = 0, dispatches = 0, blits = 0, copies = 0, logs = 0;
 int destroyed_pipes = 0, destroyed_layouts = 0, destroyed_sets = 0, waits = 0, flushes = 0;
@@ -160,13 +161,13 @@ void reset() {
     fx_calls = fx_after_dispatches = 0; fx_available = true;
 }
 VkImage draw(const int* crop = nullptr, uint32_t dw = 2560, uint32_t dh = 1440, bool pq = false) {
-    return framegen_scale(1, 12, 11, 2560, 1440, crop, dw, dh, pq);
+    return framegen_scale(1, 12, 11, 2560, 1440, crop, dw, dh, pq, false);
 }
 int main() {
     reset(); CHECK(!draw()); CHECK(pipe_calls == 0 && image_calls == 0 && dispatches == 0);
     opts.upscale = 1;
-    CHECK(!framegen_scale(1, 0, 11, 2560, 1440, nullptr, 100, 100, false));
-    CHECK(!framegen_scale(1, 12, 11, 0, 1440, nullptr, 100, 100, false));
+    CHECK(!framegen_scale(1, 0, 11, 2560, 1440, nullptr, 100, 100, false, false));
+    CHECK(!framegen_scale(1, 12, 11, 0, 1440, nullptr, 100, 100, false, false));
     CHECK(!draw(nullptr, 0));
     const int bad[][4] = {{-1,0,10,10}, {2560,0,10,10}, {0,1440,10,10}};
     for (const auto& crop : bad) CHECK(!draw(crop));

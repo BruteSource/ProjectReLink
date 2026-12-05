@@ -58,7 +58,7 @@ void release(T*& p) {
 bool screenshot_write(const std::string& path, const uint8_t* rgba, uint32_t w, uint32_t h) {
     if (path.empty() || !w || !h) return false;
     wchar_t wide[MAX_PATH * 2];
-    if (!MultiByteToWideChar(CP_ACP, 0, path.c_str(), -1, wide, MAX_PATH * 2)) return false;
+    if (!MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, wide, MAX_PATH * 2)) return false;
     // (the encoder's 24 bits a pixel, blue first: the alpha the game leaves in its picture is not a transparency)
     const uint32_t stride = w * 3;
     std::vector<uint8_t> bgr((size_t)stride * h);

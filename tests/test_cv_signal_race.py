@@ -22,6 +22,9 @@ import re
 import subprocess
 import tempfile
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import relink_sync_stubs   # noqa: E402  (relink: the fast mutexes and HOS_DELAY, off)
 
 RUN_ALL_ARGS = ["--cc", "gcc"]
 
@@ -268,7 +271,7 @@ def main():
         for key, part in parts.items():
             text = text.replace(key, changed.get(key, part))
         c, exe = Path(tmp) / (name + ".c"), Path(tmp) / (name + ".exe")
-        c.write_text(text, encoding="utf-8")
+        c.write_text(relink_sync_stubs.add(text), encoding="utf-8")
         subprocess.run([a.cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function", "-pthread", "-I",
                         str(ROOT / "gpu" / "vk" / "compat"), str(c), "-o", str(exe)], check=True)
         return exe

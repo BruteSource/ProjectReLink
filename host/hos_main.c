@@ -110,8 +110,7 @@ static void no_power_throttling(void) {
    render thread pinned to one core */
 #ifdef _WIN32
 static void process_priority(void) {
-    const char *e = getenv("HOS_PROCESS_PRIORITY");
-    const int level = e ? atoi(e) : 1;   /* (above normal by default since hs206-hs209, the same route alternated: frames >= 40 ms
+    const int level = env_int("HOS_PROCESS_PRIORITY", 1);   /* (above normal by default since hs206-hs209, the same route alternated: frames >= 40 ms
                                              6 and 7 against 17 and 10, gaps >= 28 ms 23 and 21 against 34 and 27, the terrace's
                                              repeats 0.51 and 0.36 a second against 0.65 and 0.55) */
     const DWORD cls = level >= 2 ? HIGH_PRIORITY_CLASS : level == 1 ? ABOVE_NORMAL_PRIORITY_CLASS : NORMAL_PRIORITY_CLASS;
@@ -119,8 +118,7 @@ static void process_priority(void) {
     /* (relink, HOS_GPU_PRIORITY=<n>, experiment; unset or 0: left alone) the process's class in the GPU's own scheduler, which
        is apart from the CPU's: 1 above normal, 2 high (never realtime: it needs a privilege and can starve the desktop). The
        game's GPU work then goes before the desktop's and other windows' when both wait for the card */
-    const char *g = getenv("HOS_GPU_PRIORITY");
-    const int glevel = g ? atoi(g) : 0;
+    const int glevel = env_int("HOS_GPU_PRIORITY", 0);
     if (glevel > 0) {
         HMODULE gdi = LoadLibraryA("gdi32.dll");
         typedef LONG (WINAPI *SetClass)(HANDLE, int);
@@ -378,7 +376,7 @@ static int env_line_allowed(const char *name, const char *value) {
        overwrote the game's image), or that press buttons and menu keys on a timer (a shared file erased a save from
        the file select) */
     static const char *const by_name[] = {
-        "HOS_AUDIO_DUMP", "HOS_AUDIO_WB_DUMP", "HOS_SHADER_DUMP", "HOS_FS_OVERLAY", "HOS_MODS", "HOS_INPUT_LIVE",
+        "HOS_AUDIO_DUMP", "HOS_AUDIO_WB_DUMP", "HOS_SHADER_DUMP", "HOS_FS_OVERLAY", "HOS_INPUT_LIVE",
         "HOS_INPUT_SCRIPT", "HOS_SAMPLE_ALL", "HOS_SLOW_FRAMES", "HOS_CHAIN", "HOS_WATCH", "HOS_CRASH_TEST", "RELINK_BUILDER_HOME", "RX_VK_SHOTS", "RX_VK_SHOT_GO",
         "RX_VK_FRAMELOG", "RX_VK_HANG_DUMP", "RX_VK_DUMP", "RX_VK_DUMP_SPV", "RX_VK_DUMP_MESH_SPV", "RX_VK_DUMP_STAGES",
         "RX_VK_DUMP_FAILED", "RX_VK_IR", "RX_VK_MENU_SCRIPT"};
@@ -789,12 +787,12 @@ static void standalone_log(int argc, char **argv) {   // (started from its icon 
                 memcpy(path + n, "logs", 5);
                 if (GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES) path[n + 4] = path[n - 1], n += 5;
             }
-            memcpy(path + n, "relink_log.txt", 17);
+            memcpy(path + n, "relink_log.txt", sizeof "relink_log.txt");
             /* (the four runs before stay as relink_log.1.txt (the last) to .4.txt: a player who started the game again after a
                crash sent in the new run's log, and the crash was gone) */
             char from[MAX_PATH + 32], to[MAX_PATH + 32];
             for (int k = 4; k >= 1; k--) {
-                if (k == 1) memcpy(from + n, "relink_log.txt", 17), memcpy(from, path, n);
+                if (k == 1) memcpy(from + n, "relink_log.txt", sizeof "relink_log.txt"), memcpy(from, path, n);
                 else memcpy(from, path, n), snprintf(from + n, 32, "relink_log.%d.txt", k - 1);
                 memcpy(to, path, n), snprintf(to + n, 32, "relink_log.%d.txt", k);
                 MoveFileExA(from, to, MOVEFILE_REPLACE_EXISTING);
@@ -813,7 +811,7 @@ static void standalone_log(int argc, char **argv) {   // (started from its icon 
                 if (freopen(path, "w", stderr)) setvbuf(stderr, NULL, _IONBF, 0);
             }
         }
-    }
+}
 
 #ifdef _WIN32
 int main(int argc, char **argv) {
@@ -964,6 +962,8 @@ static int game_main(int argc, char **argv) {
             snprintf(beside_image, HOS_PATH_CAP, "%s" SEP_S "%s", dir, hos_organized_build() ? "data/image.bin" : "image.bin");
             snprintf(beside_romfs, HOS_PATH_CAP, "%s" SEP_S "romfs", dir);
             if (GetFileAttributesA(beside_image) != INVALID_FILE_ATTRIBUTES) {
+                void hos_update_check(void);
+                hos_update_check();   /* (relink: a game folder from the builder: is a newer release out? host/hos_update.c) */
                 image = beside_image;
                 if (!hos_romfs_dir) hos_romfs_dir = beside_romfs;
             }

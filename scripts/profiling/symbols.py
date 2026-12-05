@@ -13,7 +13,7 @@ BUILD = os.path.join(ROOT, "build-windows" if os.name == "nt" else "build-linux"
 
 # The modules whose frames are ReLink's own code (the game and the runtime, the renderer): Windows, then Linux
 # (relink-game: build_core::game_layout::program_name; relink: an older build's, in its captures)
-GAME_MODS = ("relink-game.exe", "relink-game", "relink-game.exe", "relink")
+GAME_MODS = ("relink-game.exe", "relink-game", "relink.exe", "relink")
 VK_MODS = ("relink_vk.dll", "relink_vk.so")
 RUN_MODS = GAME_MODS + VK_MODS
 # (a frame of ours, named: by a module, or by the renderer's name without its extension, as Linux samples name it)
@@ -179,7 +179,7 @@ def load_symbols(folder=None):
     of the Windows build, the binaries of the Linux one"""
     folder = folder or os.environ.get("RX_MAPS", BUILD)
     maps = {}
-    for mod in ("relink_vk.dll", "relink-game.exe", "relink-game.exe"):
+    for mod in ("relink_vk.dll", "relink-game.exe", "relink.exe"):
         mp = os.path.join(folder, mod[:-4] + ".map")
         if os.path.exists(mp):
             maps[mod] = load_map(mp, 0x180000000 if mod.endswith(".dll") else 0x140000000)

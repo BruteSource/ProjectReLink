@@ -112,7 +112,8 @@ def check_source():
     need("vk_vma.cpp: textures_pool()", block(vma, "VmaPool textures_pool() {"), ["pi.priority = memory_tiers().textures;"])
     # (the allocations: one with a memory object of its own has its own, an image's by what the image is. The dedicated,
     # pooled and block-of-its-own tries are copies of ai, made after its priority is set)
-    image = block(vma, "bool create_image(const VkImageCreateInfo& ci")
+    # (ReLink: create_image times create_image_raw, which makes the image)
+    image = block(vma[vma.rindex("bool create_image_raw(const VkImageCreateInfo& ci"):], "bool create_image_raw(const VkImageCreateInfo& ci")
     need("vk_vma.cpp: create_image()", image,
          ["ai.priority = memory_priority::image(memory_tiers(), target, textures);", "sai.priority = ai.priority;"])
     set_at = image.index("ai.priority = memory_priority::image(")

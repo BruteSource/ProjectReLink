@@ -32,6 +32,13 @@ ENV_ON_H = str(Path(__file__).resolve().parents[1] / "gpu" / "vk" / "compat" / "
 RUN_ALL_ARGS = ["--cxx", "{cxx}"]
 
 ROOT = Path(__file__).resolve().parents[1]
+RELINK_ACQUIRE = r"""
+/* (ReLink's additions to dec_acquire: the playing mark (hos_video_playing) and the credits' end hold, off here) */
+#define video_playing_mark() ((void)0)
+#define end_hold_left(d) ((void)(d), 0)
+#define end_hold_mode() 0
+static char hos_last_movie[64];
+"""
 
 
 def through(source, marker, last):
@@ -214,7 +221,7 @@ def main():
                        through(src, "typedef struct {\n    const char *name;", "} Av1Decoder;"),
                        through(src, "typedef struct {\n    AVCodecContext *ctx;", "} Dec;"),
                        "static volatile LONG64 submissions;"))
-    fixture = HARNESS.replace("@TYPES@", types).replace("@ACQUIRE@", block(src, "static void dec_acquire(Ctx *c) {"))
+    fixture = HARNESS.replace("@TYPES@", types).replace("@ACQUIRE@", RELINK_ACQUIRE + block(src, "static void dec_acquire(Ctx *c) {"))
     compiler = shutil.which(args.cxx)
     if not compiler:
         raise SystemExit("C++ compiler not found: " + args.cxx)

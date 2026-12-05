@@ -49,7 +49,8 @@ class TargetImagePoolTests(unittest.TestCase):
         self.assertIn("create_image(ci, x.image, x.allocation, false, as_target && !is_bc(x.format) && !is_astc(x.format), false, "
                       "&need)", make)
         vma = (ROOT / "gpu" / "vk" / "vk_vma.cpp").read_text(encoding="utf-8")
-        image = block(vma, "bool create_image(const VkImageCreateInfo& ci")
+        # (relink: create_image times create_image_raw, declared above it: the definition's own line)
+        image = block(vma, "bool create_image_raw(const VkImageCreateInfo& ci, VkImage& image, VmaAllocation& allocation, bool dedicated, bool target,\n                      bool textures, ImageNeed* need) {")
         self.assertIn("target && target_images_pool() ? target_images_pool() : images_pool()", image)
         pool = block(vma, "VmaPool target_images_pool()")
         self.assertIn("pi.blockSize = block_size;", pool)
@@ -71,7 +72,7 @@ class TargetImagePoolTests(unittest.TestCase):
     def test_a_pooled_image_is_taken_before_one_is_made_and_still_cleared_from_undefined(self):
         make = block(self.tex, "Texture* create(const Key& key")
         take = make.index("pool_take(pool_key, x.image, x.allocation, x.views)")
-        self.assertLess(take, make.index("!create_image(ci, x.image, x.allocation, false, as_target"))
+        self.assertLess(take, make.index("const bool made = create_image(ci, x.image, x.allocation, false, as_target"))   # (relink: made in a lambda, after the pool and the spares)
         after = make[take:]
         self.assertIn("b.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;", after)
         self.assertIn("vkCmdClearColorImage", after)
@@ -85,7 +86,8 @@ class TargetImagePoolTests(unittest.TestCase):
 
     def test_the_dead_list_pools_before_it_destroys_and_the_pool_is_trimmed_each_present(self):
         frame = block(self.tex, "void texture_frame(uint64_t completed)")
-        loop = frame[frame.index("for (auto it = dead.begin(); it != dead.end();) {"):]
+        # (relink: at most per_frame a frame)
+        loop = frame[frame.index("for (auto it = dead.begin(); it != dead.end()"):]
         # (the dead images go to the reaper's thread, vk_vma.cpp destroy_image_later, with their views, buffer and memory)
         gone = "destroy_image_later(it->image, it->allocation, std::move(it->views), it->buffer, it->buffer_alloc, std::move(it->memory));"
         self.assertLess(loop.index("if (it->pool_key) {"), loop.index(gone))
@@ -124,7 +126,8 @@ class TargetImagePoolTests(unittest.TestCase):
         # driver whose depth or multisampled images exclude it would get an image bound to memory it cannot use)
         vma = (ROOT / "gpu" / "vk" / "vk_vma.cpp").read_text(encoding="utf-8")
         self.assertIn("target_image_pool_type = type;", block(vma, "VmaPool target_images_pool()"))
-        image = block(vma, "bool create_image(const VkImageCreateInfo& ci")
+        # (relink: create_image times create_image_raw, declared above it: the definition's own line)
+        image = block(vma, "bool create_image_raw(const VkImageCreateInfo& ci, VkImage& image, VmaAllocation& allocation, bool dedicated, bool target,\n                      bool textures, ImageNeed* need) {")
         self.assertIn("(pool != target_image_pool || target_pool_takes(ci, need)) && vmaCreateImage(vma, &ci, &pai, &image, "
                       "&allocation,", image)
         takes = block(vma, "bool target_pool_takes(const VkImageCreateInfo& ci, ImageNeed* need)")

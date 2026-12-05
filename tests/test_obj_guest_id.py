@@ -53,6 +53,8 @@ import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # (python -I leaves the check's own folder off the path)
 from srccut import block  # noqa: E402
 import test_obj_cache_size as cache_test  # noqa: E402  (its cut of the table and the caches, and its harness)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import relink_sync_stubs   # noqa: E402  (relink: the fast mutexes and HOS_DELAY, off)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -285,7 +287,7 @@ def main():
     def build(tmp, name, code):
         c = os.path.join(tmp, name + ".c")
         exe = os.path.join(tmp, name + (".exe" if os.name == "nt" else ""))
-        Path(c).write_text(code, encoding="utf-8")
+        Path(c).write_text(relink_sync_stubs.add(code), encoding="utf-8")
         flags = ["-O2", "-std=gnu11", "-w"]
         if os.name != "nt":
             flags += ["-fsanitize=address,undefined", "-pthread"]

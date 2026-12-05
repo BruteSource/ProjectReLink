@@ -202,7 +202,7 @@ void register_texture_copy(int id, const nvn_tex& tex, const nvn_view* v) {
     // (relink, 0.7.9.2) only for its one reader, RX_VK_LOG_PREFETCH's log (vk_texture.cpp): filled at every registration, the map
     // took each new texture address for the whole session (OoT's transient render targets move address, ~20 a frame while the
     // camera turns in the Market), up to a million entries, rehashed under reg_mu as it grew
-    static const bool note_first = getenv("RX_VK_LOG_PREFETCH") != nullptr;
+    static const bool note_first = env_on("RX_VK_LOG_PREFETCH");
     if (note_first && first_reg_frame.size() < (1u << 20)) first_reg_frame.try_emplace(t->gpu, texture_frame_no());
     slot_versions[id].fetch_add(1, std::memory_order_acq_rel);
     reg_gen++;   // (after the slot's version: the note at reg_gen)

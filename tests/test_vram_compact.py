@@ -39,7 +39,7 @@ def check_source():
         raise SystemExit("vk_texture.cpp: the textures' pool is no longer tried before the render targets' pool and blocks")
     # (while a pass is open nothing of the pool is freed: VMA holds the allocations it listed)
     frame = block(tex, "void texture_frame(uint64_t completed)")
-    step_at, sweep = frame.index("compact_step(completed);"), frame.index("for (auto it = dead.begin(); it != dead.end();) {")
+    step_at, sweep = frame.index("compact_step(completed);"), frame.index("for (auto it = dead.begin(); it != dead.end()")
     if not step_at < sweep or "if (compact.in_pass) break;" not in frame[sweep:sweep + 400]:
         raise SystemExit("vk_texture.cpp: the dead list is no longer held while a compaction pass is open")
     need("vk_texture.cpp: texture_frame()", frame,
@@ -76,7 +76,7 @@ def check_source():
          ["if (!compact_on()) return;", "vram_compact::run_from(min_free, compact.pressed)", "vram_compact::rest(compact.pressed)",
           # (a moved texture's resolved views go stale: gone_note names it and moves destroy_gen, RX_VK_EXACT_STALE)
           "t != present_source", "image_compact_ignore(i);", "gone_note(t->id);"])
-    need("vk_vma.cpp: create_image()", block(vma, "bool create_image(const VkImageCreateInfo& ci"),
+    need("vk_vma.cpp: create_image()", block(vma, "bool create_image_raw(const VkImageCreateInfo& ci, VkImage& image, VmaAllocation& allocation, bool dedicated, bool target,\n                      bool textures, ImageNeed* need) {"),   # (relink: create_image times create_image_raw)
          ["textures && textures_pool() ? textures_pool_for(ci)"])
     need("vk_vma.cpp: image_compact_begin()", block(vma, "bool image_compact_begin("), ["VmaPool target_pool = texture_pool;", "di.pool = target_pool;"])
 

@@ -30,6 +30,7 @@ FIXTURE = r"""
 #define PROF_EXACT() ((void)0)
 #define PROF_HOT(x) ((void)0)
 #define SKIP_HERE() return
+#define FINE_SCOPE(t)   // (RX_VK_PROF_FINE's timed sections: off)
 using VkPipeline = int;
 struct Desc { bool is_written = false; };
 struct Info {
@@ -123,6 +124,8 @@ uint64_t texture_frame_no() { return 1; }
 bool targets_persistent(const Targets& at) { return at.persistent; }
 bool exposure_log_on() { return false; }
 void exposure_note(NvnState&, const Program&) {}
+template <class... A> void tex_of_note(const A&...) {}   // (RX_VK_TEX_OF: a diagnostic, off)
+template <class... A> void global_note(const A&...) {}
 void ensure_layout(Program&) {}
 // These cases use non-fallback programs, whose topology stays unchanged.
 int pipeline_topology(const Program&, int drawn) { return drawn; }

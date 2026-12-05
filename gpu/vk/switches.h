@@ -111,7 +111,7 @@ inline bool ours(const char* name, size_t len) {
     return (len > 3 && !std::strncmp(name, "RX_", 3)) || (len > 4 && !std::strncmp(name, "HOS_", 4));
 }
 /// Whether a name could be a row at all: one of the three families
-inline bool listed_family(const char* name, size_t len) { return ours(name, len) || (len > 9 && !std::strncmp(name, "RELINK_", 9)); }
+inline bool listed_family(const char* name, size_t len) { return ours(name, len) || (len > 7 && !std::strncmp(name, "RELINK_", 7)); }
 
 /// What the run has set, said through log(const char* line): one line naming every switch set with its value and kind
 /// ("vk: switches set (2): RX_VK_ASYNC=0 (hw), RX_VK_DRAW_STATS=1 (diag)", or "vk: switches set: none"). A name that is no

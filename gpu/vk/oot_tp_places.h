@@ -6,8 +6,8 @@ typedef struct { int adult, region; const char *title; int first, count; } OotTp
 typedef struct { const char *banc, *spawn, *label, *key; int legacy; } OotTpPlace;   /* (legacy: the old Teleport's arrival, its map's
    picture from before pictures were per place is of it. Each place's position, arrival event and whether only warps and
    scenes reach it: teleport_places.bin, made from the player's dump by nx2/teleport_places.py) */
-static const char *const oot_tp_regions[] = {"Forbidden Forest", "Hyrule Field", "Hyrule Castle Town", "Hyrule Castle", "Kakariko Village", "Death Mountain", "Lake Hylia", "Zora's Domain", "Gerudo Valley", "Dungeons"};
-static const OotTpArea oot_tp_areas[] = {
+static const char *const tp_regions[] = {"Forbidden Forest", "Hyrule Field", "Hyrule Castle Town", "Hyrule Castle", "Kakariko Village", "Death Mountain", "Lake Hylia", "Zora's Domain", "Gerudo Valley", "Dungeons"};
+static const OotTpArea tp_areas[] = {
     {0, 0, "Kokiri Forest", 0, 6},
     {0, 0, "Lost Woods", 6, 4},
     {0, 0, "Sacred Forest Meadow", 10, 3},
@@ -66,7 +66,7 @@ static const OotTpArea oot_tp_areas[] = {
     {1, 9, "Gerudo Training Ground", 187, 1},
     {1, 9, "Inside Ganon's Castle", 188, 2},
 };
-static const OotTpPlace oot_tp_places[] = {
+static const OotTpPlace tp_places[] = {
     {"KokiriForest_Child", "FrontDekuTree", "From the Deku Tree", "KokiriForest_Child#0", 0},
     {"KokiriForest_Child", "KokiriForest_FrontOfLostWood", "From the Lost Woods", "KokiriForest_Child#1", 0},
     {"KokiriForest_Child", "LostWoodBridge_FrontOfHyruleField", "From Hyrule Field", "KokiriForest_Child#2", 1},
@@ -258,9 +258,9 @@ static const OotTpPlace oot_tp_places[] = {
     {"InsideGanonCastle", "Entrance", "Entrance", "InsideGanonCastle#0", 1},
     {"InsideGanonCastle", "StartPos_Defeat_Ganon", "Tower top (Ganondorf's room)", "InsideGanonCastle#1", 0},
 };
-#define OOT_TP_REGIONS ((int)(sizeof oot_tp_regions / sizeof oot_tp_regions[0]))
-#define OOT_TP_AREAS ((int)(sizeof oot_tp_areas / sizeof oot_tp_areas[0]))
-#define OOT_TP_PLACES ((int)(sizeof oot_tp_places / sizeof oot_tp_places[0]))
+#define OOT_TP_REGIONS ((int)(sizeof tp_regions / sizeof tp_regions[0]))
+#define OOT_TP_AREAS ((int)(sizeof tp_areas / sizeof tp_areas[0]))
+#define OOT_TP_PLACES ((int)(sizeof tp_places / sizeof tp_places[0]))
 /* The menu's Travel (the cheats' action, host/hos_main.c): OOT_PLACE_ACTION + place * 2 + adult; past the inventory
    editor's 3000 + item * 256 + op */
 #define OOT_PLACE_ACTION 1048576

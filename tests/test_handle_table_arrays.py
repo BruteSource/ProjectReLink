@@ -67,7 +67,13 @@ def main():
         '}',
         block(shader, 'uint64_t stage_storage_base('),
         block(shader, 'uint32_t stage_storage_word('),
+        # (ReLink's per-draw memo in front of the evaluation: its thread-locals, then stage_handle, then the evaluation)
+        shader[shader.index('namespace {\nthread_local uint64_t handle_epoch'):shader.index('void handle_memo_next()')],
+        block(shader, 'void handle_memo_next()'),
         block(shader, 'uint32_t stage_handle(const NvnState& s, const Stage& st, uint32_t program, uint32_t element)'),
+        'namespace {',
+        block(shader, 'uint32_t stage_handle_eval(const NvnState& s, const Stage& st, uint32_t program, uint32_t element) {'),
+        '}',
         # (stage_handles asks them for the table's own count: tests/test_handle_table_count.py)
         block(shader, 'uint32_t handle_table_live('),
         block(shader, 'bool handle_table_count_on()'),

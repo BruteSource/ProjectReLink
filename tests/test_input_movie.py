@@ -680,7 +680,8 @@ def wiring():
     hook = look[look.index("    pub(crate) fn update(&mut self, h: &mut impl Host, cam: u64) {"):]
     hook = hook[:hook.index("\n    }\n}\n")]
     gate, ask = hook.find("let recorded = h.movie_active();"), hook.find("h.cam_begin(&mut mc, cam)")
-    check(0 <= gate < hook.find("looks_like_camera(cam)") < ask and
+    # (ReLink: the camera's state is read for the mouse-as-stick before that, h.seen, the native camera on or not)
+    check(0 <= gate < hook.find("looks_like_camera(cam)", gate) < ask and
           "let native = if recorded { None } else { Some(h.on()) };" in hook,
           "the camera reads the guest with no recording (or its native row unasked first)")
     check("Location::camera_viewInputs.addr()" in look and "layout::PLAYER_CAMERA_BLOCK" in look and

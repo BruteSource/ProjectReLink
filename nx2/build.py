@@ -699,8 +699,7 @@ def vk_sources():
     for sub in ("eden", os.path.join("sirit", "src")):
         for d, _, files in os.walk(os.path.join(vk, sub)):
             out += [os.path.join(d, f) for f in files if f.endswith(".cpp")]
-    # (relink, T7: vk_crash_window.cpp, the crash dialog's window on Dear ImGui, waits for its port with host/hos_crash_dialog.c)
-    out += [os.path.join(vk, f) for f in os.listdir(vk) if f.endswith(".cpp") and f not in (NGX_MSVC_RT, "vk_crash_window.cpp")]
+    out += [os.path.join(vk, f) for f in os.listdir(vk) if f.endswith(".cpp") and f != NGX_MSVC_RT]
     menu = os.path.join(vk, "menu")   # (the Insert menu's feature modules, gpu/vk/menu_module.h)
     out += [os.path.join(menu, f) for f in os.listdir(menu) if f.endswith(".cpp")] if os.path.isdir(menu) else []
     td = os.path.join(vk, "texdecode")   # (the CPU texture decoders, texdecode/texdecode.h)
@@ -1969,8 +1968,6 @@ def main():
         host_srcs = sorted(os.path.join(HOST, f) for f in os.listdir(HOST) if f.endswith(".c") and (f != "pgo_rt.c" or PGO == "gen")
                            and (f != "hos_tracy_game.c" or TRACY)   # (RELINK_TRACY's alone: no other build compiles it)
                            and not (LINUX and f in ("display.c", "mf_av1.c", "rx_nowgpu.c"))
-                           # (relink, T7: the standalone crash dialog waits for its port to the runtime's crash record)
-                           and f != "hos_crash_dialog.c"
                            and (f != "dav1d_av1.c" or dav1d_windows()))
         if LINUX:   # (the window on SDL2, the Win32 calls on POSIX, no Media Foundation)
             host_srcs += [os.path.join(POSIX, f) for f in ("win32_posix.c", "display_sdl.c", "linux_stubs.c", "prof.c")]
@@ -2278,7 +2275,7 @@ def main():
         has_imgui = os.path.isdir(imgui)
         imgui_deps = b"".join(open(os.path.join(d, f), "rb").read() for d in ((imgui, os.path.join(imgui, "backends"), zbic)
                               if has_imgui else (zbic,)) for f in sorted(os.listdir(d)) if f.endswith(".h"))
-        imgui_users = ("vk_imgui.cpp", "vk_menu.cpp", "vk_crash_window.cpp", "reshade.cpp") if has_imgui else ()
+        imgui_users = ("vk_imgui.cpp", "vk_menu.cpp", "reshade.cpp") if has_imgui else ()
         for f in ("imgui.cpp", "imgui_draw.cpp", "imgui_tables.cpp", "imgui_widgets.cpp", "backends/imgui_impl_vulkan.cpp") if has_imgui else ():
             vk_jobs.append((cxx, os.path.join(imgui, *f.split("/")),
                             os.path.join(obj_dir, "vk_imgui_" + os.path.basename(f)[:-4] + ".o"), tp_vflags + imgui_flags,

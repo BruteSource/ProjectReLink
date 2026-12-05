@@ -16,6 +16,9 @@
 #include "shader_recompiler/backend/spirv/emit_spirv.h"
 #include "shader_recompiler/backend/spirv/emit_spirv_instructions.h"
 #include "shader_recompiler/backend/spirv/spirv_emit_context.h"
+#ifndef RELINK_ENV_H   // (env_on: the switches' one rule)
+#include "relink_env.h"
+#endif
 
 namespace Shader::Backend::SPIRV {
 Id MeshFallbackSlot(EmitContext& ctx, Id workgroup);   // (below the anonymous namespace)
@@ -322,7 +325,7 @@ void TaskEpilogue(EmitContext& ctx) {
                 // (relink, issue 182) the whole payload, by this thread alone: the slot is its own. It was copied as a shared
                 // region is, thread i taking words i, i + threads, ...: a slot held one word in 32 of its task's payload and its
                 // mesh workgroup read zeros for the rest. EDEN_FALLBACK_PAYLOAD_STRIDED=1: as before
-                static const bool strided{std::getenv("EDEN_FALLBACK_PAYLOAD_STRIDED") != nullptr};
+                static const bool strided{env_on("EDEN_FALLBACK_PAYLOAD_STRIDED")};
                 const Id invocation{strided ? LocalInvocation(ctx) : ctx.u32_zero_value};
                 Strided(ctx, ctx.mesh_info.payload_words, strided ? ctx.mesh_threads : 1U, invocation, [&](Id index) {
                     StoreWord(ctx, BufferWordAt(ctx, PushU64(ctx, ctx.mesh_fallback_payload_member_index),
@@ -451,7 +454,7 @@ void EmitMeshFallbackVertexBody(EmitContext& ctx) {
     // (relink) every generic output starts at (0,0,0,1) and the point size at 1, as a vertex stage's unwritten components are: the
     // record's lines are stored over them below. The ones no line writes were whatever the registers held on AMD's Windows driver
     // (specks of colour in bushes on an RX 5500M). RX_VK_MESH_NO_VTX_INIT=1: as before
-    if (!std::getenv("RX_VK_MESH_NO_VTX_INIT")) {
+    if (!env_on("RX_VK_MESH_NO_VTX_INIT")) {
         for (u32 index = 0; index < IR::NUM_GENERICS; ++index) {
             for (u32 element = 0; element < 4; ++element) {
                 const GenericElementInfo& info{ctx.output_generics[index][element]};
@@ -639,7 +642,7 @@ void EmitMeshPrologue(EmitContext& ctx) {
     // across the whole map (vertices from other meshlets' leftovers), dark lines on the ground, the water and Link that
     // changed every frame. Zeroed, such a primitive is (0,0,0): no area. Straight-line stores, each clamped into its array
     // (no branch: see below). RX_VK_MESH_NO_ZERO=1: as before
-    static const bool no_zero{std::getenv("RX_VK_MESH_NO_ZERO") != nullptr};
+    static const bool no_zero{env_on("RX_VK_MESH_NO_ZERO")};
     if (!no_zero && ctx.mesh_threads) {
         const Id invocation{LocalInvocation(ctx)};
         const auto zero_all = [&](Id array, u32 count) {

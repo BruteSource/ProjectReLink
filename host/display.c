@@ -51,22 +51,6 @@ int hos_window_minimized(void) {
     return w && IsIconic(w);
 }
 
-/* (relink, issue 65) While the game's window is the active one, Windows keeps the display on and starts neither the screen saver
-   nor sleep: a controller is not activity for Windows, so with a pad the screen went dark in the middle of a cutscene or a long
-   talk. Let go as soon as the window is not the active one or is minimized. Checked on the window's 250 ms timer as well as on
-   WM_ACTIVATE: the window is shown, and so activated, before the renderer starts, and 0.7.8 to 0.7.9.1 only asked on
-   WM_ACTIVATE once the renderer was up, so a player who never switched windows never had it. HOS_KEEP_AWAKE=0: off */
-static void keep_awake_check(HWND w) {
-    static int keep = -1, held;
-    if (keep < 0) keep = !(getenv("HOS_KEEP_AWAKE") && atoi(getenv("HOS_KEEP_AWAKE")) == 0);
-    const int want = keep && renderer && GetForegroundWindow() == w && !IsIconic(w);
-    if (want == held) return;
-    held = want;
-    SetThreadExecutionState(want ? ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED : ES_CONTINUOUS);
-    hos_log("display: %s", want ? "the display is kept on while the game's window is the active one"
-                                : "the display may sleep again (the game's window is not the active one)");
-}
-
 /* mouse capture: raw motion accumulated here, taken by nn_hid.c */
 static volatile LONG mouse_dx, mouse_dy;
 static volatile LONG mouse_captured;
@@ -78,8 +62,7 @@ static int cursor_hidden;
 static int mouse_test_rate(void) {
     static int rate = -1;
     if (rate < 0) {
-        const char *e = getenv("HOS_MOUSE_TEST");
-        rate = e ? atoi(e) : 0;
+        rate = env_int("HOS_MOUSE_TEST", 0);
         if (rate < 0) rate = 0;
         if (rate) hos_log("mouse: a test's mouse, captured, %d counts a second to the right (HOS_MOUSE_TEST)", rate);
     }
@@ -795,28 +778,12 @@ static void key_note(unsigned vk, int down, int first) {
         hos_log("hid: Windows says no key is down while keys reach the window (something hides the keyboard's state from "
                 "the game): the window's own key messages are used for the game's keys");
 }
-static void key_messages(UINT msg, WPARAM wp, LPARAM lp) {
-    switch (msg) {
-    case WM_KEYDOWN:
-    case WM_SYSKEYDOWN: key_note((unsigned)wp, 1, !(lp & (1 << 30))); break;
-    case WM_KEYUP:
-    case WM_SYSKEYUP: key_note((unsigned)wp, 0, 0); break;
-    case WM_LBUTTONDOWN: key_note(VK_LBUTTON, 1, 0); break;
-    case WM_LBUTTONUP: key_note(VK_LBUTTON, 0, 0); break;
-    case WM_RBUTTONDOWN: key_note(VK_RBUTTON, 1, 0); break;
-    case WM_RBUTTONUP: key_note(VK_RBUTTON, 0, 0); break;
-    case WM_MBUTTONDOWN: key_note(VK_MBUTTON, 1, 0); break;
-    case WM_MBUTTONUP: key_note(VK_MBUTTON, 0, 0); break;
-    case WM_XBUTTONDOWN: key_note(HIWORD(wp) == 1 ? VK_XBUTTON1 : VK_XBUTTON2, 1, 0); break;
-    case WM_XBUTTONUP: key_note(HIWORD(wp) == 1 ? VK_XBUTTON1 : VK_XBUTTON2, 0, 0); break;
-    case WM_KILLFOCUS: memset((void *)key_msg, 0, sizeof key_msg); break;
-    }
-}
+static void key_messages(UINT msg, WPARAM wp, LPARAM lp);   /* (below the window procedure) */
 /* (nn_hid.c, the Insert menu through rx_backend.c) whether a key or a mouse button is down. HOS_KEY_MESSAGES=1: as on a PC
    whose keyboard state answers nothing, from the window's messages alone (a test) */
 int hos_key_state(int vk) {
     static int only = -1;
-    if (only < 0) only = getenv("HOS_KEY_MESSAGES") != NULL;
+    if (only < 0) only = env_on("HOS_KEY_MESSAGES");
     if (!only && (GetAsyncKeyState(vk) & 0x8000)) return 1;
     return (only || key_state_deaf()) && key_msg[vk & 255];
 }
@@ -883,7 +850,18 @@ static LRESULT CALLBACK wndproc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             if (fullscreen) set_fullscreen(w,1); /* selection/hotplug changes, on the window thread */
         }
         pointer_update(w, 0, 0);
-        keep_awake_check(w);   /* (relink: the display kept on while the window is the active one, above) */
+        /* A controller is not input to Windows: playing with one, the display would go off at the power plan's timeout
+           (in the middle of a cutscene or a long talk). While the game's window is in front and not minimized, the
+           display's idle timer is reset every 30 s (ES_DISPLAY_REQUIRED without ES_CONTINUOUS: nothing is held when the
+           game is left or closed). HOS_KEEP_DISPLAY=0: Windows' timeout as before */
+        static ULONGLONG last_awake;
+        static int keep = -1;
+        if (keep < 0) keep = env_on_or("HOS_KEEP_DISPLAY", 1);
+        const ULONGLONG now = GetTickCount64();
+        if (keep && renderer && now - last_awake >= 30000 && GetForegroundWindow() == w && !IsIconic(w)) {
+            last_awake = now;
+            SetThreadExecutionState(ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED);
+        }
         /* (the game's menus closed: no frame of one for 300 ms) */
         const LONG64 seen = InterlockedCompareExchange64(&game_menu_seen_ns, 0, 0);
         if (game_menu_open && seen && (LONG64)hos_now_ns() - seen > 300000000LL &&
@@ -1026,9 +1004,6 @@ static LRESULT CALLBACK wndproc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_ACTIVATEAPP:   /* (Pause in background, host/background_pause.c: a held game looks again at once) */
         hos_background_focus_changed();
         break;
-    case WM_ACTIVATE:
-        keep_awake_check(w);   /* (relink: also on the timer) */
-        break;
     case WM_SETFOCUS:
         gm_focus_changed(1);
         cursor_shape_now(w);
@@ -1092,6 +1067,25 @@ static LRESULT CALLBACK wndproc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     return DefWindowProcA(w, msg, wp, lp);
+}
+
+/* (relink) the window's own record of its keys and mouse buttons, for hos_key_state (above) */
+static void key_messages(UINT msg, WPARAM wp, LPARAM lp) {
+    switch (msg) {
+    case WM_KEYDOWN:
+    case WM_SYSKEYDOWN: key_note((unsigned)wp, 1, !(lp & (1 << 30))); break;
+    case WM_KEYUP:
+    case WM_SYSKEYUP: key_note((unsigned)wp, 0, 0); break;
+    case WM_LBUTTONDOWN: key_note(VK_LBUTTON, 1, 0); break;
+    case WM_LBUTTONUP: key_note(VK_LBUTTON, 0, 0); break;
+    case WM_RBUTTONDOWN: key_note(VK_RBUTTON, 1, 0); break;
+    case WM_RBUTTONUP: key_note(VK_RBUTTON, 0, 0); break;
+    case WM_MBUTTONDOWN: key_note(VK_MBUTTON, 1, 0); break;
+    case WM_MBUTTONUP: key_note(VK_MBUTTON, 0, 0); break;
+    case WM_XBUTTONDOWN: key_note(HIWORD(wp) == 1 ? VK_XBUTTON1 : VK_XBUTTON2, 1, 0); break;
+    case WM_XBUTTONUP: key_note(HIWORD(wp) == 1 ? VK_XBUTTON1 : VK_XBUTTON2, 0, 0); break;
+    case WM_KILLFOCUS: memset((void *)key_msg, 0, sizeof key_msg); break;
+    }
 }
 
 static void display_start_failed(const char *operation) {

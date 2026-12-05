@@ -251,9 +251,11 @@ pub fn build_facts(folder: &Path) -> (String, bool, String) {
             let n = f.read(&mut head).unwrap_or(0);
             let text = String::from_utf8_lossy(&head[..n]);
             let first = text.lines().next().unwrap_or("");
-            // (the first line's "relink <version> (source <hex>)")
-            if let Some(at) =
-                first.find("relink ").filter(|&at| at == 0 || !first.as_bytes()[at - 1].is_ascii_alphanumeric())
+            // (the first line's "Project ReLink <version> (source <hex>)", any case: ASCII lowering keeps the byte positions)
+            if let Some(at) = first
+                .to_ascii_lowercase()
+                .find("relink ")
+                .filter(|&at| at == 0 || !first.as_bytes()[at - 1].is_ascii_alphanumeric())
             {
                 let rest = &first[at + "relink ".len()..];
                 let mut words = rest.split_whitespace();

@@ -117,6 +117,8 @@ void forget_gpu(Texture* texture) {
         if (it->second == texture) { by_gpu.erase(it); break; }
 }
 void logf(const char*, ...) {}
+bool pass_trace_on() { return false; }   // (RX_VK_PASS_TRACE: off)
+void trace_line(const char*, ...) {}
 enum LogLevel : int { log_error, log_warn, log_info, log_debug, log_trace };   // (the leveled log, vk_internal.h)
 void logf_at(LogLevel, const char*, ...) {}
 void vw_note(Texture&) {}

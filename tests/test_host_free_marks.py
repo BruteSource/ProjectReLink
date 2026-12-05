@@ -140,6 +140,7 @@ int hos_commit(uint64_t addr, uint64_t size) {
     return 1;
 }
 void hos_log(const char *fmt, ...) { (void)fmt; }
+void rx_guest_release(uint64_t lo, uint64_t hi) { (void)lo; (void)hi; }   /* (rx_backend.c: the GPU side's view of freed guest memory; none here) */
 void hos_fatal(Ctx *c, const char *fmt, ...) {
     (void)c;
     fprintf(stderr, "FAIL: hos_fatal: %s\n", fmt);

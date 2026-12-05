@@ -30,7 +30,8 @@ CC = "gcc"
 
 
 def case(label):
-    start = DISPLAY.index(f"case {label}:")
+    # (the window procedure's: ReLink's key messages, above it, have a WM_KILLFOCUS of their own)
+    start = DISPLAY.index(f"case {label}:", DISPLAY.index("static LRESULT CALLBACK wndproc("))
     end = DISPLAY.index("\n    case ", start + 1)
     return DISPLAY[start:end]
 
@@ -221,7 +222,8 @@ class CursorHiddenInPlayTests(unittest.TestCase):
 
     def test_a_move_counts_in_play_and_under_the_insert_menu(self):
         body = case("WM_MOUSEMOVE")
-        self.assertIn("if (mouse_captured) return 0;\n        gm_mouse_moved(w);", body)
+        # (first the capture's return; ReLink's item wheel shows its pointer between, before the move is counted)
+        self.assertLess(body.index("if (mouse_captured) return 0;"), body.index("gm_mouse_moved(w);"))
         self.assertNotIn("menu_open", body.split("gm_mouse_moved(w);")[0])
 
     def test_the_pads_hide_it_at_once_in_play(self):

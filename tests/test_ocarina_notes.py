@@ -282,7 +282,7 @@ class OcarinaNotesTests(unittest.TestCase):
         if not compiler:
             self.skipTest("no C compiler")
         hid = (ROOT / "host" / "nn_hid.c").read_text(encoding="utf-8")
-        code = [block(hid, "static int kmap_down("),
+        code = [block(hid, "static int kmap_down("), "static int kpos(int us) { return key(us); }   /* (ReLink: keys by their place; a US layout here) */",
                 between(hid, "static volatile LONG toggle_reset, hud_bind_generation;", "uint32_t hos_pad_raw("),
                 between(hid, "static int mouse_vk_slot(", "static int bound_down("),
                 block(hid, "static void oc_notes(void)"),

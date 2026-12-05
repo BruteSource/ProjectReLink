@@ -102,7 +102,7 @@ bool fail_prealloc, fail_all;
 size_t requested[8]{};
 uint64_t requested_block[8]{};
 Pool pools[8]{};
-VmaPool image_pool{}, texture_pool{}, texture_small_pool{};
+VmaPool image_pool{}, texture_pool{}, texture_small_pool{}, asset_pool{};   // (asset_pool: RX_VK_ASSET_POOL, off)
 bool image_pool_tried{}, texture_pool_tried{};
 uint64_t texture_pool_kept{};
 uint64_t image_block() { return 128ull << 20; }

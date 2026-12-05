@@ -160,7 +160,7 @@ def main():
                        catchup.through(src, "typedef struct {\n    const char *name;", "} Av1Decoder;"),
                        catchup.through(src, "typedef struct {\n    AVCodecContext *ctx;", "} Dec;"),
                        "static volatile LONG64 submissions;"))
-    fixture = (harness.replace("@TYPES@", types).replace("@ACQUIRE@", catchup.block(src, "static void dec_acquire(Ctx *c) {"))
+    fixture = (harness.replace("@TYPES@", types).replace("@ACQUIRE@", catchup.RELINK_ACQUIRE + catchup.block(src, "static void dec_acquire(Ctx *c) {"))
                + MAIN)
     compiler = shutil.which(args.cxx)
     if not compiler:

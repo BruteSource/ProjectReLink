@@ -931,5 +931,22 @@
  "Fast-forward trigger": "Spust przewijania",
  "Fast-forward speed": "Szybkość przewijania",
  "Hold this trigger or key to speed up gameplay while held.": "Przytrzymaj ten spust lub klawisz, aby przyspieszyć grę, dopóki go trzymasz.",
- "How fast gameplay runs while holding the fast-forward trigger.": "Jak szybko działa gra, gdy przytrzymujesz spust przewijania."
+ "How fast gameplay runs while holding the fast-forward trigger.": "Jak szybko działa gra, gdy przytrzymujesz spust przewijania.",
+ "+Bombs": "+Bomby",
+ "+Tools": "+Narzędzia",
+ "As Stick dead zone": "Jak Martwa strefa",
+ "Changes the item on ZR with a tap of R or L, within its group. Holding R or L still opens the row.": "Zmienia przedmiot na ZR krótkim naciśnięciem R lub L, w obrębie jego grupy. Przytrzymanie R lub L nadal otwiera rząd.",
+ "Cycle items": "Przełączanie przedmiotów",
+ "Fullscreen key": "Klawisz pełnego ekranu",
+ "Hold R or L for a wheel of your items: point at one with either stick and let go to equip it.": "Przytrzymaj R lub L, aby otworzyć koło przedmiotów: wskaż jeden dowolną gałką i puść, aby go wyposażyć.",
+ "How far the left stick must move before Link walks, when it should differ from Stick dead zone. Raise it if Link moves on his own (stick drift).": "Jak daleko musi się wychylić lewa gałka, zanim Link ruszy, gdy ma się różnić od Martwej strefy. Zwiększ, jeśli Link porusza się sam (dryf gałki).",
+ "How far the right stick must move before the camera turns, when it should differ from Stick dead zone. Raise it if the camera drifts on its own.": "Jak daleko musi się wychylić prawa gałka, zanim kamera się obróci, gdy ma się różnić od Martwej strefy. Zwiększ, jeśli kamera sama dryfuje.",
+ "Item wheel": "Koło przedmiotów",
+ "Last used": "Ostatnio użyty",
+ "Left stick dead zone": "Martwa strefa lewej gałki",
+ "Right stick dead zone": "Martwa strefa prawej gałki",
+ "Saves a picture of the game, without this menu, in the game folder's screenshots folder.": "Zapisuje obraz gry, bez tego menu, w folderze screenshots w folderze gry.",
+ "Screenshot key": "Klawisz zrzutu ekranu",
+ "Sharpens the 3D under the HUD while DLSS or DLAA draws it. 40% by default; too much shows halos.": "Wyostrza grafikę 3D pod HUD-em, gdy rysuje ją DLSS lub DLAA. Domyślnie 40%; za dużo daje poświaty.",
+ "Switches between the window and fullscreen. Alt+Enter does too.": "Przełącza między oknem a pełnym ekranem. Alt+Enter też to robi."
 }

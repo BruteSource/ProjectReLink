@@ -51,6 +51,10 @@ OUT = "a small out-parameter of fixed size, in an object or on the stack of the 
 NVN_OBJECT = "an NVN object's or builder's own state, in the game's object: CPU-only, the renderer is told through the layer's calls"
 AUDIO = "audio data and names for the audio renderer: nothing the GPU reads"
 ALLOWED = {
+    "host/names_native.c": [
+        (["memcpy(GP(s->x[29] - 16), &s->slot_type, 4)", "memcpy(GP(s->x[29] - 8), &s->slot_key, 8)"],
+         "the two slots of the lifted function's frame (x29 - 16, x29 - 8): " + STACK),
+    ],
     "host/hos_svc.c": [
         (["memset(GP(out), 0, 0x28)"], OUT),
         (["memset(tls, 0, 0x100)"], "the thread's IPC buffer, in its TLS block (the system region)"),

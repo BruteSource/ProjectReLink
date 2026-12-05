@@ -26,11 +26,13 @@ ROOT = Path(__file__).resolve().parents[1]
 CASES = (("marks", {}), ("agree-wb", {}), ("agree-vw", {}), ("threads", {}), ("quick", {}),
          ("quick-off", {"RX_VK_INVALIDATE_QUICK": "0"}), ("quick-log", {"RX_VK_LOG_INVALIDATE": "1"}),
          ("quick-readback", {"RX_VK_LOG_READBACK": "0"}))
-SWITCHES = ("RX_VK_INVALIDATE_QUICK", "RX_VK_LOG_INVALIDATE", "RX_VK_LOG_READBACK")
+SWITCHES = ("RX_VK_INVALIDATE_QUICK", "RX_VK_LOG_INVALIDATE", "RX_VK_LOG_READBACK", "RX_VK_LOG_METER")
 # invalidate's switches that change nothing when its range has no write-back and no texture: they act inside the branches
 # the look keeps it out of (or, RX_VK_READBACK_OFF_FILE, only skip the texture branch's own early returns)
 INSIDE = {"RX_VK_NO_READBACK_WAIT", "RX_VK_READBACK_NO_CATCHUP", "RX_VK_READBACK_EXACT", "RX_VK_READBACK_PART",
-          "RX_VK_LOG_READBACK_WAITS", "RX_VK_LOG_READBACK_RANGES", "RX_VK_READBACK_OFF_FILE"}
+          "RX_VK_LOG_READBACK_WAITS", "RX_VK_LOG_READBACK_RANGES", "RX_VK_READBACK_OFF_FILE",
+          # (ReLink's: the exposure meter's ranges are bound written, so they have a write-back; the pacing asks `ever` itself)
+          "RX_VK_METER_HOLD", "RX_VK_READBACK_PACE", "RX_VK_READBACK_PACE_MS"}
 
 
 def checks(memory, texture, replay, backend):

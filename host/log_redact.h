@@ -4,8 +4,8 @@
    - each line the game and the renderer log (hos_log, hos_log_at, the renderer's logf, hos_fatal) is redacted before it is
      written (host/hos_thread.c hos_vlog);
    - what other code writes to stderr itself (the Vulkan loader, SDL, a printf before the log started) is redacted in the file
-     once its run has ended: by the crash watch (host/hos_crash_dialog.c, as soon as the game is gone) and, for a run that had
-     none, by the next start, on the log it rotates to relink_log.1.txt (host/hos_main.c). */
+     once its run has ended: by the builder that started the game (builder/crates/crash, its own copy of every line) or,
+     for a game started from its icon, by the next start, on the log it rotates to relink_log.1.txt (host/hos_main.c). */
 #pragma once
 #include <stddef.h>
 

@@ -106,7 +106,8 @@ def main():
           "hos_thread_set_name no longer sets the name and serial flag from the same copy under the lock")
     sync = (ROOT / "host" / "nn_os_sync.c").read_text(encoding="utf-8")
     svc = (ROOT / "host" / "hos_svc.c").read_text(encoding="utf-8")
-    check(sync.count("hos_now_ns() + hos_spin_ns()") == 2 and "if (hos_spin_ns() <= 0) return 0;" in sync,
+    # (3: ReLink's fast mutex, HOS_MUTEX_FAST, spins as the host mutexes do before it waits)
+    check(sync.count("hos_now_ns() + hos_spin_ns()") == 3 and "if (hos_spin_ns() <= 0) return 0;" in sync,
           "nn_os_sync.c's spins no longer take their length from hos_spin_ns")
     check("const int64_t limit = hos_spin_ns();" in svc, "hos_svc.c's mutex spin no longer takes its length from hos_spin_ns")
     check("HOS_SPIN_US" not in sync and "HOS_SPIN_US" not in svc, "a spin reads HOS_SPIN_US by itself again")

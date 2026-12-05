@@ -164,6 +164,8 @@ void hos_update_check(void) {
         hos_log_flush();   /* (the lines logged before, queued: host/hos_thread.c log_queue) */
         fprintf(stderr, "update: ReLink started to update to %s; the game closes\n", tag);
         fflush(stderr);
+        void hos_crash_clean_end(void);
+        hos_crash_clean_end();   /* (a clean end: the builder's crash record counts this exit as none) */
         ExitProcess(0);
     }
     MessageBoxW(NULL, L"ReLink could not be started. The game starts as it is.", L"ReLink update", MB_OK | MB_ICONWARNING | MB_TOPMOST);
@@ -317,6 +319,8 @@ void hos_update_check(void) {
     if (pid > 0) {
         fprintf(stderr, "update: ReLink started to update to %s; the game closes\n", tag);
         fflush(stderr);
+        void hos_crash_clean_end(void);
+        hos_crash_clean_end();   /* (a clean end: the builder's crash record counts this exit as none) */
         _exit(0);
     }
 }

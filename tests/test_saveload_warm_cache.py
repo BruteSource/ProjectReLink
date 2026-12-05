@@ -67,6 +67,7 @@ using VkPipelineCache = void*;
 using VkPrimitiveTopology = int;
 
 struct {
+    void* device = nullptr;   // (relink: a pipeline built from another program object is destroyed)
     struct { bool pipelineCreationCacheControl = true; } vk13;
     bool eds3_blend = true, eds3_polygon = true, eds3_clamp = true, eds3_a2c = true;
 } dev;
@@ -75,7 +76,13 @@ struct PipeEntry {
     std::atomic<bool> ready{false};
     std::atomic<VkPipeline> pipeline{nullptr};
     std::atomic<uint8_t> how{0}, quick{0};
+    std::atomic<const struct Program*> prog{nullptr};   // (relink: the program object it was built from)
 };
+inline uint64_t mix(uint64_t h, uint64_t v) {   // (draw_key.h's)
+    h ^= v + 0x9e3779b97f4a7c15ull + (h << 6) + (h >> 2);
+    return h * 0xff51afd7ed558ccdull;
+}
+static void vkDestroyPipeline(void*, VkPipeline, const void*) {}
 
 struct Program {
     uint64_t key = 0;
@@ -170,7 +177,8 @@ static struct {
 
 static std::unordered_map<uint64_t, std::unique_ptr<PipeEntry>> pipelines;
 static std::mutex kept_ready_mu;
-static std::unordered_map<uint64_t, VkPipeline> kept_ready;
+struct KeptReady { VkPipeline pl = VK_NULL_HANDLE; const Program* prog = nullptr; };   // (vk_draw.cpp's)
+static std::unordered_map<uint64_t, KeptReady> kept_ready;
 static std::atomic<size_t> kept_ready_n{0};
 
 std::mutex note_mu, state_mu;
@@ -532,7 +540,7 @@ int main() {
     stub_probe_hits = false;
     Program p2{0x16, 1, false, false};
     const uint64_t k2 = pipeline_key(p2, s, at, 3);
-    kept_ready[k2] = nullptr;
+    kept_ready[k2] = KeptReady{};
     kept_ready_n.store(kept_ready.size(), std::memory_order_release);
     PipeEntry* e2 = graphics_pipeline(p2, s, at, 3, types);
     CHECK(e2 && !e2->ready.load());

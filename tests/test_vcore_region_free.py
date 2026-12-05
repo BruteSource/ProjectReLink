@@ -51,6 +51,11 @@ static int locked;
 #define LOCK() (locked++)
 #define UNLOCK() (locked--)
 static void pages_mark_used_locked(uint64_t addr, uint64_t size) { (void)addr, (void)size; }
+/* (relink) the mapped pages' count and its report: the used memory the game is told; nothing mapped here */
+static int64_t pages_count_locked(uint64_t addr, uint64_t size, int map) { (void)addr, (void)size, (void)map; return 0; }
+static void pages_report_locked(void) {}
+void rx_guest_release(uint64_t lo, uint64_t hi) { (void)lo, (void)hi; }   /* (rx_backend.c: the GPU side's view of the freed pages) */
+static int env_on(const char *name) { (void)name; return 0; }   /* (relink_env.h: no switch set here) */
 
 /* what hos_region_alloc needs besides: the window, and the heap below the regions (no holes under it) */
 #define HOS_SPACE_END 0x8000000000ULL

@@ -26,6 +26,8 @@ def main():
     vi = (ROOT / "host/nn_vi.c").read_text(encoding="utf-8")
     selection = vi[vi.index("enum { FPS_UNCAPPED"):]
     selection = selection[:selection.index(block(vi, "static int fps_max(void) {")) + len(block(vi, "static int fps_max(void) {"))]
+    # (ReLink's display_hz, the refresh of the window's display: a 60 Hz display here)
+    selection = selection.replace(block(vi, "static int display_hz(void) {"), "static int display_hz(void) { return 60; }")
     interval = block(vi, "int hos_vi_native_interval(")
     fixture = r'''
 #include <assert.h>
@@ -37,6 +39,7 @@ static int chosen, env_reads, movie_reads, ini_reads, per_frame = 1;
 static int64_t now = 1000000000LL;
 int64_t hos_now_ns(void) { return now; }
 static const char *override, *movie_override;
+static int movie_on;   /* (ReLink: the movie boost is opt-in, HOS_MOVIE_PACE=1; unset or 0 leaves the cap alone) */
 static char *fake_getenv(const char *name) {
     if (!strcmp(name, "HOS_FPS_MAX")) { ++env_reads; return (char *)override; }
     if (!strcmp(name, "HOS_MOVIE_PACE")) { ++movie_reads; return (char *)movie_override; }
@@ -54,12 +57,14 @@ static int start_read(const char *key, int other) { ++ini_reads; return !strcmp(
 #define HOS_SETTING_START(field, otherwise) start_read(#field, otherwise)
 static int64_t movie_seen;   /* (game/game.h game_movie_seen_ns: a movie player's last update, the game side's) */
 int64_t game_movie_seen_ns(void) { return movie_seen; }
+int hos_video_playing(void) { return 0; }   /* (ReLink: nn_video.c's movie playing, which holds an unlocked cap at 60: none) */
 SELECTION
 static int present_interval;
 INTERVAL
 int main(int argc, char **argv) {
     assert(argc == 5);
     movie_override = strcmp(argv[4], "unset") ? argv[4] : NULL;
+    movie_on = movie_override && strcmp(movie_override, "0");
     chosen = atoi(argv[1]);
     override = strcmp(argv[2], "unset") ? argv[2] : NULL;
     const int expected = atoi(argv[3]);
@@ -74,15 +79,15 @@ int main(int argc, char **argv) {
     } else {
         chosen = 6; fps_refresh(); assert(fps_max() == expected);
     }
-    /* Movies must not defeat an explicit 30 cap. The upstream 60-only assist
+    /* Movies must not defeat an explicit 30 cap. The upstream 60-only assist (opt-in here: HOS_MOVIE_PACE=1)
        still boosts to 240 and expires, with no extra environment/ini reads. */
     movie_seen = now;
     if (!override) chosen = -1;
     fps_refresh();
     const int row = override ? expected : 30;
-    assert(fps_max() == (row == 60 && !movie_override ? FPS_MOVIE : row));
+    assert(fps_max() == (row == 60 && movie_on ? FPS_MOVIE : row));
     if (!override) {
-        chosen = 0; fps_refresh(); assert(fps_max() == (!movie_override ? FPS_MOVIE : 60));
+        chosen = 0; fps_refresh(); assert(fps_max() == (movie_on ? FPS_MOVIE : 60));
         chosen = -1; fps_refresh(); assert(fps_max() == 30);
         assert(hos_vi_native_interval(NULL, 2) == 2 && present_interval == 1);
         chosen = 0; now += MOVIE_STALE_NS + 1; fps_refresh(); assert(fps_max() == 60);
@@ -102,7 +107,7 @@ int main(int argc, char **argv) {
                                     (7,"unset",45), (8,"unset",40), (9,"unset",48), (10,"unset",50),
                                     (11,"unset",72), (12,"unset",80), (13,"unset",100), (14,"unset",180),
                                     (15,"unset",60), (-3,"unset",60), (-2,"unset",45), (-2,"45",45), (0,"45",45)]:
-            for movie in ("unset", "0"):
+            for movie in ("unset", "0", "1"):
                 subprocess.run([str(exe), str(cap), env, str(expected), movie], check=True)
     # (the game owns the row; its file's values are the C's: -2 is 45, -1 is 30, 0 is 60 (the default),
     # 6 is Uncapped, 7 is Custom, 8..14 are divisor presets 40/48/50/72/80/100/180)

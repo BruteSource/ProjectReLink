@@ -129,6 +129,10 @@ void vkGetPhysicalDeviceFormatProperties(VkPhysicalDevice, VkFormat format, VkFo
 void end_pass(VkCommandBuffer) {}
 // (the temporal upscaler, off here: upscale_stub offers it the frame first, vk_draw.cpp temporal_rejected_network)
 bool temporal_wanted() { return false; }
+bool dlss_wanted() { return false; }   // (vk_dlss.cpp: DLSS off here)
+bool chain_wanted() { return temporal_wanted() && !dlss_wanted(); }   // (vk_draw.cpp's)
+template <class... A> bool dlss_upscale(const A&...) { return false; }
+void draw_state_disturbed() {}
 bool temporal_off() { return false; }
 bool scene_rgba16f() { return psycho; }
 namespace fsr3_inputs { bool wanted() { return false; } }   // (FSR 3.1, off here too)

@@ -106,6 +106,7 @@ void ExitProcess(UINT code) {
     longjmp(escaped, 3);   /* simulated process still stuck, with no watchdog left to run */
 }
 void hos_window_closed_exit(void) { hos_close_finish(); ExitProcess(0); }   /* the former worker route */
+void hos_relaunch_now(void) { ExitProcess(0); }   /* (relink, hos_relaunch.c: a standalone game starts itself again; here the exit) */
 static HINSTANCE GetModuleHandleW(const wchar_t *name) { assert(!name); return (HINSTANCE)(uintptr_t)3; }
 static int RegisterClassW(const WNDCLASSW *wc) { assert(wc->lpfnWndProc); return 1; }
 static HWND CreateWindowExW(DWORD ex, const wchar_t *cls, const wchar_t *title, DWORD style,

@@ -1061,7 +1061,7 @@ static int watched_cv(uint64_t cv) {
 /* (relink) HOS_OBJ_STATS=1 (diagnostic): the fast mutexes' counts every 5 s (mxf_stats) */
 static int obj_stats_on(void) {
     static int on = -1;
-    if (on < 0) on = getenv("HOS_OBJ_STATS") != NULL;
+    if (on < 0) on = env_on("HOS_OBJ_STATS");
     return on;
 }
 /* ---- (relink) HOS_MUTEX_FAST (on unless =0): a mutex lives in a 32-bit word of the game's own MutexType, as on the console ----
@@ -1084,8 +1084,7 @@ static int mxf_on(void) {
     if (v < 0) {
         /* (on by default since 20/11: Market +3.6 % with the replay as it is, 3 alternated pairs; +12 % with the replay
            lifted. HOS_MUTEX_FAST=0: the host objects for every mutex, as before) */
-        const char *e = getenv("HOS_MUTEX_FAST");
-        v = !e || atoi(e) != 0;
+        v = env_on_or("HOS_MUTEX_FAST", 1);
 #ifndef _WIN32
         v = 0;
 #endif
@@ -2199,7 +2198,6 @@ HLE(_ZN2nn2os11SystemEventC2ENS0_14EventClearModeEb) { event_init(ARG(0), 0, (in
 HLE(_ZN2nn2os11SystemEventD2Ev) { drop(ARG(0)); }
 
 /* ---- the remaining waits on the HLE's objects ----------------------------------------------------------------- */
-extern void nvn_detached_pre_acquire(Ctx *c);   /* (relink: host/nvn_native.c, the detached present's acquire) */
 HLE(_ZN2nn2os9WaitEventEPNS0_9EventTypeE) {
     if (ew_on() && c->x[30] == ew_lr) {   /* (relink, HOS_EVENT_WATCH_LR) */
         const uint64_t key = ARG(0);
@@ -2210,7 +2208,6 @@ HLE(_ZN2nn2os9WaitEventEPNS0_9EventTypeE) {
         ReleaseSRWLockExclusive(&ew_lk);
         const int64_t t0 = hos_now_ns();
         event_wait(obj(key, K_EVENT), 0, 0);
-        if (c->x[30] == 0x81207a6c) nvn_detached_pre_acquire(c);
         const int64_t took = hos_now_ns() - t0;
         AcquireSRWLockExclusive(&ew_lk);
         ew_waits++, ew_wait_ns += took;
@@ -2219,8 +2216,7 @@ HLE(_ZN2nn2os9WaitEventEPNS0_9EventTypeE) {
         ReleaseSRWLockExclusive(&ew_lk);
         return;
     }
-    event_wait(obj(ARG(0), K_EVENT), 0, 0);
-    if (c->x[30] == 0x81207a6c) nvn_detached_pre_acquire(c);
+    event_wait(obj(ARG(0), K_EVENT), 0, 0);   /* (the preview's acquire after it: the present.preAcquire site, host/nvn_native.c) */
 }
 HLE(_ZN2nn2os12TryWaitEventEPNS0_9EventTypeE) { RET(event_wait(obj(ARG(0), K_EVENT), 0, 1)); }
 HLE(_ZN2nn2os14TimedWaitEventEPNS0_9EventTypeENS_8TimeSpanE) {

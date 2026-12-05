@@ -527,7 +527,7 @@ def main():
     a = p.parse_args()
     memory = (ROOT / "gpu/vk/vk_memory.cpp").read_text(encoding="utf-8")
     replay = (ROOT / "gpu/vk/vk_replay.cpp").read_text(encoding="utf-8")
-    pages = between(memory, "std::mutex wb_pages_mu;", "} // namespace\n/// (relink) Whether any page of")
+    pages = between(memory, "std::mutex wb_pages_mu;", "} // namespace\n/// (relink) The newest write-back of")
     writers = between(memory, "namespace {\nthread_local uint32_t wr_what = 0;", "/// (RX_VK_LOG_RB_WRITERS) the writers of a range's pages")
     inv = block(replay, "void invalidate(uint64_t gpu, uint64_t size) {")
     if inv.index("rb_diag_finish(rbd, v);") > inv.index("rb_diag_done(gpu, size, rbd, d / 1e6, line);"):

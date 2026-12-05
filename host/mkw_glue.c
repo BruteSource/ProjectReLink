@@ -186,7 +186,7 @@ int hos_commit(uint64_t addr, uint64_t size) {
     const uint64_t lo = addr & ~0xFFFFULL, hi = (addr + size + 0xFFFF) & ~0xFFFFULL;
     if (!VirtualAlloc(GP(lo), (SIZE_T)(hi - lo), MEM_COMMIT, PAGE_READWRITE)) {
         const DWORD err = GetLastError();
-        if (err != ERROR_COMMITMENT_LIMIT || !commit_wait(GP(lo), (SIZE_T)(hi - lo))) {
+        if (!(err == ERROR_COMMITMENT_LIMIT && commit_wait(GP(lo), (SIZE_T)(hi - lo)))) {
             commit_refused(lo, hi - lo, err);
             return 0;
         }
@@ -284,9 +284,13 @@ static LONG CALLBACK commit_on_touch(EXCEPTION_POINTERS *info) {
        committed them between this thread's fault and this query. The access is tried again; it was taken for a crash
        (hs60_off: a worker's read at guest 0x7f1e31b8a0, the game closed). Rare while only FreeMemoryPages decommitted; freed
        regions are decommitted too since this night (hos_region_release_gaps), and the game's workers read them in batches */
+#ifdef _WIN32   /* (Windows only: Linux commits nothing lazily, its VirtualQuery stand-in calls every guest page committed and
+                   read-write, and its signal handler never sets 8, so there every SIGSEGV and SIGBUS in the window would be tried
+                   again forever, at 100% CPU, rather than reach report_crash) */
     if (mbi.State == MEM_COMMIT && (mbi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE)) && !(mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) &&
         rec->ExceptionInformation[0] != 8)   /* (not an execute fault (8, DEP): a jump into guest memory would fault again at once, forever) */
         return EXCEPTION_CONTINUE_EXECUTION;
+#endif
     if (mbi.State != MEM_RESERVE) return EXCEPTION_CONTINUE_SEARCH;
     /* (relink, 0.7.9.3, issue 153) The game's heap when it is committed as it is touched (hos_mem.c heap_lazy): the 2 MB
        around the touch, cut to the heap, and only what is still reserved there, so that pages committed already keep

@@ -940,5 +940,22 @@
  "Fast-forward trigger": "快进扳机",
  "Fast-forward speed": "快进速度",
  "Hold this trigger or key to speed up gameplay while held.": "按住此扳机或按键时，游戏会加速运行。",
- "How fast gameplay runs while holding the fast-forward trigger.": "按住快进扳机时的游戏运行速度。"
+ "How fast gameplay runs while holding the fast-forward trigger.": "按住快进扳机时的游戏运行速度。",
+ "+Bombs": "+炸弹",
+ "+Tools": "+工具",
+ "As Stick dead zone": "同摇杆死区",
+ "Changes the item on ZR with a tap of R or L, within its group. Holding R or L still opens the row.": "轻按 R 或 L 在同组内切换 ZR 上的道具。按住 R 或 L 仍会打开道具栏。",
+ "Cycle items": "切换道具",
+ "Fullscreen key": "全屏键",
+ "Hold R or L for a wheel of your items: point at one with either stick and let go to equip it.": "按住 R 或 L 打开道具轮盘：用任一摇杆指向一个道具，松开即装备。",
+ "How far the left stick must move before Link walks, when it should differ from Stick dead zone. Raise it if Link moves on his own (stick drift).": "林克开始行走前左摇杆需推动的幅度（需与摇杆死区不同时使用）。如果林克自己移动（摇杆漂移），请调高。",
+ "How far the right stick must move before the camera turns, when it should differ from Stick dead zone. Raise it if the camera drifts on its own.": "镜头开始转动前右摇杆需推动的幅度（需与摇杆死区不同时使用）。如果镜头自己漂移，请调高。",
+ "Item wheel": "道具轮盘",
+ "Last used": "上次使用",
+ "Left stick dead zone": "左摇杆死区",
+ "Right stick dead zone": "右摇杆死区",
+ "Saves a picture of the game, without this menu, in the game folder's screenshots folder.": "将不含此菜单的游戏画面保存到游戏文件夹的 screenshots 文件夹中。",
+ "Screenshot key": "截图键",
+ "Sharpens the 3D under the HUD while DLSS or DLAA draws it. 40% by default; too much shows halos.": "在 DLSS 或 DLAA 绘制时锐化 HUD 下方的 3D 画面。默认 40%；过高会出现光晕。",
+ "Switches between the window and fullscreen. Alt+Enter does too.": "在窗口和全屏之间切换。Alt+Enter 也可以。"
 }

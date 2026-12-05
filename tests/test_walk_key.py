@@ -183,6 +183,10 @@ void hos_mouse_native_free(int free) { (void)free; }
 void hos_mouse_native_stick(int held) { (void)held; }
 static void mouse_setup(void) {}
 static void mouse_sens_keys(void) {}
+static void mouse_test_input(int32_t stick[4]) { (void)stick; }   /* (ReLink's HOS_MOUSE_TEST: off here) */
+int hos_mouse_test_on(void) { return 0; }
+/* (ReLink's mouse pulse on the camera stick, mouse_native.c: none here) */
+int hos_mouse_stick_pulse(int32_t rx, int32_t ry, int32_t *px, int32_t *py) { (void)rx, (void)ry, (void)px, (void)py; return 0; }
 static int mouse_stick(int32_t *x, int32_t *y, int pointing) {
     (void)pointing;
     if (!mouse_captured) return 0;
@@ -352,7 +356,11 @@ class WalkKeyTests(unittest.TestCase):
         if not compiler[0]:
             self.skipTest("no C compiler")
         hid = read("host", "nn_hid.c")
-        code = [block(hid, "enum { B_A"), block(hid, "static int key("), block(hid, "static int kmap_down("),
+        code = [block(hid, "enum { B_A"),
+                # (ReLink: a key's state is the window's (display.c hos_key_state), here the fixture's keys; keys by
+                # their place, kpos, a US layout here)
+                "static int hos_key_state(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }",
+                block(hid, "static int key("), "static int kpos(int us) { return key(us); }   /* (ReLink: keys by their place; a US layout here) */", block(hid, "static int kmap_down("),
                 between(hid, "static volatile LONG toggle_reset, hud_bind_generation;", "static int sampled_pad(int i, int k) {"),
                 hid[hid.index("volatile uint64_t hos_oc_note_bits;"):hid.index("/* The shortcut owns its physical inputs")],
                 between(hid, "static int mouse_vk_slot(", "static int bound_down("), block(hid, "static void stick_max("),

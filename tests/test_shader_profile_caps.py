@@ -73,7 +73,7 @@ struct {
              shaderStorageTexelBufferArrayNonUniformIndexing = true;
         VkBool32 shaderBufferInt64Atomics{};
     } vk12;
-    bool float_atomic_add = false;
+    bool float_atomic_add = false, max_reconvergence = false;   // (max_reconvergence: EDEN_NX2_MAXRECONV, off)
     // (driverVersion: make_profile's RADV mesh workaround, need_mesh_num_workgroups, reads it)
     struct { uint32_t driverVersion = 0; struct { uint64_t minStorageBufferOffsetAlignment = 16; } limits; } props;
     struct { bool gather_offset = false, warp64 = false, frag_shuffle_fallback = false; } policy;

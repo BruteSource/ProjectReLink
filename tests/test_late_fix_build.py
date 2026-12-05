@@ -136,6 +136,8 @@ struct DeadShadow {
 std::deque<DeadShadow> dead_shadows;
 std::mutex wb_pages_mu;
 @WBPAGES@;
+struct RbTrack { uint64_t page; uint64_t v[8]; };   // (relink: the pages small GPU results are read in, memory_readback_landed)
+std::vector<RbTrack> rb_tracks;
 WbPages wb_pages, wb_parts, wb_direct;
 void (*wb_writers_hook)(uint64_t, uint64_t, uint64_t, uint64_t) = nullptr;   // (RX_VK_LOG_RB_WRITERS: off)
 mkwvk::PageMarks<kPages, kChunkPages> wb_ever;   // (invalidate_quick's marks: wb_pages_note sets them)

@@ -29,7 +29,8 @@ class BcRawTargetTests(unittest.TestCase):
     def test_bc_volumes_are_not_used_as_direct_colour_attachments(self):
         raw = self.tex.index("Raw storage views address one compressed block per texel")
         branch = self.tex[raw:self.tex.index("CUBE_COMPATIBLE_BIT", raw)]
-        self.assertRegex(branch, r"if \(x\.type != VK_IMAGE_TYPE_3D && .*VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT")
+        # (relink: and only for the raw views of before, RX_VK_RAW_TARGET_VIEWS=1; a plain stand-in image otherwise)
+        self.assertRegex(branch, r"if \((?:!stand_ins_on\(\) && )?x\.type != VK_IMAGE_TYPE_3D && .*VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT")
         self.assertRegex(branch, r"x\.usage \|= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;")
         attachment = block(self.tex, "TextureAttachment texture_attachment(")
         self.assertIn("ci.format = format;", attachment)
@@ -37,19 +38,20 @@ class BcRawTargetTests(unittest.TestCase):
         self.assertIn("vi.image = attachment->image;", attachment)
 
     def test_a_refused_bc_image_is_made_again_without_the_attachment_usage_first(self):
-        fallback = self.tex.index("// (a compressed image refused:")
+        fallback = self.tex.index("a compressed image refused")   # (relink: in the made-image lambda's comment)
         begin = self.tex.rfind("} else if (", 0, fallback)
         self.assertGreaterEqual(begin, 0)
         chain = self.tex[begin:]
         chain = chain[:chain.index("logf(\"vk: image %ux%ux%u")]
-        self.assertIn("!create_image(ci, x.image, x.allocation", chain)
+        self.assertIn("create_image(ci, x.image, x.allocation", chain)
         attach = chain.index("ci.usage &= ~VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT")
         storage = chain.index("ci.usage &= ~VK_IMAGE_USAGE_STORAGE_BIT")
         self.assertLess(attach, storage)
 
     def test_raw_views_of_bc_targets_are_sized_in_blocks(self):
         targets = block(self.draw, "Targets targets(NvnState& s)")
-        self.assertRegex(targets, r"if \(bc\(tex->format\) && !bc\(f\)\) w = \(w \+ 3\) / 4, h = \(h \+ 3\) / 4;")
+        # (relink: in braces, with its stand-in image marked after)
+        self.assertRegex(targets, r"if \(bc\(tex->format\) && !bc\(f\)\) \{?\s*w = \(w \+ 3\) / 4, h = \(h \+ 3\) / 4;")
         self.assertLess(targets.index("w = (w + 3) / 4"), targets.index("at.width = at.width ?"))
 
     def test_clears_through_raw_views_are_sized_in_blocks(self):

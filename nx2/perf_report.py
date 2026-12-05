@@ -49,7 +49,7 @@ VERSION_FILE = "relink_version.txt"
 LOGS = [os.path.join(d, name) for d in ("logs", "") for name in ["relink_log.txt"] + ["relink_log.%d.txt" % k for k in range(1, 5)]]
 MAX_PENDING = 48   # (the newest kept when the launcher hasn't been back for long: older ones go unsent)
 MAX_BODY = 60 * 1024   # (the relay's limit is 64 KiB: a bigger one is refused there anyway)
-# A release's version (docs/dev/reference/releases.md), as the crash report has it (host/hos_crash_dialog.h)
+# A release's version (docs/dev/reference/releases.md), as the crash report has it (builder/crates/crash)
 RELEASE_VERSION = re.compile(r"^v?\d+\.\d+\.\d+(?:-rc\.\d+)?$|^nightly-\d+-[0-9a-f]{8}$")
 FIRST_LINE = re.compile(r"\bProject ReLink (\S+)(?: \(source ([0-9a-f]+)\))?")
 NEXT = ".next"   # (in perf_pending/: when the relay may be asked again after it answered busy, and the wait it took)

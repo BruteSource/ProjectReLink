@@ -63,6 +63,8 @@ void hos_log(const char *fmt, ...) {   /* (not static: unused where the vector w
     logged++;
 }
 static int hos_ab_value(const char *name, int normal) { (void)name; return normal; }   /* (host/hos_ab.c: no A/B here) */
+static int64_t hos_now_ns(void) { return 0; }   /* (HOS_COLLECT_STATS, the walk's diagnostic: off here) */
+static void collect_stats(int64_t ns, uint64_t scanned, size_t found) { (void)ns, (void)scanned, (void)found; }
 
 /* the seam: a producer's mark published while a page is taken. Both walks take a page with
    __atomic_exchange_n(&a64_dirty[p], 0, __ATOMIC_ACQUIRE); in the code cut out below that call is this function, which takes the

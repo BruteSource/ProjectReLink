@@ -1201,7 +1201,9 @@ int actor_motion(VkCommandBuffer cmd, const Camera& cam, const float* before, ui
     const uint64_t now = texture_frame_no();
     const State::PoseBuffer& here = s.pose_buffers[s.pose_at];
     const State::PoseBuffer& there = s.pose_buffers[s.pose_at ^ 1];
-    static const uint32_t tolerance = env_switch("RX_VK_DLSS_ACTOR_TOL") >= 0 ? (uint32_t)env_switch("RX_VK_DLSS_ACTOR_TOL") : 64;
+    // (the dlss_actor_tolerance setting, RX_VK_DLSS_ACTOR_TOL: 0 Auto, 64; else the steps plus one)
+    static const uint32_t tolerance =
+        settings_start().dlss_actor_tolerance > 0 ? (uint32_t)(settings_start().dlss_actor_tolerance - 1) : 64u;
     std::vector<ActorPush> draws;
     std::vector<uint32_t> counts;
     uint32_t at = 0;
@@ -1445,7 +1447,7 @@ bool make_feature(VkCommandBuffer cmd, uint32_t rw, uint32_t rh, uint32_t ow, ui
     // and M cost less GPU time made so (K about the same; not measured here yet). The input images still cover the whole range
     // (feature_rw/rh) and each upscale names its own render size, as
     // NGX's dynamic resolution allows. DLAA keeps its one size. RX_VK_DLSS_CREATE_MAX=1: made at the range's top, as before
-    static const bool create_max = getenv("RX_VK_DLSS_CREATE_MAX") != nullptr;
+    static const bool create_max = env_on("RX_VK_DLSS_CREATE_MAX");
     const bool at_rec = !aa && !create_max && rec_w && rec_h && rec_w <= max_w && rec_h <= max_h;
     cp.Feature.InWidth = at_rec ? rec_w : max_w, cp.Feature.InHeight = at_rec ? rec_h : max_h;
     cp.Feature.InTargetWidth = ow, cp.Feature.InTargetHeight = oh;
@@ -1804,7 +1806,7 @@ void dlss_idle() {
     // a few seconds, and letting go there made the feature again at every area entry, 26 ms of the render thread each time
     // (players' logs: "not used for 120 frames" then "feature N made (again after it was let go)" at each load). Let go when
     // the row changes, as before. RX_VK_UPSCALER_IDLE_FREE=1: let go after 120 frames whatever the row says, as before
-    static const bool idle_free = getenv("RX_VK_UPSCALER_IDLE_FREE") != nullptr;
+    static const bool idle_free = env_on("RX_VK_UPSCALER_IDLE_FREE");
     const int mode = dlss_mode();
     if (!idle_free && mode != 0 && !is_plain(mode) && (s.fsr ? is_fsr(mode) : s.feature_ow && !is_fsr(mode))) return;
     // (pull request 138 kept FSR 4 for 30 s for the same reason, its network taking 200 to 900 ms of CPU to make again: the

@@ -72,6 +72,9 @@ def sources():
         if gone in close_c:
             raise SystemExit("hos_close.c: the game starts itself again (" + gone + "): only the builder starts it")
     hos_main = (ROOT / "host" / "hos_main.c").read_text(encoding="utf-8")
+    # (ReLink: a game started from its icon, with no builder, opens relink_log.txt itself: standalone_log alone)
+    own = hos_main.index("static void standalone_log(int argc, char **argv) {")
+    hos_main = hos_main[:own] + hos_main[hos_main.index("\n}\n", own):]
     if 'freopen(path, "w", stderr)' in hos_main:
         raise SystemExit("hos_main.c: the game opens a log of its own (the builder makes it: build_core::game_log)")
 

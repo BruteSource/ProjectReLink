@@ -60,6 +60,19 @@ HOS_SETTING_C = (
 )
 
 
+def _relink_stick_c():
+    """(ReLink) the sticks' dead zones a pad's reader calls, as the host has them: host/hos_stick.h (without its
+    game_settings.h: HOS_SETTING is the fixture's, above) and nn_hid.c's hos_stick_scale"""
+    stick_h = (ROOT / "host" / "hos_stick.h").read_text(encoding="utf-8")
+    stick_h = stick_h.replace('#include "game_settings.h"', "").replace("static inline ", "static inline __attribute__((unused)) ")
+    hid = (ROOT / "host" / "nn_hid.c").read_text(encoding="utf-8")
+    at = hid.index("void hos_stick_scale(int32_t v[2], int zone) {")
+    return stick_h + "\n" + hid[at:hid.index("\n}\n", at) + 3]
+
+
+HOS_SETTING_C += _relink_stick_c()
+
+
 # mkwvk::settings_now() / settings_start() as a check's cut of renderer code reads them (tests/settings_stand_in.h: one
 # all-zero snapshot, mkwvk::test_settings(), that a fixture may set first). Put it at file scope, before the cut code.
 SETTINGS_CXX = '#include "%s"\n' % (ROOT / "tests" / "settings_stand_in.h").as_posix()

@@ -11,6 +11,7 @@ python -I -B tests/test_dead_targets_sweep.py [--cxx clang++]
 """
 import argparse
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -111,8 +112,9 @@ def wiring():
          "a texture joins rendered_targets when it is first rendered into, once")
     need(tex.count("rendered_targets.push_back(") == 1, "rendered_targets is added to in one place")
     erases = tex.count("textures.erase(")
-    guarded = tex.count("    rendered_forget(gone);\n    for (auto it = textures.begin(); it != textures.end() && !gone.empty();) {\n"
-                        "        if (gone.erase(it->second.get())) it = textures.erase(it);")
+    # (any indent, any name for the set: ReLink's VRAM trim, RX_VK_TRIM_PCT, takes its textures out the same way)
+    guarded = len(re.findall(r"\n *rendered_forget\((\w+)\);\n *for \(auto it = textures\.begin\(\); it != textures\.end\(\) && "
+                             r"!\1\.empty\(\);\) \{\n *if \(\1\.erase\(it->second\.get\(\)\)\) it = textures\.erase\(it\);", tex))
     release = block(tex, "void texture_released(const nvn_tex* t)")
     if "if (t->output_preview)" in release:
         branch = block(release, "if (t->output_preview)")

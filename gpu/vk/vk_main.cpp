@@ -328,7 +328,7 @@ VKAPI_ATTR VkResult VKAPI_CALL guarded_create_shader_module(VkDevice d, const Vk
     if (r == VK_SUCCESS && m && *m) {
         module_bytes += (int64_t)ci->codeSize;
         const int64_t n = ++modules_made;
-        static const bool cost = getenv("RX_VK_MODULE_COST") != nullptr;
+        static const bool cost = env_on("RX_VK_MODULE_COST");
         if (cost && (n == 3000 || n == 9000) && ci->codeSize > 4096) module_cost_probe(d, ci);
         if (n % 2000 == 0)
             logf("vk: shader modules: %lld made (%.1f MB of SPIR-V), %lld live", (long long)n, module_bytes.load() / 1048576.0,
@@ -341,7 +341,7 @@ VKAPI_ATTR void VKAPI_CALL counted_destroy_shader_module(VkDevice d, VkShaderMod
     driver_destroy_shader_module(d, m, a);
 }
 void guard_shader_modules() {
-    if (getenv("RX_VK_NO_MODULE_GUARD") || !vkx::vkCreateShaderModule || !vkx::vkDestroyShaderModule) return;
+    if (env_on("RX_VK_NO_MODULE_GUARD") || !vkx::vkCreateShaderModule || !vkx::vkDestroyShaderModule) return;
     driver_create_shader_module = vkx::vkCreateShaderModule;
     vkx::vkCreateShaderModule = guarded_create_shader_module;
     driver_destroy_shader_module = vkx::vkDestroyShaderModule;
@@ -447,7 +447,7 @@ bool pick_device() {
     std::vector<VkPhysicalDevice> all(n);
     vkEnumeratePhysicalDevices(dev.instance, &n, all.data());
     if (!n) {   // (relink) no device at all: no Vulkan driver lists a GPU. Why, where the PC says (NVIDIA's driver not loaded, a
-                // real-time kernel): the window after the start reads this line (host/hos_crash_dialog.h)
+                // real-time kernel): the builder's crash window reads this line (builder/crates/crash)
         RelinkNoGpu why;
 #ifdef _WIN32
         relink_no_gpu_probe(nullptr, &why);

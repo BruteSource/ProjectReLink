@@ -75,6 +75,7 @@ uint64_t shadow_bytes = 4096;
 int wb_cpu_words_fast_mode() { static const int m = std::getenv("CW_MODE") ? std::atoi(std::getenv("CW_MODE")) : 0; return m; }
 wb_cpu_words_fast::Stats st_cw_fast;
 void logf(const char*, ...) {}
+static void checkpoint_note(...) {}   // (vk_draw.cpp: a line beside a checkpoint, igpu-fix)
 bool wb_diff_on() { return true; }
 bool mirror_on() { return true; }
 std::mutex shadow_written_mu;

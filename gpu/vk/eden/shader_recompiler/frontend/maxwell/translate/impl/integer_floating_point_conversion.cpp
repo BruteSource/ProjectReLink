@@ -10,6 +10,9 @@
 #include "common/common_types.h"
 #include "shader_recompiler/frontend/maxwell/translate/impl/common_encoding.h"
 #include "shader_recompiler/frontend/maxwell/translate/impl/impl.h"
+#ifndef RELINK_ENV_H   // (env_on: the switches' one rule)
+#include "relink_env.h"
+#endif
 
 namespace Shader::Maxwell {
 namespace {
@@ -115,7 +118,7 @@ void I2F(TranslatorVisitor& v, u64 insn, IR::U32U64 src) {
         .rounding = CastFpRounding(i2f.fp_rounding),
         .fmz_mode = IR::FmzMode::DontCare,
     };
-    static const bool exact_rz = std::getenv("RX_VK_CONV_NO_I2F") == nullptr;
+    static const bool exact_rz = !env_on("RX_VK_CONV_NO_I2F");
     IR::F16F32F64 value{[&]() -> IR::F16F32F64 {
         if (exact_rz && i2f.int_format == IntFormat::U32 && !is_signed && i2f.float_format == FloatFormat::F32 &&
             i2f.fp_rounding == FpRounding::RZ)

@@ -902,6 +902,7 @@ int hos_video_playing(void) {
     const int64_t at = InterlockedCompareExchange64(&last_acquire_ns, 0, 0);
     return at && hos_now_ns() - at < 500000000LL;
 }
+static void video_playing_mark(void) { InterlockedExchange64(&last_acquire_ns, hos_now_ns()); }   /* (dec_acquire's: the wall's clock) */
 /* (relink, 0.7.9.3, issues 156 and 157: the game frozen after the credits) The movie's end is not told before the game
    has taken as many buffers as the movie has pictures. The game's event counts frames, one a frame drawn, and ends with
    its movie: the credits' last event (Dm_StaffCredit_0005) lasts the movie's 7344 pictures and puts its texts and "The
@@ -917,7 +918,7 @@ int hos_video_playing(void) {
 extern char hos_last_movie[64];   /* host/nn_fs.c */
 static int end_hold_mode(void) {
     static int mode = -2;
-    if (mode == -2) mode = getenv("HOS_VIDEO_END_HOLD") ? atoi(getenv("HOS_VIDEO_END_HOLD")) != 0 : -1;
+    if (mode == -2) mode = getenv("HOS_VIDEO_END_HOLD") ? env_on("HOS_VIDEO_END_HOLD") : -1;
     return mode;   /* (-1: the credits' last movie) */
 }
 static int end_hold_left(const Dec *d) { return d->end_hold && d->end_held < d->skipped; }
@@ -926,7 +927,7 @@ static void dec_acquire(Ctx *c) {
     Dec *d = (Dec *)host_of(ARG(2), DEC_MAGIC);
     if (ARG(1)) G64(ARG(1)) = 0;
     if (!d) { RET(RESULT_NO_OUTPUT); return; }
-    InterlockedExchange64(&last_acquire_ns, hos_now_ns());
+    video_playing_mark();
     /* (the library aborts on any failure here: the hardware call waits for a picture. Up to ~100 ms for one decoded
        by another thread's submission. Then a free buffer as it was, so the caller is never refused) */
     /* (relink) and no virtual core held through it: the decoding blocks (dav1d waits for its own frame

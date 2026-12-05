@@ -937,5 +937,22 @@
  "Fast-forward trigger": "Gatillo de avance rápido",
  "Fast-forward speed": "Velocidad de avance rápido",
  "Hold this trigger or key to speed up gameplay while held.": "Mantén presionado este gatillo o tecla para acelerar el juego mientras lo sostienes.",
- "How fast gameplay runs while holding the fast-forward trigger.": "Qué tan rápido corre el juego mientras mantienes presionado el gatillo de avance rápido."
+ "How fast gameplay runs while holding the fast-forward trigger.": "Qué tan rápido corre el juego mientras mantienes presionado el gatillo de avance rápido.",
+ "+Bombs": "+Bombas",
+ "+Tools": "+Herramientas",
+ "As Stick dead zone": "Como Zona muerta de palanca",
+ "Changes the item on ZR with a tap of R or L, within its group. Holding R or L still opens the row.": "Cambia el objeto de ZR con un toque de R o L, dentro de su grupo. Mantener R o L sigue abriendo la fila.",
+ "Cycle items": "Alternar objetos",
+ "Fullscreen key": "Tecla de pantalla completa",
+ "Hold R or L for a wheel of your items: point at one with either stick and let go to equip it.": "Mantén R o L para ver una rueda de tus objetos: apunta a uno con cualquiera de las palancas y suelta para equiparlo.",
+ "How far the left stick must move before Link walks, when it should differ from Stick dead zone. Raise it if Link moves on his own (stick drift).": "Cuánto debe moverse la palanca izquierda antes de que Link camine, cuando deba ser distinto de Zona muerta de palanca. Súbelo si Link se mueve solo (drift).",
+ "How far the right stick must move before the camera turns, when it should differ from Stick dead zone. Raise it if the camera drifts on its own.": "Cuánto debe moverse la palanca derecha antes de que gire la cámara, cuando deba ser distinto de Zona muerta de palanca. Súbelo si la cámara se desplaza sola.",
+ "Item wheel": "Rueda de objetos",
+ "Last used": "Último usado",
+ "Left stick dead zone": "Zona muerta de palanca izquierda",
+ "Right stick dead zone": "Zona muerta de palanca derecha",
+ "Saves a picture of the game, without this menu, in the game folder's screenshots folder.": "Guarda una imagen del juego, sin este menú, en la carpeta screenshots de la carpeta del juego.",
+ "Screenshot key": "Tecla de captura",
+ "Sharpens the 3D under the HUD while DLSS or DLAA draws it. 40% by default; too much shows halos.": "Aumenta la nitidez del 3D bajo el HUD cuando lo dibuja DLSS o DLAA. 40 % por defecto; demasiada muestra halos.",
+ "Switches between the window and fullscreen. Alt+Enter does too.": "Cambia entre ventana y pantalla completa. Alt+Enter también lo hace."
 }

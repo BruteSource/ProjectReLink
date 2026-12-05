@@ -39,7 +39,7 @@ def main():
     # thread, by xinput_poll, and pads_read only takes that reading)
     pads = block(hid, "static int xinput_poll(")   # (it returns the count: the keyboard policy's Auto)
     check("hos_stick_range(" not in block(hid, "static void pads_read(") and pads.count("hos_stick_range(") == 1 and
-          pads.index("hos_filter_stick(thumb[2], thumb[3], zone, v + 2)") <
+          pads.index("hos_filter_stick(thumb[2], thumb[3], zr, v + 2)") <
           pads.index("hos_stick_range(HOS_SETTING(stick_range, 100), v)"),
           "XInput must scale both sticks once with the menu's range, after the dead zone")
     poll = block(sdl, "static void pads_poll")

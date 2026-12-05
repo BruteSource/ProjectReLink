@@ -11,6 +11,9 @@ import re
 import shutil
 import subprocess
 import tempfile
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import relink_sync_stubs   # noqa: E402  (relink: the fast mutexes and HOS_DELAY, off)
 
 # (env_on, the switches' rule, before the code cut out of the sources: gpu/vk/compat/relink_env.h)
 ENV_ON_H = str(Path(__file__).resolve().parents[1] / "gpu" / "vk" / "compat" / "relink_env.h")
@@ -377,7 +380,7 @@ def main():
         raise SystemExit("C++ compiler not found: " + args.cxx)
     with tempfile.TemporaryDirectory(prefix="multiwait-wake-") as temporary:
         folder = Path(temporary)
-        (folder / "fixture.cpp").write_text(fixture(source), encoding="utf-8")
+        (folder / "fixture.cpp").write_text(relink_sync_stubs.add(fixture(source)), encoding="utf-8")
         exe = folder / ("fixture.exe" if os.name == "nt" else "fixture")
         subprocess.run([compiler, "-std=c++17", "-include", ENV_ON_H, "-O1", "-w", str(folder / "fixture.cpp"), "-o", str(exe)], check=True,
                        timeout=120)

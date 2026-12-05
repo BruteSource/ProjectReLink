@@ -65,7 +65,7 @@ def main():
     if not take.index("vk_timeline_wait(wait);") < take.index("st_late_wait_ns.fetch_add("):
         raise SystemExit("vk_memory.cpp: take_capture() does not time its wait for the GPU into st_late_wait_ns")
     tex = (ROOT / "gpu/vk/vk_texture.cpp").read_text(encoding="utf-8")
-    if "const TraceTimer timed{st_readback_wait_ns};" not in block(tex, "bool readback_submit_wait()"):
+    if "const TraceTimer timed{st_readback_wait_ns};" not in block(tex, "bool readback_submit_wait() {"):
         raise SystemExit("vk_texture.cpp: readback_submit_wait() is not timed into st_readback_wait_ns")
     frame = block(tex, "void texture_frame(uint64_t completed)")
     if frame.index("const TraceTimer timed{st_texture_frame_ns};") > frame.index("upload_frame_report();"):

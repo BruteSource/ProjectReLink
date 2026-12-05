@@ -171,7 +171,7 @@ void hos_profiling_env(void) {
 #endif
         for (; env && *env; env++) {
             const char *e = *env, *eq = strchr(e, '=');
-            if (!eq || !(!strncmp(e, "RX_", 3) || !strncmp(e, "HOS_", 4) || !strncmp(e, "RELINK_", 9))) continue;
+            if (!eq || !(!strncmp(e, "RX_", 3) || !strncmp(e, "HOS_", 4) || !strncmp(e, "RELINK_", 7))) continue;
             char name[128];
             snprintf(name, sizeof name, "%.*s", (int)(eq - e < 127 ? eq - e : 127), e);
             fprintf(f, "%s\n  ", first ? "" : ","), first = 0;

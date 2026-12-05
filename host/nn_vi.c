@@ -237,9 +237,9 @@ static void fps_refresh(void) {
             env = e ? fps_of(atoi(e)) : 0;
             /* (relink) the launcher's Frame rate: HOS_FPS_UNLOCKED=1 the display's refresh (display_hz), HOS_FPS_CAP=<1-59> its
                "30, smooth" (the 30 FPS cap); HOS_FPS_MAX over both */
-            const char *low = getenv("HOS_FPS_CAP");
-            if (!env && low && atoi(low) > 0 && atoi(low) < 60) env = 30;
-            if (!env && getenv("HOS_FPS_UNLOCKED") && atoi(getenv("HOS_FPS_UNLOCKED")) != 0) env = -1;
+            const int low = env_int("HOS_FPS_CAP", 0);
+            if (!env && low > 0 && low < 60) env = 30;
+            if (!env && env_on("HOS_FPS_UNLOCKED")) env = -1;
             start = HOS_SETTING_START(frame_rate_cap, 0);
             start_custom = HOS_SETTING_START(frame_rate_cap_custom, 45);
             /* (relink: opt-in, HOS_MOVIE_PACE=1. Raising the cap while a movie plays is what broke the ending here: at 120 fps the

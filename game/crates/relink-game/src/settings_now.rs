@@ -169,7 +169,9 @@ impl DocOptions {
             })
             .collect();
         let doc_has_settings = doc.has_options();
-        let output_chosen = doc.value_text("output_res").is_some();
+        // (an older ReLink saved its Auto as `4` or `auto`: none chosen, as the host reads it (host/nn_applet.c), so the
+        // start's size is written over it, output_fact)
+        let output_chosen = doc.value_text("output_res").is_some_and(|t| !matches!(t.trim(), "4" | "auto" | "Auto"));
         let this = Self {
             doc: Mutex::new(doc),
             path,

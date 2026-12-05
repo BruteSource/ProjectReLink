@@ -54,7 +54,7 @@ struct {
              shaderStorageTexelBufferArrayNonUniformIndexing = true;
         VkBool32 shaderBufferInt64Atomics = 1;
     } vk12;
-    bool float_atomic_add = false;
+    bool float_atomic_add = false, max_reconvergence = false;   // (max_reconvergence: EDEN_NX2_MAXRECONV, off)
     // (driverVersion: make_profile's RADV mesh workaround, need_mesh_num_workgroups, reads it)
     struct { uint32_t driverVersion = 0; struct { uint64_t minStorageBufferOffsetAlignment = 16; } limits; } props;
     // (device_policy.h, as make_profile reads it: the long warp path where a subgroup can have more than 32 lanes, the

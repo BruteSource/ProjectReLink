@@ -175,7 +175,7 @@ bool buffer_side(const NvnState& st, const Sub& s, uint64_t addr, uint64_t& size
     // (relink) What the copy touches ends with its last row's real bytes: the stride padding after that row is never read or
     // written, and counted in the span it could cross the pool's end and skip a copy that fits. RX_VK_COPY_FULL_SPAN=1: as before.
     // Overflow-checked: the stride is the game's 64-bit value, and a wrapped size checked one row of many
-    static const bool full_span = getenv("RX_VK_COPY_FULL_SPAN") != nullptr;
+    static const bool full_span = env_on("RX_VK_COPY_FULL_SPAN");
     uint64_t rows = 0, body = 0;
     if (__builtin_mul_overflow((uint64_t)hb * s.layers, (uint64_t)s.d, &rows) ||
         __builtin_mul_overflow(row, full_span ? rows : rows - 1, &body) ||
@@ -404,20 +404,9 @@ void copy_t2t(VkCommandBuffer cmd, NvnState& st, const nvn_p_copy_tt& p) {
         bl.srcOffsets[1] = {s.x + (int32_t)s.w, s.y + (int32_t)s.h, s.z + (int32_t)s.d};
         bl.dstOffsets[0] = offset(d);
         bl.dstOffsets[1] = {d.x + (int32_t)d.w, d.y + (int32_t)d.h, d.z + (int32_t)d.d};
-        // (relink) What Vulkan allows a blit: BLIT_SRC and BLIT_DST, one format class on both sides, the same format for depth or
-        // stencil, single-sampled images, and linear filtering only where the source format has it. Outside that the result is
-        // undefined (garbage, or a lost device on some drivers): skipped, the destination keeps what it had. RX_VK_BLIT_CHECK=0: as before
-        static const bool check = !(getenv("RX_VK_BLIT_CHECK") && atoi(getenv("RX_VK_BLIT_CHECK")) == 0);
-        const VkFormat sf = s.tex->format, df = d.tex->format;
-        if (check && (!(tiling_features(sf) & VK_FORMAT_FEATURE_BLIT_SRC_BIT) || !(tiling_features(df) & VK_FORMAT_FEATURE_BLIT_DST_BIT) ||
-                      format_class(sf) != format_class(df) || s.tex->samples != VK_SAMPLE_COUNT_1_BIT ||
-                      d.tex->samples != VK_SAMPLE_COUNT_1_BIT)) {
-            warn(13, "texture blit the device cannot make: skipped");
-            full_barrier(cmd);
-            return;
-        }
         const bool linear = ((p.flags & NVN_COPY_FLAGS_LINEAR_FILTER_BIT) || d.down > s.down) && color &&
-                            (!check || ((tiling_features(sf) & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) && format_class(sf) == 0));
+                            (tiling_features(s.tex->format) & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) &&
+                            format_class(s.tex->format) == 0;
         vkCmdBlitImage(cmd, s.tex->image, src_layout, d.tex->image, dst_layout, 1, &bl,
                        linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
     }
@@ -436,7 +425,7 @@ void clear_tex(VkCommandBuffer cmd, NvnState& st, const nvn_p_clear_tex& p) {
                    s.tex->nvn_format, s.tex->released ? " (finalized)" : "");
     {   // (relink) An image kept in ASTC blocks cannot be cleared: vkCmdClearColorImage takes no compressed format, and the region
         // path below knows BC blocks only. Left as it is. RX_VK_CLEAR_ASTC=1: cleared as before
-        static const bool as_before = getenv("RX_VK_CLEAR_ASTC") != nullptr;
+        static const bool as_before = env_on("RX_VK_CLEAR_ASTC");
         if (!as_before && s.tex->format >= VK_FORMAT_ASTC_4x4_UNORM_BLOCK && s.tex->format <= VK_FORMAT_ASTC_12x12_SRGB_BLOCK) {
             warn(14, "clear of a texture kept in ASTC blocks: skipped");
             return;

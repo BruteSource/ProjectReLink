@@ -15,12 +15,15 @@ python -I -B tests/test_readback_timeout_source.py [--cxx g++]
 """
 import argparse
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 RUN_ALL_ARGS = ["--cxx", "{cxx}"]
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tests"))
+import relink_dead_stubs   # noqa: E402  (relink: what its dead list adds)
 
 FIXTURE = r"""
 #include <algorithm>
@@ -85,6 +88,7 @@ VkResult vkEndCommandBuffer(VkCommandBuffer) { return VK_SUCCESS; }
 VkResult vkResetFences(VkDevice, uint32_t, const VkFence*) { return VK_SUCCESS; }
 VkResult vkQueueSubmit2(VkQueue, uint32_t, const VkSubmitInfo2*, VkFence) { return VK_SUCCESS; }
 VkResult vkWaitForFences(VkDevice, uint32_t, const VkFence*, uint32_t, uint64_t) { return VK_TIMEOUT; }   // (the GPU behind)
+void vkDestroyFence(VkDevice, VkFence, const void*) {}   // (relink: a half-made pool's fence let go, the read-backs' setup)
 void vkDestroyCommandPool(VkDevice, VkCommandPool, const void*) {}
 void vkDestroyImageView(VkDevice, VkImageView, const void*) {}
 void vkFreeMemory(VkDevice, VkDeviceMemory, const void*) {}
@@ -109,8 +113,8 @@ static uint64_t pool_cap() { return 256ull << 20; }
 static std::set<VkImage> freed, pooled;
 static void destroy_image(VkImage i, VmaAllocation) { if (i) freed.insert(i); }
 // (vk_vma.cpp: the image handed to the reaper's thread, which destroys it; here at once)
-static void destroy_image_later(VkImage i, VmaAllocation, std::vector<VkImageView>, VkBuffer, VmaAllocation,
-                                std::vector<VkDeviceMemory>) { if (i) freed.insert(i); }
+static void destroy_image_later(VkImage i, VmaAllocation, std::vector<VkImageView> = {}, VkBuffer = {}, VmaAllocation = {},
+                                std::vector<VkDeviceMemory> = {}) { if (i) freed.insert(i); }
 static std::atomic<uint64_t> dead_pooled_n{0};   // (vk_texture.cpp: the render targets' images on their way to the pool)
 struct { bool in_pass = false; } compact;
 
@@ -190,7 +194,7 @@ def main():
     p.add_argument("--cxx", default="g++")
     a = p.parse_args()
     source = (ROOT / "gpu/vk/vk_texture.cpp").read_text(encoding="utf-8")
-    wait = block(source, "bool readback_submit_wait()")
+    wait = block(source, "bool readback_submit_wait() {")   # (relink: declared above it too)
     frame = block(source, "void texture_frame(uint64_t completed)")
     # (gone_note, which destroy_later calls since the handle tables' stale log: the real one, with its log)
     gone = source[source.index("constexpr uint32_t kGoneLog"):source.index("void gone_note(uint32_t id)")] + \
@@ -200,9 +204,10 @@ def main():
                .replace("/* FLUSH */", block(source, "struct Flush {") + ";")
                .replace("/* FLUSH_TEXTURES */", block(source, "void flush_textures(std::vector<Flush>& fs)"))
                .replace("/* DESTROY_LATER */", block(source, "void destroy_later(Texture& tex, uint64_t completed)"))
-               .replace("/* DEAD_LOOP */", block(frame, "    for (auto it = dead.begin(); it != dead.end();)")))
+               .replace("/* DEAD_LOOP */", block(frame, "    for (auto it = dead.begin(); it != dead.end()")))
     with tempfile.TemporaryDirectory(prefix="relink-readback-source-") as temp:
         cpp, exe = Path(temp) / "fixture.cpp", Path(temp) / "fixture.exe"
+        fixture = relink_dead_stubs.add(fixture, frame_no=True)
         cpp.write_text(fixture, encoding="utf-8")
         subprocess.run([a.cxx, "-std=c++20", "-O1", "-Wall", "-Wextra", "-Werror", "-Wno-missing-field-initializers",
                         "-Wno-unused-function", "-Wno-unused-variable", str(cpp), "-o", str(exe)], check=True)

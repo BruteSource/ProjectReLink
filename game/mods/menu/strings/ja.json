@@ -940,5 +940,22 @@
  "Fast-forward trigger": "早送りトリガー",
  "Fast-forward speed": "早送り速度",
  "Hold this trigger or key to speed up gameplay while held.": "このトリガーまたはキーを押している間、ゲームが速く進みます。",
- "How fast gameplay runs while holding the fast-forward trigger.": "早送りトリガーを押している間のゲームの速さです。"
+ "How fast gameplay runs while holding the fast-forward trigger.": "早送りトリガーを押している間のゲームの速さです。",
+ "+Bombs": "+バクダン",
+ "+Tools": "+道具",
+ "As Stick dead zone": "スティックのデッドゾーンと同じ",
+ "Changes the item on ZR with a tap of R or L, within its group. Holding R or L still opens the row.": "RかLを軽く押すと、ZRのアイテムを同じグループ内で切り替えます。RかLの長押しでは今まで通り列が開きます。",
+ "Cycle items": "アイテム切り替え",
+ "Fullscreen key": "フルスクリーンキー",
+ "Hold R or L for a wheel of your items: point at one with either stick and let go to equip it.": "RかLを長押しするとアイテムのホイールが出ます。どちらかのスティックで選び、離すと装備します。",
+ "How far the left stick must move before Link walks, when it should differ from Stick dead zone. Raise it if Link moves on his own (stick drift).": "スティックのデッドゾーンと別にしたいときの、リンクが歩き出すまでの左スティックの移動量。リンクが勝手に動く（スティックドリフト）場合は上げてください。",
+ "How far the right stick must move before the camera turns, when it should differ from Stick dead zone. Raise it if the camera drifts on its own.": "スティックのデッドゾーンと別にしたいときの、カメラが回り出すまでの右スティックの移動量。カメラが勝手に動く場合は上げてください。",
+ "Item wheel": "アイテムホイール",
+ "Last used": "最後に使用",
+ "Left stick dead zone": "左スティックのデッドゾーン",
+ "Right stick dead zone": "右スティックのデッドゾーン",
+ "Saves a picture of the game, without this menu, in the game folder's screenshots folder.": "このメニューを除いたゲーム画面を、ゲームフォルダの screenshots フォルダに保存します。",
+ "Screenshot key": "スクリーンショットキー",
+ "Sharpens the 3D under the HUD while DLSS or DLAA draws it. 40% by default; too much shows halos.": "DLSSまたはDLAAで描画中、HUDの下の3Dをシャープにします。既定は40%。強すぎるとハローが出ます。",
+ "Switches between the window and fullscreen. Alt+Enter does too.": "ウィンドウとフルスクリーンを切り替えます。Alt+Enterでも切り替えられます。"
 }

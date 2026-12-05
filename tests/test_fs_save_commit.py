@@ -127,6 +127,7 @@ void hos_log(const char *fmt, ...) {
 }
 void hos_fatal(Ctx *c, const char *fmt, ...) { (void)c; (void)fmt; abort(); }
 int hos_vcore_away(void) { return 0; }
+int hos_heap_ensure(uint64_t addr, uint64_t size) { (void)addr; (void)size; return 1; }   /* (the heap's blocks committed: all are here) */
 void hos_vcore_back(void) {}
 int hos_commit(uint64_t a, uint64_t n) { return a < sizeof test_guest && n <= sizeof test_guest - a; }
 int64_t hos_now_ns(void) {

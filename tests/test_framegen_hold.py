@@ -56,6 +56,7 @@ struct { int framegen; } opts;
 struct { bool offscreen = false; } dev;
 struct { bool failed = false; } fg;
 namespace headset { bool on() { return false; } }   /* (vk_headset.h: no headset) */
+bool pace_only() { return false; }   /* (relink: the Frame pacing row without the interpolation; off here) */
 static int most = 0;        /* (DLSS FG's runtime's most made frames: 0 when it does not make them) */
 static int slot_left = 1;   /* (the menu had a slot for the row: menu_row_takes_restart's answer) */
 int dlss_fg_most() { return most; }

@@ -345,6 +345,15 @@ FROZEN = {   # (a key: the value its row saves, as players' files hold them)
     "writeback_max_kb": "&env:RX_VK_WB_MAX_KB",   # (a switch that became a hidden setting, 2026-11-30)
     "writeback_probation": "&env:RX_VK_WB_PROBATION",   # (a switch that became a hidden setting, 2026-11-30)
     "writeback_shadow_mb": "&env:RX_VK_WB_SHADOW_MB",   # (a switch that became a hidden setting, 2026-11-30)
+    # (ReLink's own rows: the relink area mod's, read through the game's snapshot (SettingsSnapshot), kept under the keys
+    # relink_options.ini had)
+    "item_wheel": "&snap.item_wheel",
+    "cycle_items": "&snap.cycle_items",
+    "screenshot_key": "&snap.screenshot_key",
+    "fullscreen_key": "&snap.fullscreen_key",
+    "left_stick_dead_zone": "&snap.left_stick_dead_zone",
+    "right_stick_dead_zone": "&snap.right_stick_dead_zone",
+    "upscaler_sharpness": "&snap.upscaler_sharpness",
 }
 
 # (the rows that moved into system mods: the value FROZEN names is kept now by the owning mod's setting of the same key,
@@ -448,7 +457,7 @@ def declarations():
 
 
 # (the area mods: the renderer's rows' settings since the cutover; their keys' values in FROZEN are "&opts.x")
-AREAS = {"audio", "controls", "developer", "gameplay", "graphics", "interface"}
+AREAS = {"audio", "controls", "developer", "gameplay", "graphics", "interface", "relink"}   # (relink: ReLink's own)
 # (the system mods of the switches' hidden settings since area 2 (2026-11-30): a key whose value in FROZEN is "&env:<switch>"
 # may be theirs)
 SWITCH_SETTINGS = {"renderer-settings", "memory-settings", "thread-settings", "upscaling-settings", "host-settings"}

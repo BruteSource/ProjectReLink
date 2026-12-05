@@ -23,12 +23,15 @@ python -I -B tests/test_readback_timeout_reuse.py [--cxx g++]
 """
 import argparse
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 RUN_ALL_ARGS = ["--cxx", "{cxx}"]
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tests"))
+import relink_dead_stubs   # noqa: E402  (relink: what its dead list adds)
 
 FIXTURE = r"""
 #include <atomic>
@@ -48,6 +51,7 @@ FIXTURE = r"""
 
 #include "sieve_evict.h"
 #include "evict_reason.h"
+#include "compat/relink_env.h"   // (env_on: the tail's switches)
 
 // ---- a stub Vulkan: only what the code cut out calls ----
 typedef int VkResult;
@@ -128,6 +132,7 @@ VkResult vkWaitForFences(VkDevice, uint32_t, const VkFence*, uint32_t, uint64_t 
     if (gpu_finishes) gpu_done();
     return fence_signaled ? VK_SUCCESS : VK_TIMEOUT;
 }
+void vkDestroyFence(VkDevice, VkFence, const void*) {}   // (relink: a half-made pool's fence let go, the read-backs' setup)
 void queue_flush_locked() {}
 
 // ---- the rest the code cut out names ----
@@ -138,6 +143,8 @@ struct Texture {
     int nvn_format = 0x25;
     bool gpu_written = true, released = false, uploaded = true;
     std::atomic<uint8_t> sieve_visited{0};
+    uint64_t prefetched_frame = 0;   // (relink: RX_VK_PREFETCH's, and whether it was drawn since: none here)
+    bool drawn = false;
 };
 // (texture_frame's: the pass is the budget's, not a sweep, and a texture unused for so many presents is cold)
 static const bool sweep = false;
@@ -185,6 +192,12 @@ bool flush_finish(Flush& f, bool gpu_ok) {
 /* FLUSH_TEXTURES */
 
 static uint64_t n_dead, b_dead;
+// (relink: what the eviction's tail adds: a texture parked in system memory, else its loss noted (issue 47); the prefetch's
+// textures evicted undrawn counted. None of it here)
+static bool park_texture(Texture&, uint64_t) { return false; }
+static void lost_note(const Texture&, uint64_t, int) {}
+static int64_t st_pf_evicted;
+static std::unordered_set<uint64_t> pf_evicted_gpu;
 /* EVICT_STRUCT */
 void evict_pass(std::vector<Texture*> flush, std::vector<Texture*> other) {
     std::vector<Evict> evict;
@@ -192,6 +205,9 @@ void evict_pass(std::vector<Texture*> flush, std::vector<Texture*> other) {
     for (Texture* t : other) evict.push_back({t, false, false, false});
     std::unordered_set<Texture*> gone;
     const uint64_t completed = 0;   // (texture_frame's; the destroy_later stub ignores it)
+    // (relink: texture_frame's: a released texture whose storage another took or the CPU rewrote is not copied back)
+    [[maybe_unused]] const auto storage_taken = [](const Texture*) { return false; };
+    [[maybe_unused]] const auto rewritten = [](Texture*) { return false; };
 /* EVICT_TAIL */
 }
 }
@@ -235,6 +251,9 @@ static int case_begin() {
 static int case_later() {
     // (70 textures to write back: two batches, 64 and 6; and 3 that need none)
     std::vector<Texture*> flush = make(70), other = make(3);
+    // (relink: the 3 need none as their texels are the memory's: one the GPU drew is kept while a read-back is pending,
+    // as it could be neither written back nor parked, issue 47)
+    for (Texture* t : other) t->gpu_written = false;
     gpu_finishes = false;   // (the first batch's read-back is still on the GPU when its 5 s are up)
     evict_pass(flush, other);
     CHECK(pending && !fence_signaled, "the stub's precondition: the first batch's read-back timed out and is still pending");
@@ -307,7 +326,7 @@ def main():
     p.add_argument("--cxx", default="g++")
     a = p.parse_args()
     source = (ROOT / "gpu/vk/vk_texture.cpp").read_text(encoding="utf-8")
-    wait = block(source, "bool readback_submit_wait()")
+    wait = block(source, "bool readback_submit_wait() {")   # (relink: declared above it too)
     readback = between(source, "// (a command buffer of its own for the read-backs", wait) + wait
     frame = block(source, "void texture_frame(uint64_t completed)")
     evict_struct = frame[frame.index("    struct Evict {"):frame.index("\n", frame.index("    struct Evict {"))]
@@ -320,6 +339,7 @@ def main():
                .replace("/* EVICT_TAIL */", tail))
     with tempfile.TemporaryDirectory(prefix="relink-readback-timeout-") as temp:
         cpp, exe = Path(temp) / "fixture.cpp", Path(temp) / "fixture.exe"
+        fixture = relink_dead_stubs.add(fixture, frame_no=False)
         cpp.write_text(fixture, encoding="utf-8")
         subprocess.run([a.cxx, "-std=c++20", "-O1", "-Wall", "-Wextra", "-Werror", "-Wno-missing-field-initializers",
                         "-Wno-unused-function", "-Wno-unused-variable", "-Wno-unused-but-set-variable",

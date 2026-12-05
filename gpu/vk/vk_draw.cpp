@@ -922,7 +922,7 @@ VmaAllocation zero_alloc = nullptr;
 /// load-time pass into a 64^3 R16G16B16A16_UINT volume is where the device was lost (RX_VK_SKIP_PROG's 53509044401d78d2).
 /// RX_VK_BLEND_INT=1: as before
 bool format_blends(VkFormat f) {
-    static const bool as_before = getenv("RX_VK_BLEND_INT") != nullptr;
+    static const bool as_before = env_on("RX_VK_BLEND_INT");
     if (as_before || f == VK_FORMAT_UNDEFINED) return true;
     static std::atomic<uint8_t> known[256];   // (0: not asked, 1: no, 2: yes; the core formats)
     if ((uint32_t)f < 256)
@@ -4848,7 +4848,7 @@ uint32_t handle_of(const NvnState& s, const Stage& st, const D& d, uint32_t k) {
 }
 
 /// (Fritchii d603d98bb, HandleIsStoragePointer) The handle word of texture k is where a storage buffer of the same program
-/// keeps its 8-byte address (and the handle is not computed per draw). (Lichii 282a585a) Or the translation saw the word
+/// keeps its 8-byte address (and the handle is not computed per draw). (from Lichii) Or the translation saw the word
 /// reach the handle only as a load's address (TextureDescriptor::handle_is_pointer_word), storage buffer or not
 bool handle_is_storage_pointer(const Shader::Info& info, const Shader::TextureDescriptor& d, uint32_t k) {
     if (d.handle_program != ~0U) return false;
@@ -6210,7 +6210,7 @@ void build_descriptors(const NvnState& s, const Program& p) {
             VkImageView last_view = VK_NULL_HANDLE;
             Texture* last_tex = nullptr;
             const VkImageView dummy_view = d.is_depth ? dummies.depth_view[(int)vt] : dummies.view[(int)vt];
-            // (Lichii bd0171f7) A handle table's array: the shader indexes it per pixel with an index it read itself (the game's
+            // (from Lichii) A handle table's array: the shader indexes it per pixel with an index it read itself (the game's
             // clustered lights: a light index from the pixel's list), and element k is table entry k's texture (that light's
             // shadow map). The handles of all elements at once: the constant words and storage addresses the program reads
             // are read once
@@ -8052,7 +8052,7 @@ constexpr int kClearRetryEvery = 600;   // (a key that backed off is tried once 
 VkPipelineLayout clear_layout = VK_NULL_HANDLE;
 // (relink) A masked clear's pipeline that the driver did not make is not kept as null (its clear was then left out for the rest of the
 // run after one transient failure): the key is tried again at its next clears, kClearTries times in a row, then backs off to one try
-// in kClearRetryEvery of its clears, which keeps a driver that never makes it off the per-frame path. RX_VK_CLEAR_RETRY=0: as before
+// in kClearRetryEvery of its clears, which keeps a driver that never makes it off the per-frame path
 
 /// The pipeline of a masked clear, made on its first use. A layout, module or pipeline the driver did not make is not
 /// used and not kept: the key is tried again on its next clears, kClearTries times, then once every kClearRetryEvery of its
@@ -8063,15 +8063,13 @@ VkPipeline clear_pipeline(const Targets& at, int index, uint32_t mask, int kind)
     key = mix(key, (uint64_t)at.depth_format);
     auto it = clear_pipes.find(key);
     if (it != clear_pipes.end()) return it->second;
-    static const bool retry = !(getenv("RX_VK_CLEAR_RETRY") && atoi(getenv("RX_VK_CLEAR_RETRY")) == 0);
     ClearFailure& failed = clear_failures[key];
-    if (retry && failed.tries >= kClearTries && ++failed.waited < kClearRetryEvery) return VK_NULL_HANDLE;
+    if (failed.tries >= kClearTries && ++failed.waited < kClearRetryEvery) return VK_NULL_HANDLE;
     failed.waited = 0;
     const auto fail = [&](const char* what, VkResult r) -> VkPipeline {
         if (++failed.tries == kClearTries)
             logf("vk: masked clear: no %s (VkResult %d); this clear is left out, tried again every %d of its clears", what, (int)r,
                  kClearRetryEvery);
-        if (!retry) clear_pipes[key] = VK_NULL_HANDLE;
         return VK_NULL_HANDLE;
     };
     if (!clear_layout) {
@@ -8142,7 +8140,7 @@ VkPipeline clear_pipeline(const Targets& at, int index, uint32_t mask, int kind)
     const VkResult pr = cached_graphics(&ci, &pl);
     vkDestroyShaderModule(dev.device, vm, nullptr);
     vkDestroyShaderModule(dev.device, fm, nullptr);
-    if (retry && (pr != VK_SUCCESS || !pl)) {
+    if (pr != VK_SUCCESS || !pl) {
         if (pl) vkDestroyPipeline(dev.device, pl, nullptr);
         return fail("pipeline", pr);
     }
@@ -10542,7 +10540,7 @@ bool fallback_compute_pipelines(Program& p) {
         ci.stage = si;
         ci.layout = p.layout;
         {   // (relink, issue 60) RX_VK_NOOPT=1 here too, as for every other pipeline: the test a GTX 1070 can run
-            static const bool noopt = getenv("RX_VK_NOOPT") != nullptr;
+            static const bool noopt = env_on("RX_VK_NOOPT");
             // (and on a device that runs only its task programs through the fallback, the RX 6700 XT's: AMD's task shader timeouts)
             if (noopt || dev.task_mesh_fallback) ci.flags |= VK_PIPELINE_CREATE_DISABLE_OPTIMIZATION_BIT;
         }
@@ -10897,7 +10895,7 @@ static void dlss_trace_draw(const NvnState& s, const Program& p, const DrawArgs&
     if (every <= 0 || (at.width < 640 && !temporal_scene_size(at.width, at.height))) return;
     const uint64_t f = texture_frame_no();
     // (RX_VK_DLSS_TRACE_OBJ=1 traces the frame after too: what changed in an object's buffer from one frame to the next)
-    static const bool obj = getenv("RX_VK_DLSS_TRACE_OBJ") != nullptr;
+    static const bool obj = env_on("RX_VK_DLSS_TRACE_OBJ");
     const uint64_t phase = f % (uint64_t)every, at_phase = (uint64_t)every / 2;
     if (phase != at_phase && !(obj && phase == at_phase + 1)) return;
     char line[3072];
@@ -11076,7 +11074,7 @@ static void dlss_rigid_check(const NvnState& s, const Program& p, const DrawArgs
 // each of the ~40 indirect mesh draws a frame: the terrace's repeated frames went 0.15 -> 0.83 a second (hs295).
 // RX_VK_MESH_ARGS_FULL=1: full barriers, as before
 void mesh_args_barrier(VkCommandBuffer cmd, bool before) {
-    static const bool full = getenv("RX_VK_MESH_ARGS_FULL") != nullptr;
+    static const bool full = env_on("RX_VK_MESH_ARGS_FULL");
     if (full) return full_barrier(cmd);
     VkMemoryBarrier2 b{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
     if (before) {
@@ -11101,7 +11099,7 @@ void mesh_args_barrier(VkCommandBuffer cmd, bool before) {
 /// (relink) RX_VK_LOG_GLOBAL=1: each program whose translation kept global memory accesses (read through the run-time search
 /// of the bound storage buffers: a miss reads 0 and an atomic is lost), once, with its grid or targets
 void global_note(const NvnState& s, const Program& p, const Targets* at) {
-    static const bool on = getenv("RX_VK_LOG_GLOBAL") != nullptr;
+    static const bool on = env_on("RX_VK_LOG_GLOBAL");
     if (!on) return;
     bool any = false;
     for (const Stage& st : p.stages) any |= st.info.uses_global_memory;
@@ -12032,7 +12030,7 @@ void draw(VkCommandBuffer cmd, NvnState& s, const DrawArgs& d) {
         writes = draw_hazards(cmd, p, s, at, samples);
     }
     FineScope fine_prepass(FT_CMD_PREPASS);
-    static const bool log_self = getenv("RX_VK_LOG_SELF_SAMPLE") != nullptr;   // (relink, diagnosis: a draw sampling its own target)
+    static const bool log_self = env_on("RX_VK_LOG_SELF_SAMPLE");   // (relink, diagnosis: a draw sampling its own target)
     if (log_self && log_img_wanted(p.key)) {   // (and RX_VK_LOG_IMG's programs: their targets, at each new pairing)
         static std::mutex mu2;
         static std::unordered_set<uint64_t> seen2;
@@ -14666,13 +14664,14 @@ void precompile_run(void (*progress)(size_t done, size_t total)) {
 #ifdef _WIN32
         // (relink, 0.7.9.4) The compute programs' shader modules, once their pipelines are made: nothing builds from them again
         // (each builder in play looks for the pipeline first), and the driver keeps each one's code, ~4000 of them at a start
-        // made of 300 MB of SPIR-V. A program whose pipeline failed keeps its module. RX_VK_KEEP_MODULES=1: kept, as before
-        if (!getenv("RX_VK_KEEP_MODULES")) {
+        // made of 300 MB of SPIR-V. A program whose pipeline failed keeps its module. The keep_shader_modules setting On
+        // (RX_VK_KEEP_MODULES=1): kept, as before
+        if (settings_start().keep_shader_modules != 2) {
             PROCESS_MEMORY_COUNTERS_EX m0{}, m1{};
             GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&m0, sizeof m0);
             size_t gone = 0;
             for (Program* p : pre->computes)
-                if (p->compute_pipeline && !taau_key(p->key) && !p->optimize_owed.load(std::memory_order_relaxed))   // (Intel's optimized build reads it)
+                if (std::atomic_ref<VkPipeline>(p->compute_pipeline).load(std::memory_order_acquire) && !taau_key(p->key) && !p->optimize_owed.load(std::memory_order_relaxed))   // (Intel's optimized build reads it)
                     for (Stage& st : p->stages)
                         if (st.module) vkDestroyShaderModule(dev.device, st.module, nullptr), st.module = VK_NULL_HANDLE, gone++;
             GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&m1, sizeof m1);
@@ -15653,7 +15652,7 @@ void dispatch(VkCommandBuffer cmd, NvnState& s, uint32_t x, uint32_t y, uint32_t
         // on top, and that frame's ambient light came out doubled: the whole scenery a step brighter (+10 of luma, bluish) for
         // one frame, 40-90 times in 150 s on the terrace (hs297, hs303, hs308: all 53 flashes on frames whose sums had not been
         // cleared). Cleared again right before each, they hold this frame's sums only. RX_VK_NO_SKY_ZERO=1: as before
-        static const bool off = getenv("RX_VK_NO_SKY_ZERO") != nullptr;
+        static const bool off = env_on("RX_VK_NO_SKY_ZERO");
         const uint32_t at = p.key == kSkySumsProgram ? stage_cbuf_word(s, p.stages[0], 1, 0) : 0x80u;
         const uint32_t n = p.key == kSkySumsProgram ? 0x40u : 0x10u;
         if (!off && !(at & 3) && at + n <= sky_sums.size) {

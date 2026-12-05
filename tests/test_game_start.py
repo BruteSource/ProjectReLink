@@ -68,7 +68,15 @@ def sources():
         raise SystemExit("hos_main.c: the user folder is not the builder's choice alone (its hello's user), or it "
                          "still moves saves")
     # (the start slot and the file of switches are the builder's: build_core::game_env's tests)
-    for gone in ("load_relink_env", "profile_start_slot", "relink_profile_start_slot", '"HOS_START_SLOT"'):
+    # (ReLink: a game started from its icon, with no builder, reads its env file itself: load_relink_env, called only
+    # under `if (standalone) {`; a start by the builder still gets its environment finished)
+    calls = [m.start() for m in re.finditer(r"\n        load_relink_env\(\);", main)]
+    if len(calls) != 2 or main.count("load_relink_env();") != 2:
+        raise SystemExit("hos_main.c: load_relink_env is not called once in each start, under `if (standalone) {`")
+    for call in calls:
+        if "    if (standalone) {" not in main[max(0, call - 400):call]:
+            raise SystemExit("hos_main.c: load_relink_env is called outside the standalone start")
+    for gone in ("profile_start_slot", "relink_profile_start_slot", '"HOS_START_SLOT"'):
         if gone in main:
             raise SystemExit("hos_main.c: %s is back: the builder hands the game its environment finished" % gone)
     options = (ROOT / "host" / "options_path.c").read_text(encoding="utf-8")

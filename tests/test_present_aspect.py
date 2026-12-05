@@ -38,6 +38,9 @@ using VkImageView = uint64_t;
 enum VkFormat { VK_FORMAT_UNDEFINED = 0, VK_FORMAT_A2B10G10R10_UNORM_PACK32 = 64 };
 constexpr VkImage VK_NULL_HANDLE = 0;
 constexpr int VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL = 1;
+uint64_t presents = 0;   // (vk_ui.cpp; the checkpoint's note names it)
+bool framelog_on() { return false; }
+void checkpoint_note(...) {}   // (igpu-fix: a line beside a checkpoint)
 constexpr int VK_IMAGE_ASPECT_COLOR_BIT = 1;
 struct VkClearColorValue { float r, g, b, a; };
 struct VkImageSubresourceRange { int aspect, mip, levels, layer, layers; };

@@ -67,6 +67,7 @@ volatile uint32_t hos_fixed_scale_bits;
 // (game/game.h: the movie player's last update, and the game's part of each present, the cap it was handed)
 int64_t movie_seen_ns;
 int64_t game_movie_seen_ns() { return movie_seen_ns; }
+int hos_video_playing() { return 0; }   // (ReLink: nn_video.c's movie playing, which holds an unlocked cap at 60: none)
 uint32_t presented_cap;
 void game_presented(int64_t, uint32_t cap) { presented_cap = cap; }
 // (fast-forward: nn_vi.c hands the game the held trigger's speed just before game_presented. Pacing does not
@@ -263,7 +264,9 @@ def source_cuts():
     selection = between(main, "    VkPresentModeKHR mode = VK_PRESENT_MODE_FIFO_KHR;",
                         "    ci.imageFormat = fmt.format;").replace("#ifdef _WIN32", "#if TEST_WINDOWS")
     return "\n".join([
-        between(host, "enum { FPS_UNCAPPED", "static int64_t next_frame_at"),
+        # (ReLink's display_hz, the refresh of the window's display: a 60 Hz display here)
+        between(host, "enum { FPS_UNCAPPED", "static int64_t next_frame_at").replace(
+            block(host, "static int display_hz(void) {"), "static int display_hz(void) { return 60; }"),
         block(host, "static DWORD WINAPI vsync_main("),
         between(host, "static volatile int present_interval", "/* (relink) The frame rate cap"),
         "[[maybe_unused]] " + between(host, "static int64_t next_frame_at", "static volatile LONG64 presents;"),
@@ -295,18 +298,20 @@ Selection select_swapchain(const std::vector<VkPresentModeKHR>& modes, Caps caps
 
 
 # name, cap row, Per frame, movie age in ns, host cap, overlay cap, VI interval, and optional read-once switches.
+# (ReLink: the movie boost is opt-in, HOS_MOVIE_PACE=1; unset it leaves the cap alone, host/nn_vi.c says why)
 HOST_ROWS = [
     ("30 real time",         -1, 0,        -1,   30,  30, 1, {}),
     ("30 Per frame, movie",  -1, 1,         0,   30,  30, 1, {}),
     ("60 real time",          0, 0,        -1,   60,  60, 1, {}),
     ("60 Per frame",          0, 1,        -1,   60,  60, 2, {}),
-    ("60 Per frame, movie",   0, 1,         0,  240,  60, 2, {}),
+    ("60 Per frame, movie",   0, 1,         0,  240,  60, 2, {"HOS_MOVIE_PACE": "1"}),
+    ("60 movie, relink default", 0, 1,      0,   60,  60, 2, {}),
     ("60 stale boundary",     0, 0, 250000000,   60,  60, 1, {}),
     ("60 movie disabled",     0, 0,         0,   60,  60, 1, {"HOS_MOVIE_PACE": "0"}),
-    ("120 Per frame, movie",  2, 1,         0,  120, 120, 2, {}),
+    ("120 Per frame, movie",  2, 1,         0,  120, 120, 2, {"HOS_MOVIE_PACE": "1"}),
     ("uncapped",              6, 0,        -1, 1000,   0, 1, {}),
     ("120, no acquire pace",  2, 0,        -1,  120, 120, 1, {"HOS_NO_PACING": "1"}),
-    ("env overrides 120",     2, 0,         0,  240,  60, 1, {"HOS_FPS_MAX": "60"}),
+    ("env overrides 120",     2, 0,         0,  240,  60, 1, {"HOS_FPS_MAX": "60", "HOS_MOVIE_PACE": "1"}),
     ("custom default 45",     7, 0,        -1,   45,  45, 1, {}),
     ("40 preset",             8, 0,        -1,   40,  40, 1, {}),
     ("48 preset, Per frame",  9, 1,        -1,   48,  48, 1, {}),

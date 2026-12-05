@@ -18,6 +18,7 @@
    HOS_ZSTD_NATIVE: 1 (default) native; 0 the lifted code; 2 both, compared on every call (the lifted run's result kept, a
    difference logged): see zstd_compare. */
 #include "hos.h"
+#include "../gpu/vk/compat/relink_env.h"   /* (env_on, env_int: the switches' rule) */
 #include <stdlib.h>
 #include <string.h>
 
@@ -438,8 +439,7 @@ L801107e4:
 static int zstd_mode(void) {
     static int m = -1;
     if (m < 0) {
-        const char *e = getenv("HOS_ZSTD_NATIVE");
-        m = e ? atoi(e) : 1;
+        m = env_int("HOS_ZSTD_NATIVE", 1);
         hos_log("zstd: the sequence loop (f_801102e0) %s (HOS_ZSTD_NATIVE=%d)",
                 m == 0 ? "lifted" : m == 2 ? "native and lifted, compared on every call" : "native", m);
     }
@@ -467,6 +467,8 @@ static void zstd_compare(Ctx *c, void (*self)(Ctx *)) {
     const uint64_t rn = seq_native(c);
     memcpy(s1, GP(S), 0x70), nb1 = ld32(pNb), lit1 = ld64(pLit), memcpy(o1, GP(op), n);
     memcpy(GP(S), s0, 0x70), put32(pNb, nb0), put64(pLit, lit0), memcpy(GP(op), o0, n);
+    HOS_WRITTEN(GP(S), 0x70);
+    if (n) HOS_WRITTEN(GP(op), n);   /* (the output put back: a page the renderer imported sees the bytes from before) */
     memcpy(c->x, regs, sizeof regs);
     zstd_bypass = 1, self(c), zstd_bypass = 0;
     const uint64_t rl = c->x[0];
@@ -519,7 +521,7 @@ static void zstd_timed(Ctx *c, void (*self)(Ctx *), int native) {
 int hos_zstd_seq(Ctx *c, void (*self)(Ctx *)) {
     if (zstd_bypass) return 0;
     static int timed = -1;
-    if (timed < 0) timed = getenv("HOS_ZSTD_TIME") && atoi(getenv("HOS_ZSTD_TIME")) != 0;
+    if (timed < 0) timed = env_on("HOS_ZSTD_TIME");
     const int mode = zstd_mode();
     if (timed && mode != 2) {
         zstd_timed(c, self, mode != 0);

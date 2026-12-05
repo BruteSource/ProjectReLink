@@ -132,7 +132,8 @@ int main(int argc, char **argv) {
     }
     // (the menu reads the same text: the game's, the run's over the player's)
     char text[80] = "";
-    if (!ini_text("output_res", text, sizeof text)) {   // (none chosen: the default, as vk_menu.cpp menu_init takes it)
+    // (ReLink: 4 and auto, an older ReLink's Auto, are none chosen: the game side writes the start's size over them)
+    if (!ini_text("output_res", text, sizeof text) || !strcmp(text, "4") || !strcmp(text, "auto") || !strcmp(text, "Auto")) {
         uint32_t dw = 0, dh = 0;
         hos_output_default(0, 0, &dw, &dh);
         snprintf(text, sizeof text, "%ux%u", dw, dh);
@@ -232,7 +233,7 @@ int main(int argc, char **argv) {
         ("1", 0, None, 2, 2560, 1440, "2560x1440", 512, "2560x1440"),
         ("2", 0, None, 3, 3840, 2160, "3840x2160", 687, "3840x2160"),
         ("3", 0, None, 1, 1920, 1080, "1920x1080", 512, "1920x1080"),
-        ("4", 0, None, 4, 5120, 1440, "5120x1440", 610, "5120x1440"),
+        ("4", 0, None, 2, 2560, 1440, "2560x1440", 512, "2560x1440"),   # (ReLink: 4 is the Auto its menu saved before, none chosen)
         ("5", 0, None, 5, 5120, 2880, "5120x2880", 900, "5120x2880"),   # (the 5K)
         ("6", 0, None, 0, 2560, 1440, "2048x1152 (reduced)", 512, "2048x1152"),
         ("1", 0, "3", 1, 1920, 1080, "1920x1080", 512, "1920x1080"),

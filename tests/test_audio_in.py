@@ -466,7 +466,11 @@ def main():
     mic = setting('microphone')
     check(mic is not None and mic.get('type') == 'choice' and mic.get('options', [])[:2] == ['Off', 'Default'],
           'the Insert menu has no Microphone row (Off, Default, then the microphones)')
-    check(not host_sets(host_table((ROOT / 'host' / 'rx_backend.c').read_text(encoding='utf-8')),
+    backend = (ROOT / 'host' / 'rx_backend.c').read_text(encoding='utf-8')
+    # (ReLink: host_mic_name answers the item wheel's query too, MKWVK_WHEEL_QUERY, and hos_mic_name for the rest)
+    if '    return hos_mic_name(index);\n}' in backend:
+        backend = backend.replace('.mic_name = host_mic_name,', '.mic_name = hos_mic_name,')
+    check(not host_sets(host_table(backend),
                         [('mic_count', 'hos_mic_count'), ('mic_name', 'hos_mic_name'), ('mic_select', 'hos_mic_select')]),
           'the menu is not given the microphones')
     audio = (ROOT / 'gpu' / 'vk' / 'menu' / 'audio.cpp').read_text(encoding='utf-8')

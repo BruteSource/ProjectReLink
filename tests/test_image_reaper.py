@@ -12,6 +12,7 @@ The same code run on threads against stubs (passes, frees, the cap, reap_now): t
 
 python -I -B tests/test_image_reaper.py
 """
+import re
 import unittest
 from pathlib import Path
 
@@ -34,13 +35,15 @@ class ImageReaperTests(unittest.TestCase):
 
     def test_the_renderer_hands_its_dead_images_to_the_reaper(self):
         frame = block(self.tex, "void texture_frame(uint64_t completed)")
-        loop = frame[frame.index("for (auto it = dead.begin(); it != dead.end();) {"):]
+        loop = frame[frame.index("for (auto it = dead.begin(); it != dead.end()"):]   # (relink: at most per_frame a frame)
         loop = loop[:loop.index("pool_trim();")]
         self.assertIn("if (compact.in_pass) break;", loop)   # (as before: nothing handed over while a pass is open)
         self.assertIn("destroy_image_later(it->image, it->allocation, std::move(it->views), it->buffer, it->buffer_alloc, "
                       "std::move(it->memory));", loop)
+        # (relink: a spare's views and buffer go to the reaper as reap([...] { ... }); lambdas: run on its thread, not here)
+        handed = re.sub(r"reap\(\[[^\]]*\] \{.*?\}\);", "", loop, flags=re.S)
         for inline in ("vkDestroyImageView", "destroy_image(", "destroy_buffer(", "vkFreeMemory"):
-            self.assertNotIn(inline, loop.replace("destroy_image_later(", ""), inline)
+            self.assertNotIn(inline, handed.replace("destroy_image_later(", ""), inline)
         self.assertIn("destroy_image_later(p.image, p.allocation, std::move(views));", block(self.tex, "void pool_destroy(Pooled& p)"))
 
     def test_the_reaper_frees_nothing_while_a_pass_is_open(self):
