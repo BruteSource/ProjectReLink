@@ -228,7 +228,7 @@ static const char* lock_dlss_pre_bloom() {
 static const char* lock_resolution() { return fixed_by_line(ur::render_fixed(upscaler()), hn_resolution(opts.resolution, -1)); }
 
 
-// (#2434: from the game's snapshot, each held while its lock says why it cannot change. The FSR 4 network chosen again;
+// (from the game's snapshot, each held while its lock says why it cannot change. The FSR 4 network chosen again;
 // for the Upscaler and the Render resolution the samplers' LOD bias made again and the temporal upscaler's failure
 // forgotten)
 MENU_SETTINGS(upscaler, "dlss", "dlss_model", "fsr4_model", "resolution") {
@@ -247,7 +247,7 @@ MENU_SETTINGS(upscaler, "dlss", "dlss_model", "fsr4_model", "resolution") {
     }
 }
 
-// (#2434: DLAA before the bloom, held while its lock says why it cannot change, and Dynamic resolution minimum floor;
+// (DLAA before the bloom, held while its lock says why it cannot change, and Dynamic resolution minimum floor;
 // Sharpness is read from the snapshot where it is used)
 MENU_SETTINGS(upscaler_rows, "dlss_pre_bloom", "drs_min_scale", "skip_upscaler_wait") {
     take_setting(opts.skip_upscaler_wait, now.skip_upscaler_wait);
@@ -268,7 +268,7 @@ void menu_caps_upscaler(LsCapabilities* out) {
     for (int i = 0; i < 3; i++) snprintf(out->upscaler_why[i], sizeof out->upscaler_why[i], "%s", why[i] ? why[i] : "");
 }
 
-// (#2434: the locks above, by their keys, for the capabilities' locked list apart from the rows)
+// (the locks above, by their keys, for the capabilities' locked list apart from the rows)
 MENU_LOCK(lock_dlss, "dlss")
 MENU_LOCK(lock_dlss_model, "dlss_model")
 MENU_LOCK(lock_fsr4_model, "fsr4_model")

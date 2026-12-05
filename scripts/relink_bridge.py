@@ -316,7 +316,7 @@ def test_run_env(env):
     return out
 
 
-# (the game's program by an older build's name, before it was relink-game: runtimes built before the mod API (#2822),
+# (the game's program by an older build's name, before it was relink-game: runtimes built before the mod API,
 # which dev PCs still keep warm; drop it once none is in use)
 OLD_GAME_EXE = "relink.exe" if WINDOWS else "relink"
 GAME_NAMES = (GAME_EXE, OLD_GAME_EXE)

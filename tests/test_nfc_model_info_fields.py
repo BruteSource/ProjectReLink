@@ -5,7 +5,7 @@ The tag's Amiibo Identification Block at 0x54 is, as it is on the tag, [characte
 [series][numbering id u16, native][nfp type] (Switchbrew; Ryujinx lays it out the same way). host/nn_nfp.c copied
 0x54..0x5A in tag order, so ModelInfo[3] held the figure's type and ModelInfo[6] the series: the game read the
 figure's type as the series id and only the per-character amiibo settings matched, rejecting every other figure
-(#2489).
+.
 
 The real HLE function is cut from host/nn_nfp.c and compiled with stand-ins for guest memory and locking. Three
 synthetic models whose type and series differ, and whose number's bytes differ, are read from the tag's order and

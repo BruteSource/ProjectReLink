@@ -1,7 +1,7 @@
 """A game started by itself keeps the program cache its build prepared in another shader store, through the record beside
 the cache (gpu/vk/vk_progcache.cpp disk_init, relink_shader_store_ref.txt).
 
-Since #2629 / #2632 relink-builder prepares in a store of its own and names it to the games it starts
+relink-builder prepares in a store of its own and names it to the games it starts
 (RELINK_SHADER_STORE). A game started without the variable opened the player's default store, found the cache "in another
 shader store" and started it over: every prepared program of the build gone. The real disk_init (cut from
 vk_progcache.cpp from its globals to its end, built with tests/program_cache_store_record_test.cpp) runs once a case, in a

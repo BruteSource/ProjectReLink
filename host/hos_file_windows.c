@@ -15,7 +15,7 @@
    their grants; a drive with no permissions; Windows' own files) costs nothing more.
 
    And one function of shell32's: SHGetKnownFolderPath, for FOLDERID_ProgramData alone. On some PCs Windows refuses the
-   container that folder's path (an RTX 3080's, #3085; why is not known), and NVIDIA's NGX asks it before anything else
+   container that folder's path (an RTX 3080's; why is not known), and NVIDIA's NGX asks it before anything else
    (NGXGetPath, for its models folder) and gives up: no DLSS. Where Windows refuses it, the answer is the folder the builder
    was given by Windows outside the container (SBXW_PROGRAMDATA_ENV). Only the path is answered: what NGX then opens there
    is still Windows' to allow, as on every PC where the call succeeds.
@@ -93,7 +93,7 @@ static __thread void *hook_ret;
    came from a module that is not the game's own (an add-on's DLL, a Vulkan layer, a driver; past the C runtime's and
    Windows' own frames), it is said once a path with that module, so a report of an add-on that does not work names
    what it needed (docs/dev/reference/sandbox.md, "Add-ons"). The game's own modules (its folder's) are never said, but
-   for Streamline's (sl.*.dll), which are NVIDIA's beside it (#3109) */
+   for Streamline's (sl.*.dll), which are NVIDIA's beside it */
 static void (*log_fn)(const char *fmt, ...);
 static wchar_t program_dir[MAX_PATH];
 static __thread int noting;

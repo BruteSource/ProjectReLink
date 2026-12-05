@@ -1,4 +1,4 @@
-/* (relink, issue 1113) Input recordings: everything the player's input does to the game, frame by frame, written down and
+/* (relink) Input recordings: everything the player's input does to the game, frame by frame, written down and
    given back. The logic here is the file's and the run's alone (no clock, no guest, no file): host/input_movie.c is the glue
    (the switches, the file, the log), and the places that record and play are the ones where input reaches the game:
    - host/nn_hid.c's npad_states, each read of controller No.1 (once a game frame): the button word and the sticks the game

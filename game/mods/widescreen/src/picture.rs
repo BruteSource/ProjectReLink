@@ -242,7 +242,7 @@ mod tests {
         let surrounds = [
             (5760, 1080, "5760x1080 4320x810 5.3333 0.3333 0.3333"),
             (7680, 1440, "7680x1440 5760x1080 5.3333 0.3333 0.3333"),
-            // (#2637: the output is already 7680x2160, a size the game accepts: kept, not scaled to 6256x1760)
+            // (the output is already 7680x2160, a size the game accepts: kept, not scaled to 6256x1760)
             (7680, 2160, "7680x2160 5760x1620 3.5556 0.5000 0.2500"),
         ];
         for (width, height, expect) in surrounds {

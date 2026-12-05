@@ -1,4 +1,4 @@
-"""A run's settings for the game (#2434), as dev.py's commands pass them: `RELINK_SET`'s entries, `<mod id>:<key>=<value>`
+"""A run's settings for the game, as dev.py's commands pass them: `RELINK_SET`'s entries, `<mod id>:<key>=<value>`
 each, commas between them and `\\,` a comma of a value (game/crates/relink-game/src/run_set.rs reads them; a later
 entry of a setting wins). A settings file of the game's form (settings.toml: a table per mod id, a key per setting)
 gives the same entries, so a check, a queue job or a measurement takes a file of its own for its run alone. Python's

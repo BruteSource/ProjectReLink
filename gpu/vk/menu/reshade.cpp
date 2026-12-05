@@ -217,7 +217,7 @@ void draw_comparison(ui::Ctx& c, menu_hit::Map& hits) {
 }  // namespace reshade_menu
 
 
-// (#2434: the preset, then the user's file, from the game's snapshot, in that order as the rows had them)
+// (the preset, then the user's file, from the game's snapshot, in that order as the rows had them)
 MENU_SETTINGS(reshade, "reshade_preset", "reshade_user_pick") {
     // (the presets installed, and the user's file a place in the files listed now: the renderer's lists)
     // (with the Compare toolbar open the picture is the toolbar's: the saved choice, which a list change may move, is
@@ -227,7 +227,7 @@ MENU_SETTINGS(reshade, "reshade_preset", "reshade_user_pick") {
     if (take_setting(user_pick, std::clamp(now.reshade_user_pick, 0, static_cast<int>(user_names.size())))) user_picked(user_pick);
 }
 
-// (#2434: its buttons by their keys, apart from the rows: the game's typed press)
+// (its buttons by their keys, apart from the rows: the game's typed press)
 MENU_PRESS(reshade_compare, "reshade_compare", false) { start_comparison(); }
 MENU_PRESS(reshade_rescan, "reshade_rescan", false) { scan_presets(); }
 

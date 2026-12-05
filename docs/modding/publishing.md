@@ -1,7 +1,7 @@
 # Publishing a mod: repos, sources and trust
 
 Players get mods from **sources** they add, in the launcher or with `ReLink.exe mod source add`, and from
-MagicBeanDev's own repo, which every player has from the start ([below](#the-default-repo)). There is no central
+ReLink's own repo, which every player has from the start ([below](#the-default-repo)). There is no central
 store: anyone can host a source, and a player can add as many as they like. This page is how a source works, for an
 author publishing one and for anyone reading what the builder checks. The commands are in [the tools](tools.md#publish);
 the store a player's mods are installed into is in [the mod

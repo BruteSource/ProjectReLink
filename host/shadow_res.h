@@ -1,4 +1,4 @@
-/* (issue 2274) The render targets' pool's room for the sun's larger shadow maps (host/nn_applet.c hos_rt_pool_size).
+/* The render targets' pool's room for the sun's larger shadow maps (host/nn_applet.c hos_rt_pool_size).
 
    Which size the sun's cascades take is the Shadows system mod's alone (game/mods/shadows/src/wide.rs): Highest is 4096
    at 16:9 and grows with a wider picture (4512 at 3440 x 1440, 5120 at 32:9), and HOS_SHADOW_RES=0 or =<texels> keeps

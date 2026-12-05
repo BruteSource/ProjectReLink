@@ -240,7 +240,7 @@ void dlss_fg_device_extensions(std::vector<const char*>& want, const std::vector
 /// next present. projection and view_projection: the scene's, jittered by clip_jitter; motion: the chain had the frame before's
 void dlss_fg_inputs(VkCommandBuffer cmd, const TemporalFrame& f, const float projection[16], const float view_projection[16],
                     const float clip_jitter[2], bool motion);
-/// (relink) The HUD for DLSS-G's frames, this present's (vk_framegen.cpp hud_source, #1075). The game draws its HUD
+/// (relink) The HUD for DLSS-G's frames, this present's (vk_framegen.cpp hud_source). The game draws its HUD
 /// into the same picture as the scene: given that picture alone, DLSS-G can move the hearts, the minimap and the
 /// prompts with the scene in the frames it makes. hudless: the picture from before the game drew its HUD, cropped and
 /// encoded as the frame, and the frame itself to the bit wherever no HUD is (NGX's HUD-less colour), the back buffer's

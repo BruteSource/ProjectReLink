@@ -3,7 +3,7 @@
 # position, rotation, velocity, visibility) are queued at the call and made by the game's own thread for that actor, at
 # its next update (the site actors.write), each through the game's own setter; scale is not offered. Spawning
 # (actors.spawn, actors.remove) asks the game's own create and delete from Link's update (game_core::spawn, the calls
-# co-op's #68 makes its bodies with); api::services::actors. actors.despawn (permission actors.remove) asks the same delete
+# the co-op work makes its bodies with); api::services::actors. actors.despawn (permission actors.remove) asks the same delete
 # for an actor of the game's. The liftables' events are the liftable component's state,
 # read at the poll. Attaching (attach, detach) is the game's model bind, made at the child's own update (the site
 # actors.bind; game_core::attach, api::services::actors); answer() fills the tables the sites actors.query.* read where a
@@ -174,8 +174,7 @@ a menu, a pause or an event holds the game, the request waits for play (at most 
 is its own: `remove` takes it away, and all of it goes when the mod stops or reloads; the game removes it with its map, \
 as it removes its own actors, and by its own rules (an enemy defeated). A mod has at most 64 actors spawned or waiting \
 at once and asks for at most 32 in 60 frames (LimitError past either); all mods together 128. In a co-op room spawning is \
-NotAvailableError for now: there it becomes a shared-world event, made in every member's game, when co-op lands \
-([#68](https://github.com/pixl27/ProjectReLink/pulls))."""
+NotAvailableError for now: there it becomes a shared-world event, made in every member's game, when co-op lands."""
 params = [{ name = "actor", type = "ActorSpawn", doc = "Its type and place: `{ type, position, rotation? }`." }]
 returns = { type = "value", async = true, doc = "Its key once the game made it, or null." }
 throws = ["LimitError", "NotAvailableError"]

@@ -32,7 +32,7 @@ pub struct PlayRequest {
     pub env: Vec<(OsString, OsString)>,
 }
 
-/// A question for the player in the builder's own confirmation window (#2286's: the title, the body, the facts as
+/// A question for the player in the builder's own confirmation window (the title, the body, the facts as
 /// key and value lines, Accept and Decline, an input guard).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Confirmation {

@@ -67,7 +67,7 @@ def main():
     p.add_argument("--cc", default="gcc")
     a = p.parse_args()
     hid = (ROOT / "host" / "nn_hid.c").read_text(encoding="utf-8")
-    # (#2434) the row is the controls system mod's setting, kept as keyboard=, which the host reads from the game's snapshot
+    # the row is the controls system mod's setting, kept as keyboard=, which the host reads from the game's snapshot
     sys.path.insert(0, str(ROOT / "scripts"))
     from devtools import mod_manifest
     row = next((s for s in mod_manifest.read(ROOT / "game" / "mods" / "controls").get("settings", []) if s["id"] == "keyboard"),

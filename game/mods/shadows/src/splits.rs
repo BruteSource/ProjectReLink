@@ -1,4 +1,4 @@
-//! The sun's cascade splits moved (issue 2274; `hos_shadow_fit_splits`, at the hook site `shadow.fitSplits`).
+//! The sun's cascade splits moved (`hos_shadow_fit_splits`, at the hook site `shadow.fitSplits`).
 //!
 //! Cascade 0 ends at 15 m at 16:9 and narrower, 12 m at 32:9 and wider, along the picture's shape between
 //! ([`crate::wide::split0`]: 13.97 m at 3440 x 1440), and cascade 1 at 45 m along the view, where the game's Hyrule

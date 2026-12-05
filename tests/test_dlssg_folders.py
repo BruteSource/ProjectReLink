@@ -1,4 +1,4 @@
-"""Streamline is not loaded where its plugins cannot resolve the folders they resolve while they load (#3109): each plugin
+"""Streamline is not loaded where its plugins cannot resolve the folders they resolve while they load: each plugin
 asks Microsoft's std::filesystem::weakly_canonical of its own folder and of NVIDIA's models folder; Windows refusing the
 open or the final path throws inside the plugin, which is then half loaded, and the game faults. Of a folder that is not
 there it resolves the parents too. gpu/vk/vk_dlssg.cpp's check makes the same calls (CreateFile2,

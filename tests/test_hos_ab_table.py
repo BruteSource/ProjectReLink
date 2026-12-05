@@ -1,4 +1,4 @@
-"""The vk_host table wires the keyboard policy (version 81, #2434: MkwVkHost's keyboard_counts, right after
+"""The vk_host table wires the keyboard policy (version 81: MkwVkHost's keyboard_counts, right after
 game_settings_changed, version 77's), and tolerates a later append.
 
 Reads the real `static const MkwVkHost vk_host` initializer and `MkwVkHost` declaration. No compiler or game required.

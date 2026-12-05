@@ -1,4 +1,4 @@
-//! `relink-packager release`: a release's packaging (docs/dev/reference/releases.md; MagicBeanAdmin/Release's
+//! `relink-packager release`: a release's packaging (docs/dev/reference/releases.md; the release CI's
 //! relink.yml runs it in each of its build jobs).
 //!
 //! ```text

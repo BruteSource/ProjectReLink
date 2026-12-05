@@ -1,4 +1,4 @@
-"""The start-up screen's view reaches the game side while the renderer starts (host/rx_backend.c, #2434).
+"""The start-up screen's view reaches the game side while the renderer starts (host/rx_backend.c).
 
 The renderer prepares its shaders inside its start, and presents the start-up screen from there; the game side draws it,
 asking the host for what it shows (rx_startup_view, MkwVkRenderer.startup_view). The host knew the renderer only once

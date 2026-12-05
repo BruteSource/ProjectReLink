@@ -23,7 +23,7 @@ interpolation runs (framegen_on):
   fixed multiplier): the row at Low takes no hold. Off, Auto or another multiplier run at once (framegen_running, what the
   menu's lines, the FPS counter and the renderer read, as Streamline's own rows_now reads the row), and the row is not
   pending for the queue's restart (its restart_value in the game's build, gpu/vk/menu/framegen.cpp, compared with the
-  start's as the menu's slot does): Fixed to Off asks for none, as #2456 has it. The renderer's frames are Streamline's
+  start's as the menu's slot does): Fixed to Off asks for none, as the frame generation hold has it. The renderer's frames are Streamline's
   then (framegen_now 0, framegen_on false);
 - Streamline giving up during the run (on the GPU, or the Upscaler's engine not running here): the hold is back from what
   ran then, as without Streamline.
@@ -143,7 +143,7 @@ CASES = [
 
 
 def row_restart(module):
-    """The name of what Frame generation's pending restart compares in the game (#2434: the row is system/graphics', and
+    """The name of what Frame generation's pending restart compares in the game (the row is system/graphics', and
     the renderer says the restart pending in its status, framegen_status_bits' LS_FG_WAITS_RESTART)."""
     bits = between(module, "unsigned framegen_status_bits() {", "\n}\n", where="gpu/vk/menu/framegen.cpp")
     named = re.search(r"(\w+)\(opts\.framegen\) != start \? LS_FG_WAITS_RESTART", bits)

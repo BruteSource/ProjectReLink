@@ -793,7 +793,7 @@ pub fn build(o: &BuildOptions, p: &Places, st: &Stages, r: &Reporter) -> Result<
     // language.txt (the maintainer's call). Into the profile's settings, else the settings the game reads in this folder
     // without a profile, when they hold none: the language an older game's menu chose, kept in language.txt alone, else
     // this build's. A choice in them, the Insert menu's or the launcher's, is never written over)
-    // (#2434: the settings folder's file, its one-time moves made first as the game's start makes them, so an older file is
+    // (the settings folder's file, its one-time moves made first as the game's start makes them, so an older file is
     // where the game looks before the line goes in: folder::settings_path)
     let cwd = std::env::current_dir().unwrap_or_default();
     let _ = build_core::settings_folder::choose(

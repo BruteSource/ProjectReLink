@@ -1,4 +1,4 @@
-"""Game-free: the sandbox lets the confined game write every folder the host writes in the user folder. #607's staged saves
+"""Game-free: the sandbox lets the confined game write every folder the host writes in the user folder. The staged saves
 work in <user>/save-work/ (the work copy, <uid>.lock, <uid>.journal and its .tmp) beside the committed <user>/save/; with
 save-work/ missing from the sandbox's user folders, a confined game (every game is, by default) could not take its save's
 lock ("fs: save: work copy unavailable"), every save:/ file was an unknown mount and the game never reached play. The

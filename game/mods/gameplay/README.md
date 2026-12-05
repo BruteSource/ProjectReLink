@@ -1,6 +1,6 @@
 # Gameplay (`system/gameplay`)
 
-A system mod, always on and required: the declarations of the engine's gameplay settings (#2434).
+A system mod, always on and required: the declarations of the engine's gameplay settings.
 
 The game's speed, NFC tags, the bug report, Restart and Quit.
 

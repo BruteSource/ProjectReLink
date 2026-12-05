@@ -159,7 +159,7 @@ inconclusive. Where the nondeterminism comes from, so far as the source tells:
   the controller from a job worker at times (as the logs show), so a walk can start a frame earlier or later
   relative to the game's own clocks. The presses of one step are frame-exact relative to each other.
 - **The title.** Getting from the title into the save takes A presses, about one every 45 frames, which race the
-  game's start ([#659](https://github.com/pixl27/ProjectReLink/issues)): one can land in the first frames of control. With `HOS_GAME_BOOT_SAVE` ([#1577](https://github.com/pixl27/ProjectReLink/pulls),
+  game's start: one can land in the first frames of control. With `HOS_GAME_BOOT_SAVE` (
   unmerged) the game loads the save itself with no presses: `--boot-save` uses it, and should become the default once
   it lands.
 - **Threads.** Actor creation, loading and placement run on background threads that never stop; a load ends in a

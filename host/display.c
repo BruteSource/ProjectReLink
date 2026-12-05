@@ -1027,7 +1027,7 @@ static LRESULT CALLBACK wndproc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         hos_background_focus_changed();
         break;
     case WM_ACTIVATE:
-        keep_awake_check(w);   /* (relink, issue 65: also on the timer) */
+        keep_awake_check(w);   /* (relink: also on the timer) */
         break;
     case WM_SETFOCUS:
         gm_focus_changed(1);

@@ -7,7 +7,7 @@
 //! sequence with `TitleToMainWithLoadSave.module` among its children (the load that Continue, a save card and Yes end
 //! in), and the one two-child simultaneous node that hides the title and stops its animation (the title's teardown).
 //! Two links change: the wait's to the teardown, the result's to the load. The selector and the title's setup (the
-//! maps' preload, Master Quest mode, the account's save) still run as the game has them. Ported from #2464's C title
+//! maps' preload, Master Quest mode, the account's save) still run as the game has them. Ported from the C title
 //! graph.
 //!
 //! The bytes are the game's (or a mod's copy), so nothing in them is trusted: every read is bounded, and a graph of any

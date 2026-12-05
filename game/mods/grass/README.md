@@ -3,7 +3,7 @@
 A system mod.
 
 How far the short grass blades reach. It was the renderer's (`gpu/vk/grass_distance.h`). The simulated turf around
-Link (#2772: Turf renderer, Turf preset, Density, Reach, Fade start) is the renderer's, its rows system/graphics'
+Link (Turf renderer, Turf preset, Density, Reach, Fade start) is the renderer's, its rows system/graphics'
 settings; the per-area turf profiles this mod tuned before went with the renderer's old Simulated turf page.
 
 ## Settings and keys

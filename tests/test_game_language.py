@@ -315,7 +315,7 @@ def main():
         expect(line(menu_run("fps=60\n", "en-US", "--reread"), "reread"), "en-US", "the menu: with no choice, the row's "
                "language.txt fallback is read once, not at each change")
 
-        # ---- the carry of a game folder's settings into a profile (#2794's game_language= line kept) is the builder's
+        # ---- the carry of a game folder's settings into a profile (its game_language= line kept) is the builder's
         opts = (ROOT / "host" / "options_path.c").read_text(encoding="utf-8")
         folder = (ROOT / "builder/crates/build-core/src/settings_folder.rs").read_text(encoding="utf-8")
         expect("copy_adding" not in opts and "relink_options.ini" not in opts.split("*/", 1)[1], True,

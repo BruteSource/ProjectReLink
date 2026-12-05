@@ -13,7 +13,7 @@
 //
 // sizes: the stage's word count in the low 32 bits, the bytes stored in the high 32. A blob is one zstd frame (level 1) of the
 // words, or the words as they are where that would not be smaller (stored == 4 x words). SPIR-V compresses about 3.7x: 5.5 GB of
-// it is 1.5 GB here, at about 70 us a stage to read back (ReLink #1649). The hashes are of the words, not of the frame.
+// it is 1.5 GB here, at about 70 us a stage to read back. The hashes are of the words, not of the frame.
 // Format 1 kept the words in spirv.pack and spirv.idx. Those files are left as they are for the builds that read them: such a
 // build takes a head of another version for damage and makes the store again, so this format has names of its own.
 //

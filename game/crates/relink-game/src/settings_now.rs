@@ -65,7 +65,7 @@ pub struct DocOptions {
     generation: AtomicU64,
     /// The controls' bindings, as the `pad_` and `key_` lines hold them.
     binds: Mutex<binds::Table>,
-    /// Dynamic resolution's last fixed Render resolution, for its Off (the renderer's row kept it: #2434).
+    /// Dynamic resolution's last fixed Render resolution, for its Off (the renderer's row kept it).
     last_fixed: std::sync::atomic::AtomicI64,
     /// The owners of the lines the built-in mods do not declare (a script mod's), by key: their tables in the file.
     owners: Mutex<BTreeMap<String, String>>,
@@ -586,7 +586,7 @@ impl DocOptions {
     }
 
     /// The bindings read from the lines. Nothing is laid out here: a file's inputs are the player's, none among them
-    /// (nightlies from #2822 saved Sprint's row without its buttons, and such a file reads the same as one whose player
+    /// (some earlier builds saved Sprint's row without its buttons, and such a file reads the same as one whose player
     /// cleared them; turning the row off and on gives them back).
     fn load_binds(&self) {
         let (table, walk_taken) = binds::Table::from_lines(|k| self.file_line(k));
@@ -671,7 +671,7 @@ impl DocOptions {
         engine_rules::dynamic_resolution_on(int("dlss"), int("resolution"))
     }
 
-    /// Dynamic resolution turned on or off, as the renderer's row did it (#2434, the game's now): the Render
+    /// Dynamic resolution turned on or off, as the renderer's row did it (the game's now): the Render
     /// resolution's and the Upscaler's lines set ([`engine_rules::toggle_dynamic_resolution`]), the last fixed stop kept.
     pub fn set_dynamic_resolution(&self, on: bool) {
         let int = |k: &str| self.line(k).map_or(0, |t| options_store::atoi(&t));
@@ -747,7 +747,7 @@ impl DocOptions {
             }
             return;
         }
-        // (the simulated turf's preset and the rows it sets, #2772: api::settings::sim_turf)
+        // (the simulated turf's preset and the rows it sets: api::settings::sim_turf)
         if key == sim_turf::PRESET || sim_turf::ROWS.contains(&key) {
             for (k, v) in sim_turf::after(key, |k| self.line(k).map(|t| options_store::atoi(&t))) {
                 self.put(k, &v);
@@ -1284,7 +1284,7 @@ mod tests {
     #[test]
     fn a_files_inputs_are_kept_and_off_and_on_gives_sprint_its_buttons() {
         let _one = lock(&FAKE_LINK);
-        // (Sprint on with no input, as nightlies from #2822 wrote it and as a player who cleared it has it: kept)
+        // (Sprint on with no input, as some earlier builds wrote it and as a player who cleared it has it: kept)
         let d = doc("sprint=1\npad_sprint=-1\nkey_sprint=0,0\n", &[]);
         assert_eq!(sprint_buttons(&d), SPRINT_UNBOUND);
         d.set_line("sprint", "0");

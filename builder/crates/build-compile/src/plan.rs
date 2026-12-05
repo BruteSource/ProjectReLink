@@ -645,7 +645,7 @@ fn plan_renderer(i: &Inputs, p: &mut Plan, tracy_flags: &[String]) -> Result<()>
     if linux {
         vf.extend(["-fPIC".to_string(), inc(&l.r("host/posix")), "-D_GNU_SOURCE".into()]);
     }
-    // (what the code takes for granted, which newer C++ libraries bring in by themselves and older ones do not: issue 48)
+    // (what the code takes for granted, which newer C++ libraries bring in by themselves and older ones do not)
     for h in ["algorithm", "cstdio", "cstdlib", "cstring", "functional", "string", "vector"] {
         vf.extend(["-include".to_string(), h.to_string()]);
     }
@@ -1007,7 +1007,7 @@ mod tests {
 
     #[test]
     fn the_renderer_compiles_the_cpu_texture_decoders_and_none_of_suyu_s_sources() {
-        // (main's #2307: the CPU decoders are texdecode's, compiled as the renderer's own files with its profile, and
+        // (the CPU decoders are texdecode's, compiled as the renderer's own files with its profile, and
         // suyu's decoders.cpp and astc.cpp leave the build)
         let gpu = crate::testdir("vk-sources");
         for f in [

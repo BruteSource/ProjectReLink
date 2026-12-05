@@ -1,6 +1,6 @@
 # The build tools' archives (tools.lock), checked on any branch: started by hand (Actions > Check tools > Run workflow)
 # on a pull request's branch to see its pins make the same archive twice before it merges. Nothing is uploaded here: the
-# archives are made and uploaded from main by MagicBeanAdmin/Release's relink-tools.yml, on its own runners
+# archives are made and uploaded from main by the release CI's relink-tools.yml, on its own runners
 # (docs/dev/reference/releases.md, "Bumping a tool").
 #
 # builder/tools/make.sh --check, in Ubuntu 22.04 (builder/tools/Dockerfile's packages): each tool named made from its

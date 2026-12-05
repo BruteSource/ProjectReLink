@@ -1,4 +1,4 @@
-//! HDR, a system mod: the HDR settings, and RenoDX's PsychoV35 tone map for the game's own HDR (#2434; it was the
+//! HDR, a system mod: the HDR settings, and RenoDX's PsychoV35 tone map for the game's own HDR (it was the
 //! renderer's `ir_opt/scene_tonemap_pass.h` and `psychov35.h`, and its Tone mapper row).
 //!
 //! **HDR**, **paper white**, **peak brightness** and **contrast** (`hdr`, `hdr_paper_white`, `hdr_peak_brightness`,

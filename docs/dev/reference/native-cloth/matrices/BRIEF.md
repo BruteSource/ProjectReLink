@@ -13,7 +13,7 @@ You may read ONLY these files in `C:\Repos\ReLink-work\relink-dev\cloth-spec\mat
 `HARNESS.md`, `cloth_matrices.h`, `cloth_wlane.hpp`, `cloth_common.hpp`. Do NOT open or search anything else: not
 `check.py`'s source (run it, do not read it), not the harness folder `relink-dev\cloth-rewrite-tools`, not any ReLink
 repository or worktree (`C:\Repos\ReLink*`) or its git history, not the translated game code
-(`build-hookshot\...\gen`), not the game image, not other folders under `longshot-dev` or `build-native`, not notes.
+(`build-relink\...\gen`), not the game image, not other folders under `relink-dev` or `build-native`, not notes.
 Your only feedback is `check.py`'s output (pass or fail, and for a mismatch the case's inputs, the expected bytes and
 yours).
 

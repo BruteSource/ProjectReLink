@@ -94,14 +94,14 @@ pub fn for_command(cmd: &std::process::Command) -> Option<PathBuf> {
 
 /// Whether `text` holds a setting of the player's: a `key=value` line other than `compile_shaders=` (which
 /// relink-builder writes into a new folder before the game has started) and `game_language=` (which a build or the
-/// launcher puts in the settings before the game has started with them, #2794).
+/// launcher puts in the settings before the game has started with them).
 fn has_settings(text: &str) -> bool {
     text.lines().any(|l| {
         l.find('=').is_some_and(|eq| eq > 0) && !l.starts_with("compile_shaders=") && !l.starts_with("game_language=")
     })
 }
 
-/// `text`'s last `game_language=` line, its line end cut (#2794).
+/// `text`'s last `game_language=` line, its line end cut.
 fn language_line(text: &str) -> Option<&str> {
     text.lines().rev().find(|l| l.starts_with("game_language=")).map(str::trim_end)
 }
@@ -193,7 +193,7 @@ mod tests {
         std::fs::write(game.join("relink_options.ini"), "compile_shaders=most\n").unwrap();
         carry(&file, true, &game, false);
         assert!(!ini.exists(), "compile_shaders= alone is no setting of the player's");
-        // (#2794: an old file with only the game's language a build put there is none: the copy comes, the line kept)
+        // (an old file with only the game's language a build put there is none: the copy comes, the line kept)
         std::fs::write(game.join("relink_options.ini"), "vsync=1\n").unwrap();
         std::fs::write(&ini, "game_language=ja\n").unwrap();
         carry(&file, true, &game, false);

@@ -1,5 +1,5 @@
 //! The source fingerprint and the shader stamp of a tree unpacked in a deep folder, its files past Windows' 260
-//! characters (MAX_PATH): a portable launcher in Downloads put the builder's tools 176 characters deep (#1115). Both
+//! characters (MAX_PATH): a portable launcher in Downloads put the builder's tools 176 characters deep. Both
 //! hash each file's path below their root, so the same tree gives the same answer at any depth, and no file past 260 is
 //! left out (a source left out of the stamp would drop every player's shader caches). On Windows with the long-paths
 //! setting off this is the case that failed; elsewhere it checks that the depth does not matter.

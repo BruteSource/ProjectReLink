@@ -1,4 +1,4 @@
-// The Insert menu's Quality preset (#1633), the Graphics tab's first row: the rows a GPU with that much memory runs well with,
+// The Insert menu's Quality preset, the Graphics tab's first row: the rows a GPU with that much memory runs well with,
 // or Auto (this PC), chosen for this PC's graphics card, memory and screen. The rows a preset sets, Custom once one of them
 // is changed, Auto's choice at a start and its tuning in play are the game's (relink-game engine_rules); the renderer
 // keeps what it reports of this PC (auto_settings.h's choice and fingerprint, its capabilities) and what it measures in play

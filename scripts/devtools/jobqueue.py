@@ -98,7 +98,7 @@ DEFAULTS = {
     "RELINK_QUEUE_ONE_GAME": "0",
     "RELINK_QUEUE_SCOPE": "1",
     "RELINK_QUEUE_NO_SWAP": "1",
-    "RELINK_QUEUE_GAMES": "relink-game,relink-game.exe,longshot,relink-game.exe,hookshot,lichii",
+    "RELINK_QUEUE_GAMES": "relink-game,relink-game.exe,lichii",
     # (program names, * a wildcard: a release's relink-builder-<version>-<platform> too)
     "RELINK_QUEUE_HEAVY": "relink-builder,relink-builder.exe,relink-builder-*",
     "RELINK_QUEUE_TIMING_CPUS": "",

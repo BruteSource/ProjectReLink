@@ -59,7 +59,7 @@ The engine's parts have their own tests: `cargo test -p content ainb::title`, `c
   cannot be made (`failed`) lets the game load the save its list last held. The row is turned off, so the next start
   shows the title.
 - **Back to title loads the save again while the row is on.** The game keeps the changed title graph it loaded at the
-  start and does not read the file again, so its save branch goes straight to the load once more (as in #2464;
+  start and does not read the file again, so its save branch goes straight to the load once more (as before;
   putting the links back while the title's selector runs takes the picture and the input in play). Turn the row off
   and restart to reach the title.
 

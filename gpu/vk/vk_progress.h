@@ -118,7 +118,7 @@ inline ProgressText left_text(double secs) {
 }
 
 /// The version as players see it, from the build's name (builder/crates/build-compile/src/generated/version.rs: "<release> (source 1a2b3c4d)"), without the source
-/// fingerprint (the log's first line and bug reports keep it): a release as its tag, "v3.0.0" or "v3.0.0-rc.1"; a nightly
+/// fingerprint (the log's first line and bug reports keep it): a release as its tag, "v3.0.0", "v0.7.9.4" or "v3.0.0-rc.1"; a nightly
 /// ("nightly-46-434712bb") as the launcher names it, "Nightly 46 · 434712bb"; a build between tags ("v3.0.0-rc.1-2-g619c897-dirty",
 /// git describe) as its tag and "dev"; anything else as it is
 inline std::string version_text(std::string name) {
@@ -143,6 +143,7 @@ inline std::string version_text(std::string name) {
             if (j == i || (part < 2 && (j >= name.size() || name[j] != '.'))) return name;
             i = part < 2 ? j + 1 : j;
         }
+        if (i < name.size() && name[i] == '.' && digits(i + 1) > i + 1) i = digits(i + 1);   // (ReLink's fourth part: v0.7.9.4)
         if (name.compare(i, 4, "-rc.") == 0 && digits(i + 4) > i + 4) i = digits(i + 4);
         if (i == name.size()) return name;
         if (name[i] == '-') return name.substr(0, i) + " dev";

@@ -1,6 +1,6 @@
 //! `set_mods` `{mods: [{id, on}]}`: the profile's mods in a new order with their switches.
 //!
-//! Stricter than the builder's own `set_mods` (#2286): the list names every mod of the profile once, nothing else. An
+//! Stricter than the builder's own `set_mods`: the list names every mod of the profile once, nothing else. An
 //! id the profile does not have is `not_found`; an id twice, or a mod left out, `refused` (a mod goes in by `install`
 //! and out by `remove`); keys other than `id` and `on` are `bad_args` already (`ops::ModOn`). Each entry is kept whole,
 //! its `"on"` alone set: `granted` and the other keys stay, and `trust.json` is never opened. Under the profile's edit

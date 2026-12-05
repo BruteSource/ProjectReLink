@@ -1,7 +1,7 @@
 //! The game's resource size table (RESTBL): `System/Resource/ResourceSizeTable.<version>.rsizetable.zs`, a zstd frame
 //! of it. The game sizes the buffer it loads a file into from the file's entry, so a mod's file larger than the game's
 //! needs a larger entry, and a file a mod adds needs one of its own. Ported from `host/restbl.c` and the size table's
-//! merge of `game/mods.c` (`fit_sizes`, before #2411 deleted it).
+//! merge of `game/mods.c` (`fit_sizes`, before the C game code went).
 //!
 //! **The table.** Little-endian: `"RESTBL"`, u32 version (1), u32 name length (160), u32 hashed count, u32 named count;
 //! the hashed entries `{u32 crc32 of the key, u32 size}`, sorted by the hash; the named entries `{key, NUL-padded to the

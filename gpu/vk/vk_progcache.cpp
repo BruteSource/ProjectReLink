@@ -251,7 +251,7 @@ uint32_t cache_store_of(const std::string& path, uint32_t magic, uint64_t stamp)
 }
 
 // (relink) The shader store a folder's cache was written with: <cache folder>/relink_shader_store_ref.txt, one line, the
-// store's id (8 hex digits), a space and its folder (absolute). Since #2629 / #2632 relink-builder prepares in a store of
+// store's id (8 hex digits), a space and its folder (absolute). relink-builder prepares in a store of
 // its own (<its cache>/shader-store) and names it to the games it starts (RELINK_SHADER_STORE). A game started by itself
 // (from its folder, a developer's tools, a test harness) has no variable and opens the player's default store
 // (spirv_pack::default_dir), where the cache's programs are not: the cache started over, every prepared program of the build

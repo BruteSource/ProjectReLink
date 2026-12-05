@@ -4,8 +4,8 @@
 //!
 //! The sites and what each does come from NX2navi's recomp/patches-v111.txt, where they are credited to Ivan0xFF (MIT,
 //! "The matrix-update, UI and movie sites: Copyright (c) 2026 Ivan0xFF"); the picture and scene size sites are the
-//! same constants that file names; the save picture's site is ReLink's own. The HUD's layout sites are from
-//! <https://github.com/NotRexed/Hookshot/pull/2843>.
+//! same constants that file names; the save picture's site is ReLink's own. The HUD's layout sites are
+//! ozwaldorf's ("Extended" ultrawide menus).
 
 use std::cell::Cell;
 
@@ -66,7 +66,7 @@ fn projection_ratio_copy3(cx: &mut SiteCx<'_, '_>) -> i32 {
     ratio_at(cx, at::PROJECTION_RATIO_COPY3)
 }
 
-/// `wide.clearance`: the camera's near-plane clearance keeps the game's ratio (issue 1703).
+/// `wide.clearance`: the camera's near-plane clearance keeps the game's ratio.
 fn clearance(cx: &mut SiteCx<'_, '_>) -> i32 {
     wide::clearance(cx.guest(), at::CLEARANCE, picture::ratio());
     cx.next()

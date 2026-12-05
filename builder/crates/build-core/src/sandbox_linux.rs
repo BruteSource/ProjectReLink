@@ -479,7 +479,7 @@ const DEV_FILES: [&str; 5] = ["/dev/null", "/dev/zero", "/dev/full", "/dev/rando
 /// on Linux)
 const DEV_DIRS: [&str; 4] = ["/dev/dri", "/dev/snd", "/dev/dma_heap", "/dev/nvidia-caps"];
 
-/// Where one of [`GAME_SUBDIRS`] is: an organized folder's (#2708) diagnostics in `diagnostics/`.
+/// Where one of [`GAME_SUBDIRS`] is: an organized folder's diagnostics in `diagnostics/`.
 #[must_use]
 pub fn game_subdir(leaf: &str, organized: bool) -> String {
     if organized && crate::files_rules::DIAGNOSTICS.contains(&leaf) {
@@ -1467,7 +1467,7 @@ pub fn gather(
             i.read_only.push(trust);
         }
     }
-    // (no language.txt: the game's language is the settings' game_language= (#2794), and the game writes no language.txt;
+    // (no language.txt: the game's language is the settings' game_language=, and the game writes no language.txt;
     // a leftover one from before is read with the game folder)
     // (the user folder's single files, files_rules::USER_FILES: the items journal made first; mouse_sens.txt a root
     // whether or not it is there: the game writes it (host/nn_hid.c, with HOS_MOUSE_SENS) only when it was asked to,

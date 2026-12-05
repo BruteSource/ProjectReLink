@@ -1,4 +1,4 @@
-"""A mod's debug page closes with the key that opened it (#2434). No game or GPU needed: take_keys of gpu/vk/vk_ui.cpp
+"""A mod's debug page closes with the key that opened it. No game or GPU needed: take_keys of gpu/vk/vk_ui.cpp
 is compiled with a stub of the host's key queue.
 
 With the menu closed, the hosted debug page has the input, and take_keys takes every key pressed from the window's queue

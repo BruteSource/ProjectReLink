@@ -1,4 +1,4 @@
-/* What the renderer alone knows, for the game's settings (#2434): its capabilities (what this PC can run, which the area
+/* What the renderer alone knows, for the game's settings: its capabilities (what this PC can run, which the area
    mods' declarations name in "needs" and "choiceNeeds", and the lists "choicesFrom" names) and its status (what it does
    now). The game owns every setting and their values (game/settings_abi.h, LsSettings); the renderer reports these
    through MkwVkRenderer.capabilities and .renderer_status (gpu/vk/vk_api.h, version 71), takes the game's actions through
@@ -168,7 +168,7 @@ typedef struct LsRendererStatus {
     uint8_t auto_load;        /* LS_LOAD_*: what the last play windows measured, under the Quality preset Auto (this PC):
                                  the game's tuning steps the Render resolution by it (engine_rules auto_tune) */
     uint32_t auto_load_serial; /* moves on with each measurement: the game takes each once */
-    /* (the rows' lines the game words, #2434: the renderer's state, each by its own enum) */
+    /* (the rows' lines the game words: the renderer's state, each by its own enum) */
     uint8_t fg_maker;         /* who makes the frames now: vk_framegen.h FgMaker (0 none, 1 built-in, 2 DLSS, 3 FSR 3.1,
                                  4 DLSS paused) */
     uint8_t fg_unavailable;   /* why DLSS FG cannot run this run: vk_dlss.h FG_SKIP_* (0 it can), bit 7 RX_VK_DLSS_FG=1 chooses */
@@ -256,7 +256,7 @@ typedef struct LsEffectStatus {
     char why[LS_FX_WHY_BYTES];   /* why it is stopped or not drawn, "" none (English, cut to fit) */
 } LsEffectStatus;
 
-/* (#2434) The start-up screen as the renderer has it now (MkwVkRenderer.startup_view, version 78): the game side draws it
+/* The start-up screen as the renderer has it now (MkwVkRenderer.startup_view, version 78): the game side draws it
    (relink-game screens/startup.rs, on UI). Its texts are in the menu's language already, UTF-8, NUL-ended */
 typedef struct LsStartupView {
     uint32_t size;            /* sizeof(LsStartupView) */
@@ -276,7 +276,7 @@ typedef struct LsStartupView {
     char menu_lang[16];       /* the menu's language now (its BCP-47 code, as LsRendererStatus.menu_lang): always filled */
 } LsStartupView;
 
-/* (#2434) The frame statistics a mod reads (MkwVkRenderer.frame_stats, version 79; relink/stats, permission stats.read):
+/* The frame statistics a mod reads (MkwVkRenderer.frame_stats, version 79; relink/stats, permission stats.read):
    what the FPS counter showed, measured only while a mod asks (detail, LS_STATS_*: what is measured is the most asked
    within the last second). The renderer writes them four times a second, the graph's columns sixty times */
 #define LS_STATS_FPS 1         /* the frame rate */

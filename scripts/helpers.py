@@ -3,8 +3,8 @@
 standard library only.
 
 fetch.py, renhdrum.py, check_third_party.py and relink_builder.py import it. python -I leaves
-scripts/ off sys.path, so each puts its own folder there first. (The release tool, release.py, lives in MagicBeanDev/Tooling
-and does not import it.)
+scripts/ off sys.path, so each puts its own folder there first. (The release tool, release.py, lives in a separate tooling
+repository and does not import it.)
 """
 import hashlib
 import io

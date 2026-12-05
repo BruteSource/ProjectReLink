@@ -9,7 +9,7 @@ is nobody's for a moment while it hands it over).
 
 Pause in background wins over Controller in background and Mute in background: the decision does not ask for the
 controllers; while it is on the host reads Controller in background as off and keeps the sound off behind other windows as
-Mute in background does (host/nn_hid.c, host/nn_audio.c), and the two rows' help says so (#2434: the rows are the system
+Mute in background does (host/nn_hid.c, host/nn_audio.c), and the two rows' help says so (the rows are the system
 mods' settings, game/mods/*/mod.toml; the host reads them from the game's settings, host/game_settings.h).
 
 The wiring is read from the sources: the game's main thread holds first thing at its frame's acquire (host/nn_vi.c, before

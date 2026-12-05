@@ -1,6 +1,6 @@
 # Audio (`system/audio`)
 
-A system mod, always on and required: the declarations of the engine's audio settings (#2434).
+A system mod, always on and required: the declarations of the engine's audio settings.
 
 The sound settings: volume, the output device and speaker layout, the microphone and the controller's speaker.
 

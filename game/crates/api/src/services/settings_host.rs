@@ -4,7 +4,7 @@
 //! (its questions, the microphone test's levels). Data only: the mod draws everything. Its permission,
 //! `settings.host`, is a system mod's alone (`docs/dev/reference/settings-declarations.md`).
 //!
-//! #2434: every declaration, row state, text and change is the settings service's (every setting with a place:
+//! Every declaration, row state, text and change is the settings service's (every setting with a place:
 //! ReLink's own area mods' and any mod's). What only this PC knows comes from the renderer's capabilities
 //! (`host_sys::settings_link`): the lists a choice goes on with (`choicesFrom`), a row a capability hides (`needs`), the
 //! settings locked here and why, an upscaler's reason. The renderer's buttons are pressed through its typed action; the
@@ -1007,7 +1007,7 @@ impl Services {
         {
             out.retain(|k| k != "output_res");
         }
-        // (the rows whose restart the renderer says (`restartWhen`), #2748: Frame generation where the replay's queue's
+        // (the rows whose restart the renderer says (`restartWhen`): Frame generation where the replay's queue's
         // priority follows it, Frame generation by where NVIDIA Streamline would start or stop, before Vulkan)
         let index = RowIndex::of(&rows);
         let status = link::status();

@@ -1,7 +1,7 @@
 # relink-packager
 
 What packages a release of `relink-builder`: the release's build jobs
-([MagicBeanAdmin/Release](https://git.magicbean.dev/MagicBeanAdmin/Release)'s `relink.yml`) build it for their own
+(the release CI's `relink.yml`) build it for their own
 Linux runner and run it; it is never shipped. It is a program of its own, so that neither platform's job waits for the
 other's builder, and the builder players run carries no packaging.
 

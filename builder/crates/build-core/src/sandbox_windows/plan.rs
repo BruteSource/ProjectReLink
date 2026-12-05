@@ -31,7 +31,7 @@ pub const NEEDS_MAX: usize = 8192;
 pub struct Input {
     /// The game folder (`bin\`'s parent when the exe is in `bin\`).
     pub game_dir: Option<String>,
-    /// The game folder is organized (#2708: `data\image.bin`): its diagnostics in `diagnostics\`
+    /// The game folder is organized (`data\image.bin`): its diagnostics in `diagnostics\`
     /// ([`game_subdir`]).
     pub organized: bool,
     /// The folder of the exe and its DLLs (the game folder itself; `bin\` in an older layout): never an ACL of its

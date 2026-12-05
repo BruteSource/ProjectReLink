@@ -2,7 +2,7 @@
 //
 // A square 2D image of six layers or more is, so a draw can view it, or six of its layers, as a cube. AMD's Windows driver on
 // GCN sampled one kind wrong with the bit set, as coloured speckles and missing foliage (Kakariko's trees, Kokiri Forest on an
-// RX 580 2048SP; issues 717 and 2520): an ordinary BC-compressed 2D array whose layer count is not a multiple of six, which is
+// RX 580 2048SP): an ordinary BC-compressed 2D array whose layer count is not a multiple of six, which is
 // no stack of cubes (a material's three 128 x 128 arrays of 88 layers: BC3, BC5, BC4). There, and only there
 // (device_policy.h bc_array_no_cube), such an image is made without the bit: nothing is wrong on the other drivers, and a cube
 // view of the first six layers of one, which they allow, would be refused. An image made without the bit has no cube view:

@@ -1,4 +1,4 @@
-// The simulated turf around Link (#2772): the renderer's own turf population (sim_turf_population.h, vk_draw.cpp), which
+// The simulated turf around Link: the renderer's own turf population (sim_turf_population.h, vk_draw.cpp), which
 // takes Link's place from the game side (MkwVkHost.turf_actor_position). Its settings are system/graphics' (game/mods/
 // graphics/mod.toml, the sim_turf_actor_* rows of the Simulated turf page: game/mods/menu layout.ts), offered where the
 // renderer can draw it (LS_CAP_SIM_TURF: sim_turf_pools_available); the Turf preset and the rows it sets are the game's
@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <atomic>
 
-#include "menu/settings_apply.h"   // (#2434: MENU_SETTINGS)
+#include "menu/settings_apply.h"   // (MENU_SETTINGS)
 #include "vk_internal.h"
 
 namespace mkwvk {

@@ -7917,7 +7917,7 @@ void present_image_with_trial(VkImage src, uint32_t sw, uint32_t sh, const int c
                 if (remakes < 1000) remakes++;
                 present_thread_drain();   // (before the queue's lock: the presenter takes it)
                 std::lock_guard qk(dev.present_mu);
-                // (#2727: the old swapchain, its image held, let go first and never passed as oldSwapchain, on every vendor as
+                // (the old swapchain, its image held, let go first and never passed as oldSwapchain, on every vendor as
                 // on NVIDIA already: AMD's Windows driver (26.11.2) given it did not return from vkCreateSwapchainKHR for 20 s,
                 // or ever, the queue's lock held all that time, the recorder and the game stopped with it)
                 const uint32_t width = dev.swap_extent.width, height = dev.swap_extent.height;
@@ -9983,13 +9983,13 @@ void fill_replay_table(MkwVkRenderer& t) {
     t.frame_info = frame_info;
     t.shot = shot_ask;
     t.control_state = menu_control_state;
-    t.settings_apply = menu_settings_apply;   // (version 71: the game's settings, #2434)
+    t.settings_apply = menu_settings_apply;   // (version 71: the game's settings)
     t.capabilities = menu_capabilities;
-    t.renderer_action = menu_renderer_action;   // (version 74: the game's actions typed, #2434)
+    t.renderer_action = menu_renderer_action;   // (version 74: the game's actions typed)
     t.renderer_effects = menu_renderer_effects;
     t.startup_view = menu_startup_view;   // (version 78: the game side draws the start-up screen)
     t.frame_stats = menu_frame_stats;     // (version 79: the FPS counter is a mod's, relink/stats)
-    t.output_preview = [](int op, uint32_t w, uint32_t h) -> int {   // (version 76: the game drives the preview, #2434)
+    t.output_preview = [](int op, uint32_t w, uint32_t h) -> int {   // (version 76: the game drives the preview)
         switch (op) {
         case LS_PREVIEW_REQUEST: return output_preview_request(w, h) ? 1 : 0;
         case LS_PREVIEW_SECONDS: return output_preview_seconds();

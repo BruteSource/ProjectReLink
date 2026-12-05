@@ -21,7 +21,7 @@ signature_offset = 0x680
 signature = "121d7117 d343fee8 aa1703e9 b35d7109 f9007269"   # (and w23, w8, #~7; lsr x8, x23, #3; mov x9, x23; bfi x9, x8, #35, #29; str x9, [x19, #0xe0])
 builds.e0f3ccfa = { fn = "f_80492370", offset = 0x680 }
 
-# The sun's cascade splits moved (mods/shadows, issue 2274).
+# The sun's cascade splits moved (mods/shadows).
 [[site]]
 name = "shadow.fitSplits"
 engine = "hos_site_shadow_fit_splits"

@@ -29,12 +29,12 @@ def main():
     queue = text.between(backend, "enum { TEXT_QUEUE", "static const MkwVkHost vk_host")
     # (main's input-recording wrappers sit at the end of this stretch of rx_backend.c, pulling host/input_movie.h and
     # its functions; neither is this fixture's subject - the text queue is - so the block is cut before them)
-    queue = queue[:queue.index("/* (relink, issue 1113) MkwVkHost's input recordings")]
+    queue = queue[:queue.index("/* (relink) MkwVkHost's input recordings")]
     source = text.HOST_FIXTURE.split("int main(void) {")[0]
     source = source.replace("int hos_keyboard_counts(int key) { (void)key; return 1; }", "")
     source = source.replace("@@TEXT_ENUMS@@", enums).replace("@@CUT@@", """
 static int mode, pad_count_now;
-/* (#2434, host/game_settings.h: the game's snapshot's keyboard row; no menu holds the input here) */
+/* (host/game_settings.h: the game's snapshot's keyboard row; no menu holds the input here) */
 static int row_mode() { return mode; }
 #define HOS_SETTING(field, otherwise) ((void)sizeof #field, (void)(otherwise), row_mode())
 static int hos_input_held(void) { return 0; }

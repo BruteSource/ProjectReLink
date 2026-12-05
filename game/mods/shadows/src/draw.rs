@@ -18,7 +18,7 @@ pub const TREE_MASK_CHANNELS: &str = "gb";
 /// The characters' own shadow maps are square, depth only and at most this many texels a side (`1e26755d` projects
 /// them on the screen); the sun's cascades are larger.
 pub const CHARACTER_MAP_MAX: u32 = 768;
-/// The sun's maps past this side take [`SUN_BIAS_WIDE`] by default (Highest on a picture wider than 16:9; issue 2274).
+/// The sun's maps past this side take [`SUN_BIAS_WIDE`] by default (Highest on a picture wider than 16:9).
 pub const SUN_WIDE_PAST: u32 = 4096;
 /// The characters' bias by default (units, slope): their stored depth moved away from the light, or they shadow
 /// themselves whole (Link and the ferns black in the shade, while the ground behind them keeps their shadow).

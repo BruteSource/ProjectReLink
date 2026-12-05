@@ -1,4 +1,4 @@
-//! Walking on the keyboard (`host/nn_hid.c`'s `walk_held`, `walk_percent` and `move_keys_stick`, #1633).
+//! Walking on the keyboard (`host/nn_hid.c`'s `walk_held`, `walk_percent` and `move_keys_stick`).
 //!
 //! The movement keys push the left stick to its edge, so on the keyboard Link always ran. While the Walk control's
 //! key is held (Caps Lock unless the Controls page changes it), or with Walk mode on Toggle from one press of it to

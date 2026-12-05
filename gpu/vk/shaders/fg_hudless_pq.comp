@@ -1,5 +1,5 @@
 #version 450
-// Frame generation (vk_framegen.cpp hudless_pq, #1075): NVIDIA DLSS Frame Generation's HUD-less colour in Native HDR. There
+// Frame generation (vk_framegen.cpp hudless_pq): NVIDIA DLSS Frame Generation's HUD-less colour in Native HDR. There
 // the picture the HUD copies come from is the game's linear one (RGBA16F), and the frame presented is HDR10 (PQ codes in
 // RGB10A2), so fg_hud.comp's HUD-less copy is the frame itself wherever no HUD is, but under the HUD the linear scene as it
 // is, in no encoding the frame has. Here the scene under the HUD is encoded as HDR10, as the standards have it and as

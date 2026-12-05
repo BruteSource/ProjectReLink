@@ -1500,7 +1500,7 @@ mod tests {
             "prepared for the profile's settings"
         );
         // (the played profile's settings now prepare the RGBX16F pipelines too: the key the profile's, not the folder's)
-        // (#2434: the settings folder's settings.toml, the hdr system mod's table)
+        // (the settings folder's settings.toml, the hdr system mod's table)
         std::fs::create_dir_all(prof.join(launcher_profile::SETTINGS_DIR)).unwrap();
         std::fs::write(
             prof.join(launcher_profile::SETTINGS_DIR).join(launcher_profile::SETTINGS),
@@ -1777,7 +1777,7 @@ mod tests {
 
     #[test]
     fn restart_now_starts_the_game_again_without_a_build_as_often_as_asked() {
-        // (main's #2884, Windows' Restart now when the builder started the game: here the game asks over its channel on
+        // (Windows' Restart now when the builder started the game: here the game asks over its channel on
         // every platform, host/hos_close.c. Started again with the same arguments and the profile, never built, never
         // counted against MAX_RESTARTS)
         let d = scratch("play-restart-now");

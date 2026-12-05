@@ -1,6 +1,6 @@
 # Controls (`system/controls`)
 
-A system mod, always on and required: the declarations of the engine's controls settings (#2434).
+A system mod, always on and required: the declarations of the engine's controls settings.
 
 The controller, mouse and camera settings: the layout preset, button prompts, the camera, vibration and motion controls.
 

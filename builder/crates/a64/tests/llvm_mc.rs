@@ -91,7 +91,7 @@ fn later_architecture(insn: Option<&Insn>, theirs: &str) -> bool {
 
 /// Where LLVM 18's llvm-mc reads a word as an older architecture did and newer LLVM agrees with this decoder: it rejects
 /// LDAPR, LDAPRB and LDAPRH whose should-be-one Rs bits (20:16) are not all ones (newer LLVM decodes them, warning
-/// "potentially undefined"), and it has no name for PRFM's IR operation (#24).
+/// "potentially undefined"), and it has no name for PRFM's IR operation.
 fn older_llvm(word: u32, ours: &str, theirs: Option<&str>) -> bool {
     let mnemonic = ours.split(' ').next().unwrap_or("");
     match theirs {

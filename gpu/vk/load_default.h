@@ -89,7 +89,7 @@ inline Marker marker_kind(const std::string& path) {
 }
 
 /// The RAM at or under which the lacked marker is not followed. Start keeps every listed program before the title: 19 GB of
-/// private memory at the title on a 16 GB PC (an RX 6600 on Windows, issues 869 and 933), and 25.8 GB on another (an Arc
+/// private memory at the title on a 16 GB PC (an RX 6600 on Windows), and 25.8 GB on another (an Arc
 /// A750, 16 GB, Windows: its working set paged out to 3.3 GB, and the window stayed on "Starting the game" for minutes).
 /// What tripped the lacked marker there was a settings change (502 listed pipelines in no cache, and 544 in the session
 /// after it), and compiling those in play is far less than start costs that PC: there it takes the folder from playable to

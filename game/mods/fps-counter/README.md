@@ -4,7 +4,7 @@ A system mod, optional (`required = false`: the player may turn it off in the Mo
 rows away).
 
 The frame rate in a corner of the screen, and as much more as the player chooses, as the renderer's own counter drew it
-until #2434: the frame time with its 1% low, a graph of the last 4 seconds, where each frame's time goes (the game, the
+before: the frame time with its 1% low, a graph of the last 4 seconds, where each frame's time goes (the game, the
 renderer, its waits, pacing; the render thread's lane; the GPU's time; shaders built and draws left out), and at Dev the
 renderer's own counters, with DLSS 5's GPU time (NR time, under GPU time) and memory (NR VRAM, under the VRAM line)
 while it runs (`DevStats` `nrTime`, `nrVram`). At the foot, at Dev or at every level when asked: the version, the CPU, the GPU and its driver,

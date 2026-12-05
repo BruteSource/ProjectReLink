@@ -2124,7 +2124,7 @@ mod tests {
         std::fs::remove_dir_all(&d).unwrap();
     }
 
-    /// An installed version's version.json selects the upscalers (#2791), the profile keeps the Streamline choice and
+    /// An installed version's version.json selects the upscalers, the profile keeps the Streamline choice and
     /// its receipt: Streamline's runtime is wanted when the version has DLSS, whatever upscalers the shared profile
     /// last held, and never for a version without DLSS.
     #[test]

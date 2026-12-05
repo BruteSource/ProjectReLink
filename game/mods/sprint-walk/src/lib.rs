@@ -1,6 +1,6 @@
 //! Sprint and walk, a system mod (`system/sprint-walk`): Link sprints without rolling while Sprint is held or toggled
-//! (thegrandao's #196), and the Walk key walks him on the keyboard (`host/nn_hid.c`'s
-//! walk, #1633). Its rows are the Controls tab's Sprint, Walk mode and Walk speed ([`settings`]).
+//! (after thegrandao's work), and the Walk key walks him on the keyboard (`host/nn_hid.c`'s
+//! walk). Its rows are the Controls tab's Sprint, Walk mode and Walk speed ([`settings`]).
 //!
 //! - [`machine`]: the sprint's rules, from the controllers' reads and Link's state;
 //! - [`sites`]: the sprint at its hook sites `sprint.link` and `sprint.stance`, and the entry points the host's input

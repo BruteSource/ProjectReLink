@@ -1767,7 +1767,7 @@ VkImage framegen_made_image(uint32_t* w, uint32_t* h, int* index) {
 }
 
 namespace {
-/// (relink, #1075) Whether NVIDIA DLSS Frame Generation through NGX makes this present's frames, so it is given the
+/// (relink) Whether NVIDIA DLSS Frame Generation through NGX makes this present's frames, so it is given the
 /// picture from before the HUD (vk_dlss.h DlssFgHud): its switch on (dlss_fg_hudless_wanted), DLSS FG asked and running on
 /// a temporal Upscaler (dlss_fg_most: 0 otherwise, and before NGX's answer), at a multiplier of 2 or more, a Fixed one or
 /// Auto's by DLSS FG (framegen_now: 1 at the renderer's own Auto, 0 while
@@ -1775,7 +1775,7 @@ namespace {
 bool dlss_fg_takes_hud() { return dlss_fg_hudless_wanted() && dlss_fg_most() > 0 && framegen_now() >= 2; }
 } // namespace
 
-/// (relink, #1075; declared where it is used, vk_draw.cpp upscale_picture) Whether the HUD copies are made
+/// (relink; declared where it is used, vk_draw.cpp upscale_picture) Whether the HUD copies are made
 /// (framegen_hud_before, hud_source): for AMD FSR 3.1's frame interpolation where it is asked (vk_fsr3fi.h frames_wanted:
 /// FSR 3.1 FG, and DLSS FG's fallback), and for NVIDIA DLSS Frame Generation through NGX's HUD-less picture while it makes
 /// the frames (dlss_fg_takes_hud, vk_dlss.h DlssFgHud)
@@ -1805,7 +1805,7 @@ bool framegen_hud_wanted() { return fsr3fi::frames_wanted() || dlss_fg_takes_hud
 // over each made frame's own scene (shaders/fg_hud_composite.comp); where T is not known, the presented pixel
 // (RX_VK_FSR_FG_HUD_LAYER=0: everywhere, for an A/B).
 // NVIDIA DLSS Frame Generation through NGX can have the same trouble, the HUD moved with the scene in the frames it
-// makes (#1075), and takes the same remedy: the HUD-less copy is its HUDLess, the back buffer itself wherever no HUD is
+// makes, and takes the same remedy: the HUD-less copy is its HUDLess, the back buffer itself wherever no HUD is
 // (framegen_record: vk_dlss.h DlssFgHud; RX_VK_DLSS_FG_HUDLESS=0: the frame alone, as before). The copies are made for it
 // too where FSR 3.1 does not ask for them (framegen_hud_wanted). With its UI recomposition (RX_VK_DLSS_FG_UIR=1) it is
 // given the HUD alone as well (hud_ui, shaders/fg_hud_ui.comp: from the mask, and from the layer where T is known), and lays
@@ -1951,7 +1951,7 @@ bool hud_layer(VkCommandBuffer cmd, int x0, int y0, uint32_t w, uint32_t h, bool
     return true;
 }
 
-/// (#1075, RX_VK_DLSS_FG_UIR=1) The HUD alone for NVIDIA DLSS Frame Generation's UI recomposition (hud.ui,
+/// (RX_VK_DLSS_FG_UIR=1) The HUD alone for NVIDIA DLSS Frame Generation's UI recomposition (hud.ui,
 /// shaders/fg_hud_ui.comp), from this present's frame, its HUD-less copy and mask (hud_source's) and, when it was made
 /// this present (layered), the HUD layer: how opaque each HUD pixel is where its see-through amount is known, else 1.
 /// False: none (DLSS-G given the HUD-less picture alone)
@@ -1980,7 +1980,7 @@ bool hud_ui(VkCommandBuffer cmd, int cur, uint32_t w, uint32_t h, bool layered) 
     return true;
 }
 
-/// (#1075, Native HDR) DLSS-G's HUD-less colour encoded as HDR10, as the frame is
+/// (Native HDR) DLSS-G's HUD-less colour encoded as HDR10, as the frame is
 /// (shaders/fg_hudless_pq.comp: under the HUD, hud.hudless written again from the linear scene, PQ of Rec. 2020 at the
 /// paper white the game is given). True: this present's HUD-less colour is encoded so (pq_made)
 bool hudless_pq(VkCommandBuffer cmd, int x0, int y0, uint32_t w, uint32_t h) {
@@ -2088,7 +2088,7 @@ bool hud_source(VkCommandBuffer cmd, int cur, uint32_t sw, uint32_t sh, int x0, 
     return hud.ready = true;
 }
 
-/// (#1075) This present's HUD for NVIDIA DLSS Frame Generation (vk_dlss.h DlssFgHud), into out: the picture from before
+/// This present's HUD for NVIDIA DLSS Frame Generation (vk_dlss.h DlssFgHud), into out: the picture from before
 /// the HUD when hud_source made it this present, so DLSS-G moves the scene and not the HUD; with its UI recomposition the
 /// HUD alone too. In Native HDR once it was encoded as HDR10, as the frame is (hudless_pq: the copy is the game's
 /// linear picture). Null: none (no copy this present: a menu, a movie; RX_VK_DLSS_FG_HUDLESS=0)
@@ -2101,7 +2101,7 @@ const DlssFgHud* hud_for_dlss_fg(bool native_pq, DlssFgHud& out) {
 }
 } // namespace
 
-// (#1075) The copy is made while framegen_hud_wanted: for FSR 3.1's HUD mark, and for DLSS-G's HUD-less picture
+// The copy is made while framegen_hud_wanted: for FSR 3.1's HUD mark, and for DLSS-G's HUD-less picture
 void framegen_hud_before(VkCommandBuffer cmd, Texture* picture, uint32_t level) {
     if (!picture || level || !picture->image || picture->samples != VK_SAMPLE_COUNT_1_BIT || picture->levels != 1 ||
         picture->layers != 1 || picture->type != VK_IMAGE_TYPE_2D ||
@@ -2362,7 +2362,7 @@ bool framegen_record(VkCommandBuffer cmd, VkImageView src, uint32_t sw, uint32_t
         VkImage outs[kMaxMult];
         VkImageView views[kMaxMult];
         for (int k = 0; k < m - 1; k++) outs[k] = set->frame[k].image, views[k] = set->frame[k].view;
-        DlssFgHud dh;   // (#1075: the picture from before the HUD, when hud_source made it: hud_for_dlss_fg)
+        DlssFgHud dh;   // (the picture from before the HUD, when hud_source made it: hud_for_dlss_fg)
         set->made = dlss_fg_frames(cmd, fg.frames[cur].image, fg.frames[cur].view, color_format,
                                    uw, uh, m - 1, outs, views, blend, sequence, hud_for_dlss_fg(native_pq, dh));
     }

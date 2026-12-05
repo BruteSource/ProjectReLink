@@ -1,4 +1,4 @@
-//! The settings snapshot's layout, `LsSettings`, made from ReLink's own built-in native mods' `mod.toml` (#2434): the
+//! The settings snapshot's layout, `LsSettings`, made from ReLink's own built-in native mods' `mod.toml`: the
 //! area mods' first, in [`AREAS`]' order, then every other's by folder name (an optional one's, as `system/hdr`'s, read
 //! their declared defaults while it is off). One field for each setting a native side reads (its `"abi"`), so the game, the renderer and the host agree on one typed struct and
 //! no setting crosses by a number or a string of its key.

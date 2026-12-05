@@ -1,5 +1,5 @@
 #version 450
-// Frame generation (vk_framegen.cpp hud_ui, #1075): the HUD alone, for NVIDIA DLSS Frame Generation's UI recomposition
+// Frame generation (vk_framegen.cpp hud_ui): the HUD alone, for NVIDIA DLSS Frame Generation's UI recomposition
 // (RX_VK_DLSS_FG_UIR=1). NGX then makes its frames from the HUD-less picture (shaders/fg_hud.comp's) alone and lays this
 // HUD back over each of them, as backbuffer = ui + (1 - ui.a) * hudless (nvsdk_ngx_defs_dlssg.h, NVSDK_NGX_DLSSG_Parameter_UI:
 // the colour premultiplied by the alpha). How opaque each HUD pixel is: 1 - T where the HUD layer knows how see-through it

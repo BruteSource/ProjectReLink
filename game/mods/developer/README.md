@@ -1,6 +1,6 @@
 # Developer (`system/developer`)
 
-A system mod, always on and required: the declarations of the engine's developer settings (#2434).
+A system mod, always on and required: the declarations of the engine's developer settings.
 
 The Debug tab's renderer and recording settings: threads, caches, Intel's compiler, input recording and the pipeline list.
 

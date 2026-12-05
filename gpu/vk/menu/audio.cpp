@@ -1,4 +1,4 @@
-// The Insert menu's Audio tab (#1633), after the game volume rows (system/audio's, the host's): where the game plays
+// The Insert menu's Audio tab, after the game volume rows (system/audio's, the host's): where the game plays
 // sound (the host's playback devices, host/audio_output_devices.h), the speakers it mixes for (host/nn_audio.c
 // au_menu_output), and the microphone the ocarina hears (host/nn_audio_in.c), its gain and a live test of it. The device lists and the choices are this
 // module's; vk_menu.cpp keeps their lines in the options file and draws the test's meter (menu/audio.h).
@@ -142,7 +142,7 @@ void mic_test_press() {
 } // namespace
 
 
-// (#2434: the devices from the game's snapshot by their ids, as menu_init chose them from the lines, the rows' places
+// (the devices from the game's snapshot by their ids, as menu_init chose them from the lines, the rows' places
 // following them (refresh_outputs, refresh_mics). The Speaker layout and the Microphone gain are read from the snapshot
 // where they are used, the host's and mic_test_tick)
 MENU_SETTINGS(audio, "output_device", "microphone") {
@@ -168,7 +168,7 @@ MENU_SETTINGS(audio, "output_device", "microphone") {
     }
 }
 
-// (#2434: its buttons by their keys, apart from the rows: the game's typed press)
+// (its buttons by their keys, apart from the rows: the game's typed press)
 MENU_PRESS(test_microphone, "test_microphone", false) { mic_test_press(); }
 
 /// The output devices' and the microphones' names, in their rows' orders, for the capabilities

@@ -25,7 +25,7 @@ namespace mkwvk {
 
 namespace fgr = framegen_rows;
 
-// (#2704: Anti-Lag 2's choice as the presentation threads read it, vk_antilag.cpp; set from the game's snapshot)
+// (Anti-Lag 2's choice as the presentation threads read it, vk_antilag.cpp; set from the game's snapshot)
 namespace {
 std::atomic<int> live_antilag{0};
 }
@@ -45,7 +45,7 @@ static const char* lock_frame_generation_multiplier() { return fgr::fixed_top(dl
 
 // (the Visual FPS target as Auto frame generation reads it, vk_framegen.cpp: the game's, any thread)
 int menu_framegen_target() { return std::clamp(settings_now().frame_generation_target, 0, 4); }
-// (#2434: Frame generation from the game's snapshot: Off, Auto, or Fixed at its own multiplier's line, at most what DLSS FG
+// (Frame generation from the game's snapshot: Off, Auto, or Fixed at its own multiplier's line, at most what DLSS FG
 // makes on this GPU. The renderer holds it while an Output resolution preview is under way: held_now)
 MENU_SETTINGS(framegen, "frame_generation", "frame_generation_multiplier") {
     const int v = now.frame_generation < 2 ? now.frame_generation
@@ -53,7 +53,7 @@ MENU_SETTINGS(framegen, "frame_generation", "frame_generation_multiplier") {
     take_setting(opts.framegen, v);
 }
 
-// (#2434: Frame generation by and NVIDIA Reflex, which the renderer holds (with nothing to choose, an Output resolution
+// (Frame generation by and NVIDIA Reflex, which the renderer holds (with nothing to choose, an Output resolution
 // preview), and AMD Anti-Lag 2 handed to the presentation threads. The Visual FPS target, the frame rate cap and Frame
 // pacing are read from the snapshot where they are used)
 MENU_SETTINGS(framegen_rows, "frame_generation_by", "nvidia_reflex", "amd_anti-lag_2") {
@@ -69,7 +69,7 @@ std::atomic<int> framegen_restart_start{-1};
 } // namespace
 
 bool menu_row_takes_restart(const int* value) {
-    // (#2434: the rows are the system mods' and the settings host keeps their restarts: Frame generation's is said through
+    // (the rows are the system mods' and the settings host keeps their restarts: Frame generation's is said through
     // the renderer's status, LS_FG_WAITS_RESTART, while a change waits for it)
     if (value != &opts.framegen) return false;
     framegen_restart_start.store(framegen_restart_value(opts.framegen), std::memory_order_relaxed);
@@ -93,7 +93,7 @@ unsigned framegen_status_bits() {
 
 unsigned framegen_through_row() { return (unsigned)dlssg_through_row(); }
 
-// (#2434: the locks above, by their keys, for the capabilities' locked list apart from the rows)
+// (the locks above, by their keys, for the capabilities' locked list apart from the rows)
 MENU_LOCK(lock_frame_generation_multiplier, "frame_generation_multiplier")
 
 /// (Frame generation's value as a restart compares it, where the row takes one: 1 at a fixed multiplier, 2x and up, else 0.

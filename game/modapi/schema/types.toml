@@ -2483,7 +2483,7 @@ fields = [
   { name = "event", type = "string", doc = "The one-shot event, by the game's own name (as a sequence asks for it: `Opening_Introduction`); 1 to 79 bytes of letters, digits and `_`." },
 ]
 
-# ---- relink/stats (#2434): the renderer's frame statistics, the FPS counter's numbers ----
+# ---- relink/stats: the renderer's frame statistics, the FPS counter's numbers ----
 
 [[enum]]
 name = "StatsDetail"

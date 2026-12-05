@@ -1,5 +1,5 @@
 """HOS_WAKE_LAT's report (host/nn_os_sync.c wake_lat_note) prints each row's thread name. The row used to keep only a pointer
-to the thread's name, which may be freed before the 5 s report (#2544). The function is cut from the source and compiled with
+to the thread's name, which may be freed before the 5 s report. The function is cut from the source and compiled with
 stand-ins; a thread's name is overwritten after its row is made, as a freed HosThread would be, and the report must still
 print the name the thread had.
 

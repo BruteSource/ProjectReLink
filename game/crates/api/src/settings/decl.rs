@@ -132,7 +132,7 @@ pub enum Codec {
     /// Not kept: a view of another setting (Dynamic resolution of Resolution, the multiplier of Frame generation,
     /// Custom output size of Output resolution).
     View,
-    /// The game's language, the player's choice (#2794): `game_language=<code>` (`pt-BR`), the value its place in
+    /// The game's language, the player's choice: `game_language=<code>` (`pt-BR`), the value its place in
     /// the game's languages plus one, 0 none chosen (the build's language; no line written).
     Language,
     /// A text view of `output_res`'s line (Custom output size): the size typed, `WxH`, checked as the game can draw

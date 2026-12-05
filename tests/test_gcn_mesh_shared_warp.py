@@ -5,8 +5,8 @@ On a GPU without mesh shaders the game's task and mesh programs run as compute s
 short warp path. GCN cannot: its subgroups are 64 lanes and nothing else (minSubgroupSize = maxSubgroupSize = 64, no stage in
 requiredSubgroupSizeStages), so every fallback stage with a ballot, a vote or a shuffle took the 64-lane emulation of the guest's
 warp (warp_size_potentially_larger_than_guest). On AMD's Windows driver 24.9.1 an RX 580 2048SP and a Radeon Pro 580 compiled
-each of those stages in 53 to 310 s, their draws left out meanwhile, and the foliage, hair and Link drew as specks (ReLink
-#1204, #717, #1836). The translator can give such a stage a warp of its 32-invocation workgroup in workgroup memory
+each of those stages in 53 to 310 s, their draws left out meanwhile, and the foliage, hair and Link drew as specks
+(players' reports). The translator can give such a stage a warp of its 32-invocation workgroup in workgroup memory
 (mma_layout.h mesh_fallback_shared_warp): its SPIR-V then has no subgroup instruction, and it gives the same answers at any
 lane count. Until now only Mesa's Intel driver had it by default. RADV on the same cards keeps the subgroup's warp: an RX 580
 there (Mesa 26.2.6) compiled those stages in seconds and drew them right, and the shared warp gave the same answers and fps, so
@@ -38,8 +38,8 @@ VK = ROOT / "gpu" / "vk"
 # name, vendor, device, driver, version, windows, 16-bit stage inputs, lanes, most lanes, stages pinned to 32,
 # RX_VK_MESH_SHARED_WARP (None: unset), the shared warp wanted
 CASES = [
-    ("RX 580 2048SP, AMD's Windows driver 24.9.1 (#1204)", 0x1002, 0x6FDF, "AMD_PROPRIETARY", 0x800117, 1, 1, 64, 64, 0x0, None, True),
-    ("Radeon Pro 580, AMD's Windows driver 24.9.1 (#1836)", 0x1002, 0x67DF, "AMD_PROPRIETARY", 0x800117, 1, 1, 64, 64, 0x0, None, True),
+    ("RX 580 2048SP, AMD's Windows driver 24.9.1", 0x1002, 0x6FDF, "AMD_PROPRIETARY", 0x800117, 1, 1, 64, 64, 0x0, None, True),
+    ("Radeon Pro 580, AMD's Windows driver 24.9.1", 0x1002, 0x67DF, "AMD_PROPRIETARY", 0x800117, 1, 1, 64, 64, 0x0, None, True),
     ("RX 580, RADV on GCN (compiles and draws right on the subgroup)", 0x1002, 0x67DF, "MESA_RADV", 0, 0, 0, 64, 64, 0x0, None, False),
     ("RX 580, RADV on GCN, RX_VK_MESH_SHARED_WARP=1", 0x1002, 0x67DF, "MESA_RADV", 0, 0, 0, 64, 64, 0x0, "1", True),
     ("RX Vega 64, RADV on GFX9", 0x1002, 0x687F, "MESA_RADV", 0, 0, 1, 64, 64, 0x0, None, False),

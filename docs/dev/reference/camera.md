@@ -97,7 +97,7 @@ A map's load does the same: while the map loads (or at the update that sees the 
 between two updates), while its arrival's events play and for 30 updates after them, the camera's angles at each update
 are the mouse's start (its motion still turns them). The player camera is the same object across a load and keeps its
 yaw in the map's own frame, so the angles the mouse held in the map left would point another way in the new one; this
-way the new map's camera stays where the game put it, behind Link (#1728). An event
+way the new map's camera stays where the game put it, behind Link. An event
 with no load (Navi's words as Link walks) leaves the mouse's angles held.
 
 ### Colliding

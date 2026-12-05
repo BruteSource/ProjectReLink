@@ -751,7 +751,7 @@ fn scene_preparation_mode(
             "" | "0" | "false" | "off" | "no"
         )
     });
-    // (#2434: the settings folder's settings.toml, the game's, its hdr system mod's table; while it holds none, the older file
+    // (the settings folder's settings.toml, the game's, its hdr system mod's table; while it holds none, the older file
     // beside it the game reads into it once: a profile's settings/settings.ini, the game folder's settings/ or config/ one.
     // The preparation child opens the profile's path even when it is missing. Gameplay carries the old settings later)
     let dir = match profile {
@@ -1311,7 +1311,7 @@ mod tests {
         );
         std::fs::write(profile.join("settings/settings.ini"), "hdr=2\nhdr_tone_mapper=0\n").unwrap();
         assert_eq!(mode(&|_| None), Some(false));
-        // (#2434: settings.toml, the hdr mod's table, by the choices' names, over the older file)
+        // (settings.toml, the hdr mod's table, by the choices' names, over the older file)
         std::fs::write(
             profile.join("settings/settings.toml"),
             "[\"system/hdr\"]\nhdr = \"native-the-game-s\"\nhdr_tone_mapper = \"psychov35\"\n",
@@ -1934,7 +1934,7 @@ mod tests {
 
     /// The build's preparation, supervised, with a stand-in game: its first run dies inside the driver compiling one
     /// program; the second, started past it and told to leave it out, finishes. The build says the culprit, lists it
-    /// in the game's faults file, and the shaders are prepared (#2323).
+    /// in the game's faults file, and the shaders are prepared.
     #[cfg(unix)]
     #[test]
     fn a_shader_that_kills_the_preparation_costs_that_shader_and_the_build_prepares_the_rest() {

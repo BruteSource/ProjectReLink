@@ -1,5 +1,5 @@
 //! A drive that cannot read its own files is said as the drive's fault, with its repair, not as a builder error to
-//! report (issue 2063: listing an unpacked romfs folder raised "the file or directory is corrupted and unreadable").
+//! report (listing an unpacked romfs folder raised "the file or directory is corrupted and unreadable").
 //! A full drive is `disk_full`; any other error stays as it is. (The mapping as it is now: a change to which codes it
 //! takes updates this file.)
 

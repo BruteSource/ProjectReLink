@@ -582,7 +582,7 @@ shape = "event"
 thread = "worker"
 builds.e0f3ccfa = { fn = "f_808226e0", within = "occ.raster", offset = 0x117c }   # (the way on)
 
-# A movie's frame count above a 60 cap (issue 1742; game_core::video).
+# A movie's frame count above a 60 cap (game_core::video).
 [[site]]
 name = "movie.frameCount"
 engine = "hos_site_movie_frame_count"
@@ -591,7 +591,7 @@ at = "replace"
 shape = "data"
 thread = "worker"
 args = ["x20:ptr:player", "w8:u32:count"]
-# e0f3ccfa: A movie's frame count above a 60 cap (issue 1742; game_core::video). The game's movie player counts its updates while a
+# e0f3ccfa: A movie's frame count above a 60 cap (game_core::video). The game's movie player counts its updates while a
 # movie plays (f_83b7c710: one more at +760 of the player, x20, each update), and a cutscene that shows a movie places
 # its narration, its rumble and its end by that count. The count grows by the frames' time instead (1 an update as
 # shipped while the host gives no frame time). The same three instructions are in the player's other branch, at +0x1f8,
@@ -826,7 +826,7 @@ signature_offset = 0x34
 signature = "394f0268 36080008/fff8001f 910c2268"   # (ldrb w8, [x19, #0x3c0]; tbz w8, #1, *; add x8, x19, #0x308)
 builds.e0f3ccfa = { fn = "f_80797240", offset = 0x38 }
 
-# The physics solver's step count above 60 fps (issue 1798; game_core::fixes::high_fps).
+# The physics solver's step count above 60 fps (game_core::fixes::high_fps).
 [[site]]
 name = "physics.solverSteps"
 engine = "hos_site_solver_steps"
@@ -835,7 +835,7 @@ at = "after"
 shape = "data"
 thread = "worker"
 args = ["w1:u32:steps", "s0:f32:scaled", "s1:f32:perFrame"]
-# e0f3ccfa: The physics solver's step count above 60 fps (issue 1798; game_core::fixes::high_fps): f_838ceb80 and f_838cfc10 (the same
+# e0f3ccfa: The physics solver's step count above 60 fps (game_core::fixes::high_fps): f_838ceb80 and f_838cfc10 (the same
 # code in both) cut frame step * steps a frame + 0.001 (s0; s1 the steps a frame) to the solver's step count (fcvtzs w1,
 # s0) and store it at +712 of the solver (x0). With the frames' own time the host rounds it up instead, at least 1, so
 # Link stays on moving platforms.
@@ -866,7 +866,7 @@ shape = "data"
 thread = "worker"
 args = ["w2:u32:phase"]
 # e0f3ccfa: Above a Frame rate cap of 60, the sound job at 60 Hz and the music manager's time and flags (game_core::fixes::high_fps; at
-# a cap of 60 the host hands back what the game computed). After zortos293/Lichii PR #1289 (auz466), which does the same
+# a cap of 60 the host hands back what the game computed). After auz466's patch for Lichii, which does the same
 # as a code patch for the emulator. - The sound manager's job, f_80435300 (its phase in w2; phase 0 loads the game step,
 # [[slot]]+0x10, the slot the pointer to the time object at 0x84c9e890, and hands it to the sound engine): its entry
 # asks the gate whether to run now (60 Hz above 60 fps, the other phases following phase 0), and the step it loads
@@ -987,7 +987,7 @@ signature_offset = 0x64c
 signature = "39626348 36300008/fff8001f"   # (ldrb w8, [x26, #0x898]; tbz w8, #6, *)
 builds.e0f3ccfa = { fn = "f_83373400", offset = 0x64c }
 
-# Link's driven body's target above 60 fps (issue 1494; game_core::fixes::high_fps).
+# Link's driven body's target above 60 fps (game_core::fixes::high_fps).
 [[site]]
 name = "physics.driveTarget"
 engine = "hos_site_drive_target"
@@ -996,7 +996,7 @@ at = "after"
 shape = "data"
 thread = "worker"
 args = ["x20:ptr:controller", "x23:ptr:body"]
-# e0f3ccfa: Link's driven body's target above 60 fps (issue 1494; game_core::fixes::high_fps). A rigid body's update before the physics
+# e0f3ccfa: Link's driven body's target above 60 fps (game_core::fixes::high_fps). A rigid body's update before the physics
 # step, f_804f5030, on its path for a body driven to a target (x20 the controller): the game sets the target (+0x3c) to
 # the body's position plus this frame's move and asks for (target - position) / dt. Above 60 fps Havok's solve delivers
 # only part of it, the next target starts from where the body ended up, and Link's pull-up onto a ledge fell short.
@@ -1050,17 +1050,16 @@ args = ["x19:ptr:indicator", "s0:f32:amount"]
 # under 1 (0.42 at 144 fps), and the cut is 0 every frame. Each site replaces its cut (fcvtzs or fcvtzu) with the host's
 # whole frames, the fractions carried per counter while the frames' own time is the step; otherwise cut as the game
 # does: - f_80a87e50, the pick-up indicator above Link's head (a rupee, a Deku Stick): the count it shows (+864) moves
-# toward the wallet's (+860) by (int)(step * max(distance / 50, 1)) and the indicator fades when they meet (issue 1832).
+# toward the wallet's (+860) by (int)(step * max(distance / 50, 1)) and the indicator fades when they meet.
 # - f_800672e0, the water renderer: its ripple simulation runs (int)step times the water's substeps (+76 of the pass)
 # each frame. Found by atk3001 for Lichii (zortos293/Lichii#1152), as ported to Fritchii (Frizti/Fritchii d389685a4,
-# 063dbb741): its remainder is kept per water object (x21). The substeps are carried, not the frames (issue 1199): w9
+# 063dbb741): its remainder is kept per water object (x21). The substeps are carried, not the frames: w9
 # the whole substeps, w8 then 1, 2 or 3 every frame at 108 fps. - f_803edf70, the time of day: each frame it adds
 # (int)(2 * step) game seconds (+60) to the seconds of the day. (Its other cut, into w8 at +0x1f0 in the branch that
 # sets the time from another source, stays the game's.) - f_832b32b0, Scarecrow's Song playback, f_832b6840, the
 # eight-note recording (mode 10; its mode-13 cut stays the game's) and f_832b2690, the recording's completion: the
-# elapsed frames (+0x265fc, or the counter at x9) (issue 2668). - f_80652cb0, the floor web (the Great Deku Tree's):
-# (int)step simulation steps a frame, clamped to 0..3; its remainder is kept per web (+2296), before the clamp
-# (https://github.com/NotRexed/Hookshot/issues/2667).
+# elapsed frames (+0x265fc, or the counter at x9). - f_80652cb0, the floor web (the Great Deku Tree's):
+# (int)step simulation steps a frame, clamped to 0..3; its remainder is kept per web (+2296), before the clamp.
 signature_offset = 0x4a8
 signature = "1e230181 1e210800 1e38000c 6b09011f"   # (ucvtf s1, w12; fmul s0, s0, s1; fcvtzs w12, s0; cmp w8, w9)
 builds.e0f3ccfa = { fn = "f_80a87e50", offset = 0x4b0 }
@@ -1137,7 +1136,7 @@ signature_offset = 0x4c
 signature = "1e201900 1e380016 bd4b8a60"   # (fdiv s0, s8, s0; fcvtzs w22, s0; ldr s0, [x19, #0xb88])
 builds.e0f3ccfa = { fn = "f_80652cb0", offset = 0x50 }
 
-# A moving floor's carry above 60 fps (issue 439; game_core::fixes::high_fps).
+# A moving floor's carry above 60 fps (game_core::fixes::high_fps).
 [[site]]
 name = "physics.floorCarry"
 engine = "hos_site_floor_carry"
@@ -1146,7 +1145,7 @@ at = "allow"
 shape = "data"
 thread = "worker"
 args = ["s0:f32:invDt"]
-# e0f3ccfa: A moving floor's carry above 60 fps (issue 439; game_core::fixes::high_fps). Three characters' update modules (f_80159dc0,
+# e0f3ccfa: A moving floor's carry above 60 fps (game_core::fixes::high_fps). Three characters' update modules (f_80159dc0,
 # f_8015d490, f_838baa40) carry a character that stands on a moving floor by the floor's velocity, but first test the
 # physics time object's 1/dt (its +40, s0) against 100 and, above it (a frame under 10 ms: at 60 fps, time slowed below
 # 0.6), carry it by a tenth of it (b.gt to that branch). Above 100 fps every frame is under 10 ms, so Link and the
@@ -1180,8 +1179,8 @@ signature_offset = 0x1dc
 signature = "bd402900 52a85908 1e270101 1e212000 5400000c/ff00001f 39424b28 37080008/fff8001f f9400680"   # (ldr s0, [x8, #0x28]; ...; b.gt *; ldrb w8, [x25, #0x92]; tbnz w8, #1, *; ldr x0, [x20, #8])
 builds.e0f3ccfa = { fn = "f_838baa40", offset = 0x1ec }
 
-# The OptimizeChangeBank thread's allocations tried again when their heap is full (issue 1697; game_core::fixes::heap_retry;
-# from TomShafford/Hookshot 55d68e8cd6 and 65c1998222).
+# The OptimizeChangeBank thread's allocations tried again when their heap is full (game_core::fixes::heap_retry;
+# after TomShafford's fix).
 [[site]]
 name = "heap.gpuAlloc"
 engine = "hos_site_gpu_alloc"
@@ -1191,8 +1190,8 @@ shape = "data"
 thread = "worker"
 hot = true
 args = ["x1:ptr:request", "x2:u64:size"]
-# e0f3ccfa: The OptimizeChangeBank thread's allocations tried again when their heap is full (issue 1697; game_core::fixes::heap_retry;
-# from TomShafford/Hookshot 55d68e8cd6 and 65c1998222). f_804566e0 makes a model's material block: two calls of
+# e0f3ccfa: The OptimizeChangeBank thread's allocations tried again when their heap is full (game_core::fixes::heap_retry;
+# after TomShafford's fix). f_804566e0 makes a model's material block: two calls of
 # f_80522050, its GPU memory (x1 the request), and two tryAllocs (blr x8: x0 the heap, x1 the size, x2 the alignment) of
 # CPU buffers at its MatBlock's +200 and +168. A full heap's null went on and the game crashed writing through it. Each
 # call is the host's: the GPU memory through hos_game_gpu_alloc (the game's call, then the heap's parents), a CPU buffer
@@ -1241,7 +1240,7 @@ signature_offset = 0x6b4
 signature = "52800114 aa1603e1 f9401908 d63f0100"   # (mov w20, #8; mov x1, x22; ldr x8, [x8, #0x30]; blr x8)
 builds.e0f3ccfa = { fn = "f_804566e0", offset = 0x6c0 }
 
-# What the material block's build takes further down from the same heap (issue 2437 and the v3.0.0 crash reports): a
+# What the material block's build takes further down from the same heap (crash reports): a
 # null one is tried in the heap's parents too, and the parent that had room is written to the heaps' holder, so the rest of
 # the build takes its memory there. Each callback reads the holder where its function keeps it.
 [[site]]
@@ -1254,7 +1253,7 @@ thread = "worker"
 hot = true
 args = ["x0:ptr:heap", "x1:u64:size", "x2:u64:align", "x21:ptr:holder"]
 # e0f3ccfa: What that build takes further down from the same heap, each a tryAlloc (blr x8: x0 the heap, x1 the size, x2 the
-# alignment) whose null the game wrote through (issue 2437 and the v3.0.0 crash reports): f_8044f420's 0x238-byte object,
+# alignment) whose null the game wrote through (crash reports): f_8044f420's 0x238-byte object,
 # f_8044ed60's two buffers for it and f_80443000's buffer and 0x310-byte object. A null one is tried in the heap's parents
 # and the parent that had room is written to the heaps' holder, which each callback reads where its function keeps it
 # (x21; x22; [sp]): the signatures cover the load of the heap from it, where there is one.
@@ -1486,7 +1485,7 @@ signature = "b9422008 91008260 f9400bf3 7100351f 5a9f1101 a8c27bfd"   # (ldr w8,
 builds.e0f3ccfa = { fn = "f_82a7c980", offset = 0x3c }
 
 # A looping animation one frame long (the frozen Zoras under the ice in adult Zora's Domain: start 0, end 1) is one pose
-# (issue 988; game/crates/game-core/src/video.rs on_anim_loop_step, registered in game/crates/game-core/src/engine.rs).
+# (game/crates/game-core/src/video.rs on_anim_loop_step, registered in game/crates/game-core/src/engine.rs).
 [[site]]
 name = "anim.loopStep"
 engine = "hos_site_loop_step"
@@ -1497,7 +1496,7 @@ thread = "worker"
 hot = true
 args = ["x20:ptr:entry", "s8:f32:step"]
 # e0f3ccfa: A looping animation one frame long (the frozen Zoras under the ice in adult Zora's Domain: start 0, end 1) is one pose
-# (issue 988; host/loop_step.h through host/nn_vi.c's hos_loop_step and hos_loop_pose and game_core::engine). Under a Frame
+# (host/loop_step.h through host/nn_vi.c's hos_loop_step and hos_loop_pose and game_core::engine). Under a Frame
 # rate cap above 60 the step is the frame's own time, the phase moved by it each frame, and each frame drew another
 # phase. The time a skeleton is drawn at comes from two places: - f_802cfca0 advances the clock of each animation entry
 # ([x20]: flags +0, time +4, speed +12, start +16, end +20). Its two advances multiply the step (s8) by the definition's
@@ -1535,7 +1534,7 @@ signature_offset = 0x3a4
 signature = "2d408ac1 a94102c8 d63f0100 bd0002c0"   # (ldp s1, s2, [x22, #4]; ldp x8, x0, [x22, #0x10]; blr x8; str s0, [x22])
 builds.e0f3ccfa = { fn = "f_80944aa0", offset = 0x3b0 }
 
-# The saved steering rate above 60 fps (issue 312; game_core::fixes::high_fps).
+# The saved steering rate above 60 fps (game_core::fixes::high_fps).
 [[site]]
 name = "steer.rateLower"
 engine = "hos_site_turn_rate_lower"
@@ -1544,7 +1543,7 @@ at = "replace"
 shape = "data"
 thread = "worker"
 args = ["s0:f32:turn", "s1:f32:bound", "s8:f32:step"]
-# e0f3ccfa: The saved steering rate above 60 fps (issue 312; game_core::fixes::high_fps). f_8263e8e0, the steering update: after
+# e0f3ccfa: The saved steering rate above 60 fps (game_core::fixes::high_fps). f_8263e8e0, the steering update: after
 # applying a turn it clamps the saved rate (+36) to the turn's magnitude times the step (s8). The turn was already
 # scaled by the step, so a rate-limited update keeps rate * step squared: above 60 fps Gohma can keep circling the
 # ceiling without reaching her next point. For 0 < step < 1 both bounds are divided by the step instead (the turn back
@@ -2114,7 +2113,7 @@ signature_offset = 0xa7c
 signature = "3dc00126 91072389"   # (ldr q6, [x9]; add x9, x28, #0x1c8)
 builds.e0f3ccfa = { fn = "f_806dc520", offset = 0xa7c }
 
-# Foliage impostors on the performance path (#2736; game/crates/game-core/src/engine.rs on_foliage_impostor_flags).
+# Foliage impostors on the performance path (game/crates/game-core/src/engine.rs on_foliage_impostor_flags).
 [[site]]
 name = "foliage.impostorFlags"
 engine = "hos_site_foliage_impostor_flags"
@@ -2130,7 +2129,7 @@ signature_offset = 0x388
 signature = "12137909 721d055f 32100129 1a890108"
 builds.e0f3ccfa = { fn = "f_80587c80", offset = 0x390 }
 
-# NVN2 pool flags for two unmapped, GPU-only pools (#2902; game/crates/game-core/src/engine.rs on_pool_*_flags): the
+# NVN2 pool flags for two unmapped, GPU-only pools (game/crates/game-core/src/engine.rs on_pool_*_flags): the
 # game makes them CPU-cached; on PC they are CPU_NO_ACCESS. HOS_POOL_FLAGS_SITES=0: the game's flags.
 [[site]]
 name = "pool.descFlags"
@@ -2171,7 +2170,7 @@ shape = "data"
 thread = "worker"
 args = ["x0:ptr:owner"]
 # e0f3ccfa: f_80547fc0 rebuilds the native output when its owner's +0xc8 is 1; the host defers it while a detached output
-# of a live Output resolution change is published (#1859), and keeps the state itself (host/nvn_native.c).
+# of a live Output resolution change is published, and keeps the state itself (host/nvn_native.c).
 signature = "39432008 7100051f 54000000/ff00001f d65f03c0"   # (ldrb w8, [x0, #0xc8]; cmp w8, #1; b.eq *; ret)
 builds.e0f3ccfa = { fn = "f_80547fc0" }
 
@@ -2295,7 +2294,7 @@ signature_offset = 0x60
 signature = "f9000fe8 52800024 94000000/fc000000"   # (str x8, [sp, #0x18]; mov w4, #1; bl *)
 builds.e0f3ccfa = { fn = "f_80b72340", offset = 0x68 }
 
-# The gameplay HUD's placement (#1855, the widescreen mod): a menu screen's update runs inside hos_gameplay_hud_screen
+# The gameplay HUD's placement (the widescreen mod): a menu screen's update runs inside hos_gameplay_hud_screen
 # (game/crates/relink-game's sysmods.rs), which calls the update itself, between code before and after it that keeps
 # its state on the host's stack, every way out of the update included. menu.update is at the same function's entry,
 # inside the wrapper.

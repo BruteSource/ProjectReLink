@@ -1,4 +1,4 @@
-//! Button prompts, a system mod (`system/prompts`, #2434): the prompts' textures and layouts changed where the game
+//! Button prompts, a system mod (`system/prompts`): the prompts' textures and layouts changed where the game
 //! keeps them while it runs, and what the builder keeps of their game files (README.md).
 //!
 //! The host's prompts (`host/prompts.c`) build the files served at the start and choose the runs of a change; the

@@ -1,5 +1,5 @@
 //! The command line over tools.lock, the build tools relink-builder carries (docs/dev/reference/releases.md,
-//! "tools.lock" and "Bumping a tool"): `relink-builder dev tools` (developers, CI, MagicBeanAdmin/Release's ReLink tools workflow) and
+//! "tools.lock" and "Bumping a tool"): `relink-builder dev tools` (developers, CI, the release CI's ReLink tools workflow) and
 //! `relink-packager tools` (a release's jobs), one code over build-tools (the lock and its installer) and
 //! [`store`](super::store).
 //!
@@ -148,7 +148,7 @@ fn check(tools: &[Tool], require: Option<&[String]>) -> bool {
         .collect();
     if !gone.is_empty() {
         console::error(format_args!(
-            "error: not in ReLink's store as tools.lock names them: {}; MagicBeanAdmin/Release's ReLink tools \
+            "error: not in ReLink's store as tools.lock names them: {}; the release CI's ReLink tools \
              workflow (relink-tools.yml) uploads them, docs/dev/reference/releases.md, Bumping a tool",
             gone.join("; ")
         ));

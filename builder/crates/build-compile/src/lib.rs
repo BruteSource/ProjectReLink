@@ -892,7 +892,7 @@ pub fn compile_all(units: &[Unit], keys: &Keys, s: &Session) -> Result<Compiled>
         // always tell an out-of-memory end from another, so there every failure is tried again. A lifted unit whose
         // text was made now is tried again too: its text is made again, and the lift makes the same text from the
         // same inputs, so one that comes out different was changed by the PC's memory or processor, and compiles
-        // now (players' builds stopped on one-character typos in the lift's output: main's #2305))
+        // now (players' builds stopped on one-character typos in the lift's output))
         if !killed && cfg!(unix) && first.is_none() {
             r.send(Event::Unit { name: units[i].name.clone(), seconds: 0.0, result: UnitResult::Failed });
             r.trace(|| tracing::error!(code = "compile_failed", unit = %units[i].name, retried = false, "FAILED {}:\n{text}", units[i].name));

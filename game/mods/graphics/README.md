@@ -1,6 +1,6 @@
 # Graphics (`system/graphics`)
 
-A system mod, always on and required: the declarations of the engine's graphics settings (#2434).
+A system mod, always on and required: the declarations of the engine's graphics settings.
 
 The renderer's picture settings: the Quality preset, output and upscaling, the screen, detail, post-processing, frame generation and latency, and the GPU.
 

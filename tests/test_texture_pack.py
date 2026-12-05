@@ -222,7 +222,7 @@ def check_source():
     if "destroy_gen" in block(src, "void pack_frame() {") + block(src, "void pack_detach(Texture& tex, const char* why) {"):
         raise SystemExit("texture packs must not bump destroy_gen (the upscalers read it as a texture gone)")
     view = block(src, "VkImageView pack_view(Texture* tex,")
-    # (one render thread since #1763: the pack image's layout change, copy and blits go on the upload command buffer, which
+    # (one render thread: the pack image's layout change, copy and blits go on the upload command buffer, which
     # is submitted before the recording that samples it; no segment of a parallel replay can sample it first)
     up = block(src, "bool pack_to_gpu(")
     if "VkCommandBuffer cmd = upload_cmd();" not in up or "vkCmdPipelineBarrier2(cmd, &di);" not in up:

@@ -1,4 +1,4 @@
-// The Quality preset module's (gpu/vk/menu/preset.cpp, #1633) facts that the rest of the menu uses (vk_menu.cpp): Auto
+// The Quality preset module's (gpu/vk/menu/preset.cpp) facts that the rest of the menu uses (vk_menu.cpp): Auto
 // (this PC)'s choice for this PC and its hardware's fingerprint (menu_auto_for_gpu, the capabilities), and what is measured in
 // play (menu_auto_tune, the status). The rules are the game's (relink-game engine_rules).
 #pragma once

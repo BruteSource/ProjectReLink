@@ -116,9 +116,8 @@ colour (DLAA before the bloom, Native HDR), the model sees a proxy and only its 
 upscaler the picture has no jitter, so the model keeps its history from frame to frame; it starts again only on a cut or
 a change of size.
 
-Feature 18 and the `DLSSNR.*` parameter names are not in NVIDIA's public NGX SDK. They come from HypeZ85's Hookshot
-[pull request 1590](https://github.com/NotRexed/Hookshot/pull/1590) (commit `a1f730de`), which TheDevil brought to Longshot
-(#173, #619, #620); the public [OptiScaler DLSS-NR fork](https://github.com/Dagherbou/OptiScaler_DLSSNR) (Dagherbou,
+Feature 18 and the `DLSSNR.*` parameter names are not in NVIDIA's public NGX SDK. They come from HypeZ85's work, which TheDevil brought
+over (NOTICE.md); the public [OptiScaler DLSS-NR fork](https://github.com/Dagherbou/OptiScaler_DLSSNR) (Dagherbou,
 GPL-3.0) drives the model the same way. The composition follows the Bloodborne PC port's, which follows that fork's; its
 blend between the picture's own colour and the model's follows RenoDX's DLSS 5 addon (clshortfuse). NVIDIA
 [says](https://forums.developer.nvidia.com/t/official-dlss-5-neural-rendering-plugin-access-for-unreal-engine-5-8-2/382731)

@@ -11,7 +11,7 @@
 //!   phases follow that frame's choice. A step of 1 or more runs as the game has it and keeps the remainder (around
 //!   60 fps steps of 0.98 and 1.02 alternate, and the 0.98 that did not run comes back as a whole step later). A step of
 //!   0 or less (or NaN), and every phase at a cap of 60, run as the game has them, and clear the remainder. (After
-//!   zortos293/Lichii PR #1289 by auz466, GPL-3.0: the same gate as a code patch for the emulator.)
+//!   auz466's patch for Lichii, GPL-3.0: the same gate as a code patch for the emulator.)
 //!   On a frame the gate holds, phase 0 still runs, with a step of 0 ([`sound_job_step_rule`]), and phases 1 and 2 stay
 //!   held: a sound event the game queues for one frame is taken by phase 0's run of that frame, and held it was lost. At
 //!   144 fps the Lens of Truth's on and off sounds (xlink's GlassTruth_On and GlassTruth_Off, queued on the game thread)
@@ -53,7 +53,7 @@
 //!   Link's cap swings far out. While the frame step is over 1 the step context's time is multiplied by it.
 //! - **The cloth's solves above 60 fps** (f_81b47080, `HOS_FPS_CLOTH_60`, on by default; `=0` disables): each solve steps a 60th,
 //!   so above 60 fps running it every frame advances cloth physics faster than real time (exaggerating hair and clothing
-//!   sway in cutscenes at ~130 fps, #2987; at 240 fps four solves ran where the console makes one, holding King Zora's
+//!   sway in cutscenes at ~130 fps; at 240 fps four solves ran where the console makes one, holding King Zora's
 //!   robe at about 55 fps). On a frame whose step is under 1 the job solves only when the game clock has crossed a whole
 //!   60th; every job of one frame makes the same choice.
 //! - **A song's notes** (f_832b2af0, f_832b2dc0): the playback goes on a note when the sound engine's note flag is set,
@@ -1041,12 +1041,12 @@ static CLOTH: SpinCell<4> = SpinCell::new();
 
 /// f_81b47080's head, the cloth's solve job (`hos_game_cloth_solve`): `step_bits` the game's frame step. `false`: the
 /// job returns at once, the cloth held this frame. `HOS_FPS_CLOTH_60` (on by default; `=0` disables): at most 60 solves
-/// a second above a cap of 60 so Havok cloth does not run faster than real time (#2987).
+/// a second above a cap of 60 so Havok cloth does not run faster than real time.
 #[must_use]
 pub fn cloth_solve(step_bits: u32) -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     // Default ON: Havok's cloth solver always advances by 1/60 s per solve, so
-    // running every frame above 60 FPS exaggerates hair/clothing sway (#2987).
+    // running every frame above 60 FPS exaggerates hair/clothing sway.
     let on = *ON.get_or_init(|| switch_on_or("HOS_FPS_CLOTH_60", true));
     let t = timed();
     if !on || !t {
@@ -1368,7 +1368,7 @@ mod tests {
     #[test]
     fn a_held_frame_runs_phase_0_with_no_step_and_skips_the_counting_modules() {
         // (a sound event queued for one frame is taken by phase 0's run of that frame: at 144 fps the Lens of Truth's
-        // on and off sounds were lost on the held ones, ReLink #2721)
+        // on and off sounds were lost on the held ones)
         for fps in [120.0f32, 144.0, 165.0, 240.0] {
             let step = 60.0 / fps;
             let (mut g, mut runs, mut clock) = (SoundGate::default(), 0u32, 0.0f32);
@@ -1507,7 +1507,7 @@ mod tests {
         assert_eq!(ClothGate::from_words(&[0, 0]), ClothGate::default());
         let held = ClothGate { clock: 3.5, solve: false, have: true };
         assert_eq!(ClothGate::from_words(&held.to_words()), held);
-        // At ~130 FPS (step = 60/130), only frames that cross a whole 60th solve (#2987).
+        // At ~130 FPS (step = 60/130), only frames that cross a whole 60th solve.
         let mut g130 = ClothGate::default();
         let step130 = 60.0f32 / 130.0;
         let solved: usize = (0..130)

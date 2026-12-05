@@ -1,4 +1,4 @@
-//! The HUD layout row's Custom placement (#1855): the hearts and magic, the buttons and the minimap each moved and
+//! The HUD layout row's Custom placement: the hearts and magic, the buttons and the minimap each moved and
 //! resized by the player, as one affine transform a group (`host/hos_wide_ui.c`'s `HudTransform`, `place_axis`,
 //! `hud_transform`).
 //!

@@ -1,5 +1,5 @@
 //! The RomFS as the game is served it: the host's file system asks the mods' layers (`content::layers`) before its
-//! own index, through `game.h`'s `hos_mods_romfs`, `hos_mods_file` and `hos_mods_dir_extras` (#2411's names, which
+//! own index, through `game.h`'s `hos_mods_romfs`, `hos_mods_file` and `hos_mods_dir_extras` (the C game's names, which
 //! were `game/mods.c`'s: `host/nn_fs.c` and `host/prompts.c` call them). Also the damaged files' stand-ins
 //! (`hos_stand_in_damaged`, `nn_fs.c`'s OpenFile).
 

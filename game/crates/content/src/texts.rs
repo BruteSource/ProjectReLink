@@ -58,7 +58,7 @@ impl Texts {
         if mod_file.is_some() || self.off {
             return None;
         }
-        // (the builder names its files in lower case, as the key; an organized build's are in data/, #2708)
+        // (the builder names its files in lower case, as the key; an organized build's are in data/)
         let game = self.game_dir.as_ref()?;
         let data = if game.join("data").join("image.bin").is_file() { game.join("data") } else { game.clone() };
         let out = data.join("texts").join(name);
@@ -100,7 +100,7 @@ mod tests {
         assert_eq!(t.file("mals/a/b", None), None);
         assert_eq!(t.file("mals/", None), None);
         assert_eq!(t.file("ui/usen.product.1.sarc.zs", None), None);
-        // (an organized build, #2708: its image and texts in data/)
+        // (an organized build: its image and texts in data/)
         std::fs::create_dir_all(dir.join("data/texts")).unwrap();
         std::fs::write(dir.join("data/image.bin"), b"").unwrap();
         std::fs::write(dir.join("data/texts/usen.product.1.sarc.zs"), b"y").unwrap();

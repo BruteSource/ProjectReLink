@@ -344,7 +344,7 @@ fn on_jitter_view_row_y(cx: &mut SiteCx<'_, '_>) -> i32 {
     0
 }
 
-/// `foliage.impostorFlags` (after the performance path's flags are built, #2736): the performance path forces every
+/// `foliage.impostorFlags` (after the performance path's flags are built): the performance path forces every
 /// change of impostor view to finish in one update (bit 16); the scene's choice for that bit (w8) is put back in w9, so
 /// the views blend as the scene asks and an explicit request to skip the fade stays.
 fn on_foliage_impostor_flags(cx: &mut SiteCx<'_, '_>) -> i32 {
@@ -361,14 +361,14 @@ fn pool_flags_on() -> bool {
     *ON.get_or_init(|| crate::fixes::high_fps::switch_on_or("HOS_POOL_FLAGS_SITES", true))
 }
 
-/// `pool.descFlags` (replaces `mov w1, #0x22` in f_80966440, #2902): the unmapped descriptor pool is CPU_NO_ACCESS
+/// `pool.descFlags` (replaces `mov w1, #0x22` in f_80966440): the unmapped descriptor pool is CPU_NO_ACCESS
 /// (0x21) on PC, nothing on the CPU reads or writes it.
 fn on_pool_desc_flags(cx: &mut SiteCx<'_, '_>) -> i32 {
     cx.guest().set_x(1, if pool_flags_on() { 0x21 } else { 0x22 });
     0
 }
 
-/// `pool.eventFlags` (replaces `mov w1, #0x12` in f_80f69040, #2902): the 4 KB NVNevent pool is CPU_NO_ACCESS (0x11).
+/// `pool.eventFlags` (replaces `mov w1, #0x12` in f_80f69040): the 4 KB NVNevent pool is CPU_NO_ACCESS (0x11).
 fn on_pool_event_flags(cx: &mut SiteCx<'_, '_>) -> i32 {
     cx.guest().set_x(1, if pool_flags_on() { 0x11 } else { 0x12 });
     0
@@ -394,7 +394,7 @@ mod tests {
 
     #[test]
     fn the_unmapped_pools_are_cpu_no_access() {
-        // (#2902: the replaced mov's value; HOS_POOL_FLAGS_SITES unset here, so on)
+        // (the replaced mov's value; HOS_POOL_FLAGS_SITES unset here, so on)
         for (site, flags) in [("pool.descFlags", 0x21), ("pool.eventFlags", 0x11)] {
             let mut regs = guest::Ctx::zeroed();
             regs.x[1] = 0xdead;
@@ -405,7 +405,7 @@ mod tests {
 
     #[test]
     fn foliage_keeps_the_scenes_fade_choice() {
-        // (#2736's check, tests/test_foliage_impostor_flags.py on main: every bit, a skipped fade or not)
+        // (the check of tests/test_foliage_impostor_flags.py upstream: every bit, a skipped fade or not)
         const SKIP_FADE: u64 = 1 << 16;
         const QUALITY_BIT: u64 = 1 << 12;
         for bit in 0..32 {

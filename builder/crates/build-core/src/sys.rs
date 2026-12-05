@@ -32,7 +32,7 @@ pub(crate) fn tree_resident(pid: u32) -> Option<u64> {
     imp::tree_resident(pid)
 }
 
-/// Keeps the PC from sleeping and this process from Windows' power throttling (EcoQoS: issue 87, a background
+/// Keeps the PC from sleeping and this process from Windows' power throttling (EcoQoS, a background
 /// window's build at 0 % CPU) while the build runs. Nothing to do elsewhere.
 pub fn stay_awake() {
     imp::stay_awake();

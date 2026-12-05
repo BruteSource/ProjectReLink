@@ -59,7 +59,7 @@ bool PointerDiagOn() {
 }
 // (EvilOOT) a split address (see PointerDiag) is not bound to the constant buffer pointer on one side of its select or phi;
 // it is left to the run-time search (CollectStorageBuffers, origins.split), which finds whichever bound buffer (or table
-// entry, or pointer table pool) the address really falls in. #410's bug class (EvilOOT's near leaves): bound to one side,
+// entry, or pointer table pool) the address really falls in. Lichii #410's bug class (EvilOOT's near leaves): bound to one side,
 // the other side's reads went to the wrong buffer. The search covers whole pools (the game's culling: characters, fallen
 // leaves and fireflies came back).
 

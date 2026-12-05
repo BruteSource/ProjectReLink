@@ -115,7 +115,7 @@ const PAD_DEFAULT: [i32; SWITCH_N] = [1, 0, 3, 2, 7, 8, 9, 10, 15, 16, 6, 4, 13,
 /// The default keys (those of totk-pc-recomp's docs/controls.md, github.com/valentderah/totk-pc-recomp, MIT): the
 /// mouse's left button Y and right button ZL, WASD the left stick, the arrows or IJKL the camera, Caps Lock walk. Plus
 /// is Tab alone: Enter is the key Steam Input's Desktop layout sends for a pad's A when the game is started outside
-/// Steam, so every A press also opened the game's pause menu (#1992, #1563).
+/// Steam, so every A press also opened the game's pause menu.
 #[allow(clippy::byte_char_slices, reason = "a table of pairs of key codes, each pair written alike")]
 const KEY_DEFAULT: [[u8; 2]; N] = [
     [b'E', 0],

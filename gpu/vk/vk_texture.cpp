@@ -2232,8 +2232,8 @@ bool upload_texel_route(Texture& tex, VkCommandBuffer& cmd, const Staging& s, ui
             vkCmdPushConstants(cmd, bc3t_layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof tp, &tp);
             vkCmdDispatch(cmd, (g.tw + 7) / 8, (g.th + 7) / 8, n);
             encodes.push_back({(uint32_t)group.texels_at, (uint32_t)group.blocks_at, iw, ih, n});
-            // (the buffer's rows and layers in whole blocks (#2015); AMD's Windows driver: one region a layer where the level
-            // is not a multiple of 4, as bc_encode_into's copy, #2006)
+            // (the buffer's rows and layers in whole blocks; AMD's Windows driver: one region a layer where the level
+            // is not a multiple of 4, as bc_encode_into's copy)
             const uint64_t at = group.blocks_at * 16;
             if (dev.policy.bc_copy_per_layer && n > 1 && ((iw & 3) || (ih & 3))) {
                 for (uint32_t j = 0; j < n; ++j)
@@ -4456,7 +4456,7 @@ void gone_note(uint32_t id) {
 
 /// (`completed`: the newest submission the GPU has finished. A render target's image it is done with goes to the pool now, not
 /// at the next present: the next frame is recorded between the two, and its target of the same shape made a new image while
-/// this one waited, to be destroyed unused 120 presents later (first seen in Hookshot-old's 7bba12ad). One the GPU may still
+/// this one waited, to be destroyed unused 120 presents later (first seen in an older build). One the GPU may still
 /// read, a timed-out write-back's source, waits in the dead list as before)
 void destroy_later(Texture& tex, uint64_t completed) {
     gone_note(tex.id);
@@ -6068,7 +6068,7 @@ Texture* texture_touch(Texture* tex, bool for_sampling) {
     // sharing an edge page once re-uploaded garbage over a drawn LUT (the rainbow sky). Opt-in (RX_VK_CPU_OVER_GPU=1): transient render targets share memory the CPU writes for other things, and took that over their texels, and the menus' letters stayed missing with it.
     if (tex->gpu_written && !tex->released) {
         // (relink) and a texture the GPU only cleared: the game's font cache, whose letters the CPU writes as text appears. Its menu text
-        // went missing at random (ReLink issues 40 and 44), whenever the clear reached the image first
+        // went missing at random, whenever the clear reached the image first
         static const bool take = env_on("RX_VK_CPU_OVER_GPU");
         if ((!take && !tex->only_cleared) || tex->checked_epoch == epoch) return tex;
         tex->checked_epoch = epoch;

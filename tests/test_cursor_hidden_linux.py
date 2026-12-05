@@ -1,7 +1,7 @@
 """On Linux the cursor over the game's window hides once the pads or the keys are used, and after the mouse has been still
 for the idle delay while the window has the focus, and shows again when the mouse is used, as on Windows (host/display.c
 gm_cursor_shown, tests/test_cursor_hidden_in_play.py): before, the SDL window (host/posix/display_sdl.c) hid it only while
-the mouse was captured, so a player on a controller had it in the middle of the picture (#892). While it is hidden a move
+the mouse was captured, so a player on a controller had it in the middle of the picture. While it is hidden a move
 of up to 4 units does not bring it back, nor does the first move after the window changed size. The Insert menu shows it,
 and so does losing the focus; coming back with a still mouse starts the delay again, and so does letting the captured mouse
 go.

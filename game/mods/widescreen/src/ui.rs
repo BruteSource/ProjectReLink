@@ -1,7 +1,7 @@
 //! The HUD laid out for the picture's shape (`host/hos_wide_ui.c`): at its 16:9 size, what sits at a side or corner of
 //! its 16:9 canvas moved out (or in) to the screen's, as a layout made for that shape would place it; panes spanning
-//! the canvas drawn the screen's width. The pane planner is ozwaldorf's ("Extended" ultrawide menus,
-//! <https://github.com/NotRexed/Hookshot/pull/2843>), here for the HUD's layouts on every shape, both ways and up and
+//! the canvas drawn the screen's width. The pane planner is ozwaldorf's ("Extended" ultrawide menus),
+//! here for the HUD's layouts on every shape, both ways and up and
 //! down. The menus are not moved (on a narrower screen they are drawn smaller to fit), except with the Ultrawide menus
 //! row at Extended on a wider screen: their layouts are planned as the HUD's are, by the screen's whole extra width,
 //! with the pause menu's pages spaced wider apart and its background drawn in three pieces, and the lists kept at the

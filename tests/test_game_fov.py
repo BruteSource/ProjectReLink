@@ -9,7 +9,7 @@ The lens itself (the factor, the bounds, camera zero's gameplay view, events, br
 when it changes) is tested in Rust: game/crates/game-core/src/camera/lens.rs, and its parity with the native mod it replaced
 was that file's test in the commit before the mod's crate went. The mod's factors are its own test (game/mods/fov/test,
 ReLink.exe mod test). This file was the C's check too (tests/fixtures/game_fov.c, compiled with the site's hook); that
-C and #2411's hos_game_fov export are gone.
+C and the C game's hos_game_fov export are gone.
 
 python -I -B tests/test_game_fov.py
 """
@@ -59,7 +59,7 @@ class FieldOfViewTests(unittest.TestCase):
         self.assertFalse((ROOT / "game/mods/fov/Cargo.toml").exists(), "the native crate is gone")
         self.assertFalse((ROOT / "game/crates/game-core/src/sysmods/fov.rs").exists())
         core = read("game/crates/game-core/src/lib.rs")
-        self.assertNotRegex(core, r"pub mod fov;|no_mangle", "game-core exports nothing: #2411's hos_game_fov is gone")
+        self.assertNotRegex(core, r"pub mod fov;|no_mangle", "game-core exports nothing: the C game's hos_game_fov is gone")
         self.assertFalse((ROOT / "game/crates/game-core/src/fov.rs").exists())
 
     def test_the_setting_keeps_the_rows_key_range_and_id(self):

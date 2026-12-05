@@ -31,7 +31,7 @@ user folder). --watch-from: results of runs of the other build, whose changed fl
 SIGTERM or Ctrl+C ends the game (the bridge's quit, then SIGTERM through its supervisor) and records why.
 
 The scenario (SCENARIO): through the title to the save's spawn (A pressed until Link stands in play, or with --boot-save the
-game started straight in the save, HOS_GAME_BOOT_SAVE: pull request #1577), standing, a scripted walk in the house, the debug
+game started straight in the save, HOS_GAME_BOOT_SAVE), standing, a scripted walk in the house, the debug
 teleport to Hyrule Field, a walk and a camera turn there, the teleport back to Kokiri Forest, and the save folder once the
 game's autosaves have settled. Every press is timed in the game's frames (the bridge's sequence), and every frame is a 60th
 of a second of game time (the 60 cap, Game speed Per frame), so the same presses move Link the same way on any PC at any
@@ -660,7 +660,7 @@ def drive(args, game, run_dir, env, watch, result):
         for step in SCENARIO:
             g.note("step %s: %s" % (step["name"], step["do"]))
             if step["do"] == "control":
-                if args.boot_save:   # (the game loads the save itself: no presses; HOS_GAME_BOOT_SAVE, #1577)
+                if args.boot_save:   # (the game loads the save itself: no presses; HOS_GAME_BOOT_SAVE)
                     first = g.ask("wait", timeout=FIRST_FRAME_S, event="frame", frame=1)
                     if not first.get("ok"):
                         raise Failed("no first frame in %d s" % FIRST_FRAME_S)
@@ -1282,7 +1282,7 @@ def main(argv=None):
 
     def run_flags(q):
         q.add_argument("--save", default=SAVE, help="a save in assets/saves (default %s)" % SAVE)
-        q.add_argument("--boot-save", action="store_true", help="HOS_GAME_BOOT_SAVE=1: no presses at the title (#1577)")
+        q.add_argument("--boot-save", action="store_true", help="HOS_GAME_BOOT_SAVE=1: no presses at the title")
         q.add_argument("--env", action="append", default=[], metavar="NAME=VALUE", help="a switch for the run(s)")
         q.add_argument("--dry-run", action="store_true", help="say what would run, with the queue's commands; start nothing")
 

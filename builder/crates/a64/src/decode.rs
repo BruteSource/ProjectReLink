@@ -649,7 +649,7 @@ mod tests {
             (0x97ffffff, Flow::Call { offset: -4 }),      // bl #-4
             (0x54ffffc1, Flow::CondJump { offset: -8 }),  // b.ne #-8
             (0x34000083, Flow::CondJump { offset: 16 }),  // cbz w3, #16
-            (0xb747ff05, Flow::CondJump { offset: -32 }), // tbnz x5, #40, #-32
+            (0xb747ff05, Flow::CondJump { offset: -32 }), // tbnz x5, #-32
             (0xd61f0200, Flow::JumpReg),                  // br x16
             (0xd63f0100, Flow::CallReg),                  // blr x8
             (0xd65f03c0, Flow::Return),                   // ret
@@ -672,7 +672,7 @@ mod tests {
 
     #[test]
     fn fields() {
-        // tbnz x5, #40, #-32
+        // tbnz x5, #-32
         assert_eq!(decode(0xb747ff05), Some(Insn::Tbz { nonzero: true, rt: Reg(5), bit: 40, offset: -32 }));
         // retaa: RET of x30, authenticated with the A key and SP
         assert_eq!(

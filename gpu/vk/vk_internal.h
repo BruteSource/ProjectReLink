@@ -684,7 +684,7 @@ bool create_image_in_class(ImageNeed& need, VkImage& image, VmaAllocation& alloc
 bool create_aliasing_image(const VkImageCreateInfo& ci, VmaAllocation allocation, VkImage& image);
 /// (dedicated: its own memory object, not a share of a 64 MB block: for the 16 to 32 MB ones that fit two to a block and leave
 /// the rest of it free) (min_align: demand this minimum alignment from the allocator, 0 = VMA's choice; the fallback records
-/// demand 16 because the packed4 layout's vector accesses promise Aligned 16 to SPIR-V, #1477 CS-1)
+/// demand 16 because the packed4 layout's vector accesses promise Aligned 16 to SPIR-V)
 extern thread_local int image_pool_hint;   // vk_vma.cpp (relink): 1 = a game asset (RX_VK_ASSET_POOL), 0 = the rest
 bool create_buffer(uint64_t size, VkBufferUsageFlags usage, bool host_visible, VkBuffer& buffer,
                    VmaAllocation& allocation, void** mapped, bool dedicated = false, uint64_t min_align = 0);

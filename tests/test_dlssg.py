@@ -579,7 +579,7 @@ def line_at(text, marker):
 
 
 def hold_fixture(replay):
-    """HOLD_FIXTURE with vk_replay.cpp's lines in it, cut by markers the merge of #2184 and #2456 has too"""
+    """HOLD_FIXTURE with vk_replay.cpp's lines in it, cut by markers the merge of both has too"""
     after = replay.index("\n", replay.index("\nint64_t present_game_wait = 0;") + 1) + 1
     decls = replay[after:replay.index("struct PendingShot {", after)]
     do = block(replay, "void do_present(const nvn_tex* t, const int crop[4], uint64_t native_generation = 0) {")
@@ -712,10 +712,10 @@ def main():
              "vk_reflex.cpp: %s does not hand over to Streamline's Reflex first" % fn.split("(")[0])
 
     # the present: a game frame's held with the queue's lock let go, then on or off for this one, before vkQueuePresentKHR,
-    # which present_out makes (present ahead, #1702: present_image ends in it, or present_commit later for a deferred one);
+    # which present_out makes (present ahead: present_image ends in it, or present_commit later for a deferred one);
     # every present on the render thread while Streamline's loader is the renderer's
     replay = read("vk_replay.cpp")
-    # its time: the present job's, as do_present took it (present_game_at is frame generation's too, #2184, and do_present
+    # its time: the present job's, as do_present took it (present_game_at is frame generation's too, and do_present
     # takes it once); without Threaded rendering (RX_VK_ASYNC=0) the present is the game's own thread's: no hold there, which
     # would put the game's thread to sleep for the hold and the game under 60 fps (and its wait for the renderer is not
     # known there); and nothing held for a present made outside do_present
@@ -739,7 +739,7 @@ def main():
          "with the time of the present before it")
     need(said["nothing"] == "1", "present_image_with_trial: a present without the game's picture is held")
     need(said["off"] == "1", "present_image_with_trial: a present is held with Streamline's frame generation off")
-    # frame generation's clock (#2184) reads each present's time, the game's own thread's too: 1000 + 250, 2000,
+    # frame generation's clock reads each present's time, the game's own thread's too: 1000 + 250, 2000,
     # 3000 + 10 and 4000 + 20
     need(said["clock"] == "10280", "do_present: frame generation's clock does not read every present job's time and "
          "wait, or without Threaded rendering present_tagged's own (read %s of 10280)" % said["clock"])
@@ -773,7 +773,7 @@ def main():
     need(not re.search(r"motionVectorsInvalidValue\s*=", block(sl, "void dlssg_inputs(")),
          "dlssg_inputs: motionVectorsInvalidValue set (0 marked every still pixel invalid): Streamline's default has none")
 
-    # the Frame generation by row's restart (#2434: the rows are the system mods' settings; the restart Streamline's
+    # the Frame generation by row's restart (the rows are the system mods' settings; the restart Streamline's
     # start takes is not yet asked through them, so only the rule is checked here)
     needed = block(sl, "int dlssg_restart_needed() {")
     need(needed.split("{", 1)[1].lstrip().startswith("if (!dev.device) return 0;"),

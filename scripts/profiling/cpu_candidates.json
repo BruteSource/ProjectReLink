@@ -58,13 +58,13 @@
    "title": "Idle job workers' 20 us sleeps answered by a busy loop",
    "match": "^imp__ZN2nn2os11SleepThread",
    "what": "The game's idle job workers sleep 20 us at a time, very often; under 1 ms the host yields in a loop until the time, keeping a processor busy.",
-   "fix": "The short-sleep timer on PCs with few logical processors (PR 2263, measured with its own code: fps up 9.2 % on 4 logical processors); a cheaper wait elsewhere.",
+   "fix": "The short-sleep timer on PCs with few logical processors (measured with its own code: fps up 9.2 % on 4 logical processors); a cheaper wait elsewhere.",
    "gain": [
     0.3,
     0.6
    ],
    "risk": "low to medium: a longer sleep delays a job's start",
-   "evidence": "measured with PR 2263's own code: on 4 logical processors fps +9.2 % (47.0 to 51.3) and no frame over 250 ms (2 of 4 runs had one before); on 6, CPU a frame -9 % at the same fps. On 16 the timer for every short sleep saved 5 to 13 % of the process's CPU at the same fps and is not proposed there (3 of 32 runs with a 250 ms frame against 0 of 38)"
+   "evidence": "measured with its own code: on 4 logical processors fps +9.2 % (47.0 to 51.3) and no frame over 250 ms (2 of 4 runs had one before); on 6, CPU a frame -9 % at the same fps. On 16 the timer for every short sleep saved 5 to 13 % of the process's CPU at the same fps and is not proposed there (3 of 32 runs with a 250 ms frame against 0 of 38)"
   },
   {
    "id": "event-spin",

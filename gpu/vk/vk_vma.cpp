@@ -917,7 +917,7 @@ bool create_buffer(uint64_t size, VkBufferUsageFlags usage, bool host_visible, V
     // driver allows 243 MB; a save load's or an area's staging took it to 252-277 MB while VRAM as a whole stood at 1.9 of 7.8 GB,
     // and the driver refused every submit after (VK_ERROR_OUT_OF_DEVICE_MEMORY): a black screen, the sound going on. Now such an
     // arena goes to system memory, which the GPU reads as well (the same RAM on an APU). Where no heap has room, made as before
-    // (#1477 CS-1: an address that must be a multiple of min_align — the fallback records, whose packed4 vectors promise
+    // (an address that must be a multiple of min_align — the fallback records, whose packed4 vectors promise
     // Aligned 16 from the base up. VMA 3.3.0 takes the request per buffer: vmaCreateBufferWithAlignment raises the
     // requirements' alignment before allocating (the documented answer, and its docs warn default pools away from it).
     // It aligns where the buffer sits inside a block: the block's own base is Vulkan's, not VMA's, which is why

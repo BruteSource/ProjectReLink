@@ -46,7 +46,7 @@ pub struct Arrival {
 }
 
 /// `HrlField_HasEnteredFirstTime_Adult`: holds the clock while set and the quest that ends the first adult night
-/// (`Meet_DekuTree`) is not Ready (ReLink #1064, #2636). (Not `HrlField_isFirstNightTime_Adult`, 0xf1024b60, which
+/// (`Meet_DekuTree`) is not Ready. (Not `HrlField_isFirstNightTime_Adult`, 0xf1024b60, which
 /// the clock never reads.)
 const FIRST_NIGHT_FLAG: u32 = 0x8592_aa82;
 
@@ -80,9 +80,9 @@ fn first_night_rule(map: &str, child: Option<bool>, set: Option<bool>, event: bo
     if setter { FirstNight::Clear } else { FirstNight::NoSetter }
 }
 
-/// The first adult night's time lock (ReLink #1064, #2636), from the map refresh: [`first_night_rule`] says where.
+/// The first adult night's time lock, from the map refresh: [`first_night_rule`] says where.
 /// The flag is cleared through the game's own Bool setter, which queues the save's copy too (writing the live byte
-/// alone left the save holding the lock, so every load needed the repair again: #2636's log). Said each time it clears;
+/// alone left the save holding the lock, so every load needed the repair again, as a player's log showed). Said each time it clears;
 /// a game build without the setter is said once and the flag left. `HOS_GAME_FIRST_NIGHT_FIX=0` leaves it for a run.
 /// Whether it cleared the flag.
 fn first_night_fix(g: &mut GuestCtx<'_>, mgr: Option<GameData>, map: &str, child: Option<bool>) -> bool {
@@ -973,7 +973,7 @@ impl Traveller {
         lock(&PERF).pose = pose.map(|p| (p, now));
     }
 
-    /// Link's position for the renderer's simulated turf around him (#2772, `game_turf_actor_position`): at each of his
+    /// Link's position for the renderer's simulated turf around him (`game_turf_actor_position`): at each of his
     /// updates, whatever the camera; none for a value no place has (a stray read).
     pub fn turf_actor(actor: u64) {
         let now = host_sys::time::now_ns();
@@ -981,7 +981,7 @@ impl Traveller {
     }
 }
 
-/// Link's position as the simulated turf around him follows it (#2772): fresh (updated within a second) and on a map;
+/// Link's position as the simulated turf around him follows it: fresh (updated within a second) and on a map;
 /// `None` before play, at the title, after a load until his next update.
 #[must_use]
 pub fn turf_actor_position() -> Option<[f32; 3]> {
@@ -1480,7 +1480,7 @@ pub(crate) fn pouch_change(g: &mut GuestCtx<'_>, name: &str, delta: i32) -> Opti
 }
 
 /// Ammunition and the bags that hold it, smallest first. The game keeps as many as the largest bag held holds and
-/// clamps an add past it, so with no bag an add does nothing (the Debug tab's amounts stayed 0: #871, #2335). Seen in
+/// clamps an add past it, so with no bag an add does nothing (the Debug tab's amounts stayed 0). Seen in
 /// the game: a Bomb Bag given comes with 20 bombs (the bigger ones 30, 40; Bombchus need one too), a Bullet Bag with 30
 /// seeds, a Quiver with 30 arrows (40, 50); the smallest Deku Stick or Nut Bag comes empty (it holds 10 sticks, 20
 /// nuts), the bigger ones filled (20 sticks, 30 nuts).
@@ -1504,7 +1504,7 @@ pub fn removal_cut(delta: i32, held: Option<i32>) -> i32 {
 }
 
 /// The weapons that shoot ammunition, and it: the Fairy Bow and the Fairy Slingshot. Unlocked with none of its bags
-/// held, every arrow or seed picked up after stayed 0 (#2416), so a weapon added gives its smallest bag first, as the
+/// held, every arrow or seed picked up after stayed 0, so a weapon added gives its smallest bag first, as the
 /// game's chest does.
 pub const WEAPON_AMMO: &[(&str, &str)] =
     &[("Weapon_Range_Bow", "Item_Arrow_Normal"), ("Weapon_Range_SlingShot", "Item_DekuSeed")];
@@ -1553,7 +1553,7 @@ pub(crate) fn pouch_add(g: &mut GuestCtx<'_>, name: &str, delta: i32) -> Option<
 
 /// Bottles. The game keeps them in five slots, not as a pouch content: its count by name reads 0 for `Item_Bottle`,
 /// `Weapon_Bottle` and every `Item_Bottle_*` with bottles held, and it refuses the removal of one (status 3), so the
-/// Empty Bottle row showed 0 and Left did nothing (#803, #2335). Slot X (A to E) is the struct
+/// Empty Bottle row showed 0 and Left did nothing. Slot X (A to E) is the struct
 /// `PlayerStatus.AssignableItem.BottleInfo.BottleX`: the Bool `.IsValid` (a bottle is there) and the Enum `.BottleItem`
 /// (what is in it, by the hash of its name: Empty, RedPotion, GreenPotion, BluePotion, BlueFire, Fish, Letter, BigPoe,
 /// Poe, Bug, Fairy, MaxMilk, HalfMilk; Empty while no bottle is there too). Seen in the game: `Item_Bottle` +1 (the add,
@@ -1729,7 +1729,7 @@ struct Perf {
     map: String,
     /// Link's position and the camera's yaw and pitch, and when.
     pose: Option<([f32; 5], i64)>,
-    /// Link's position for the simulated turf around him, and when (#2772: [`turf_actor_position`]).
+    /// Link's position for the simulated turf around him, and when ([`turf_actor_position`]).
     turf: Option<([f32; 3], i64)>,
 }
 
@@ -1833,7 +1833,7 @@ mod tests {
         // (another game build: no setter, so nothing is written)
         assert_eq!(first_night_rule("HyruleField_Adult", adult, Some(true), false, false), NoSetter, "no setter");
         assert_eq!(first_night_rule("Market_Adult", adult, Some(true), false, false), Leave, "no setter, the Market");
-        // (the flag's real name: #2298 called it HrlField_isFirstNightTime_Adult, another Bool the clock never reads)
+        // (the flag's real name: an earlier fix called it HrlField_isFirstNightTime_Adult, another Bool the clock never reads)
         assert_eq!(crate::flags::hash(b"HrlField_HasEnteredFirstTime_Adult"), FIRST_NIGHT_FLAG);
         assert_ne!(crate::flags::hash(b"HrlField_isFirstNightTime_Adult"), FIRST_NIGHT_FLAG);
     }
@@ -1935,7 +1935,7 @@ mod tests {
         assert_eq!(bag_needed("Item_DekuStick", [Some(0), None, None]), Some("Item_StickBag_Small"));
         assert_eq!(bag_needed("Item_Arrow_Normal", [None, None, None]), None, "nothing known: no bag given");
         assert_eq!(bag_needed("Item_Hookshot", [Some(0), Some(0), Some(0)]), None, "no ammunition");
-        // (#2416: the Fairy Bow and the Fairy Slingshot unlocked with no bag: every arrow or seed picked up after stayed 0)
+        // (the Fairy Bow and the Fairy Slingshot unlocked with no bag: every arrow or seed picked up after stayed 0)
         assert_eq!(bag_needed("Weapon_Range_Bow", [Some(0), Some(0), Some(0)]), Some("Item_Quiver_Small"), "the Bow");
         assert_eq!(bag_needed("Weapon_Range_SlingShot", [Some(0), None, None]), Some("Item_BulletBag_Small"));
         assert_eq!(bag_needed("Weapon_Range_Bow", [Some(0), Some(1), Some(0)]), None, "a Quiver is held");

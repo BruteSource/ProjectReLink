@@ -1,4 +1,4 @@
-"""The DLSS FG through setting (main #2926): who runs NVIDIA DLSS Frame Generation's frames, NVIDIA Streamline or NVIDIA's
+"""The DLSS FG through setting: who runs NVIDIA DLSS Frame Generation's frames, NVIDIA Streamline or NVIDIA's
 NGX, chosen in the game. Game-free, no compiler.
 
 With NVIDIA Streamline's files beside the game's exe, Streamline made DLSS FG's frames whenever the saved rows asked for

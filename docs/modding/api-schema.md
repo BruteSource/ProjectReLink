@@ -23,7 +23,7 @@ fake game with `ReLink.exe mod test`.
 > with `api::claims`, over `game_core::pad` and `game_core::camera`; they brought the schema's [handles](#handles) and
 > [filters](#filters). `relink/rules` and `relink/actors` (M7 pieces 2 and 4) are `api::services::rules` and
 > `api::services::actors` over `game_core::rules`, `game_core::rewards` and `game_core::actors` (its spawning over `game_core::spawn`, the
-> create co-op's #68 makes its bodies with; its attaching and answers over `game_core::attach` and `game_core::queries`);
+> create the co-op work makes its bodies with; its attaching and answers over `game_core::attach` and `game_core::queries`);
 > `relink/settings`, `relink/permissions`, `relink/time` and `relink/dev` (M4) are `api::settings`,
 > `api::perms`, `api::services::time` and `api::services::dev`. `relink/audio` is `api::services::audio` over
 > `api::services::audio_mix` (decoding on a thread of its own, the mods' bus mixed by `host/nn_audio.c`'s mixer through

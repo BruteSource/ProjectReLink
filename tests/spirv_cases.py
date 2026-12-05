@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The screen-effect template's shared cases (B: the review of #2822's Renderer suggestion): hand-made SPIR-V modules,
+"""The screen-effect template's shared cases (B: from a review of the Renderer suggestion): hand-made SPIR-V modules,
 each with what the check says of it, written to tests/data/spirv_cases.json. Both checks read that one file and must say
 the same of every case: the renderer's C (gpu/vk/fx_spirv.h, tests/test_gfx_effects.py) and the game side's Rust port
 (game/crates/api/src/spirv.rs, its tests). `ok` for a module taken, else the refusal's words, whole.

@@ -1,4 +1,4 @@
-// The renderer's part of the controller's settings (#1633, #405): Test vibration, and what plays the controller, which the
+// The renderer's part of the controller's settings: Test vibration, and what plays the controller, which the
 // host writes back. The settings themselves (Controller in background, the sticks' dead zone, Vibration and its strength)
 // are the controls area mod's, which the host reads from the game's snapshot (HOS_SETTING).
 #include "menu_module.h"
@@ -7,7 +7,7 @@
 #include <atomic>
 #include <string>
 
-#include "menu/settings_apply.h"   // (#2434: MENU_PRESS)
+#include "menu/settings_apply.h"   // (MENU_PRESS)
 
 namespace mkwvk {
 
@@ -19,7 +19,7 @@ std::atomic<int> vibration_status_cache{0};   // (no controller until the host r
 // (under Test vibration's help: what plays the controller now; every one, for the help's height)
 // (end of the vibration texts: tests/test_vibration_menu.py compiles them)
 
-// (#2434: its buttons by their keys, apart from the rows: the game's typed press)
+// (its buttons by their keys, apart from the rows: the game's typed press)
 MENU_PRESS(test_vibration, "test_vibration", false) { menu_rumble_test(); }
 
 } // namespace mkwvk

@@ -2,7 +2,7 @@
    own, for the game's Rust (game/crates/host-sys binds every function of game_host.h by its name; Rust cannot call a static
    inline or name a macro). Each says which host part it stands on. */
 #include "game_host.h"
-#include "game_settings.h"   /* (#2434) the renderer's status: hos_input_held */
+#include "game_settings.h"   /* the renderer's status: hos_input_held */
 #include <stdlib.h>
 #include <string.h>
 

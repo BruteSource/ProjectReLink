@@ -1,7 +1,7 @@
 # HDR (`system/hdr`)
 
 A system mod, always on (the player may switch it off): HDR10 out on an HDR display, and RenoDX's PsychoV35 tone map for the game's own
-HDR (#2434; it was the renderer's Tone mapper row and its `scene_tonemap_pass.h` and `psychov35.h`).
+HDR (it was the renderer's Tone mapper row and its `scene_tonemap_pass.h` and `psychov35.h`).
 
 ## Settings and keys
 

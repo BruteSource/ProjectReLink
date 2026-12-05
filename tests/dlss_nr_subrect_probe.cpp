@@ -30,7 +30,7 @@ int wmain(int argc, wchar_t** argv) {
     auto gipa = (PFN_vkGetInstanceProcAddr)GetProcAddress(module, "vkGetInstanceProcAddr");
     auto create_instance = (PFN_vkCreateInstance)gipa(nullptr, "vkCreateInstance");
     VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
-    app.pApplicationName = "Hookshot synthetic NR subrect probe", app.apiVersion = VK_API_VERSION_1_3;
+    app.pApplicationName = "ReLink synthetic NR subrect probe", app.apiVersion = VK_API_VERSION_1_3;
     VkInstanceCreateInfo ic{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO}; ic.pApplicationInfo = &app;
     VkInstance instance{};
     if (create_instance(&ic, nullptr, &instance) != VK_SUCCESS) return 2;

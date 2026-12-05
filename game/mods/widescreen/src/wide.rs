@@ -13,8 +13,8 @@
 //! The sites and what each does come from NX2navi's recomp/patches-v111.txt, where they are credited to Ivan0xFF (MIT,
 //! "The matrix-update, UI and movie sites: Copyright (c) 2026 Ivan0xFF"); the picture and scene size sites are the
 //! same constants that file names; the save picture's site is ReLink's own. Each is logic after the original
-//! instruction instead of a replacement of it. The HUD's layout sites are from
-//! <https://github.com/NotRexed/Hookshot/pull/2843> (ozwaldorf's pane planner, "Extended" ultrawide menus).
+//! instruction instead of a replacement of it. The HUD's layout sites are
+//! ozwaldorf's pane planner's ("Extended" ultrawide menus).
 //!
 //! What is here: the sizes and the HUD's scales as numbers ([`wide_size`], [`UiShape`]), each site's register logic as
 //! a function of the values it reads, the game's layouts and panes ([`Layout`], [`Pane`]), the pause menu
@@ -83,7 +83,7 @@ pub fn wide_clamp(want: f64) -> f64 {
 /// The most pixels a widescreen picture takes by default: 5120 x 2160's (a 21:9 screen at the 4K output; 7680 x 1440,
 /// 48:9 at 1440, has as many). The game's render targets come from a pool scaled with the picture's pixels: 915 MB for
 /// that, from the game's 305 MB for 2560 x 1440. (It was 3840 x 2160's: a 32:9 screen at the 4K output made a picture
-/// whose pool ran out as Kokiri Forest loaded, issue 1031.)
+/// whose pool ran out as Kokiri Forest loaded.)
 pub const WIDE_MAX_PX: f64 = 5120.0 * 2160.0;
 
 /// The most pixels a widescreen picture takes (`hos_wide_max_px`): the switch `HOS_WIDE_MAX_PX=<pixels>`'s value
@@ -289,7 +289,7 @@ pub fn ratio(g: &mut GuestCtx<'_>, site: layout::RatioSite, ratio: f32) {
 }
 
 /// `wide.clearance` and `wide.clearanceFollow`: the camera's near-plane clearance sphere keeps the game's ratio, not
-/// the picture's (issue 1703): a ratio just loaded that is the picture's `ratio` (not 16:9) becomes 16:9 again.
+/// the picture's: a ratio just loaded that is the picture's `ratio` (not 16:9) becomes 16:9 again.
 /// Whether it changed (the diagnostics count it).
 pub fn clearance(g: &mut GuestCtx<'_>, site: layout::ClearanceSite, ratio: f32) -> bool {
     if ratio > 0.0 && ratio != layout::SIXTEEN_NINE && g.vreg_f32(site.vreg) == ratio {

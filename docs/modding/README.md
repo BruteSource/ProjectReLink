@@ -100,7 +100,7 @@ How to do one thing, each starting with an example:
   as sources ([publishing](publishing.md)).
 - **Published packages**: there are no npm packages. `ReLink.exe mod init` is the project template, and `mod types`
   writes the API's types into the mod.
-- **Co-op** ([#68](https://github.com/pixl27/ProjectReLink/pulls)), and with it the API for game modes in a
+- **Co-op**, and with it the API for game modes in a
   room.
 
 ## For people working on ReLink

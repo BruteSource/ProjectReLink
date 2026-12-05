@@ -92,7 +92,7 @@ the same with `\`.
 | Root | The game may | Notes |
 |---|---|---|
 | the game folder | read, list | never written: not `bin/`, `relink_env.txt`, `image.bin`, the game files' index `relink_romfs.idx`, `relink_version.txt`, `system_mods/` or `mods/` |
-| the game folder's `cache/`, `logs/`, `modcache/`, `perf_pending/`, `perf_sent/` (`GAME_SUBDIRS`) | write (make, remove and rename in) | the pipeline caches, the button prompts, the diagnostic files a switch writes (the run's log is the builder's), the performance summaries. An organized game folder (#2708: its image in `data/`) keeps `logs/`, `perf_pending/` and `perf_sent/` in `diagnostics/` (`DIAGNOSTICS`). Not `bug-reports/`: the crash records and the Bug report are the builder's. Not `user/`: a user folder there is served as a user folder (below) |
+| the game folder's `cache/`, `logs/`, `modcache/`, `perf_pending/`, `perf_sent/` (`GAME_SUBDIRS`) | write (make, remove and rename in) | the pipeline caches, the button prompts, the diagnostic files a switch writes (the run's log is the builder's), the performance summaries. An organized game folder (its image in `data/`) keeps `logs/`, `perf_pending/` and `perf_sent/` in `diagnostics/` (`DIAGNOSTICS`). Not `bug-reports/`: the crash records and the Bug report are the builder's. Not `user/`: a user folder there is served as a user folder (below) |
 | the user folder (`--user`, else `~/.local/share/relink` or `%APPDATA%\ReLink`) | list | the launcher's `launcher/` in it (settings, builds, toolchains) is neither read nor written. An older build's `user/` in the game folder that still holds saves stays where it is and is served as the user folder, on both systems: the builder chooses (finishing or undoing a move a game left cut) and tells the confined game in its `hello`, so a confined game moves no saves; the move runs only unconfined (`HOS_SANDBOX=0`); a `user/` that is a link is served under its real path and the link's |
 | the user folder's `save/`, `save-work/`, `temp/`, `cache/`, `nfc/`, `recordings/`, `logs/`, `modcache/`, `modstore/`, `screenshots/` (`USER_SUBDIRS`) | write | the saves and their work copies, locks and journals, the input recordings, the script mods' data and settings, the mods' screenshots (`gfx.screenshot`) |
 | a launcher profile's `saves/` ([profiles](profiles.md)) | list | its `save/`, `save-work/` and `modstore/` (the mods' per-save data) written |
@@ -734,7 +734,7 @@ network) is the builder's channel's.
 
 ### ProgramData's path
 
-On some PCs Windows refuses the container `SHGetKnownFolderPath(FOLDERID_ProgramData)` (an RTX 3080's, #3085; why is
+On some PCs Windows refuses the container `SHGetKnownFolderPath(FOLDERID_ProgramData)` (an RTX 3080's; why is
 not known). NVIDIA's NGX asks it before anything else, for its models folder, and gives up when refused
 (`NGXGetPath failed to obtain path to models`): no DLSS. The builder asks Windows for that folder outside the container and
 hands it to the game (`RELINK_SANDBOX_PROGRAMDATA`, a drive's whole path); the file layer patches
@@ -845,7 +845,7 @@ other processes' named objects. To be checked by a run, each with the log's `san
 | **A restart from the Insert menu** | the builder starts the game again (the channel's `restart`): the game starts no process (`PROCESS_CREATION_CHILD_PROCESS_RESTRICTED`), and a builder that does not take it leaves the game only exiting | the restart comes back, still confined (`sandbox: in the AppContainer`) |
 | **The control bridge** (`HOS_CONTROL`, development only) | the builder serves it ([control-bridge](control-bridge.md)) | `dev.py` tools that use it |
 
-The Test Farm's sandbox check (#544's AppContainer) is where these are settled: one run on each GPU vendor with a script
+The Test Farm's sandbox check (the AppContainer one) is where these are settled: one run on each GPU vendor with a script
 mod on, a window, sound and pads, with `HOS_SANDBOX=1`, and the same run without it to compare. On a Windows run with
 it on, a step that fails ends the start with its error line, but a step that succeeds
 and leaves something broken (a pad, a driver's cache) is found by comparing with the default.

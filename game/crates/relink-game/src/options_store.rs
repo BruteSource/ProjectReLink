@@ -131,7 +131,7 @@ impl OptionsDoc {
 
     /// Whether the file has a setting's line: any `key=` but the builder's `compile_shaders=` and the launcher's
     /// `game_language=` (a folder whose file holds only them is a first start, as the renderer's `has_options` said;
-    /// the launcher's Game language can write its line into a profile before the game ever started with it, #2794).
+    /// the launcher's Game language can write its line into a profile before the game ever started with it).
     #[must_use]
     pub fn has_options(&self) -> bool {
         self.lines
@@ -182,7 +182,7 @@ pub enum Saved {
 /// the game languages the mods add (`api::game_languages`).
 pub const GAME_LANGUAGES: [&str; 16] = api::game_languages::STOCK;
 
-/// The line the player's game language is kept in (#2794): `game_language=<code>` (`pt-BR`), the player's choice, which
+/// The line the player's game language is kept in: `game_language=<code>` (`pt-BR`), the player's choice, which
 /// the host reads at the start (`host/nn_applet.c`) and the launcher's Game language writes for the profile too.
 pub const GAME_LANGUAGE_LINE: &str = "game_language";
 
@@ -435,7 +435,7 @@ pub fn migrate(doc: &OptionsDoc, values: &mut BTreeMap<String, Saved>, aspect: O
 /// document, before the bindings table reads them. Before 3 the mouse's buttons were no bindings, and `key_y` and
 /// `key_zl` written without them pressed Y and ZL by themselves: each goes into its control's empty second slot when no
 /// other control has it. Before 8 Plus was Tab and Enter, and Enter is what controller software sends for a pad's A
-/// (#1992): that old default pair is Tab alone. A pair the player chose is kept.
+///: that old default pair is Tab alone. A pair the player chose is kept.
 pub fn migrate_controls(doc: &mut OptionsDoc) {
     const VK_LBUTTON: i64 = 1;
     const VK_RBUTTON: i64 = 2;
@@ -607,7 +607,7 @@ mod tests {
 
     #[test]
     fn the_game_language_is_read_and_written_by_its_code() {
-        // (#2794: game_language=<code>, the host's at the next start: the value its place in the game's languages plus one)
+        // (game_language=<code>, the host's at the next start: the value its place in the game's languages plus one)
         let decls = area_decls();
         let v = read_values(&OptionsDoc::parse("game_language=PT-br\n"), &decls);
         assert_eq!(v["game_language"], Saved::Int(9), "pt-BR, any case");
@@ -675,7 +675,7 @@ mod tests {
         assert_eq!(moved("key_y=89,0\nkey_zl=81,0\n"), "key_y=89,1\nkey_zl=81,2\n");
         assert_eq!(moved("key_y=89,0\nkey_a=1,0\n"), "key_y=89,0\nkey_a=1,0\n", "the left button taken: Y kept");
         assert_eq!(moved("options_version=3\nkey_y=89,0\n"), "options_version=3\nkey_y=89,0\n", "from 3 on: chosen");
-        // (before version 8: Plus's Tab and Enter, Steam Input's Desktop layout's A, becomes Tab alone, #1992)
+        // (before version 8: Plus's Tab and Enter, Steam Input's Desktop layout's A, becomes Tab alone)
         assert_eq!(moved("options_version=7\nkey_plus=9,13\n"), "options_version=7\nkey_plus=9,0\n");
         assert_eq!(moved("options_version=8\nkey_plus=9,13\n"), "options_version=8\nkey_plus=9,13\n", "chosen");
         assert_eq!(moved("options_version=7\nkey_plus=13,0\n"), "options_version=7\nkey_plus=13,0\n", "Enter alone");

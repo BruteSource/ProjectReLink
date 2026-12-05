@@ -454,7 +454,7 @@ impl Tools {
                 Ask::Teleport(i) => code = Action::Teleport(i).code(),
             }
         }
-        // (issue 1113) an input recording's playback gives the recording's actions at their frame and takes none of
+        // an input recording's playback gives the recording's actions at their frame and takes none of
         // the player's (the menu's, the live file's, the bridge's, which is told so)
         let live = code;
         let (given, dropped) = host_sys::movie::action(live);
@@ -710,7 +710,7 @@ fn controller_moves() -> bool {
         .is_some_and(|f| mem::read::<u64>(layout::CONTROLLER_VTABLE, layout::CONTROLLER_MOVE_SLOT) == Some(f.0))
 }
 
-/// (issue 1113, `HOS_INPUT_SYNC`) Link put at `pos` through the game's own move of his character controller, as
+/// (`HOS_INPUT_SYNC`) Link put at `pos` through the game's own move of his character controller, as
 /// Mark and Return do, so his physics body moves with him (`game_put_link`); `false` when the controller or the move is
 /// not there.
 pub fn put_link(g: &mut GuestCtx<'_>, components: u64, pos: [f32; 3]) -> bool {

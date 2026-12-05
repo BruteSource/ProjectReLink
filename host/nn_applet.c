@@ -28,8 +28,8 @@ HLE(_ZN2nn2oe17FinishStartupLogoEv) { hos_log("oe: startup logo finished"); }
    over a choice: game/crates/relink-game options_store.rs Codec::Language, build-driver folder.rs put_language); else a
    language.txt beside the exe that a build from before left and no build has moved into the settings yet (build-driver
    folder.rs settle_language): its first line that is not blank or a comment; else English (US). No build writes
-   language.txt now, and the game writes none (the maintainer's call). The 16 languages in romfs/Mals. After SkyboundTotk PR 16
-   by sardigital. */
+   language.txt now, and the game writes none (the maintainer's call). The 16 languages in romfs/Mals. After
+   sardigital's work. */
 static const struct { const char *code, *name; } languages[] = {
     {"en-US", "English (US)"},       {"en-GB", "English (UK)"},       {"fr", "French (France)"},     {"fr-CA", "French (Canada)"},
     {"de", "German"},                {"it", "Italian"},               {"es", "Spanish (Spain)"},     {"es-419", "Spanish (Latin America)"},
@@ -240,7 +240,7 @@ uint32_t hos_output_size(int height) {
    than 3840 x 2160 (a size of the player's own, up to 7680 x 2160's pixels: hos_output_parse) keeps its pool to 900 MB:
    5120 x 2880 scales to 1220 MB and 7680 x 2160 to about 1373 MB, and 1220 and 1000 MB both failed the game's own reservation
    at boot; at 900 MB 5120 x 2880 boots and plays with the 3D at the full size. 7680 x 2160 uses that same 900 MB. */
-/* (issue 2274) The sun's shadow size past 3072 the pool has room for (game/mods/shadows, host/shadow_res.h): Highest's
+/* The sun's shadow size past 3072 the pool has room for (game/mods/shadows, host/shadow_res.h): Highest's
    for the picture's shape (none at 16:9 and narrower, the game's 3072; 4512 at 21:9, 5120 at 32:9), or HOS_SHADOW_RES's; 0 none. Set with the pool's size. */
 volatile uint32_t hos_shadow_res_granted;
 uint64_t hos_rt_pool_size(uint64_t game) {
@@ -253,7 +253,7 @@ uint64_t hos_rt_pool_size(uint64_t game) {
     const uint64_t minimum = 512ULL << 20, most = 900ULL << 20;
     const int big = (uint64_t)hos_output_size(0) * hos_output_size(1) > 3840ULL * 2160;
     const uint64_t pool = e ? strtoull(e, NULL, 0) << 20 : scaled < minimum ? minimum : big && scaled > most ? most : scaled;
-    /* (issue 2274) Room for the sun's larger shadow map: HOS_SHADOW_RES's size, or Highest's for the picture's shape; an
+    /* Room for the sun's larger shadow map: HOS_SHADOW_RES's size, or Highest's for the picture's shape; an
        explicit HOS_RT_POOL_MB is taken as it is, and the wide size only while the pool stays within the 900 MB most */
     const int forced = game_shadow_res_switch(getenv("HOS_SHADOW_RES"));
     uint32_t sun = forced > 0 ? (uint32_t)forced : forced < 0 ? 0 : game_shadow_res_wide((uint32_t)wide, (uint32_t)(wide >> 32));

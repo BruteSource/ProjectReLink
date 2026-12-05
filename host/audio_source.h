@@ -66,7 +66,7 @@ enum {
     /* a channel's samples in this wave, the one in memory. A prefetch wave (most of the game's longer stereo sounds:
        the menu's, the ocarina's) holds each channel's first samples only and the rest is streamed; its +0x30 names
        where the samples are in the whole wave, past this one, so it agrees with +0x34 for the first channel alone
-       (issue 2725: a menu sound's second channel went unclassed and stayed on the TV) */
+       (a menu sound's second channel went unclassed and stayed on the TV) */
     BWAV_CHANNEL_SAMPLES = 0x34,
     BWAV_ALIGN = 0x40,
     BWAV_MAX_BEFORE = 0x10000,  /* how far before its samples a wave's header can be (6 channels' prefetch: 0xa200) */

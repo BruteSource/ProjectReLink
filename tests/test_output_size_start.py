@@ -1,5 +1,5 @@
 """The Output resolution the run started with reaches the renderer's rows whichever comes first, the game's first settings
-snapshot or menu_init (#2434). No game or GPU needed: MENU_SETTINGS(output_size) of gpu/vk/vk_menu.cpp is compiled with a
+snapshot or menu_init. No game or GPU needed: MENU_SETTINGS(output_size) of gpu/vk/vk_menu.cpp is compiled with a
 stub of what it asks.
 
 A snapshot before menu_init is kept and applied in menu_init's start pass (menu::starting()); one after it reaches the

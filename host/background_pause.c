@@ -10,7 +10,7 @@
    (host/display.c, host/posix/display_sdl.c), with a timeout of PAUSE_LOOK_MS to look again for an overlay gone: nothing
    spins. The game's workers wait for the main thread; the renderer, its presenter and frame generation's display thread get
    no new frame and wait for one; the GPU finishes the last frame and idles. Nothing of the presents is changed: the last one
-   stays on the screen, and the swapchain is never touched (the Alt+Tab holds of #1482 and #2083 are the presenter's own).
+   stays on the screen, and the swapchain is never touched (the Alt+Tab holds are the presenter's own).
    The audio renderer (host/nn_audio.c) fades its last frame out, then mixes nothing and signals the game's sound thread no
    more until the game goes on; its voices go on from the sample they stopped at, without a burst.
 

@@ -33,7 +33,7 @@
 //! (the game's sandbox makes its rules on those files at the start, so they are never replaced; `profile.json.bak`
 //! holds the text while it is written: launcher_profile::write_in_place).
 //!
-//! `profile.json` is read the way #2286's `launcher_profile::Profile` reads it (one object, no key twice, `"v"` 1 or
+//! `profile.json` is read the way `launcher_profile::Profile` reads it (one object, no key twice, `"v"` 1 or
 //! none, every value kept as its text): when that crate is in this tree, the file's half of this module becomes it.
 
 use std::io::Write as _;
@@ -113,7 +113,7 @@ impl ProfileError {
         Self::Unreadable { path: path.into(), why: why.into() }
     }
 
-    /// The op's error code: `busy` (locked), `profile_unreadable` (#2286's name), `not_found`, `refused`,
+    /// The op's error code: `busy` (locked), `profile_unreadable` (the launcher's name), `not_found`, `refused`,
     /// `hash_mismatch` (a store's blob), `failed`.
     #[must_use]
     pub fn code(&self) -> &'static str {
@@ -165,7 +165,7 @@ fn read_file(path: &Path, max: usize) -> Result<Option<Vec<u8>>> {
 
 // ---- the edit lock
 
-/// The profile's edit lock, held until dropped: #2286's (`launcher_profile`), the one every program that writes a
+/// The profile's edit lock, held until dropped: `launcher_profile`'s, the one every program that writes a
 /// profile takes.
 pub use launcher_profile::EditGuard;
 

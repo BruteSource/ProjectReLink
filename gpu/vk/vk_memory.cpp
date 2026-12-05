@@ -1020,7 +1020,7 @@ void memory_collect_written() {
         // recording's write-back. With RX_VK_CAPTURE=0 this is the only report of the game's writes (capture_make returns
         // first). Not the ones left to the next capture: take_capture reports those when the replay comes to it. Told here,
         // this recording's write-back filled them from guest memory, the game's newer words with it, and put the mirror's
-        // older ones over them (issue 2992; tests/test_wb_pending_capture.py)
+        // older ones over them (tests/test_wb_pending_capture.py)
         shadow_written_collected(stamped.data(), (int64_t)stamped.size());
     }
     if (pages) host->free_pages(pages);
@@ -3784,7 +3784,7 @@ bool take_capture(std::unique_ptr<Capture> c, uint64_t value, uint64_t completed
     // (the write-back diff's shadows hear of the capture's pages here, in the replay's order, not as capture_make makes it. With
     // the replay behind, the write-backs of the submissions before come after that: a page unknown to its shadow there is filled
     // from guest memory with the words the game has written since, the mirror's older ones differ from them, and the diff put
-    // them back over the game's (issue 2992: torch flames). tests/test_wb_pending_capture.py)
+    // them back over the game's (torch flames). tests/test_wb_pending_capture.py)
     if (!c->pages.empty()) shadow_written(c->pages.data(), (int64_t)c->pages.size());
     bool fixed = false;   // (the late pages fixed on the GPU, no wait: late_fix_take)
     static thread_local std::vector<uint32_t> deferred;   // (indices into c->pages: late pages left to their reads)
@@ -4733,7 +4733,7 @@ double st_sparse_bind_ms = 0;
 VkSemaphore sparse_tl = VK_NULL_HANDLE;
 std::atomic<uint64_t> sparse_tl_value{0};   // (the latest value a bind signals; written under dev.present_mu)
 std::deque<std::pair<uint64_t, std::vector<VmaAllocation>>> sparse_frees;   // (unbound memory, freed once the count passes)
-// (relink, #1622) The sparse mirrors' block, the largest sparse_fill has seen (alignments are powers of two: every
+// (relink) The sparse mirrors' block, the largest sparse_fill has seen (alignments are powers of two: every
 // mirror's block divides it): sparse_bind_infos cuts RADV's unbinds on its edges
 VkDeviceSize sparse_unbind_block = 0;
 uint64_t sparse_tl_done() {
@@ -4748,7 +4748,7 @@ bool sparse_bind_infos(std::vector<VkSparseBufferMemoryBindInfo> infos, uint64_t
     const auto t0 = std::chrono::steady_clock::now();
     // The driver accepts a contiguous range in one VkDeviceMemory. Keep the original
     // per-block lists for the caller's rollback and eventual independent unbinds.
-    // (relink, #1622) On RADV an unbind goes in ranges of at most `most`. RADV over the kernel's GEM_VA2 (SteamOS 3.10's
+    // (relink) On RADV an unbind goes in ranges of at most `most`. RADV over the kernel's GEM_VA2 (SteamOS 3.10's
     // Mesa 26.2.0-devel) maps a sparse-resident buffer's unbound blocks from its 8 MiB zeroed buffer in chunks, each
     // chunk's mapping as long as the whole unbind, and the kernel refuses one past that buffer's end (EINVAL): the device
     // was lost at the first mirror given back, a run of 20 MB. RADV also joins an info's consecutive binds that meet
@@ -5522,7 +5522,7 @@ static void wb_skips_report() {
     for (auto& kv : wb_skips) kv.second.bytes = 0, kv.second.n = 0;
 }
 
-// ---- (from PR 430, YunaraDebugs) Readback pages: GPU results the CPU reads (invalidate) and then writes, as the game's exposure meter (a
+// ---- (after YunaraDebugs' work) Readback pages: GPU results the CPU reads (invalidate) and then writes, as the game's exposure meter (a
 // sum the GPU adds into each frame; the CPU reads it and stores 0 back). On the console the GPU adds into that memory as it is when
 // its work runs, the CPU's 0 included. Here it adds into the pool's mirror, which takes the CPU's 0 only at a mirror sync of a submit
 // made after it: one made just before (the game's threads overlap) adds onto the old sum, the CPU reads 2x the next frame and 0 the
@@ -6561,7 +6561,7 @@ void imports_give_back() {   // (pools_mu held)
         release_uncovered(lo, hi);   // (relink: what the game freed under it goes back to Windows)
     }
     // (relink) Default by OS and vendor: on off Windows, and on Windows NVIDIA (below); off on Windows AMD and Intel (device
-    // losses on Intel Arc and AMD right after imports went back, issues 17, 309 and 571): RX_VK_IMPORT_HIGH=85 turns it on
+    // losses on Intel Arc and AMD right after imports went back): RX_VK_IMPORT_HIGH=85 turns it on
     // there. Retired imports have their own valve at the same watermarks (retired_imports_give_back), on by default on Windows
     // AMD and Intel whatever the budget: that one frees pools nothing uses any more, this one pools still live that have been idle
     // (import_high_pct, import_low_pct and import_cap_mb, once RX_VK_IMPORT_HIGH, _LOW and _CAP_MB: each 0 Auto; high and the

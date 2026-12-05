@@ -690,7 +690,7 @@ mod tests {
     }
 
     /// MAKO on: its settings, status, model, caches and Lossless Scaling's folder asked, each from its own source; off
-    /// (no ENABLE_MAKO), nothing (#3085's follow-up: MAKO's frame generation in the sandbox).
+    /// (no ENABLE_MAKO), nothing (a follow-up: MAKO's frame generation in the sandbox).
     #[test]
     fn mako_on_asks_its_own_places_and_off_asks_none() {
         let home = scratch("mako");

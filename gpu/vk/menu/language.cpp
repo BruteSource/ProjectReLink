@@ -1,12 +1,12 @@
-// The languages (#1633, #2434): the game's (the settings' game_language=<code>, the player's own, which the host reads at the
-// next start: host/nn_applet.c, #2794) and the Insert menu's, both the game's settings (game/mods/interface: game_language,
+// The languages: the game's (the settings' game_language=<code>, the player's own, which the host reads at the
+// next start: host/nn_applet.c) and the Insert menu's, both the game's settings (game/mods/interface: game_language,
 // menu_language). The menu's is read where it is drawn (vk_menu_i18n.cpp lang_now); the game's is taken here.
 #include "menu_module.h"
 
 #include "vk_menu_i18n.h"
 #include <string>
 
-#include "menu/settings_apply.h"   // (#2434: MENU_SETTINGS)
+#include "menu/settings_apply.h"   // (MENU_SETTINGS)
 #include "vk_internal.h"   // (logf)
 
 namespace mkwvk {

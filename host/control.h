@@ -19,7 +19,7 @@ void hos_control_log(const char *line);
 extern volatile int hos_control_on;
 
 /* The source of the last native game present submitted to the renderer. */
-/* (relink, issue 1113) an input recording now (host/input_movie.c): the status reply's "recorder" */
+/* (relink) an input recording now (host/input_movie.c): the status reply's "recorder" */
 typedef struct HosControlRecorder {
     int mode;   /* 0 nothing, 1 recording, 2 playing */
     int started, held, diverged;
@@ -122,7 +122,7 @@ typedef struct HosControlGame {
     /* (relink) what is up in the renderer: a JSON object into out (cap bytes), its length, 0 none (status's "overlays";
        gpu/vk/vk_api.h MkwVkRenderer.control_state). NULL: no renderer here */
     int (*overlays)(char *out, size_t cap);
-    /* (relink, issue 1113) input recordings (host/input_movie.c). record_start: a recording from Link's next update to path
+    /* (relink) input recordings (host/input_movie.c). record_start: a recording from Link's next update to path
        (NULL: the player's recordings folder; route: no guest words, for assets/routes/), 0 when something is recorded or
        played already; play_start: path (NULL: the last recording made) from Link's next update, put back at every sync-th
        update (0 never) while within sync_max metres; 1 started, 0 busy, -1 no such recording, -2 it starts on another map.

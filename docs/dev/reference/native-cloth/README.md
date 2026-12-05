@@ -95,7 +95,7 @@ this repository. Each kit was proven first: the earlier kernel passes it, and de
 1. **Each kernel against the game's routine**: 0 mismatches on at least four seeds of 20,000 cases, two of which the
    implementing run never saw, in three builds (x86-64-v3, x86-64-v2, plain x86-64).
 2. **Each piece's real glue against the game's routine**, the callback of the game's C cloth glue itself (before
-   its port to Rust, `game/crates/cloth/src`, in #2434) in place of the kit's stand-in: 0 mismatches on seeds 11 and 31, 20,000 cases, three builds; and check mode's own compare reports a
+   its port to Rust, `game/crates/cloth/src`) in place of the kit's stand-in: 0 mismatches on seeds 11 and 31, 20,000 cases, three builds; and check mode's own compare reports a
    deliberately broken kernel.
 3. **Three faults the kits' cases never reached, found after the wiring and fixed.** All are flush-to-zero cases on a
    fast (host float) path, where an intermediate result that is tiny was not flushed as the Arm flushes it:
@@ -148,5 +148,5 @@ fixes above.
 - `bend/SPEC.md` section 4.2 puts "(all four lanes)" after lists of several names; the scope should be said per name.
 - The anchor pass's twin (f_81c7cb40) and Prepare Matrices' (f_81b54500) run translated.
 - Linux has not been built or run with this change.
-- The Rust port of the glue (#2434) has not been through the offline check against the game's routines that the C glue
+- The Rust port of the glue has not been through the offline check against the game's routines that the C glue
   was (point 2 above); check mode in the game holds it to the lifted code.

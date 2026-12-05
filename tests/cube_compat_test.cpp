@@ -1,5 +1,5 @@
 // cube_compat (gpu/vk/cube_compat.h): which square 2D images are made cube compatible. On AMD's Windows driver on GCN the ordinary BC arrays
-// whose layer count is not a multiple of six are not (issue 2520); everywhere else, and for every explicit cube target and
+// whose layer count is not a multiple of six are not; everywhere else, and for every explicit cube target and
 // every other format, the bit stays.
 // No game, no GPU.
 #include "../gpu/vk/cube_compat.h"

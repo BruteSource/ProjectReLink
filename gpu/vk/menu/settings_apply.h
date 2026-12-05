@@ -28,7 +28,7 @@ const std::vector<SettingsApplier>& settings_appliers();
 /// settings_start()): every applier takes its held values and runs no effect; menu_init's own steps follow
 bool starting();
 
-/// A button of the renderer's, pressed by its key (#2434: LS_ACTION_PRESS, the game's typed press), apart from the
+/// A button of the renderer's, pressed by its key (LS_ACTION_PRESS, the game's typed press), apart from the
 /// rows: what it does, and whether it asks first (Restart, Quit: the options and the pipeline cache saved before it)
 struct Press {
     const char* key;

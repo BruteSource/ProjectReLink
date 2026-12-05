@@ -1,5 +1,5 @@
 //! The title skip (`storage.saves.titleSkip`): a run that starts in a save, with no title screen, file list or check
-//! and no presses. Ported from #2464 (the Skip title row's direct load) and #1577 (`HOS_BOOT_SAVE`), as one mechanism
+//! and no presses. Ported from the Skip title row's direct load and `HOS_BOOT_SAVE`, as one mechanism
 //! for players and tests.
 //!
 //! 1. **The save** ([`arm`], at `game_init`, before the game reads its title: a system mod's `system.titleSkip`

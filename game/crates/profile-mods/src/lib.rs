@@ -1,4 +1,4 @@
-//! The Mod API's part of a launcher profile, over `launcher-profile` (builder/crates/launcher-profile, #2286's: the
+//! The Mod API's part of a launcher profile, over `launcher-profile` (builder/crates/launcher-profile: the
 //! folder, `profile.json` read and written keeping every key it does not know, its settings and saves). That crate
 //! keeps `"mods"` as a key it does not read; this one reads and writes it, and adds the profile's trust file and mods
 //! folder (docs/dev/reference/profiles.md's "Mods" section):

@@ -1,4 +1,4 @@
-//! The area title card's large frame at the picture's width (#1841, `host/hos_wide_ui.c`'s title strips): each of its
+//! The area title card's large frame at the picture's width (`host/hos_wide_ui.c`'s title strips): each of its
 //! eight quarters (four corners and their shadows, a 1920-unit picture each) is drawn in three strips instead of being
 //! stretched. The outside and middle ornaments keep their own size; only the plain line between them is drawn longer
 //! (or shorter, on a narrower screen) to reach the picture's side. The artwork, its noise and its distortion take the

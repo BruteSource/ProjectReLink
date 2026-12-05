@@ -5,7 +5,7 @@ The press is judged where it happens (host/display.c at the window event, the SD
 a controller hot-plugged or unplugged between the press and the menu's next frame must not lose a
 press the player was allowed, nor replay one that was refused. No game, controller or desktop.
 
-The same poll also carries #3129: while a UI text field has the keyboard (ui_owns_text), the keyboard's Insert is the
+The same poll also carries this: while a UI text field has the keyboard (ui_owns_text), the keyboard's Insert is the
 field's (with Shift too: Shift+Insert pastes), so the menu stays open, while F1, the Controller menu button and
 Select+Start still close it (the gamepads' presses are the poll's too).
 """
@@ -200,7 +200,7 @@ int main() {
     now_settings.menu_shortcut=1; want_key=VK_INSERT; mode=2; pad_count_now=1; win_keydown(VK_INSERT);
     if (drained()) fail("Insert accepted with its shortcut row off",VK_INSERT);
     now_settings.menu_shortcut=2;
-    // (issue #1563) an arrow held while Auto refused it must not start repeating when the controller goes away
+    // an arrow held while Auto refused it must not start repeating when the controller goes away
     want_key=VK_UP; fake_t=1000000000LL; mode=0; pad_count_now=1; current_key=VK_UP;
     polled(VK_UP);                                  // refused: the pad is there
     fake_t += 400000000LL; pad_count_now=0;          // 0.4 s on, the pad goes away, the key is still held
@@ -238,8 +238,8 @@ int main() {
     want_key=VK_F1; focused=false; win_keydown(VK_F1);
     if (drained()) fail("unfocused window accepted shortcut (queued)",VK_F1);
     focused=true;
-    // (#3129) a UI text field has the keyboard (ui_owns_text): the keyboard's Insert is the field's, with Shift too
-    // (Shift+Insert pastes), not the menu's. F1, the Controller menu button and Select+Start still close it (#3028).
+    // a UI text field has the keyboard (ui_owns_text): the keyboard's Insert is the field's, with Shift too
+    // (Shift+Insert pastes), not the menu's. F1, the Controller menu button and Select+Start still close it.
     // (menu_after runs the real poll and the close menu_tick makes on the press the poll returns.)
     now_settings.menu_shortcut=2; now_settings.controller_menu_button=0;
     mode=1; pad_count_now=0; pad_bits=0; focused=true;

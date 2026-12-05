@@ -944,7 +944,7 @@ static void status_reply(int ci, const char *id, const char *sample, int64_t now
     else buf_puts(&b, "null");
     buf_puts(&b, ",\"game\":");
     status_game(&b, sample);
-    HosControlRecorder rec;   /* (relink, issue 1113: an input recording now) */
+    HosControlRecorder rec;   /* (relink: an input recording now) */
     if (G.game->recorder) {
         memset(&rec, 0, sizeof rec);
         G.game->recorder(&rec);
@@ -1199,7 +1199,7 @@ static int name_match(const char *want, const HosControlSetting *s) {
     return !strcmp(a, key) || !strcmp(a, k);
 }
 /* the setting a name means, listed now (the key is what the setter takes: settings come and go, an index is no name): the
-   game's (its settings service's: every mod's, the area mods' too, #2434); 0 none */
+   game's (its settings service's: every mod's, the area mods' too); 0 none */
 static int setting_find(const char *name, HosControlSetting *out) {
     for (int i = 0; i < 512 && G.game->game_setting && G.game->game_setting(i, out); i++)
         if (name_match(name, out)) return 1;
@@ -1535,7 +1535,7 @@ static int teleport_done(Pending *p, Conn *c, int64_t now) {
 }
 
 static void conn_flush_now(Conn *c);
-/* ---- record and play: input recordings (relink, issue 1113: host/input_movie.c) ---- */
+/* ---- record and play: input recordings (relink: host/input_movie.c) ---- */
 /* {"cmd":"record","action":"start","path":<file>,"route":true} or {"cmd":"record","action":"stop"}; the reply's "path" is
    the recording's file */
 static void cmd_record(int ci, const JDoc *d, int req, const char *id) {
@@ -2655,7 +2655,7 @@ int hos_display_push_key(int scancode);   /* (posix/display_sdl.c: the bridge's 
 int hos_display_pointer(int action, int x, int y, uint32_t button);   /* (posix/display_sdl.c: the bridge's pointer command) */
 #endif
 void hos_vk_note_bridge_key_press(unsigned key);   /* (rx_backend.c: a bridge press for the renderer: the menu_key command) */
-/* (relink, issue 1113) input recordings: host/input_movie.c's start, stop and status */
+/* (relink) input recordings: host/input_movie.c's start, stop and status */
 #include "input_movie.h"
 int hos_input_record_start(const char *path, int route);
 void hos_input_record_stop(void);

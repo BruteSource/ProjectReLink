@@ -1,5 +1,4 @@
-"""NVIDIA DLSS Frame Generation's HUD-less colour in Native HDR (shaders/fg_hudless_pq.comp, vk_framegen.cpp hudless_pq,
-#1075).
+"""NVIDIA DLSS Frame Generation's HUD-less colour in Native HDR (shaders/fg_hudless_pq.comp, vk_framegen.cpp hudless_pq).
 
 In Native HDR the HUD copies are the game's linear picture and the frame presented is HDR10, so under the HUD the
 HUD-less copy is encoded as HDR10: as the standards have it and as ReLink's own HDR10 output encodes a linear picture
@@ -185,7 +184,7 @@ def main():
     # (its SPIR-V header is made by gen-shaders from gpu/vk/shaders/recipes.toml, not checked in)
     recipe = '{ name = "fg_hudless_pq_comp", source = "fg_hudless_pq.comp", target = "vulkan1.3" }'
     if not COMP.exists() or recipe not in (SHADERS / "recipes.toml").read_text(encoding="utf-8"):
-        raise SystemExit("%s or its recipe is missing: DLSS-G gets no HUD-less picture in Native HDR (#1075)" % COMP.name)
+        raise SystemExit("%s or its recipe is missing: DLSS-G gets no HUD-less picture in Native HDR" % COMP.name)
     pq = COMP.read_text(encoding="utf-8")
     body = block(pq, "void main()")
     if "if (scene != drawn) imageStore(hudless, g, vec4(pq_encode(scene, pc.white), 1.0));" not in body:

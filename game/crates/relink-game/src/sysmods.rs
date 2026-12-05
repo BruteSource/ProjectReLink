@@ -1,6 +1,6 @@
 //! The `game.h` entries of the native system mods the host's input and present reach directly: Sprint and Walk
 //! (`sysmod_sprint_walk`, on the thread that reads the controllers) and the widescreen picture, its present tick, the
-//! HUD toggle and the HUD screens' update (`sysmod_widescreen`). Each keeps #2411's name and signature where #2411 had
+//! HUD toggle and the HUD screens' update (`sysmod_widescreen`). Each keeps the C game's name and signature where it had
 //! one (`hos_sprint_input`, `hos_wide_ui_tick`, `hos_gameplay_hud_toggle`, `hos_gameplay_hud_screen`); the walk reads
 //! and the boot picture are new (they were `host/nn_hid.c`'s and `host/hos_main.c`'s own code). While a mod is off
 //! each answers as the game shipped: the buttons as they are, no walk, no plan.

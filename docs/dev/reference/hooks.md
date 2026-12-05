@@ -270,7 +270,7 @@ name: use one only where nothing else finds the site, and never more than the na
 A `wrap` site is for code around a whole function that keeps its state on the host's stack, which an `entry` and a
 `return` site cannot share without a stack of their own per thread: the gameplay HUD's (`hud.screenUpdate`, around a
 menu screen's update, f_802f1380; `hos_gameplay_hud_screen` in `relink-game`'s `sysmods.rs`, the widescreen mod's
-`hud_update_begin` and `hud_update_end`, [#1855](https://github.com/pixl27/ProjectReLink/pulls)). Its
+`hud_update_begin` and `hud_update_end`). Its
 host function is a symbol the lifted code calls, as the host's ABI's are, not a slot: it is always on, set by no one at
 run time, so it is not an outcome site, and only the core's file may hold one. A function has one wrapper: a `wrap` and
 a `return` site on one function, or two `wrap` sites, stop the lift (`edits::plan_edits`), and a mod's `return` site
@@ -808,7 +808,7 @@ those are gone (the simulated turf is the renderer's, `gpu/vk/menu/sim_turf.cpp`
 
 Host code never asks which guest call reached it (an HLE matching `x30`, the return address, against an address of one
 build): the call point is a site, and its callback is the host's. The game's present and the output preview's window swap
-([#1859](https://github.com/pixl27/ProjectReLink/pulls)) are the core's `present.*` sites, their state
+are the core's `present.*` sites, their state
 in `host/nvn_native.c`:
 
 | Site | Form, at | What its C does |

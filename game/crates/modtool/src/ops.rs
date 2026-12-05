@@ -1,7 +1,7 @@
 //! The mod operations, defined once: what the game asks the builder over its channel (`modhook::serve`) and what the
 //! CLI's commands do (`ReLink.exe mod <command> --output json` answers with the same result types).
 //!
-//! The builder's channel (#2286) carries JSON lines: the game sends `{"id": N, "op": "...", "args": {...}}`, the
+//! The builder's channel carries JSON lines: the game sends `{"id": N, "op": "...", "args": {...}}`, the
 //! builder answers `{"id": N, "ok": true, "result": ...}` or `{"id": N, "ok": false, "code": "...", "text": "..."}`
 //! and sends events `{"event": "...", ...}`. The builder answers `hello`, `profile`, `restart` and `cancel`
 //! itself; the ops here are the rest ([`Op`]). The game is untrusted on the channel ([`Caller::Game`]):

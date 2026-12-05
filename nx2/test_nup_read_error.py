@@ -1,4 +1,4 @@
-"""Game-free: a read of the .nup that the system refuses partway through (issue 295) stops nup.py with what that means and
+"""Game-free: a read of the .nup that the system refuses partway through stops nup.py with what that means and
 what to do, not a bare "PermissionError: [Errno 13] Permission denied". On Windows, a real lock held by another process.
 python -I -B nx2/test_nup_read_error.py
 """

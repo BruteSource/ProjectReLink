@@ -150,7 +150,7 @@ int main(int, char** argv) {
         caps_answer = ok, available = 0, init_answer = (unsigned)NVSDK_NGX_Result_FAIL_FeatureNotSupported;
         need(there ? "not available: not supported" : "not available, no runtime", line(), there ? rtx : files);
         init_answer = (unsigned)NVSDK_NGX_Result_FAIL_FeatureNotFound;
-        // (0xbad00004: the runtime is there and NGX did not load it, as with the sandbox before #3061)
+        // (0xbad00004: the runtime is there and NGX did not load it, as with the sandbox before)
         need(there ? "not available: NGX did not load the runtime" : "not found, no runtime", line(), there ? start : files);
         streamline = true;
         need("not found, under Streamline", line(), files);

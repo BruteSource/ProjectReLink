@@ -1,5 +1,5 @@
 //! Turning Sprint on saves the buttons it is given: after a restart the row reads On and the file still has the left
-//! stick's press and Shift on Sprint. Nightlies from #2822 on saved the row alone, so Sprint did nothing after a restart.
+//! stick's press and Shift on Sprint. Some earlier builds saved the row alone, so Sprint did nothing after a restart.
 //! Only the settings file is read here: what the next start has.
 
 use api::settings::OptionsFile;

@@ -1,10 +1,10 @@
-"""The sticks' range is the player's: the Insert menu's "Stick range" row (stick_range in relink_options.ini), issue 88.
+"""The sticks' range is the player's: the Insert menu's "Stick range" row (stick_range in relink_options.ini).
 
 A pad's driver need not report the whole way on an ordinary full push (SDL's Switch driver maps the largest value an
 axis has reported to 32767), and the game needs the whole way for some moves: Link rolls only from a full tilt. The row
 says at what share of a pad's own range a stick counts as fully tilted. SDL and XInput share the scaling, which keeps a
 stick's direction. The scaling is checked alone (gcc); the row is system/controls' declaration, which the host reads
-from the game's snapshot (#2434).
+from the game's snapshot.
 
 python -I -B tests/test_stick_range.py [--cc gcc]
 """
@@ -46,7 +46,7 @@ def main():
     check(poll.count("hos_stick_range(") == 1 and
           poll.rindex("hos_filter_stick(") < poll.index("hos_stick_range(HOS_SETTING(stick_range, 100), v)"),
           "SDL must scale both sticks once with the menu's range, after the dead zone")
-    # (#2434: the game owns the setting; system/controls declares it, the host reads the game's snapshot)
+    # (the game owns the setting; system/controls declares it, the host reads the game's snapshot)
     decl = setting("stick_range")
     check(decl is not None and decl.get("type") == "slider" and decl.get("store") == "options",
           "system/controls (game/mods/controls/mod.toml) declares no stick_range slider kept in the options file")
@@ -95,7 +95,7 @@ int main(void) {
     }
     /* On an axis: the whole way from that share of it on, in proportion below it; each stick by itself */
     expect(90, 0, 29491, 0, 0, 0, 32767, 0, 0);
-    expect(90, 0, 31000, 0, 0, 0, 32767, 0, 0);      /* (a Switch Pro Controller's ordinary full push, #88) */
+    expect(90, 0, 31000, 0, 0, 0, 32767, 0, 0);      /* (a Switch Pro Controller's ordinary full push) */
     expect(90, 0, 32767, 0, 0, 0, 32767, 0, 0);
     expect(90, 0, -30400, 0, 0, 0, -32767, 0, 0);
     expect(90, 9000, 0, 0, -18000, 10000, 0, 0, -20000);

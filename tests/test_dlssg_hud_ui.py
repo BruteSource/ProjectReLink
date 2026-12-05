@@ -1,4 +1,4 @@
-"""The HUD alone for NVIDIA DLSS Frame Generation's UI recomposition (shaders/fg_hud_ui.comp, #1075, RX_VK_DLSS_FG_UIR=1).
+"""The HUD alone for NVIDIA DLSS Frame Generation's UI recomposition (shaders/fg_hud_ui.comp, RX_VK_DLSS_FG_UIR=1).
 
 With UI recomposition asked at its feature's creation, NGX makes its frames from the HUD-less picture alone and lays the
 UI it is given back over each of them, as backbuffer = ui + (1 - ui.a) * hudless (nvsdk_ngx_defs_dlssg.h: the UI's colour
@@ -122,7 +122,7 @@ def main():
     # (its SPIR-V header is made by gen-shaders from gpu/vk/shaders/recipes.toml, not checked in)
     recipe = '{ name = "fg_hud_ui_comp", source = "fg_hud_ui.comp", target = "vulkan1.3" }'
     if not COMP.exists() or recipe not in (SHADERS / "recipes.toml").read_text(encoding="utf-8"):
-        raise SystemExit("%s or its recipe is missing: DLSS-G's UI recomposition has no HUD to lay back (#1075)" % COMP.name)
+        raise SystemExit("%s or its recipe is missing: DLSS-G's UI recomposition has no HUD to lay back" % COMP.name)
     ui = COMP.read_text(encoding="utf-8")
     layer = (SHADERS / "fg_hud_layer.comp").read_text(encoding="utf-8")
     composite = (SHADERS / "fg_hud_composite.comp").read_text(encoding="utf-8")

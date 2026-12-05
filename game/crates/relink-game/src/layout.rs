@@ -4,7 +4,7 @@
 //!   (`cache/prompts`). Made for this build and this GPU, several GB: its name says it can be deleted, and the next
 //!   start makes it again.
 //! - `logs/`: `relink_log.txt`, the runs before it, and the other logs a run writes. An organized build's (its
-//!   image in `data/`, #2708) is `diagnostics/logs/`, as the host's `hos_organized_build` says.
+//!   image in `data/`) is `diagnostics/logs/`, as the host's `hos_organized_build` says.
 //!
 //! Both are made at the start, before anything writes there. What a build from before left loose beside the game is
 //! moved into them once: renames in the same folder, never over a file already there (one that cannot move stays,

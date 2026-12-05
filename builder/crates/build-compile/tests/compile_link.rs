@@ -241,8 +241,8 @@ impl build_compile::IrText for Turns {
     }
 }
 
-/// A lifted unit whose text the PC changed (players' builds stopped on one-character typos in the lift's output: main's
-/// #2305): made again, it comes out right and compiles in the same build, and the build says what happened. Changed
+/// A lifted unit whose text the PC changed (players' builds stopped on one-character typos in the lift's output):
+/// made again, it comes out right and compiles in the same build, and the build says what happened. Changed
 /// twice, the build stops saying it is the PC; the same refused text twice is the compiler's error, as before.
 #[test]
 fn a_lifted_text_the_pc_changed_is_made_again_and_compiled() {

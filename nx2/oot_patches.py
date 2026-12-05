@@ -1498,7 +1498,7 @@ def patch_scene_format(s):
     return s.replace('#include "a64.h"\n', '#include "a64.h"\n' + SCENE_FORMAT_DECL, 1)
 
 
-# (from TomShafford/Hookshot 55d68e8cd6 and 65c1998222) f_804566e0's two calls of f_80522050, the GPU memory a model's material
+# (after TomShafford's fix) f_804566e0's two calls of f_80522050, the GPU memory a model's material
 # block is made with, made through host/oot_heap_retry.c hos_oot_gpu_alloc, which calls the game's own and tries a full heap's
 # failure again in the heap's parents. f_80522050's other callers stay as they are.
 GPU_ALLOC_SITES = (0x80456f1c, 0x80457098)   # (the calls' return addresses)
@@ -1523,7 +1523,7 @@ HEAP_ALLOC_DECL = ("extern int hos_oot_heap_test_enabled;\n"
                    "int hos_oot_heap_refuse(Ctx *c, uint64_t heap, uint64_t holder, uint64_t lr);\n"
                    "void hos_oot_heap_retry(Ctx *c, uint64_t heap, uint64_t size, uint64_t align, uint64_t lr, uint64_t holder);\n")
 # What f_804566e0 reaches through f_8044cb30 and f_8044db80, each handing the holder down as its last argument:
-# f_8044f420's 0x238-byte object for each entry of its list (0x8044f66c; the holder is x21), cleared at once (issue 2437:
+# f_8044f420's 0x238-byte object for each entry of its list (0x8044f66c; the holder is x21), cleared at once (
 # write guest 0x20, thread OptimizeChangeBanc, lr 0x8044f684); the two buffers f_8044ed60 takes for that object (the
 # holder is x22 there); f_80443000's buffer and its 0x310-byte object (the holder is its fourth argument, kept at sp+0)
 OBJECT_ALLOC_SITES = ((0x8044f670, "c->x[21]"), (0x8044efc8, "c->x[22]"), (0x8044f074, "c->x[22]"),

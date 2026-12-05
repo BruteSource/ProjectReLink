@@ -1,5 +1,5 @@
 """A CPU write the replay has not come to yet is not undone by an earlier submission's write-back (gpu/vk/vk_memory.cpp, "the
-write-back's diff"; issue 2992: torch flames that vanish with V-Sync On and the render thread).
+write-back's diff": torch flames that vanish with V-Sync On and the render thread).
 
 With the replay behind the game, the game makes the capture of the next submission before the replay records this one's
 write-back. The mirror still has the page as this submission's capture had it. A page reported to the shadows when the later

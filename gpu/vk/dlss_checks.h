@@ -66,7 +66,7 @@ inline bool dlaa_feature(bool full, bool native_aa, bool prefer_scaled) { return
 
 /// The preset DLSS draws with while the DLSS model row is stepped through (vk_dlss.cpp prepare). The row goes K, M, L,
 /// NVIDIA's default, so K to L passes M, and a feature made for each preset passed over costs 20 to 35 ms of CPU and its
-/// video memory, which NGX keeps for some seconds after the feature is let go: issue 17's 12 GB card at 3440x1440 DLAA held
+/// video memory, which NGX keeps for some seconds after the feature is let go: a player's 12 GB card at 3440x1440 DLAA held
 /// 1419 MB of DLSS's for K, M and L at once against 631 MB for L alone, its driver's allowance nearly used up. A new preset is
 /// taken once the row has held it for `frames`; until then the feature already made draws on with its own. With no feature
 /// (the first, or one let go) the row's preset is taken at once.

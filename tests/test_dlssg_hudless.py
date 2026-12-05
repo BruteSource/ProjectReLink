@@ -1,4 +1,4 @@
-"""NVIDIA DLSS Frame Generation through NGX is given the picture from before the HUD (#1075).
+"""NVIDIA DLSS Frame Generation through NGX is given the picture from before the HUD.
 
 The game draws its HUD (the hearts, the minimap and its arrow, the button prompts) into the same picture as the scene,
 after its gameplay upscale. DLSS-G was given only that picture (NGX's Backbuffer), so it can move the HUD with the
@@ -414,7 +414,7 @@ int main(int argc, char** argv) {
     } else {
         EXPECT(mask, "no HUD-less picture made this present with DLSS FG making the frames");
         EXPECT(e.has_hudless, "DLSS-G is given no HUD-less picture (pHudless) though hud_source made one this present: "
-                              "DLSS-G can move the hearts, the minimap and the prompts with the scene (#1075)");
+                              "DLSS-G can move the hearts, the minimap and the prompts with the scene");
         EXPECT(e.hudless.view == mask->views[4] && e.hudless.image != e.back.image,
                "DLSS-G's HUD-less picture is not the mask pass's HUD-less copy");
         const Made_img* m = image_of(e.hudless.view);

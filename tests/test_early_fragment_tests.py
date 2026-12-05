@@ -1,4 +1,4 @@
-"""A fragment program the game asks to run after its depth and stencil tests gets EarlyFragmentTests (issue 1463).
+"""A fragment program the game asks to run after its depth and stencil tests gets EarlyFragmentTests.
 
 NVN2's control section says a fragment program wants early fragment tests (GLSL's layout(early_fragment_tests)) at +0x5b:
 set only in programs that write no depth, as early tests require (+0x58, +0x59 and +0x5f are set in the ones that do). The
@@ -39,7 +39,7 @@ FIXTURE = r'''
 #include <string>
 #include <vector>
 namespace Shader { struct ProgramHeader { uint8_t raw[0x50]; }; }
-// (#2434: a fragment stage's words for the mods' CURVE hooks, gpu/vk/program_hooks.h: none needed here)
+// (a fragment stage's words for the mods' CURVE hooks, gpu/vk/program_hooks.h: none needed here)
 namespace program_hooks { struct Words { static Words of(const uint8_t*, size_t) { return {}; } }; }
 @CODE@;
 @HEAD@

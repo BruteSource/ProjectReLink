@@ -2,7 +2,7 @@
 //! of the native system mods, as the settings service publishes them (`api::settings::MenuHandle`), laid out by their
 //! sections; the renderer draws them in place by key and sets them as the player does. The rows' data is the
 //! settings' own: their keys are the options file's lines (`tests/test_menu_ini_keys.py`'s FROZEN), never changed
-//! here. (They are not #2411's `GameMenuRow`s, `game/menu/rows.c`'s static data: a setting is its mod's, declared by
+//! here. (They are not the C game's `GameMenuRow`s, `game/menu/rows.c`'s static data: a setting is its mod's, declared by
 //! it and gone with it, so the two kinds of row have names of their own.)
 //!
 //! The C list is made again from the service's snapshot when that changes (a value, a row shown or hidden); the list
@@ -82,7 +82,7 @@ struct Lists {
 
 static HANDLE: OnceLock<MenuHandle> = OnceLock::new();
 static LISTS: Mutex<Option<Lists>> = Mutex::new(None);
-/// The control bridge's list: every setting, the area mods' too (#2434: the bridge sets them through the settings
+/// The control bridge's list: every setting, the area mods' too (the bridge sets them through the settings
 /// service, not the renderer's rows).
 static CONTROL_LISTS: Mutex<Option<Lists>> = Mutex::new(None);
 
@@ -409,7 +409,7 @@ pub unsafe extern "C" fn game_setting_text(key: *const c_char, value: c_int, out
     unsafe { put_text(&text, out, cap) };
 }
 
-/// The settings not at their defaults, as a bug report says them (#2434: the game's, every mod's): a line each,
+/// The settings not at their defaults, as a bug report says them (the game's, every mod's): a line each,
 /// `<label>: <value> (default: <value>)`.
 #[must_use]
 pub fn changed_text(rows: &[MenuRow]) -> String {

@@ -32,7 +32,7 @@ fn its_row_keeps_its_key_and_is_kept_in_the_options_file() {
     assert_eq!(
         keys,
         [GRASS_DISTANCE],
-        "the per-area turf rows are gone (#2772: the turf around Link is system/graphics')"
+        "the per-area turf rows are gone (the turf around Link is system/graphics')"
     );
     for s in m.settings.iter() {
         assert_eq!(s.store, Store::Options, "{}", s.key);

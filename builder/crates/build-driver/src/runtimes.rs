@@ -921,7 +921,7 @@ mod tests {
 
     #[test]
     fn the_fsr_4_library_a_build_fetches_is_one_whose_models_the_renderer_selects() {
-        // (main's #2331: the renderer's FSR 4 model row is on only for an upscaler library whose SHA-256 is a row of
+        // (the renderer's FSR 4 model row is on only for an upscaler library whose SHA-256 is a row of
         // gpu/vk/fsr4_models.cpp's kKnown, the one whose private layout was read; a pin moved without a row there gives
         // players Auto only)
         let known =

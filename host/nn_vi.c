@@ -106,7 +106,7 @@ HLE(_ZN2nn2vi20GetDisplayVsyncEventEPNS_2os15SystemEventTypeEPNS0_7DisplayE) {
 /* (relink) the Insert menu's HDR set to Native on an HDR10 swapchain: an HDR10 display (format 1, which makes the game present PQ
    codes in 10 bits) of the menu's peak; otherwise SDR, as a desktop window is */
 HLE(_ZN2nn2vi21QueryDisplayHdrStatusEPbPNS0_15HdrOutputFormatEPtPKNS0_7DisplayE) {
-    const LsRendererStatus *st = rx_status();   /* (#2434: the renderer's status; SDR with none) */
+    const LsRendererStatus *st = rx_status();   /* (the renderer's status; SDR with none) */
     const int native = st ? st->hdr_native : 0;
     *(uint8_t *)GP(ARG(0)) = (uint8_t)native;
     if (ARG(1)) G32(ARG(1)) = native ? 1 : 0;
@@ -176,8 +176,8 @@ static volatile int present_interval = 1;
    The row applies in play: fps_refresh reads it (frame_rate_cap) at each present, and realtime_step gives the game back its
    own limiter and step when the cap returns to 60. HOS_FPS_MAX=30, 45 or <61-1000> goes over the row for a run.
    No row selection or override: 60, as on the console. */
-enum { FPS_UNCAPPED = 1000, FPS_MOVIE = 240 };   /* (FPS_MOVIE: the pacing while a movie plays, issue #73, below) */
-/* (relink, issue #73: the wall time of the movie player's last update, ns, 0 before the first: the game side stamps it
+enum { FPS_UNCAPPED = 1000, FPS_MOVIE = 240 };   /* (FPS_MOVIE: the pacing while a movie plays, below) */
+/* (relink: the wall time of the movie player's last update, ns, 0 before the first: the game side stamps it
    at each update of a movie player (the site movie.frameCount, f_83b7c710; game/game.h game_movie_seen_ns) and
    fps_refresh watches it at each present. Fresh means a movie is playing: the player takes at most one picture per update, and at the console's 60 the
    updates follow a 60 fps loop that lands short of the movie's 59.95 pictures a second, so pictures get skipped: on a
@@ -246,7 +246,7 @@ static void fps_refresh(void) {
                credits' last event reached its end in half the movie's time, put "The End" over the wrong picture and left a black
                screen after the button (20/11). Off, the movies run at 60 whatever the cap) */
             movie_pace = env_on_or("HOS_MOVIE_PACE", 0);
-            /* (relink, issue 1113: off for a run that records or plays an input recording from its start, whose frames are the
+            /* (relink: off for a run that records or plays an input recording from its start, whose frames are the
                game clock's at the 60 cap: a movie's wall-clock pacing would leave the Per frame step, and its frames with it) */
             const char *rec = getenv("HOS_INPUT_RECORD"), *play = getenv("HOS_INPUT_PLAY");
             if (movie_pace && ((rec && *rec) || (play && *play))) {
@@ -276,7 +276,7 @@ static void fps_refresh(void) {
         int hos_video_playing(void);
         if (v > 60 && !video_unlocked && hos_video_playing()) v = 60;
     }
-    /* (issue #73: while a movie's player is updating, pace at FPS_MOVIE even at the console's cap: its pictures come one
+    /* (while a movie's player is updating, pace at FPS_MOVIE even at the console's cap: its pictures come one
        per update and the updates follow the frame loop, so a 60 fps loop undersupplies a 59.95-picture-second movie.
        Raised at each present and lowered a quarter second after the movie's last update: a game not playing a movie
        keeps exactly the cap it asked for, and one decision per present keeps the cap steady through the present (the
@@ -449,7 +449,7 @@ static void realtime_step(int64_t now) {
     fps_refresh();   /* (the menu's Game frame rate cap, in play: this present and the pacing after it run at it) */
     /* (Resolution 100% from the start: the fixed path skipped the dynamic block from the first frame, its fields stayed
        unset and the 3D came out black. The dynamic path runs a few frames first, as when the menu turns it on in game) */
-    const LsRendererStatus *st = rx_status();   /* (#2434: the renderer's status; with none, dynamic and SDR) */
+    const LsRendererStatus *st = rx_status();   /* (the renderer's status; with none, dynamic and SDR) */
     hos_fixed_resolution = !(st ? st->dynres : 1) && hos_dynres_runs >= 30;
     hos_scene_rgba16f = hos_scene_rgba16f_wanted && st && st->hdr_native;
     {   /* (the Insert menu's Resolution: the fixed path's scale in 1/10000, live; HOS_RES_SCALE

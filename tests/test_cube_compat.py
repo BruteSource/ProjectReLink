@@ -1,6 +1,6 @@
 """Which square 2D images are made cube compatible (gpu/vk/cube_compat.h, used by vk_texture.cpp): an ordinary BC-compressed
 2D array whose layer count is not a multiple of six is not, on AMD's Windows driver on GCN only (it sampled those wrong
-with the bit set: speckled, missing foliage, issues 717 and 2520). Compile and run the rule, and check vk_texture.cpp
+with the bit set: speckled, missing foliage). Compile and run the rule, and check vk_texture.cpp
 asks it and logs a cube view it then refuses. No game or GPU is needed.
 """
 import argparse

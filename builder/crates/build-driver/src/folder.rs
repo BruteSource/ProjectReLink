@@ -737,7 +737,7 @@ pub fn keep_chosen_language(old: Option<&str>, profile: &Path) -> Result<bool> {
     Ok(put_language(&settings_path(Some(profile), Path::new("")), chosen)? == Placed::Put)
 }
 
-/// The settings file a build puts the game's language in (#2434, #2794), for profile folder `profile` or, playing none, game
+/// The settings file a build puts the game's language in, for profile folder `profile` or, playing none, game
 /// folder `out`: the settings folder's `settings.toml` (a profile's `settings/`, the game folder's `settings/` or organized
 /// `config/`: build_core::settings_folder) when it holds settings; else the older file the game reads into it once when it
 /// has none (settings_file::OLD_FILES): one there already (`settings.ini` first, as the game looks), else a profile's

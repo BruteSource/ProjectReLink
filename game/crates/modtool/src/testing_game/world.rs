@@ -986,7 +986,7 @@ impl World {
         locations::set(loc, 0);
     }
 
-    /// The spawner's routines (`game_core::spawn`, #68's): a create request the game takes is made into an actor at the
+    /// The spawner's routines (`game_core::spawn`): a create request the game takes is made into an actor at the
     /// game's next update (the request then made, state 3), taken, placed by the transform setter, and deleted. Played
     /// at game-core's game-call boundary: the requests and actors are the fake game's own records.
     fn make_spawn(&mut self) {

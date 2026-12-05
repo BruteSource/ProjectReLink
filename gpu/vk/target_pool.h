@@ -36,7 +36,7 @@ inline bool idle_out(uint64_t now, uint64_t since, uint64_t idle) { return now -
 // its scratch heap they are made new, 10-40 in one present, each a stall. The hold keeps, for a shape asked for in 3 presents
 // of the last 128, as many images as one present of those 128 asked for at most, however long they wait, and no take by size
 // gets them. A shadow map's side of its own (asked for once) has none and goes as before. The kept images stay inside the
-// pool's bound, and VRAM pressure halves or empties the pool as before. (Measured 2026-11-28, before #2705: 4K, market at day,
+// pool's bound, and VRAM pressure halves or empties the pool as before. (Measured 2026-11-28, before the pool's later change: 4K, market at day,
 // 3 runs each: frames over 20 ms 35-43 -> 17-21, new images ~5,300 -> 3,700-3,800)
 
 /// What the pool knows of how often one shape (pool key) was asked for, over a window of `window` presents (RX_VK_TARGET_POOL_HOLD)

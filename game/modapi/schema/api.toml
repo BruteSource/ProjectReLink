@@ -504,7 +504,7 @@ risk = "high"
 told = "Can make characters, enemies and things appear in your game, and take away the ones it made"
 since = "0.1"
 # What it allows: relink/actors' spawn and remove, the game's own create and delete made from Link's update
-# (game_core::spawn, taken from co-op's #68). Apart from actors.write: a mod that only moves or heals actors does not
+# (game_core::spawn, taken from the co-op work). Apart from actors.write: a mod that only moves or heals actors does not
 # gain the power to add them. It changes the world everyone in a room plays in, so a mod with it is not "local".
 
 [[permission]]
@@ -870,7 +870,7 @@ name = "stats.read"
 risk = "low"
 told = "Can see how fast the game runs: its frame rate and frame times"
 since = "0.1"
-# (#2434: the FPS counter's numbers, which the system mod fps-counter draws. Added last, so no permission's number moved.
+# (the FPS counter's numbers, which the system mod fps-counter draws. Added last, so no permission's number moved.
 # Read only, timings alone: the frame rate, the frame time and its parts, the graph's columns, the GPU's time, the
 # renderer's counters and the render lines. The names of this PC's hardware are stats.system's.)
 
@@ -880,6 +880,6 @@ risk = "medium"
 told = "Can see what this PC is: the names of its processor, graphics card and driver, which can identify it (never with the network)"
 since = "0.1"
 raw = true
-# (#2434: the FPS counter's footer, stats.system(). After stats.read, so no permission's number moved. Medium, and raw: the
+# (the FPS counter's footer, stats.system(). After stats.read, so no permission's number moved. Medium, and raw: the
 # hardware's names with ReLink's version are a fingerprint of the PC, so a mod that holds it never holds a way off the
 # PC, as romfs.read and memory.read.)

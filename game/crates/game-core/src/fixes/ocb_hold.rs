@@ -600,7 +600,7 @@ mod tests {
 
     #[test]
     fn with_no_preload_the_update_asks_for_no_map() {
-        // (main's #2900: the game's choice flickering between two units, one asked for before: none each time)
+        // (the game's choice flickering between two units, one asked for before: none each time)
         let mut m = manager(&["Field", "Lake"], "");
         m.put(slot(MGR, 0) + layout::SLOT_ASKED, 1, 1);
         for i in 0..100 {

@@ -3,7 +3,7 @@
    pointer is replaced at each change.
 
    Before the game's first snapshot (a test's host with no game) game_settings() is NULL and HOS_SETTING gives its
-   `otherwise`, the setting's default. The renderer answers no setting by number (#2434: no rx_option). */
+   `otherwise`, the setting's default. The renderer answers no setting by number (no rx_option). */
 #pragma once
 #include "../game/game.h"   /* (LsSettings, game/settings_abi.h, through the game's one header) */
 

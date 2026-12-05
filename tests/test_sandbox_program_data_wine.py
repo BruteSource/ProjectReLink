@@ -1,4 +1,4 @@
-"""The confined game's answer to SHGetKnownFolderPath(FOLDERID_ProgramData) where Windows refuses it (#3085), under Wine:
+"""The confined game's answer to SHGetKnownFolderPath(FOLDERID_ProgramData) where Windows refuses it, under Wine:
 host/hos_file_windows.c's layer installed in a test program's import table, Windows' refusal made with hos_file_test_force
 (Wine has no AppContainer: its call never fails), the builder's folder in RELINK_SANDBOX_PROGRAMDATA as
 build_core::sandbox_windows hands it. NVIDIA's NGX asks that path before anything else and, refused, gives up: no DLSS

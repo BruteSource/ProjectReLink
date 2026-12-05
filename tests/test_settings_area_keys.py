@@ -1,4 +1,4 @@
-"""The area mods' settings keep the renderer's keys (#2434): every key tests/test_menu_ini_keys.py's FROZEN gives to a
+"""The area mods' settings keep the renderer's keys: every key tests/test_menu_ini_keys.py's FROZEN gives to a
 renderer row (a value "&...") is declared by exactly one of ReLink's own area mods (game/mods/<area>/mod.toml,
 api::settings::AREA_MODS), so the game, which owns every setting, reads and writes the same line of
 relink_options.ini; no area mod declares a saved key FROZEN does not hold (a new one goes in FROZEN on purpose); a key

@@ -1,4 +1,4 @@
-//! Grass, a system mod: how far the short grass blades reach (#2434: it was the renderer's, `gpu/vk/grass_distance.h`).
+//! Grass, a system mod: how far the short grass blades reach (it was the renderer's, `gpu/vk/grass_distance.h`).
 //!
 //! **Grass distance** (`grass_distance`: Game's, 2x, 3x, 4x). The game draws the short decorative blades (Kokiri
 //! Forest's tufts, the moss on its stones) from patches a compute program picks around Link, whose scene buffer's word
@@ -10,7 +10,7 @@
 //! GPU reads (never the game's memory), `reciprocal` on the fades' words, which hold a reciprocal. At Game's the mod
 //! holds no hook, so the renderer copies nothing.
 //!
-//! The simulated turf around Link (#2772: its renderer, preset, density, reach and fade) is the renderer's, its rows
+//! The simulated turf around Link (its renderer, preset, density, reach and fade) is the renderer's, its rows
 //! system/graphics' settings (`gpu/vk/menu/sim_turf.cpp`); the per-area turf profiles this mod tuned before are gone
 //! with the renderer's page that had them.
 

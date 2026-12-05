@@ -511,7 +511,7 @@ def layout(tmp, trust=False, nup=False, headset=None, organized=False):
     """A launcher's layout: ~/.local/share/relink (the launcher's launcher/ and the game's user folder), an installed game
     folder with bin/relink, and a profile with a mod (whatever mods are on, every run is confined). nup: the game's files
     read in place from a .nup in ~/Downloads, which the game folder's index names. trust: the profile's trust.json there
-    already, as the run before a restart made it. headset: "1" for the Headset row on, "0" for off. organized: #2708's layout
+    already, as the run before a restart made it. headset: "1" for the Headset row on, "0" for off. organized: the organized layout
     (the image in data/)"""
     home = tmp / "home"
     user = home / ".local/share/relink"

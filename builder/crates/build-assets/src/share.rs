@@ -1,4 +1,4 @@
-//! Save my pipeline list: the zip a player attaches to the "Submit your pipelines" issue (#14), so that the pipelines
+//! Save my pipeline list: the zip a player attaches to the "Submit your pipelines" issue, so that the pipelines
 //! their play built go into the list the next release builds before the game ([`crate::pipelines`]).
 //!
 //! The zip holds two files and nothing else: the game folder's `relink_pipeline_states.bin` (in its `cache/`;

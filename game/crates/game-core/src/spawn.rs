@@ -2,9 +2,9 @@
 //! has made it, and removed again, the game's own way; and despawns, an actor of the game's taken away. The mod API's
 //! `actors.spawn`, `actors.remove` and `actors.despawn` use it, and co-op's world events can use the same calls.
 //!
-//! Taken from pull request #68 (co-op, by mooki: where the other players' bodies are made this way and the calls were
+//! Taken from the co-op work (by mooki: where the other players' bodies are made this way and the calls were
 //! proven in two-game runs), cut down to the create, the take, the drop, the cancel of a pending create, the delete
-//! and the placement, and #68's gating, with the same routines called in the same order with the same arguments
+//! and the placement, and its gating, with the same routines called in the same order with the same arguments
 //! ([`crate::call::spawn`]; docs/dev/reference/actors.md#spawning):
 //!
 //! - the create request: the game loads `Pack/Actor/<name>.pack` and makes the actor over the next frames;
@@ -17,7 +17,7 @@
 //!   3 or 4: the engine's own stale-handle test, made on the actor itself).
 //!
 //! **Where it runs.** Every call into the game is made from Link's own update ([`link_update`], on the guest worker
-//! that updates him), as #68 makes its bodies and as the game's own actors ask for actors from their updates. The main
+//! that updates him), as the co-op work makes its bodies and as the game's own actors ask for actors from their updates. The main
 //! thread only fills a slot and flips its state; Link's update does the rest and says what came of it. A slot's state
 //! is the hand-over: the main thread owns a free or ended slot (fills its request, reads its outcome), Link's update a
 //! wanted, asked or made one; each side stores the next state with release after writing the fields, and the other
@@ -25,15 +25,15 @@
 //! Link's update runs on whichever worker updates Link this frame: one at a time (a lock tried, never waited for), and
 //! never at all while no slot is in use (one load).
 //!
-//! **The gate** (#68's), read in Link's update ([`gate`]):
+//! **The gate**, read in Link's update ([`gate`]):
 //! - closed: the caller says no save is played ([`play`]), a save is loading, a scene change is in progress, or the
 //!   play clock has not ticked since it was first read or since it jumped (a save loaded): what was asked or made is
-//!   removed at once, as #68 removes its bodies at a map change or a load, and nothing new is asked;
+//!   removed at once, as the co-op work removes its bodies at a map change or a load, and nothing new is asked;
 //! - held: the play clock stood for [`CLOCK_MS`] (a menu, a pause), or an event plays, or there is no event manager
 //!   to ask: nothing is asked, taken, placed or removed; what exists stays;
 //! - active: everything else.
 //!
-//! On another build of the game than the one #68 read, or with one of the routines missing, nothing is offered.
+//! On another build of the game than the one the co-op work read, or with one of the routines missing, nothing is offered.
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicI8, AtomicI64, AtomicU8, AtomicU32, AtomicU64, Ordering};
@@ -51,13 +51,13 @@ use crate::mem;
 
 /// Requests and actors at once, every user's together.
 pub const SLOTS: usize = 128;
-/// An actor file's name holds 1 to this many letters, digits and `_` less one (#68's name length).
+/// An actor file's name holds 1 to this many letters, digits and `_` less one (the co-op work's name length).
 pub const NAME_MAX: usize = 64;
 /// The play clock stood this long: held (a menu, a pause).
 pub const CLOCK_MS: i64 = 2500;
-/// A request not made in this long is cancelled; a despawn waits at most this long (#68's).
+/// A request not made in this long is cancelled; a despawn waits at most this long.
 pub const ASK_MS: i64 = 20_000;
-/// A slot's cells are not asked with again for this long after its release (#68's).
+/// A slot's cells are not asked with again for this long after its release.
 pub const AGAIN_MS: i64 = 2000;
 /// Despawns waiting at once, every mod's together.
 pub const DESPAWNS: usize = 32;
@@ -81,7 +81,7 @@ const ROUTINES: [Location; 8] = [
 /// What this build offers (`game_spawn_features`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct SpawnFeatures {
-    /// Spawning: the build and every routine are #68's.
+    /// Spawning: the build and every routine are the co-op work's.
     pub spawn: bool,
     /// Despawns: the spawner's build and its delete (the fade and the respawn are optional).
     pub despawn: bool,
@@ -227,7 +227,7 @@ pub struct SpawnCounts {
     pub despawns_dropped: u32,
 }
 
-// ---- the gate (#68's) ----
+// ---- the gate ----
 
 /// The gate, as Link's update reads it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -377,7 +377,7 @@ pub(crate) struct LinkSide {
     blocks: u64,
     scratch: u64,
     storage_failed: bool,
-    /// The gate was open at an update since it last closed (#68's was_playing).
+    /// The gate was open at an update since it last closed (the co-op work's was_playing).
     was_active: bool,
     clock_last: u64,
     clock_read: bool,
@@ -454,7 +454,7 @@ pub struct Spawner {
 }
 
 /// The text at `a` while it is printable ASCII, at most 63 bytes (an unreadable byte ends it), `""` when it holds any
-/// other byte (#68's text_at).
+/// other byte (the co-op work's text_at).
 fn text_at(a: u64) -> String {
     let mut out = Vec::with_capacity(NAME_MAX);
     for i in 0..(NAME_MAX - 1) as u64 {
@@ -479,7 +479,7 @@ fn mapped(a: u64, len: u64) -> bool {
     mem::at(a, 0, len).is_some()
 }
 
-/// The stack Link's update calls the game on: below what the hook's function holds under its stack pointer (#68).
+/// The stack Link's update calls the game on: below what the hook's function holds under its stack pointer.
 fn call_sp(g: &GuestCtx<'_>) -> u64 {
     g.sp().wrapping_sub(layout::CALL_BELOW_STACK) & !0xf
 }
@@ -520,7 +520,7 @@ impl Spawner {
         self.respawns.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    // ---- an actor asked for, taken, placed and removed (#68's) ----
+    // ---- an actor asked for, taken, placed and removed ----
 
     /// Asks the game for the slot's actor file at its place: whether the game took the request.
     fn actor_ask(&self, g: &mut GuestCtx<'_>, link: &LinkSide, i: usize, ask: &Ask) -> bool {
@@ -669,7 +669,7 @@ impl Spawner {
         s.end(why);
     }
 
-    /// Removes what was asked or made for the slot: nothing of it is left in the game (#68's puppet_remove).
+    /// Removes what was asked or made for the slot: nothing of it is left in the game (the co-op work's puppet_remove).
     fn slot_remove(&self, g: &mut GuestCtx<'_>, link: &LinkSide, i: usize, why: SpawnWhy) {
         let s = &self.slots[i];
         let ask = s.ask();
@@ -772,7 +772,7 @@ impl Spawner {
                 s.end(SpawnWhy::Gone);
                 return;
             }
-            // (once: at the take, as #68's first frame of a body)
+            // (once: at the take, as the co-op work's first frame of a body)
             Self::actor_place(g, link, s.actor.load(Ordering::Relaxed), &ask);
             s.state.store(S_MADE, Ordering::Release);
             return;
@@ -882,7 +882,7 @@ impl Spawner {
         let manager = GameData::current();
         let clock = manager.and_then(|m| m.number(FlagKind::UInt, layout::F_PLAY_CLOCK));
         let (Some(manager), Some(clock)) = (manager, clock) else {
-            // (no clock: as #68 with no entry, closed)
+            // (no clock: as the co-op work with no entry, closed)
             link.clock_read = false;
             link.clock_at = 0;
             return Gate::Closed;
@@ -940,7 +940,7 @@ impl Spawner {
         match gate {
             Gate::Closed => {
                 if link.was_active {
-                    // (a map change, a load, the title screen: nothing of it is left in the game, #68's remove_all)
+                    // (a map change, a load, the title screen: nothing of it is left in the game, the co-op work's remove_all)
                     for i in 0..SLOTS {
                         if matches!(self.slots[i].state(), S_ASKED | S_MADE) {
                             self.slot_remove(g, link, i, SpawnWhy::Closed);

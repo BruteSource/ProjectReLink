@@ -331,7 +331,7 @@ double hos_mouse_sensitivity(void) {
 /* (game-core's menus.rs) The item carousel, shown while L or R is held in play (Q or R on the keyboard), ran a frame: for 100 ms
    on (its frames come each one) the mouse's motion steers nothing (read_input), since a pointing stick held over runs its
    choice to the row's end; the wheel turns it. Windows tells the host so; Linux has no carousel wheel yet, so there the
-   mouse still steers as before (ReLink #2672) */
+   mouse still steers as before */
 static volatile LONG64 item_choice_ns;
 void hos_mouse_item_choice_shown(void) { InterlockedExchange64(&item_choice_ns, hos_now_ns()); }
 int hos_mouse_item_choice(void) {
@@ -728,7 +728,7 @@ void hos_stick_scale(int32_t v[2], int zone) {
    dead zone: percent of the pad's own range at which a stick counts as fully tilted, 70 to 100 (100, the default: as the
    pad reports it). Some pads read short of +-32767 on an ordinary full push (a Switch Pro Controller over Bluetooth
    through SDL read 89 to 98%; why is not known), and the game needs nearly the whole way for some moves: Link rolls only
-   from a full tilt and otherwise keeps running (#88). The player lowers it for such a pad; 90% was enough there.
+   from a full tilt and otherwise keeps running. The player lowers it for such a pad; 90% was enough there.
    Each stick is scaled along its own direction, and one past an axis's end is brought back along it, so the angle the
    player holds is the angle the game gets. The left stick as the pad gave it is kept for stick_witness. */
 static volatile LONG pad_left_raw[2];
@@ -746,7 +746,7 @@ void hos_stick_range(int percent, int32_t v[4]) {
 }
 
 /* HOS_STICK_LOG=1: a press of Action with the left stick held, as the game got it and as the pad gave it, in percent of
-   the whole way: what a report of a roll that became a run needs (#88). The first 300 of a run, a press each. */
+   the whole way: what a report of a roll that became a run needs. The first 300 of a run, a press each. */
 static void stick_witness(uint64_t buttons, const int32_t stick[4]) {
     static uint64_t was;
     static int logged, on = -1;
@@ -953,7 +953,7 @@ static int pads_in_background(const char *env, int menu) {
     return env ? !env_value_off(env) : menu != 0;
 }
 
-/* Fast-forward trigger/key state (#2800). Defined here, after pads_in_background(), so it can share the same
+/* Fast-forward trigger/key state. Defined here, after pads_in_background(), so it can share the same
    background-pad gate as read_input() and motion_counts() without a forward declaration.
    Modes:
    0 = Off, 1 = ZL, 2 = ZR, 3 = ZL + ZR, 4 = F2 key (VK_F2 = 0x71).
@@ -975,7 +975,7 @@ int hos_fast_forward_held(void) {
         return 0;
     /* Load pad_after_menu atomically: read_input() updates it on the input
        thread while this runs on the game thread, and no lock guards it
-       (pad_bind_lock was removed in #3108), so a plain read would be a data race. */
+       (pad_bind_lock is gone), so a plain read would be a data race. */
     const uint64_t after_menu = __atomic_load_n(&pad_after_menu, __ATOMIC_RELAXED);
     const uint64_t raw = (uint64_t)(uint32_t)pad_raw_now & ~(after_menu | hud_pad_mask());
     switch (mode) {
@@ -1284,7 +1284,7 @@ static void read_input(uint64_t *buttons, uint64_t *taps, int32_t stick[4]) {
         else next_after &= (uint32_t)pad_raw_now;
         /* Publish pad_after_menu atomically so readers on other threads, such as
            hos_fast_forward_held(), can inspect it without a data race (no lock
-           guards it since #3108 removed pad_bind_lock). */
+           guards it since pad_bind_lock went). */
         __atomic_store_n(&pad_after_menu, next_after, __ATOMIC_RELAXED);
         menu_was = menu;
         if (!menu) {
@@ -1410,7 +1410,7 @@ static void npad_states(Ctx *c) {
                     (unsigned long long)c->x[30]);
         }
     }
-    /* (relink, issue 1113) HOS_INPUT_PLAY: a recording's read is the recording's alone (host/input_movie.c): none of the
+    /* (relink) HOS_INPUT_PLAY: a recording's read is the recording's alone (host/input_movie.c): none of the
        merge below runs, so neither the player's devices, the script, the bridge nor the toggles reach the game.
        HOS_INPUT_RECORD: a game frame has one pad, its first read's (its later reads are given the same: an input that
        changed between two reads of a frame reached the game's jobs or not as their race went) */

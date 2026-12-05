@@ -51,7 +51,7 @@ link (`relink-packager release sources` makes it, `release attach` appends it: b
 output (--out, default
 build-<system>/relink-builder[.exe]) is checked as `check` checks it.
 
-The release builds both in CI (MagicBeanAdmin/Release's relink.yml) and publishes them as they are:
+The release builds both in CI (the release CI's relink.yml) and publishes them as they are:
 relink-builder-<version>-linux-x64 and relink-builder-<version>-windows-x64.exe. A developer runs `cargo build
 --release -p relink-builder` in builder/ with mise's Rust instead (scripts/devtools/packs.py does), which carries no
 sources and builds from the checkout (--root).

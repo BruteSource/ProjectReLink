@@ -100,7 +100,7 @@ bool menu_recorder_thread();
 void menu_set_gpu_count(int count);
 /// (relink) The row with this value takes a restart from now on, its start value (framegen_restart_value) what the game
 /// runs with: Frame generation's where the replay's queue's global priority follows it (vk_main.cpp create_device, once the
-/// device is made). The settings host keeps the rows' restarts (#2434): the renderer's status says while a change waits for
+/// device is made). The settings host keeps the rows' restarts: the renderer's status says while a change waits for
 /// this one (LS_FG_WAITS_RESTART). True for Frame generation's value; false for any other (nothing follows it)
 bool menu_row_takes_restart(const int* value);
 std::string driver_text();   // (vk_main.cpp: the driver as it names itself, for the log and Save my pipeline list)
@@ -130,14 +130,14 @@ bool effective_resolution_auto();   // (runtime resolution Auto after host DRS)
 int effective_resolution_scale();   // (runtime scale in 1/10000 after host DRS, RX_VK_DRS=0 restores resolution_scale())
 /// (from the host: HOS_OPT_VIBRATION_STATUS, _RESHADE_SPLIT and _BACKGROUND_PAUSED)
 void menu_option_set(int id, int value);
-/// (version 71, #2434) The game's settings as it holds them: each row set as the snapshot says (one that takes a restart from
+/// (version 71) The game's settings as it holds them: each row set as the snapshot says (one that takes a restart from
 /// at_start's), without a save. 1 taken; 0 a snapshot of another layout. Any thread
 int menu_settings_apply(const LsSettings* now, const LsSettings* at_start);
 /// (version 71) What this PC can run (game/settings_caps.h): 1 filled, 0 the card not chosen yet. Any thread
 int menu_capabilities(LsCapabilities* out);
 /// (version 71) What the renderer does now: 1 filled. Any thread
 int menu_renderer_status(LsRendererStatus* out);
-/// (version 74, #2434) The game's action, typed: 1 done, 0 none, -2 refused. Any thread
+/// (version 74) The game's action, typed: 1 done, 0 none, -2 refused. Any thread
 int menu_renderer_action(const LsRendererAction* action);
 /// (version 74) A mod's screen effects: their count, out filled up to cap. Any thread
 int menu_renderer_effects(const char* mod_id, LsEffectStatus* out, int cap);

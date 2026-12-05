@@ -36,7 +36,7 @@
 
 #include "vk_paths.h"
 #include "vk_menu.h"
-#include "menu/settings_apply.h"   // (#2434: the modules' appliers, run by menu_settings_apply)
+#include "menu/settings_apply.h"   // (the modules' appliers, run by menu_settings_apply)
 #include "../../host/hos_atomic_file.h"
 #include "vk_menu_hit.h"
 #include "vk_fps.h"    // (the FPS counter's levels and numbers)
@@ -57,7 +57,7 @@
 #include "../../host/fullscreen_style.h"   // (the Fullscreen row: how the framed fullscreen window is told from a window)
 #include "../../host/audio_output_devices.h"
 #include "monitor_choice.h"
-#include "menu/controller.h"   // (the host's report of what plays the controller, which Test vibration shows: #1633)
+#include "menu/controller.h"   // (the host's report of what plays the controller, which Test vibration shows)
 #include "vk_fsr3.h"      // (the Upscaler row: whether AMD FSR 3.1 runs on this GPU)
 #include "vk_fsr3fi.h"    // (the Frame generation row: whether FSR 3.1 makes the frame)
 #include "vk_fsr4.h"
@@ -69,7 +69,7 @@
 #include "vk_reflex.h"
 #include "vk_antilag.h"
 #include "upscaler_rows.h"
-#include "menu_module.h"   // (#1633: the model, the rows modules describe and the order of every row)
+#include "menu_module.h"   // (the model, the rows modules describe and the order of every row)
 #include "menu/audio.h"   // (the Audio module's, still used here: the options file's lines, set_row, the test's meter)
 #include "menu/display.h"   // (the display module's, still used here: the options file's lines, the screen followed)
 #include "menu/preset.h"   // (the Quality preset module's, still used here: Auto at the start, its tuning, set_row)
@@ -90,7 +90,7 @@
 #ifndef RELINK_ENV_H   // (env_on: the switches' one rule)
 #include "relink_env.h"
 #endif
-#include "pipeline_share.h"   // (Save my pipeline list: the zip for issue 14)
+#include "pipeline_share.h"   // (Save my pipeline list: the zip for)
 #ifndef _WIN32   // (Save my pipeline list: the desktop's programs. On Windows, shell32 and ole32 are loaded when it is used)
 #include <fcntl.h>
 #include <spawn.h>
@@ -137,7 +137,7 @@ bool filter_needed() {
 // where xess_why() does, Off (no upscaler: vk_temporal.cpp temporal_off) everywhere; the menu shows (and steps from) what runs,
 // and keeps the saved choice for a PC where it can
 namespace ur = upscaler_rows;
-} // namespace   // (#1633: asked by the modules too, menu_module.h's "what modules ask the renderer")
+} // namespace   // (asked by the modules too, menu_module.h's "what modules ask the renderer")
 /// One bit per upscaler that runs here (upscaler_rows.h bit). Each backend caches its own answer, so this costs nothing
 unsigned upscalers_available() {
     return ur::bit(ur::GAME) | ur::bit(ur::OFF) | ur::dlss_bits(dlss_why() == DLSS_OK) |
@@ -153,7 +153,7 @@ bool upscaler_waits() { return temporal_row() != opts.dlss; }
 int upscaler_row() { return upscaler_waits() ? opts.dlss : upscaler(); }
 bool dlss5_offered() { return dlss_nr_offered(); }   // (vk_dlss.cpp: its DLL looked for once a run)
 bool dlss5_model_offered() { return dlss_nr_model_offered(); }   // (vk_dlss.cpp: an RTX 50 with both of DLSS 5's files)
-namespace {   // (#1633: the anonymous namespace again, after what the modules ask)
+namespace {   // (the anonymous namespace again, after what the modules ask)
 /// Why DLSS and DLAA do not run here (vk_dlss.h DlssWhy), for the Upscaler row and Frame generation by; nullptr for DLSS_OK
 const char* dlss_why_text(int why) {
     static const char* const t[DLSS_WHY_COUNT] = {
@@ -230,18 +230,18 @@ bool menu_refresh = false;
 // each end; the other rows end it with "...". The drawing (fit) says how far it can slide, menu_tick moves it)
 bool mouse_read = false;   // (the menu has read the mouse since it opened)
 std::atomic<bool> menu_inited{false};   // (menu_init ran: a snapshot is applied to the options from then on)
-/// A row's line in relink_options.ini (and its key over the control bridge, option_get and option_set). (relink, #1633)
+/// A row's line in relink_options.ini (and its key over the control bridge, option_get and option_set). (relink)
 // ---- (relink) Save my pipeline list (the Debug tab, under Developer): relink_pipeline_states.bin and the "Submit your pipelines" issue's
 // template, filled in from this run, zipped into the Downloads folder (pipeline_share.h; the builders do the same with
 // relink-builder share). Then the report on the clipboard, the folder shown and the issue opened in the browser, where the platform
 // has them; never with HOS_HEADLESS (no screen to show them on). Nothing is uploaded: the player attaches the zip ----
-} // namespace   // (#1633: asked by the modules too, menu_module.h's "what modules ask the renderer")
+} // namespace   // (asked by the modules too, menu_module.h's "what modules ask the renderer")
 // (relink) the rows' values and the options file, kept apart between menu_tick (the present's thread), menu_option_set
 // (the game's) and the control bridge's menu_setting and menu_setting_set (its own thread). Recursive: a setter reached from
 // inside menu_tick's frame on the same thread does not lock itself out
 std::recursive_mutex menu_mu;
 void drs_reset();
-namespace {   // (#1633: the anonymous namespace again, after what the modules ask)
+namespace {   // (the anonymous namespace again, after what the modules ask)
 
 
 
@@ -294,7 +294,7 @@ bool bug_report_picture(const char* path, uint64_t ticket) {
     return shot_ask_next(path, [](void* asked, int64_t, int ok) { bug_report::picture_written((uint64_t)(uintptr_t)asked, ok != 0); },
                          (void*)(uintptr_t)ticket) != 0;
 }
-} // namespace   // (#1633: asked by the modules too, menu_module.h's "what modules ask the renderer")
+} // namespace   // (asked by the modules too, menu_module.h's "what modules ask the renderer")
 /// A or Enter on the Bug report: the game's part gathered here (the version, the device, the settings changed) and sent with the
 /// picture to the builder, which writes the report and opens its folder (vk_bug_report.h), on a thread of its own
 void bug_report_save() {
@@ -303,7 +303,7 @@ void bug_report_save() {
     bug_report::Inputs in;
     in.version = RELINK_VERSION;
     in.gpu = device_report_text();
-    if (host && host->game_settings_changed) {   // (#2434: the game's settings, every mod's: the game says which changed)
+    if (host && host->game_settings_changed) {   // (the game's settings, every mod's: the game says which changed)
         static char changed[16384];
         host->game_settings_changed(changed, sizeof changed);
         in.options = changed;
@@ -314,7 +314,7 @@ void bug_report_save() {
     logf("menu: bug report asked for");
     bug_report::start(std::move(in));
 }
-namespace {   // (#1633: the anonymous namespace again, after what the modules ask)
+namespace {   // (the anonymous namespace again, after what the modules ask)
 
 
 
@@ -517,7 +517,7 @@ std::string startup_text(const ProgressText& t) {
 
 } // namespace
 
-// (#1633) What modules ask the renderer (menu_module.h): the HDR row's hint, why HDR on stays SDR, which the device
+// What modules ask the renderer (menu_module.h): the HDR row's hint, why HDR on stays SDR, which the device
 // knows; the Motion controls row's text, which asks the host about the controller; the display rows' (menu/display.cpp)
 // V-Sync switch for the run, whether the window needs scaling and a filter's name; whether the game presents Native HDR
 // (menu/crt.cpp); Test vibration's press, the host's rumble_test (as a strength change gives)
@@ -542,7 +542,7 @@ bool menu_on_tab(const char* tab) {
 void menu_rumble_test() {
     if (host && host->rumble_test) host->rumble_test();
 }
-// (relink, issue 1113) the input recordings' rows (menu/input_recording.cpp): the host's input_record, input_play and
+// (relink) the input recordings' rows (menu/input_recording.cpp): the host's input_record, input_play and
 // input_status (host/input_movie.c)
 static const char* input_refused;
 static bool input_status_stale = true;   // (a start or a stop: asked again at once)
@@ -744,10 +744,10 @@ void menu_init() {
             mic_tell_host();
         }
     }
-    // (#2434: the game's settings, its snapshot's, every option's value: the start pass over the appliers. The first
+    // (the game's settings, its snapshot's, every option's value: the start pass over the appliers. The first
     // start's defaults below go on them)
     apply_first_snapshot();
-    sim_turf_init_options();   // (#2772: the turf around Link's renderer and values, menu/sim_turf.cpp)
+    sim_turf_init_options();   // (the turf around Link's renderer and values, menu/sim_turf.cpp)
     fsr4_set_model(opts.fsr4_model ? FSR4_MODEL_LITE : FSR4_MODEL_AUTO);
     outputs_sync();   // (the Aspect ratio follows the size read)
     drs_publish_snapshot();
@@ -1282,7 +1282,7 @@ void presses_tick() {
 }
 } // namespace
 
-/// (version 74, #2434) The game's actions, typed: a button by its key, the menu's question answered, a mod's effect's
+/// (version 74) The game's actions, typed: a button by its key, the menu's question answered, a mod's effect's
 /// player switch, a mod's debug page opened in play
 int menu_renderer_action(const LsRendererAction* a) {
     if (!a || a->size != sizeof(LsRendererAction) || a->layout != LS_CAPS_LAYOUT) return -2;
@@ -1294,7 +1294,7 @@ int menu_renderer_action(const LsRendererAction* a) {
         presses_asked.emplace_back(key);
         return 1;
     }
-    case LS_ACTION_ANSWER: return 0;   // (#2434: the menu's questions are the game's: none waits here)
+    case LS_ACTION_ANSWER: return 0;   // (the menu's questions are the game's: none waits here)
     case LS_ACTION_EFFECT: {
         if (!*key) return 0;
         const std::vector<FxSummary> all = fx_effects_of(key);
@@ -1426,7 +1426,7 @@ void menu_tick() {
         const int queued = host && host->take_key_press ? host->take_key_press(keys[i]) : 0;
         // Read both keys even if one is disabled, so old presses cannot toggle the menu after a change.
         // (F1 always opens the menu; Menu shortcut's F1 only leaves Insert to an overlay)
-        // Drain queued events and track key edges even when the keyboard policy suppresses them (issue #1563):
+        // Drain queued events and track key edges even when the keyboard policy suppresses them:
         // the same Auto/On/Off rule as gameplay's key(); F1 and the enabled Insert shortcut stay exempt.
         const bool emergency = keys[i] == VK_INSERT || keys[i] == VK_F1;
         const bool enabled = (keys[i] != VK_INSERT || settings_now().menu_shortcut != 1) &&
@@ -1446,7 +1446,7 @@ void menu_tick() {
         // bridge's) or polled, and with Shift it pastes; RX_VK_MENU_SCRIPT's own INS still toggles. The gamepad's
         // presses below are still the menu's, so its menu button and Select+Start close it)
         if (press[i] && keys[i] == VK_INSERT && ui_owns_text()) press[i] = false;
-        // (issue #1563) whether this hold was accepted when it went down: a press refused then must not start repeating
+        // Whether this hold was accepted when it went down: a press refused then must not start repeating
         // because a controller disconnected while the key stayed down (Auto's policy flipped under the hold)
         // The polled down state can precede the window's queued press by a frame on Windows.
         if (down && (!held[i] || press[i])) held_ok[i] = press[i];
@@ -1596,7 +1596,7 @@ void menu_tick() {
     // (Menu shortcut "Insert, F1 or Esc", the default: Esc on a closed menu opens it, the keyboard's and RX_VK_MENU_SCRIPT's
     // ESC alone (the gamepad's back is Esc only while it is open, above). The press that opened it does not go back a page
     // below. No control can be bound to Esc, so nothing in play changes; the window gives the captured mouse back on the close)
-    // (#2434: the game's question answered: the menu closes as the player closed it)
+    // (the game's question answered: the menu closes as the player closed it)
     if (close_wanted.exchange(false, std::memory_order_acq_rel) && open_now.load()) open_now = false, page = 0, changed = true;
     const bool esc_opens = settings_now().menu_shortcut == 2 && press[5] && !open_now.load();
     if (esc_opens) press[5] = false;
@@ -1605,7 +1605,7 @@ void menu_tick() {
         press[5] = true;
         press[0] = press[6] = press[17] = false;
     }
-    // (#2434: closing while the game holds the close (its restart question): the game asks it, the menu stays open)
+    // (closing while the game holds the close (its restart question): the game asks it, the menu stays open)
     if ((press[0] || press[6]) && open_now.load() && close_held.load(std::memory_order_acquire)) {
         close_asked.store(true, std::memory_order_release);
         changed = true;
@@ -1627,7 +1627,7 @@ void menu_tick() {
         changed |= reshade_menu::update_comparison(horizontal, vertical, press[7], cancel, click);
     } else if (open_now.load()) {
         // (the body drawn by the mods' UI: its keys are the page's; the restart question is its "@ask", whose
-        // answer is the game's, #2434)
+        // answer is the game's)
         if (ui_hosted()) {
             // ((relink) UI's page has the input (vk_ui.cpp took it): Back is the menu's only when the page did not
             // take it, or a "@close" control closes the menu)
@@ -1661,7 +1661,7 @@ void menu_tick() {
             PostMessageA(app_window(), WM_APP + 8, (WPARAM)free_mouse, (LPARAM)(now_open && esc_opens));
         }
     }
-    stats_tick();   // (#2434: the frame statistics a mod reads, relink/stats; the FPS counter is the fps-counter mod's)
+    stats_tick();   // (the frame statistics a mod reads, relink/stats; the FPS counter is the fps-counter mod's)
 }
 
 /// (relink) Once a present: the Vibration strength row changed with the menu open, and the new strength is felt at once,
@@ -1709,12 +1709,12 @@ void menu_record_image(VkCommandBuffer cmd, VkImage image, VkImageView view, uin
 
 bool intel_compiler_row();
 int menu_pipeline_list_state();
-void menu_caps_reshade(LsCapabilities* out);    // (menu/reshade.cpp, menu/audio.cpp, menu/upscaler.cpp: #2434)
+void menu_caps_reshade(LsCapabilities* out);    // (menu/reshade.cpp, menu/audio.cpp, menu/upscaler.cpp)
 void menu_caps_audio(LsCapabilities* out);
 void menu_caps_output(LsCapabilities* out);   // (menu/output.cpp: the Aspect ratio's values)
 void menu_caps_nfc(LsCapabilities* out);      // (menu/nfc.cpp: the NFC folder's tags)
 void menu_caps_upscaler(LsCapabilities* out);   // (menu/upscaler.cpp: why DLSS, FSR and XeSS are not offered)
-// ---- (relink, #2434) the game's settings as a typed snapshot, and what the renderer alone knows ----
+// ---- (relink) the game's settings as a typed snapshot, and what the renderer alone knows ----
 // (vk_api.h version 71: settings_apply, capabilities, renderer_status; game/settings_abi.h, game/settings_caps.h). The game
 // owns every setting: the renderer reads the snapshot where it uses a value, and a module's applier (MENU_SETTINGS) runs
 // its effect or takes a value it holds: nothing saved (the game writes the file), no Quality preset made Custom (the
@@ -1761,7 +1761,7 @@ bool menu_value_held(const int* value) { return held_now(value); }
 // The core's settings whose effects are its own: HDR held through an Output resolution preview, the samplers made again
 // for the filtering and the preset, the Button prompts' restart value when the
 // host takes them live (a restart row: the start's). The HDR values it presents with are read from the snapshot
-// (#2434: the Output resolution the run started with: a size of the start's snapshot, as the host took it at boot. In
+// (the Output resolution the run started with: a size of the start's snapshot, as the host took it at boot. In
 // play it changes through the game's preview, LS_PREVIEW_*. Taken once: in menu_init's start pass, or at the first snapshot
 // when the game's came after menu_init, which has no start pass; else a size of the player's own (custom_output) is never
 // listed and the game reads the size running as the game's own)
@@ -1817,7 +1817,7 @@ int menu_settings_apply(const LsSettings* now, const LsSettings* at_start) {
     if (!menu_inited.load(std::memory_order_acquire)) return 1;
     probe_upscalers_first();
     std::lock_guard lk(menu_mu);
-    // (#2434: the modules' own appliers, which read their fields from the snapshot and run their effects themselves)
+    // (the modules' own appliers, which read their fields from the snapshot and run their effects themselves)
     const int prev_dlss = opts.dlss, prev_res = opts.resolution, prev_preset = opts.preset;
     for (const menu::SettingsApplier& a : menu::settings_appliers()) a.apply(*now, *at_start);
     if (opts.dlss != prev_dlss || opts.resolution != prev_res || opts.preset != prev_preset) {
@@ -1851,13 +1851,13 @@ int menu_capabilities(LsCapabilities* out) {
     if (fsr4_why() == FSR_OK && fsr4_lite_available()) bits |= LS_CAP_FSR4_LITE;   // (the FSR 4 model: ur::fsr4_model_shown)
     if (dlss5_offered()) bits |= LS_CAP_DLSS5;   // (DLSS 5 and its rows: menu/dlss5.cpp)
     if (dlss5_offered() && dlss5_model_offered()) bits |= LS_CAP_DLSS5_MODEL;   // (the DLSS 5 model's choice)
-    if (sim_turf_pools_available()) bits |= LS_CAP_SIM_TURF;   // (#2772: the simulated turf around Link, menu/sim_turf.cpp)
+    if (sim_turf_pools_available()) bits |= LS_CAP_SIM_TURF;   // (the simulated turf around Link, menu/sim_turf.cpp)
     out->has = bits;
     out->vendor = dev.props.vendorID;
     out->refresh_mhz = (uint32_t)std::max(0, display_refresh_mhz());
     out->framegen_most = 8;   // (Frame generation's 8x: DLSS FG's own most is the row's line, framegen_capped)
     out->auto_tier = (uint8_t)std::clamp(auto_choice.tier, 0, 5);
-    out->auto_upscaler = (uint8_t)std::clamp(auto_choice.upscaler, 0, (int)ur::kUpscalers - 1);   // (the game's Auto, #2434)
+    out->auto_upscaler = (uint8_t)std::clamp(auto_choice.upscaler, 0, (int)ur::kUpscalers - 1);   // (the game's Auto)
     out->auto_resolution = (uint8_t)std::clamp(auto_choice.resolution, 0, ur::kValues - 1);
     std::lock_guard lk(menu_mu);
     const std::vector<Out>& sizes = outputs();
@@ -1903,7 +1903,7 @@ int menu_capabilities(LsCapabilities* out) {
         host_screen_size(&sw, &sh);   // (not known: 0 x 0, the game's 2560x1440)
         hos_output_default(sw, sh, &out->boot_output_w, &out->boot_output_h);
     }
-    // (#2434: what the rows knew alone: the lists, the reasons, Frame generation's ends)
+    // (what the rows knew alone: the lists, the reasons, Frame generation's ends)
     out->dlss_fg_most = (uint8_t)std::clamp(dlss_fg_most(), 0, 255);
     out->framegen_by_fixed = framegen_by_fixed() ? 1 : 0;
     menu_caps_reshade(out);
@@ -1953,8 +1953,8 @@ int menu_renderer_status(LsRendererStatus* out) {
     // (hdr_native, the rest: vk_replay.cpp renderer_status)
     out->vibration = (uint8_t)std::clamp(menu_vibration_status_option(), 0, 255);
     out->menu_open = menu_is_open() ? 1 : 0;
-    // (the menu mod's questions: the renderer still waits on them, the menu mod asks them in its words, #2434)
-    // (preview_seconds and question: the game's now, settings-host's status, #2434)
+    // (the menu mod's questions: the renderer still waits on them, the menu mod asks them in its words)
+    // (preview_seconds and question: the game's now, settings-host's status)
     out->mic_state = mic_test_state;
     out->mic_levels[0] = std::clamp(mic_levels[0], 0, 1000);
     out->mic_levels[1] = std::clamp(mic_levels[1], 0, 1000);
@@ -2003,7 +2003,7 @@ static const char* lock_upscaling() {
 }
 MENU_LOCK(lock_upscaling, "upscaling")
 
-// (#2434: the Controls page's Reset to defaults, by its key apart from the rows)
+// (the Controls page's Reset to defaults, by its key apart from the rows)
 
 // ---- (relink) the game side, through MkwVkHost (vk_api.h, version 49): its settings by key, the colour vision mode the
 // menu's palette follows (vk_menu.h's "the game side") ----

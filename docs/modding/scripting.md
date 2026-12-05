@@ -12,7 +12,7 @@
 > Mods that replace the game's files work today: see [Using mods](../user/using-mods.md).
 
 <!-- generated:version -->
-This guide describes API **0.1** (schema sha256 `f90adfd46c181960`).
+This guide describes API **0.1** (schema sha256 `d7d32d57f56439f8`).
 <!-- /generated:version -->
 The tables marked *from the schema* below are written by the API's generator, as are the [reference](reference.md)
 and the [permission table](permissions.md), so they always say what the API really has.
@@ -1066,7 +1066,7 @@ Link's values ([writes](writes.md)), [items](items.md), [input](input.md) and th
 [content](content.md), [sounds](audio.md), [screen effects](gfx.md) and [world drawing](world.md),
 [mods working together](mods-together.md), [the network](net.md), [workers](workers.md), [local IPC](ipc.md) for
 system mods, and the [unsafe tier](unsafe.md). Still to come: the rest of items (the whole
-inventory: [the items guide](items.md) has what is here), and multiplayer with co-op
-([#68](https://github.com/pixl27/ProjectReLink/pulls)). Later and additive: `once()`, and filters on more
+inventory: [the items guide](items.md) has what is here), and multiplayer with co-op.
+Later and additive: `once()`, and filters on more
 events (the actors' have them). How the API is put together, for people working on ReLink itself, is in
 [The API schema](api-schema.md).

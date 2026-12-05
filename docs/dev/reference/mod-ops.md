@@ -31,7 +31,7 @@ JSON lines, UTF-8, one object per line:
 The channel starts with `{"op": "hello", "v": 1}`. A line over 1 MiB closes the transport; past the pending requests'
 cap the answer is `busy`. An op nobody knows is `unknown_op`; arguments an op does not take are `bad_args`.
 
-The builder (#2286) answers `hello`, `profile`, `restart` (`args.build`: [build.md](build.md#building-again-for-the-game)), `cancel` and what it does for the confined game (`open`, `trust`, `perf_send`, `save_download`, `bug_report`, `mods_watch`, `net_channel`, `reconnect`, `settings_write`, `message_box`, `clip_cursor`: [sandbox.md](sandbox.md#what-the-builder-does-for-the-game)) itself, and holds the profile's edit
+The builder answers `hello`, `profile`, `restart` (`args.build`: [build.md](build.md#building-again-for-the-game)), `cancel` and what it does for the confined game (`open`, `trust`, `perf_send`, `save_download`, `bug_report`, `mods_watch`, `net_channel`, `reconnect`, `settings_write`, `message_box`, `clip_cursor`: [sandbox.md](sandbox.md#what-the-builder-does-for-the-game)) itself, and holds the profile's edit
 lock (`<profile>/.relink-edit.lock`): every write below is made under it.
 
 ### Events
@@ -141,7 +141,7 @@ to apply.
 
 ### Trust
 
-`request_trust` opens the builder's confirmation window (#2286's: title, body, facts, Accept and Decline, an input
+`request_trust` opens the builder's confirmation window (title, body, facts, Accept and Decline, an input
 guard) with the mod's id and name, its source, its content hash and its permissions; on Accept the builder records the
 trust, on Decline nothing. Every front end asks this way: the game, the launcher and the command line never record
 trust themselves, and `set_mods` never changes a mod's `granted` list or the trust file.

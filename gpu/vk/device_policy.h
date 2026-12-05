@@ -115,7 +115,7 @@ constexpr uint64_t kMB = 1ull << 20, kGB = 1ull << 30;
 /// NVIDIA's driver; AMD's Windows driver on Radeon 860M/840M (0x1114) from 0x8001a0 (Adrenalin 26.10.1); Intel's Windows
 /// driver on Meteor Lake and Arrow Lake (0x7Dxx) from 101.9175, Battlemage (0xE2xx) from
 /// 101.9154, Panther Lake (0xB0xx) from 101.9150 and Lunar Lake (0x64xx: 0x6420, 0x64A0, 0x64B0) from 101.8991 (with the loop
-/// Arc 140Vs lost the device, at 499dbfd0 among other programs: ReLink issues 844, 878, 1027 and 1225). Intel's Windows driverVersion is
+/// Arc 140Vs lost the device, at 499dbfd0 among other programs). Intel's Windows driverVersion is
 /// 101 << 14 | build on every family; Mesa's Intel driver numbers its versions otherwise and is never listed
 inline bool native_fadd_listed(VkDriverId driver, uint32_t device, uint32_t version, bool windows) {
     if (driver == VK_DRIVER_ID_NVIDIA_PROPRIETARY) return true;
@@ -129,7 +129,7 @@ inline bool native_fadd_listed(VkDriverId driver, uint32_t device, uint32_t vers
 
 /// Default depth-bias margin for EQUAL colour passes after a Z-prepass (vk_draw.cpp dynamic_state).
 /// Intel's Windows driver needs 64 units on older/integrated families where depth and colour programs do not match to the
-/// last bit (issue 17, Arc B390). On discrete Battlemage (0xE2xx, e.g. Arc B570 / B580) the margin's LESS_OR_EQUAL lets
+/// last bit (Arc B390). On discrete Battlemage (0xE2xx, e.g. Arc B570 / B580) the margin's LESS_OR_EQUAL lets
 /// alpha-tested Z-prepass cutouts (fallen leaves, Link's hair, distant tree cards) pass depth where the prepass
 /// discarded them, rendering opaque rectangles; keep it 0 there. Lunar Lake (0x64xx, Arc 140V, 101.8991) the
 /// same: the ivy, leaves and grass of Kokiri Forest drew their whole quads, and with the game's EQUAL the ground has no holes.
@@ -406,7 +406,7 @@ struct DevicePolicy {
     // compute-fallback mesh stages, where gl_Position cannot be decorated Invariant, the compiler ignores NoContraction
     // (even with DISABLE_OPTIMIZATION_BIT) and reassociates fma(t, v * rsq, add) into fma(rsq * t, v, add) in depth-only
     // passes where v * rsq has one use while keeping v * rsq in the colour pass. The 1-ULP shift on grass blade tips
-    // fails the colour pass's EQUAL depth test and flashes white (sky) triangles (issues 1710, 1799, 1934; seen on
+    // fails the colour pass's EQUAL depth test and flashes white (sky) triangles (seen on
     // 0x800161 / 26.11.2). Emitting NoContraction f32 multiplies as fma(a, b, -0.0f) (IEEE-754 bit-exact, single
     // v_fmaak_f32) blocks the reassociation. mesh_strict_fmul. Read (coopmat_init; in the program cache's stamp)
     bool mesh_fallback_strict_fmul = false;
@@ -417,18 +417,18 @@ struct DevicePolicy {
     // with explicit bufferRowLength/bufferImageHeight. Splitting non-4-aligned multi-layer copies into one
     // VkBufferImageCopy region per layer inside the same call uses the single-layer copy path at zero measurable cost while
     // keeping 8-layer decode/encode runs intact; enabled across AMD's Windows driver (matching bc_small_runs) so untested
-    // AMD Windows generations (RDNA 1, RDNA 3, GCN) cannot regress #2006. bc_copy_per_layer. Read
+    // AMD Windows generations (RDNA 1, RDNA 3, GCN) cannot regress. bc_copy_per_layer. Read
     // (vk_texture.cpp bc_encode_into)
     bool bc_copy_per_layer = false;
     // AMD's Windows driver on GCN (Polaris, Vega): alpha-to-coverage is kept in the graphics pipeline, not set as dynamic
     // state (VK_EXT_extended_dynamic_state3), which that driver applies even when the state says off: coloured specks on
-    // foliage and hair (ReLink issues 717 and 2520, an RX 580 2048SP on 0x800117; NX2navi issue 67). Held on in the run that
+    // foliage and hair (an RX 580 2048SP on 0x800117). Held on in the run that
     // restored the foliage (the graphics pipeline library, RX_VK_GPL, needs the dynamic state and is off by default).
     // a2c_in_pipeline. Read (vk_main.cpp create_device, which then leaves dev.eds3_a2c off)
     bool a2c_in_pipeline = false;
     // AMD's Windows driver on GCN: a BC-compressed ordinary 2D array whose layer count is not a multiple of 6 is made
     // without VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT. With it that driver sampled such arrays wrong (the speckles and the missing
-    // Kakariko canopy, issue 2520: three 128 x 128 arrays of 88 layers). A cube view of one is then refused (and logged), which
+    // Kakariko canopy: three 128 x 128 arrays of 88 layers). A cube view of one is then refused (and logged), which
     // no draw seen asks for; every other driver keeps the bit, as nothing is wrong there. No switch. Read (vk_texture.cpp,
     // where the image is made, through cube_compat.h)
     bool bc_array_no_cube = false;
@@ -447,7 +447,7 @@ struct DevicePolicy {
     bool position_invariant = false;
     // Intel's Windows driver (except Battlemage, 0xE2xx, and Lunar Lake, 0x64xx): a colour pass tests EQUAL against what another
     // program wrote, and its compiler does not give the two the same position to the last bit (holes in the ground,
-    // issue 17, Arc B390); 64 units towards the camera. Not Mesa's (Iris Xe, Mesa 26.2.7: Kakariko, the Death Mountain
+    // an Arc B390); 64 units towards the camera. Not Mesa's (Iris Xe, Mesa 26.2.7: Kakariko, the Death Mountain
     // gate and trail without a hole) and not Battlemage (Arc B570, 101.9175: Castle Town Market and Hyrule Field without
     // a hole) or Lunar Lake (Arc 140V, 101.8991: Kokiri Forest foliage cut out and ground without holes with the margin
     // off), where the margin's LESS_OR_EQUAL passes discarded alpha-tested Z-prepass cutouts as opaque rectangles
@@ -506,7 +506,7 @@ struct DevicePolicy {
     // substitutes a load's result there. No switch. Read (vk_shader.cpp translate_into; in the program cache's stamp)
     bool inline_deku_web_loads = false;
     // Every vendor but NVIDIA: the movie upscaler's networks are left out (the last pass becomes a linear upscale of the
-    // movie), as their multiplies took minutes each for AMD's compiler and the movies ran at 10 fps (issues 26, 38, 43).
+    // movie), as their multiplies took minutes each for AMD's compiler and the movies ran at 10 fps.
     // The site leaves them out where the multiplies run in software too, on any vendor, which is known only after the
     // device is made. RX_VK_NETWORK_KEEP names the ones that still run, read at the site. Read (vk_shader.cpp
     // translate_into; in the program cache's stamp)
@@ -519,7 +519,7 @@ struct DevicePolicy {
     // Site (create_device), step 5
     bool nv_checkpoints = false;
     // Retired imports: 1 given back at once; 2 after a wait, on Windows with AMD's and Intel's drivers, which lost the
-    // device right after give-backs (issues 17, 309, 571); 0 kept is only by the switch (retired_give_back.h Mode).
+    // device right after give-backs; 0 kept is only by the switch (retired_give_back.h Mode).
     // RX_VK_KEEP_RETIRED. Site (vk_memory.cpp retired_mode), step 2
     int retired_mode = 1;
     // Idle imports given back past this share of the system heap's budget: 85, and 0 (off) on the same Windows drivers,
@@ -559,8 +559,8 @@ struct DevicePolicy {
     // driver, where 32 lanes spilled (fallback_lanes.h); and AMD's Windows driver on a GPU whose compute stages cannot be
     // held to 32 lanes but run wider (GCN: RX 400/500 and Vega, 64 lanes only, sg32_stages without compute), where every
     // such stage otherwise takes the 64-lane emulation of NVN's 32-lane warp: on driver 24.9.1 an RX 580 compiled each
-    // fallback stage in 53 to 310 s, its draws left out meanwhile, and foliage, hair and Link drew as specks (ReLink
-    // #1204, #1836). Not RADV on the same cards: an RX 580 there (Mesa 26.2.6) compiled them in seconds and drew them
+    // fallback stage in 53 to 310 s, its draws left out meanwhile, and foliage, hair and Link drew as specks
+    // (players' reports). Not RADV on the same cards: an RX 580 there (Mesa 26.2.6) compiled them in seconds and drew them
     // right on the subgroup, and the shared warp gave the same answers and the same fps, so it would only cost a GCN RADV
     // player one translation of the fallback. RX_VK_MESH_SHARED_WARP, read at the site. Site (vk_coopmat.cpp
     // coopmat_init; translator_stamp folds what it gives)
@@ -625,7 +625,7 @@ struct DevicePolicy {
     // screen), and with the image asked for a present ahead 0.24, its image free at 588-600 of 600 presents (RX 9070 XT,
     // 26.11.2, a 1280x720 window on a 144 Hz desktop, uncapped: +7.9% fps). Drivers that wait in the acquire itself
     // (NVIDIA's, Mesa's) get a timeout of 0 there, so it never holds the presenter: an RTX 3090 on Linux in a 2560x1440
-    // window measured +3.8% fps by median. acquire_ahead: 0 off (#1458's order, each image asked for at its
+    // window measured +3.8% fps by median. acquire_ahead: 0 off (each image asked for at its
     // present), anything else on. Read (vk_replay.cpp acquire_ahead_on)
     bool acquire_ahead = false;
     // The replay's queue's global priority (VK_KHR_global_priority), asked once at the device's creation and kept for the
@@ -728,7 +728,7 @@ struct DevicePolicy {
     // Linux with 20 GB of RAM or less: the shader modules are let go after the precompile (1.5-1.8 GB); a memory shortfall
     // then does the same on any PC, at the site. RX_VK_DROP_MODULES, RX_VK_KEEP_MODULES. Site (vk_draw.cpp), step 2
     bool drop_modules_small_ram = false;
-    // An unset HOS_NATIVE_ZSTD keeps the zstd decode's virtual core on an Intel integrated GPU (#1632's load freezes) and gives
+    // An unset HOS_NATIVE_ZSTD keeps the zstd decode's virtual core on an Intel integrated GPU (its load freezes) and gives
     // it up elsewhere. Site (host/hos_zstd.c, through LsRendererStatus.native_zstd)
     bool native_zstd_keep_core = false;
 };

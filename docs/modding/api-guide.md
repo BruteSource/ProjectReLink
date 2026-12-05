@@ -303,8 +303,8 @@ settings, `relink/permissions`, `relink/dev`, `relink/time` and `relink`'s `stop
 | `"host"` | Only the host | |
 
 A mod with `state.write`, `items.grant`, `content.add` or `actors.spawn` changes the world everyone shares, so it cannot be `"local"`:
-the game refuses such a manifest, and `ReLink.exe mod check` says so first. Co-op itself is not in ReLink yet
-([#68](https://github.com/pixl27/ProjectReLink/pulls)), and how a room compares its players' mods comes with
+the game refuses such a manifest, and `ReLink.exe mod check` says so first. Co-op itself is not in ReLink yet,
+and how a room compares its players' mods comes with
 it. More: [the manifest](manifest.md#every-field).
 
 ## Errors

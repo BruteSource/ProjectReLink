@@ -1,5 +1,5 @@
 """A game's controller reads go to the builder's pads whenever the builder serves them (every start it makes, confined
-or not); ordinary SDL reads stay local. So do the pads' outputs beyond the motors (#2822 B12): HD rumble and a
+or not); ordinary SDL reads stay local. So do the pads' outputs beyond the motors: HD rumble and a
 DualSense's effects (SDL's effect call), an Xbox pad's trigger motors, the vibration's HID reports (a DualSense's
 Bluetooth haptics, a Steam Controller's grips) and a DualSense's headphone jack go to the builder, which checks each
 against the pad's kind (build_core::pads Out, its Rust tests); none is dropped there.
@@ -32,7 +32,7 @@ def main():
     remote = block(pads_rs, 'pub extern "C" fn game_builder_pads_remote() -> c_int {')
     if 'confined()' in remote or 's = if g.remote() { 2 } else { 1 };' not in remote:
         raise SystemExit('FAIL: game_builder_pads_remote hinges on confinement, not on the builder serving the slot')
-    # (#2822 Q8: a greeting that got no answer is tried again after a backoff, not remembered as "no" for the run)
+    # (a greeting that got no answer is tried again after a backoff, not remembered as "no" for the run)
     if 'if g == Greeting::NoAnswer {' not in remote or 'c.x.failed();' not in remote:
         raise SystemExit('FAIL: a greeting without an answer is not retried with a backoff')
     pad_sdl = (ROOT / 'host/pad_sdl.c').read_text(encoding='utf-8')

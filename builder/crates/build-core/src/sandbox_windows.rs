@@ -36,7 +36,7 @@ pub const CONTAINER: &str = "ReLink.Game";
 
 /// The ProgramData folder as the builder's Windows gives it, for the confined game (host/sandbox_win_plan.h
 /// `SBXW_PROGRAMDATA_ENV`): the file layer answers `SHGetKnownFolderPath(FOLDERID_ProgramData)` with it where Windows
-/// refuses that to the container. NVIDIA's NGX asks it before anything else, and gives up when refused (#3085).
+/// refuses that to the container. NVIDIA's NGX asks it before anything else, and gives up when refused.
 pub const PROGRAM_DATA_ENV: &str = "RELINK_SANDBOX_PROGRAMDATA";
 
 /// Where the confined game is told the player's own `%LOCALAPPDATA%\\ReLink\\ngx` (their DLSS files, which the plan
@@ -2300,7 +2300,7 @@ mod tests {
         }
     }
 
-    /// The ProgramData folder handed to the game: a drive's whole path alone, in the plan's form (#3085).
+    /// The ProgramData folder handed to the game: a drive's whole path alone, in the plan's form.
     #[test]
     fn program_data_is_a_drive_s_whole_path_alone() {
         assert_eq!(program_data_value(Some(r"C:\ProgramData")).as_deref(), Some(r"C:\ProgramData"));

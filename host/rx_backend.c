@@ -659,7 +659,7 @@ char *hos_clipboard_take(void) {
 }
 
 int nvn_output_preview_request(uint32_t width, uint32_t height);
-/* (relink, issue 1113) MkwVkHost's input recordings (version 42): host/input_movie.c's start, stop and status, for the
+/* (relink) MkwVkHost's input recordings (version 42): host/input_movie.c's start, stop and status, for the
    Insert menu's Debug tab */
 #include "input_movie.h"
 int hos_input_record_start(const char *path, int route);
@@ -802,10 +802,10 @@ static const MkwVkHost vk_host = {
     .game_program_hooks = game_program_hooks,
     .game_programs_seen = game_programs_seen,   /* (version 72, relink: the mods' program hooks, game/game.h) */
     .scene_rgba16f = host_scene_rgba16f,   /* (version 73, relink: the scene buffer RGBA16F, host/nn_vi.c) */
-    .game_settings_changed = game_settings_changed,   /* (version 77, #2434: the bug report's changed settings, game/game.h) */
-    .keyboard_counts = hos_keyboard_counts,   /* (version 81, relink: the Keyboard Auto/On/Off policy, host/nn_hid.c, issue #1563) */
-    .turf_actor_position = game_turf_actor_position,   /* (version 81, relink: Link's place for the simulated turf, game/game.h, #2772) */
-    .game_language = hos_game_language_chosen,   /* (version 83, #2434: the language the game plays in, host/nn_applet.c) */
+    .game_settings_changed = game_settings_changed,   /* (version 77: the bug report's changed settings, game/game.h) */
+    .keyboard_counts = hos_keyboard_counts,   /* (version 81, relink: the Keyboard Auto/On/Off policy, host/nn_hid.c) */
+    .turf_actor_position = game_turf_actor_position,   /* (version 81, relink: Link's place for the simulated turf, game/game.h) */
+    .game_language = hos_game_language_chosen,   /* (version 83: the language the game plays in, host/nn_applet.c) */
     .builder_bug_report = game_builder_bug_report,   /* (version 85, relink: the Bug report, the builder's, game/game.h) */
     .cursor = hos_display_cursor,   /* (version 88, relink: UI's cursor shape, host/display.c, host/posix/display_sdl.c) */
     .game_settings = game_settings,   /* (version 89: the settings, read before mkwvk_init reads any of them) */
@@ -820,7 +820,7 @@ static HMODULE vk_module;   /* (the last back end loaded: rx_close_asked) */
 /* (relink) its mkwvk_texture_decode (hos_texture_decode), set once the module is loaded: before its start, which can take
    minutes (the shaders prepared) */
 static void *texture_decoder;
-/* (#2434) the renderer from just before its start, for rx_startup_view: the start-up screen is presented from inside the
+/* the renderer from just before its start, for rx_startup_view: the start-up screen is presented from inside the
    start, while vk is still NULL */
 static void *startup_renderer;
 
@@ -1049,7 +1049,7 @@ static void control_picture_note(const nvn_tex *t, const int crop[4]) {
     __atomic_store_n(&control_picture, value, __ATOMIC_RELAXED);
 }
 
-/* (version 71, #2434) the game's settings as a typed snapshot; what only the renderer knows. A renderer before 71 has none
+/* (version 71) the game's settings as a typed snapshot; what only the renderer knows. A renderer before 71 has none
    of the three (vk->version, and the members read as null past its table) */
 int rx_settings_apply(const LsSettings *now, const LsSettings *at_start) {
     return vk && vk->version >= 71 && vk->settings_apply ? vk->settings_apply(now, at_start) : 0;

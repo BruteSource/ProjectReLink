@@ -3,7 +3,7 @@ programs when it moves, so it holds what can change a record and nothing else.
 
 Checked here, from the source:
   - no sizeof of a type that a record does not hold as it lies: sizeof(Program) was one, and any member added to Program made
-    every player prepare every shader again (#1510);
+    every player prepare every shader again;
   - the C++ library's version for each of the three libraries;
   - the static_asserts over what is written as it lies are the ones kProgramCacheFormat was set for: a changed layout without a
     new format number read an old cache as the new layout;

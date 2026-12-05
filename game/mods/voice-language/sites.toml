@@ -9,7 +9,7 @@
 # core's (NATIVE_ENGINE), and it reads the mod's switch, on while the mod runs.
 format = 1
 
-# The Voice Language option kept after a restart (issue 430; mods/voice-language).
+# The Voice Language option kept after a restart (mods/voice-language).
 [[site]]
 name = "options.voiceWritten"
 engine = "hos_site_voice_written"
@@ -18,7 +18,7 @@ at = "replace"
 shape = "data"
 thread = "worker"
 args = ["x0:ptr:manager", "w1:u32:hash"]
-# e0f3ccfa: The Voice Language option kept after a restart (issue 430; mods/voice-language). The voice resource's update
+# e0f3ccfa: The Voice Language option kept after a restart (mods/voice-language). The voice resource's update
 # (f_80a9ca30) asks GameDataMgr whether the option was written (bl f_80a9d1c0: x0 the manager, x1 the option's hash; bit
 # 0 of x0 the answer) and applies it only then; option.sav's value replaces the option without a write, so a saved
 # choice was never applied. The call is the host's wrapper's, which calls the game's and also says yes when the option's

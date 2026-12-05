@@ -314,7 +314,7 @@ of a slot is `modstore/save/<user id>/slot_NN/` beside them, and should go the s
 
 - **Copying slot A to slot B**: replace `slot_BB/` with a copy of `slot_AA/` (or remove `slot_BB/` when A has none).
 - **Deleting a slot**: remove its `slot_NN/`.
-- **Importing saves from an emulator or Hookshot** replaces the slots: remove `modstore/save/<user id>/` of each slot
+- **Importing saves from an emulator or another port** replaces the slots: remove `modstore/save/<user id>/` of each slot
   replaced, since that data belonged to the playthrough that was there. Emulators run no script mods, so an export
   takes nothing of `modstore`.
 - **Backups** of the save folder should take `modstore/save/<user id>/` with them, and an undo put both back.

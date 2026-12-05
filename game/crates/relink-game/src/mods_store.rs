@@ -7,7 +7,7 @@
 //!
 //! Without a channel the page is read only: it says why, and nothing on it installs.
 //!
-//! This is the page's model alone, with no drawing: its view is the Mods tab's, on the mods' UI (#2434's settings
+//! This is the page's model alone, with no drawing: its view is the Mods tab's, on the mods' UI (the settings
 //! stage 2 moves the tab there), which reads [`with`]'s [`Page`] and calls its actions ([`Page::refresh`],
 //! [`Page::install`], [`Page::remove`], [`Page::trust`]). Until then the tab's code warning goes through
 //! [`Page::trust`] and its switches through [`set_mods`].

@@ -1,5 +1,5 @@
 //! The layout the title screen's skip reads (`crate::title`): the save list's caption records and the game data's
-//! CaptionData, and the functions of the game's it calls (all of build e0f3ccfa, as #1577 and #2464 read them).
+//! CaptionData, and the functions of the game's it calls (all of build e0f3ccfa).
 
 use guest::GameFn;
 

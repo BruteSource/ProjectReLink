@@ -11,7 +11,7 @@ namespace mkwvk::target_overlap {
 /// counts when it starts elsewhere (the same start is drawn_over's own case), is not inside it (a view of a part of it) and
 /// was written after its last use; its part inside [lo, hi) is merged with the others', so an overlap counts once. Judged one
 /// by one (an eighth each), a target two others had covered between them, one its head and one its tail, was kept (first
-/// seen in Hookshot-old's 7bba12ad: its target images grew to 3-4 GB, VRAM at the driver's limit). add() takes them in start
+/// seen in an older build: its target images grew to 3-4 GB, VRAM at the driver's limit). add() takes them in start
 /// order (vk_texture.cpp's by_start): their parts' starts never go back then, and one pass merges them
 struct ShiftedOver {
     uint64_t lo, hi, last_used;

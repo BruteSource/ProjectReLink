@@ -48,7 +48,7 @@ place = { tab = "debug", after = "save_pipeline_list", order = 10 }
 id = "astc_as_rgba8"
 type = "toggle"
 label = "ASTC as RGBA8"
-help = "Big ASTC textures kept as decoded RGBA8 instead of re-encoded to BC3: a workaround for texture artifacts seen on some AMD cards (issues 57 and 1006). Takes far more video memory. Applies after restart."
+help = "Big ASTC textures kept as decoded RGBA8 instead of re-encoded to BC3: a workaround for texture artifacts seen on some AMD cards. Takes far more video memory. Applies after restart."
 store = "options"
 restart = true
 presetExempt = true

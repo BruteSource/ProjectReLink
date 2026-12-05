@@ -279,7 +279,7 @@ fn the_switch_2_pro_preset_gives_every_button_the_pads_own() {
 
 #[test]
 fn plus_is_tab_alone_by_default_and_a_files_own_choice_is_kept() {
-    // (#1992: Enter, which controller software sends for a pad's A, is not Plus; an older file's Tab and Enter is moved
+    // (Enter, which controller software sends for a pad's A, is not Plus; an older file's Tab and Enter is moved
     // before the table reads it, relink-game's migrate_controls)
     let t = Table::default();
     assert_eq!((t.key(PLUS, 0), t.key(PLUS, 1)), (9, 0));

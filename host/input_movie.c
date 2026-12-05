@@ -1,4 +1,4 @@
-/* (relink, issue 1113) Input recordings for repeatable test runs and benchmarks: the glue of host/input_movie.h (what a
+/* (relink) Input recordings for repeatable test runs and benchmarks: the glue of host/input_movie.h (what a
    recording is, and the format) to the switches, the menu and bridge controls, the file and the log. The places that call
    here are the ones where input reaches the game: host/nn_hid.c (each read of controller No.1, and of the motion sensors),
    host/mouse_native.c (the native mouse camera, in the player camera's update), game-core's menus.rs (the mouse in the game's

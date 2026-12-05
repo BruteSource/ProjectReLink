@@ -598,7 +598,7 @@ public:
     }
     u32 SharedMemorySize() const override {
         // (what the program declares, from the control section: 48 KB for every one was past an RX 9070 XT's 32 KB, and its
-        // pipelines were invalid. klimovich008, ReLink PR 91)
+        // pipelines were invalid. klimovich008)
         return nvn.shared_memory;
     }
     std::array<u32, 3> WorkgroupSize() const override {
@@ -1447,7 +1447,7 @@ bool mesh_nocull_wanted(uint64_t code_key) {
 } // namespace
 namespace {
 
-bool reads_c3_2320_bit4(const Shader::IR::Value& v) {   // (BitwiseAnd32 of #4 and GetCbufU32 #3, #2320, through Identity)
+bool reads_c3_2320_bit4(const Shader::IR::Value& v) {   // (BitwiseAnd32 of #4 and GetCbufU32 #3, through Identity)
     using namespace Shader::IR;
     const Value r = v.Resolve();
     if (r.IsImmediate()) return false;
@@ -1506,7 +1506,7 @@ void sim_turf_pools(Shader::IR::Program& program, uint64_t code_key, bool actor_
 // (Code::early_fragment_tests), as the hardware does: the fragments the tests reject make no stores. Vulkan otherwise runs a
 // program that stores before its tests, and every fragment's stores counted. The camera fade's occluder test (80x44, one draw
 // an object, its fragments in front of Link counted with atomics) then counted the fence behind Link as in front of him, and
-// the game drew that fence after the fog, crisp against the warp's light (issue 1463). Not for a program that writes depth,
+// the game drew that fence after the fog, crisp against the warp's light. Not for a program that writes depth,
 // which cannot be tested first. RX_VK_EARLY_FRAGMENT_TESTS=0: never, as before
 bool early_fragment_tests_on() {
     static const bool on = [] {
@@ -1769,7 +1769,7 @@ void translate_into(Program& p, const NvnState& s, const Code* vsc, const Code* 
                      t->program.workgroup_size[0], t->program.workgroup_size[1], t->program.workgroup_size[2],
                      t->program.shared_memory_size, t->program.local_memory_size);
             // (relink) The movie upscaler's dozen networks, on a card that cannot run them as the console does: their software matrix multiplies
-            // took minutes each for AMD's compiler (the black screen with sound, ReLink issue 26: JaredEzz's analysis) and the movies ran at 10 fps
+            // took minutes each for AMD's compiler (the black screen with sound: JaredEzz's analysis) and the movies ran at 10 fps
             // (issues 38, 43). Left out, the last pass becomes a linear upscale of the movie (upscale_stub in vk_draw.cpp): the same picture at 60
             // fps, a little softer. The gameplay TAAU network stays. RX_VK_NETWORK_KEEP=<key prefixes>, "all": every one runs
             if (t->program.info.uses_cooperative_matrix) {

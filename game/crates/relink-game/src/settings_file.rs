@@ -1,4 +1,4 @@
-//! The player's settings file, `settings.toml` in the profile's `settings/` folder (#2434): the lines the game keeps
+//! The player's settings file, `settings.toml` in the profile's `settings/` folder: the lines the game keeps
 //! ([`OptionsDoc`], which the renderer and the host still read as `key=text`) written as TOML, one table per mod.
 //!
 //! ```toml
@@ -103,7 +103,7 @@ impl Schema {
                 }
             }
             if d.native.codec == Codec::Language {
-                // (the game's language, `game_language=<code>` (#2794): a line of its mod's, the code as it is)
+                // (the game's language, `game_language=<code>`: a line of its mod's, the code as it is)
                 by_line
                     .insert(options_store::GAME_LANGUAGE_LINE.to_owned(), Owner { mod_id: mod_id.clone(), decl: None });
             }

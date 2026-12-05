@@ -1,4 +1,4 @@
-// The Insert menu's Save my pipeline list (#1633), first in the Debug tab's Developer section: the pipelines this play built
+// The Insert menu's Save my pipeline list, first in the Debug tab's Developer section: the pipelines this play built
 // (shader hashes and draw state, no game data: relink_pipeline_states.bin) with the "Submit your pipelines" issue's template
 // filled in from this run (pipeline_share.h; the builders do the same with relink-builder share), zipped into the Downloads
 // folder; then the report on the clipboard, the folder shown and the issue opened in the browser, on a worker so the present
@@ -9,7 +9,7 @@
 
 #include "menu/pipeline_list.h"
 
-#include "menu/settings_apply.h"   // (#2434: MENU_PRESS)
+#include "menu/settings_apply.h"   // (MENU_PRESS)
 #include "menu/output.h"     // (the template's output)
 #include "menu/upscaler.h"
 #include "upscaler_rows.h"   // (the template's upscaler and the 3D's size)
@@ -67,7 +67,7 @@ std::string share_saved_line(const std::string& name, long long n, const std::st
 /// The rest of it, once the worker has answered (share_result: 1 copied, 2 the issue opened)
 std::string share_done_line(int r) {
     return fmt_text("%s%s%s", (r & 1) ? "The report is copied. " : "The report is in the zip. ",
-                       (r & 2) ? "Issue 14 is open in your browser: attach" : "Open github.com/pixl27/ProjectReLink/issues and attach",
+                       (r & 2) ? "The issues page is open in your browser: attach" : "Open github.com/pixl27/ProjectReLink/issues and attach",
                        " the zip to a comment, then paste the report and say where you played.");
 }
 /// The help box's line when the zip could not be written in that folder (share_folder_name)
@@ -435,9 +435,9 @@ namespace {
 } // namespace
 
 
-// (#2434: its buttons by their keys, apart from the rows: the game's typed press)
+// (its buttons by their keys, apart from the rows: the game's typed press)
 MENU_PRESS(save_pipeline_list, "save_pipeline_list", false) { share_pipeline_list(); }
-/// (#2434: its press's result for the renderer's status: 0 none this run, 1 saving, 2 saved, 3 not saved)
+/// (its press's result for the renderer's status: 0 none this run, 1 saving, 2 saved, 3 not saved)
 int menu_pipeline_list_state() {
     if (share_busy.load(std::memory_order_acquire)) return 1;
     return share_value.empty() ? 0 : share_value == "Saved" ? 2 : 3;

@@ -15,7 +15,7 @@ Streamline, and RX_VK_FG_AUTO_DLSS=0 keeps Auto the renderer's own
 
 Where Auto stays the renderer's own because 2x does not fit (the rule's 1), DLSS-G's feature is kept, not let go: making
 it again took 139 to 246 ms on the replay's thread, and letting it go 39 to 69 ms (an RTX 4090, Tracy), a long frame at
-each change of the cap (BeanBot's L2 on #2795). do_present's own line that lets it go (vk_replay.cpp, dlss_fg_idle) is
+each change of the cap (a review's finding). do_present's own line that lets it go (vk_replay.cpp, dlss_fg_idle) is
 compiled here with vk_framegen.cpp's framegen_auto_dlss_keeps: kept at Auto's 1, let go at Off, at a fixed multiplier
 not DLSS-G's, and where DLSS FG makes no frames (the rule's 0). Kept only for Auto's own way back: once Auto has run DLSS-G
 (2x and up) since it was chosen, not for a feature a Fixed multiplier made before Auto came at 1 (a 60 Hz display, where
@@ -246,7 +246,7 @@ int main() {
 
 def cap_read(menu):
     """framegen_auto_dlss_update reads the cap once a present on the replay's thread (menu_fps_cap), with no lock the
-    menu's side holds (BeanBot's L1 on #2795): from the game's snapshot (settings_now, any thread), never a row's value"""
+    menu's side holds (a review's finding): from the game's snapshot (settings_now, any thread), never a row's value"""
     now = block(menu, "int fps_cap_now() {")
     read = "fps_stats::cap_rate(settings_now().frame_rate_cap, env_max, settings_now().frame_rate_cap_custom)"
     if read not in now or "opts." in now:

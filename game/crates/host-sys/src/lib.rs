@@ -131,7 +131,7 @@ pub mod options;
 /// buttons in the API's order ([`HID_BITS`] maps them) and its sticks -1 to 1.
 pub mod input;
 
-/// Input recordings (host/input_movie.c, issue 1113): what the game side records and a replay gives back.
+/// Input recordings (host/input_movie.c): what the game side records and a replay gives back.
 pub mod movie;
 
 /// The free mouse in the game's own menus (host/display.c). Windows only, as the game's menus' mouse is: elsewhere the

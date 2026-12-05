@@ -1,5 +1,5 @@
 //! `relink-packager`: what packages a release of relink-builder (docs/dev/reference/releases.md). It is built and run
-//! by the release's jobs (MagicBeanAdmin/Release's relink.yml, `scripts/relink_builder.py packager`) and is never
+//! by the release's jobs (the release CI's relink.yml, `scripts/relink_builder.py packager`) and is never
 //! shipped. Everything it does is the library crates' code, the one the builder it packages runs.
 //!
 //! ```text

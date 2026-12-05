@@ -142,7 +142,7 @@ fn a_choice_index_or_a_slider_value_out_of_range_is_left_out() {
 
 #[test]
 fn the_game_language_is_kept_by_its_code_under_the_interface_mod() {
-    // (#2794: the player's choice of the game's language, game_language=<code>, which the host reads at the start and the
+    // (the player's choice of the game's language, game_language=<code>, which the host reads at the start and the
     // launcher writes too: the code as it is, never a number)
     let s = schema();
     let doc = lines("game_language=pt-BR\n");

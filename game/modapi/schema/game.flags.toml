@@ -111,7 +111,7 @@ out of a load. Setting it would stop both, clearing it would let them act in the
 flag = "MapIconDeactivateByAreaActor"
 since = "0.1"
 doc = """A saved switch that hides the minimap while Link is in certain areas. Set outside those areas it hides the \
-minimap in the save for good (Hookshot issues 2217 and 2588); the Debug tab's teleport clears it through the game's \
+minimap in the save for good; the Debug tab's teleport clears it through the game's \
 setter when it leaves such an area (game_core::travel)."""
 
 [[deny]]

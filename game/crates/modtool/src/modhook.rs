@@ -1,6 +1,6 @@
 //! The mod operations' one dispatcher, for every front end (docs/dev/reference/mod-ops.md):
 //!
-//! - the game, over the builder's channel (#2286's hook): the builder reads a request line, makes a [`Request`] and
+//! - the game, over the builder's channel (its hook): the builder reads a request line, makes a [`Request`] and
 //!   calls [`serve`], which takes the game as untrusted ([`Caller::Game`]);
 //! - the launcher, over `mod serve` (`cmd/serve.rs`), and a person at `mod <command>`: [`perform`] with
 //!   [`Caller::Cli`], the player's own trust.
@@ -111,7 +111,7 @@ pub fn parse(req: &Request) -> Result<Op, OpError> {
     })
 }
 
-/// Answers one request the game sent over the builder's channel (#2286's hook): the reply's `result`, or its error.
+/// Answers one request the game sent over the builder's channel (its hook): the reply's `result`, or its error.
 /// Its events (`progress`, `profile_changed`, then `done`) go to `events` as it runs. The game is untrusted
 /// ([`Caller::Game`]).
 pub fn serve(req: &Request, cx: &BuilderCx<'_>, events: &dyn Fn(Event)) -> Result<Value, OpError> {

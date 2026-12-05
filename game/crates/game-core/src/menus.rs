@@ -1676,7 +1676,7 @@ mod tests {
 
     #[test]
     fn the_item_carousel_has_the_mouse_with_none_of_its_buttons_focused() {
-        // (as it opens, showing its choice: ReLink #2672)
+        // (as it opens, showing its choice)
         let _alone = lock(&MENU_STATE);
         host_sys::fake::reset();
         host_sys::fake::map(0x8000_0000, 0x1000);

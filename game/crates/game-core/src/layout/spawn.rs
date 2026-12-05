@@ -1,4 +1,4 @@
-//! The layout of the actor spawner (pull request #68's, co-op): an actor's fields it checks and places, the cells a
+//! The layout of the actor spawner (the co-op work's): an actor's fields it checks and places, the cells a
 //! create request is made in, the play gate's flags, and a despawn's respawn record.
 //!
 //! The functions are named locations (`spawn.create` ... `spawn.respawnSet`); the data they read are the named
@@ -7,10 +7,10 @@
 
 use crate::mem::Field;
 
-/// The one game build whose spawner this is (#68's PLAYERS_BUILD).
+/// The one game build whose spawner this is (the co-op work's PLAYERS_BUILD).
 pub const BUILD: &str = "e0f3ccfaf50065ae4ea01eb5aeb13b1a45da3348";
 
-// ---- an actor's fields (#68's A_*) ----
+// ---- an actor's fields (the co-op work's A_*) ----
 
 /// Its number (u32), noted at the take. (also layout::actors ID)
 pub const ACTOR_ID: Field<u32> = Field::new(0x18);
@@ -36,7 +36,7 @@ pub const ACTOR_SIZE: u64 = 0x400;
 /// read on its own, each read checked.
 pub const ACTOR_SERIAL: Field<u32> = Field::new(0x458);
 
-// ---- a slot's cells in guest memory (#68's B_*: the create's x1 points at the name's pointer, x3 at the request
+// ---- a slot's cells in guest memory (the co-op work's B_*: the create's x1 points at the name's pointer, x3 at the request
 // cell, x2 at the placement) ----
 
 /// The pointer to the actor file's name.
@@ -83,16 +83,16 @@ pub const REQUEST_GIVEN_UP: u32 = 4;
 pub const REQUEST_FAILED: [u32; 2] = [5, 6];
 
 /// How far below the hook's stack pointer the calls run (aligned down to 16): below what the hook's function holds
-/// under its stack pointer (#68).
+/// under its stack pointer.
 pub const CALL_BELOW_STACK: u64 = 0x100;
 
-// ---- the gate (#68's flags) ----
+// ---- the gate (the co-op work's flags) ----
 
 /// UInt: the save's total play time, in seconds.
 pub const F_PLAY_CLOCK: u32 = 0xe573_f564;
 /// Bool: a save is being loaded.
 pub const F_LOADING: u32 = 0xf5de_ef0a;
-/// Bools: a scene change is in progress (#68's transition flags, not saved).
+/// Bools: a scene change is in progress (the co-op work's transition flags, not saved).
 pub const F_TRANSITIONS: [u32; 4] = [0x9a95_06e7, 0xf863_3c7f, 0xf969_89b6, 0xe19d_fdd6];
 
 // ---- a despawn's respawn record ----

@@ -65,7 +65,7 @@ for its layers by kind, and the camera's for the ground alone.
 The filter's entity layers are a bit each. Their names are in the binary in this order (Object, SmallObject,
 GroundObject, Player, Character, Water, GroundHighRes, GroundHighResSmooth, GroundHighResRough, GroundStaticTree,
 HitOnlyGround, CharacterSight, CameraSight, CameraBody, NoHit, CustomReceiver, ...; 22 in all), and a run of the C
-mod API's rays (#2422) checked them by casting the same rays with one bit at a time against things of each kind:
+mod API's rays checked them by casting the same rays with one bit at a time against things of each kind:
 
 | Bit | Layer | Met there | Kind |
 |---|---|---|---|
@@ -144,7 +144,7 @@ met the stream; `rayAll` down through a spot of it under a ledge gave the ledge'
 At open water (the stream, 20 cm deep there) the default kinds met its surface as `water`, `water: false` the bed
 0.20 m below it, and `rayAll` the surface, then the bed (two ground bodies).
 
-The C mod API's run (#2422, the same layers) met characters (Keese, Octoroks, a Kokiri), objects (doors, by their
+The C mod API's run (the same layers) met characters (Keese, Octoroks, a Kokiri), objects (doors, by their
 actors) and water (Lake Hylia's surface) too.
 
 ## Shapes

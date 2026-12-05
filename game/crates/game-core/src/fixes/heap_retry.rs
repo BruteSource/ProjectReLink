@@ -8,16 +8,16 @@
 //!
 //! - two CPU buffers from the heap's tryAlloc (vtable +0x30), at 0x8045690c (stored at the MatBlock's +200, its bump
 //!   allocator's memory) and 0x80456da0 (stored at +168), each sized for the model. A null one makes its bump allocator
-//!   hand out guest address 0: the next store, in f_8044cb30, writes guest 0x8 (issue 1697: "CRASH: exception
+//!   hand out guest address 0: the next store, in f_8044cb30, writes guest 0x8 ("CRASH: exception
 //!   0xc0000005 (write ..., guest 0x8)", thread OptimizeChangeBanc, every time a few frames after loading that
 //!   player's save, since 2.0.12);
 //! - the GPU memory, f_80522050 called at 0x80456f18 and 0x80457094, leaves the material block with no memory pool
-//!   (0x80457248), and the block is written to guest address 0 two calls later (TomShafford/Hookshot's crash at
+//!   (0x80457248), and the block is written to guest address 0 two calls later (the crash TomShafford found at
 //!   backflip + attack);
 //! - a 0x238-byte object from the same heap's tryAlloc, at 0x8044f66c in f_8044f420, one for each entry it adds to its
 //!   list (the array at its first argument's +40, their number at +32). f_804566e0 reaches it from its call of
 //!   f_8044cb30 (0x80456d44) through f_8044db80, each handing the heaps down as its last argument. The object's 0x228
-//!   bytes after a 16-byte head are cleared at once, so a null one is written from guest 0x10 (issue 2437: "CRASH:
+//!   bytes after a 16-byte head are cleared at once, so a null one is written from guest 0x10 ("CRASH:
 //!   exception 0xc0000005 (write ..., guest 0x20)", thread OptimizeChangeBanc, lr 0x8044f684 with x0 0x10 and x2
 //!   0x228, crossing Gerudo Valley's bridge as adult Link, in a log with none of the retries below);
 //! - what that build takes next from the same heap: two buffers for each of those objects (f_8044ed60, 0x8044efc4 and
@@ -61,8 +61,8 @@
 //! A build handed to a parent is logged with that parent's free size, every 16th after those lines; other users of
 //! that heap affect that free size too.
 //!
-//! The GPU part is ported from TomShafford/Hookshot 55d68e8cd6 and 65c1998222 (GPL-3.0, a Hookshot fork), by
-//! TomShafford; its waits before the parents are left out (its own log showed they did not help).
+//! The GPU part is ported from TomShafford's fix
+//! (GPL-3.0); its waits before the parents are left out (its own log showed they did not help).
 //!
 //! `HOS_GPU_ALLOC_RETRY=0`: none is tried again (as shipped). `HOS_GPU_ALLOC_REST=0`: the rest of a build stays with
 //! its full heap after one of its allocations came from a parent. `HOS_GPU_ALLOC_TEST_FAIL=<n>`, `<gpu>,<cpu>` or
@@ -72,7 +72,7 @@
 //! game's crash, as shipped). `HOS_GPU_ALLOC_TEST_FILL=<n>[,<place>]` (a test): the first n model heaps that reach a
 //! place (the call's address, hex; left out: the 0x238-byte object's, 0x8044f66c) are filled first, every free block
 //! of theirs taken and kept, so the heap itself refuses that allocation and whatever the build asks of it afterwards:
-//! the state issue 2437's heap was in.
+//! the state a crash report's heap was in.
 //!
 //! The sites are outcome sites on the loading thread: nothing is allocated or locked on their way through when the
 //! game's own allocation succeeds; a failure (rare) builds its log lines.

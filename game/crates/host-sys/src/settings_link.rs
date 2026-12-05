@@ -1,4 +1,4 @@
-//! The game's settings and the renderer, #2434 (`MkwVkRenderer` version 71, `host/rx_backend.c`): the typed snapshot
+//! The game's settings and the renderer (`MkwVkRenderer` version 71, `host/rx_backend.c`): the typed snapshot
 //! the game hands over ([`apply`], `game/settings_abi.h`, [`crate::settings_abi`]) and what only the renderer knows,
 //! its capabilities ([`capabilities`]) and its status ([`status`]), `game/settings_caps.h` mirrored here; and, from
 //! version 74, the game's actions ([`action`]) and a mod's screen effects ([`effects`]), typed.

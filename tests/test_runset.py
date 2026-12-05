@@ -1,4 +1,4 @@
-"""A run's game settings as dev.py passes them (scripts/devtools/runset.py, #2434): `dev.py queue run --set/--settings`
+"""A run's game settings as dev.py passes them (scripts/devtools/runset.py): `dev.py queue run --set/--settings`
 and `dev.py check`'s --set and "settings" files become RELINK_SET entries, `<mod id>:<key>=<value>`, a value's comma
 kept as `\\,`, later entries over earlier ones (game/crates/relink-game/src/run_set.rs reads them so). No game.
 

@@ -18,7 +18,7 @@ is. How to record it again: docs/dev/reference/build.md, "Record the guest profi
 
 Recorded: 71,741 of the game's 294,518 functions ran in at least one of:
 
-1. 2026-11-23, the new builder (`relink-builder build --guest-profile generate`, #2286 at 851ee3f6), NVIDIA GeForce
+1. 2026-11-23, the new builder (`relink-builder build --guest-profile generate`), NVIDIA GeForce
    RTX 3090, Linux, Ryzen 9 7900X, headless: the six scenes of the old hot list, dev.py ab's hyrule-field,
    hyrule-field-adult, market, kakariko, deku-tree and fire-temple, each from the Kokiri start save, the counters
    cleared once in play, then the teleport and 90 s in the scene. 43,333 functions ran.

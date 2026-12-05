@@ -5,7 +5,7 @@
 // (an AMD texture workaround that takes far more video memory).
 #include "menu_module.h"
 
-#include "menu/settings_apply.h"   // (#2434: MENU_SETTINGS)
+#include "menu/settings_apply.h"   // (MENU_SETTINGS)
 #include "vk_internal.h"   // (gpu_device_names: vk_main.cpp pick_device)
 
 #include <cstdio>
@@ -13,7 +13,7 @@
 
 namespace mkwvk {
 
-// (#2434: the GPU device as the run started, a restart's: menu_set_gpu_count finds the card it names. Robust buffers and
+// (the GPU device as the run started, a restart's: menu_set_gpu_count finds the card it names. Robust buffers and
 // ASTC as RGBA8 are read from the start's snapshot where they are used)
 MENU_SETTINGS(gpu_rows, "gpu_device") {
     take_setting(opts.gpu_device, at_start.gpu_device);

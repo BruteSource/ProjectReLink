@@ -1,4 +1,4 @@
-"""The game's settings as a typed snapshot, and what the renderer alone knows (MKWVK_API_VERSION 71, #2434), wired from
+"""The game's settings as a typed snapshot, and what the renderer alone knows (MKWVK_API_VERSION 71), wired from
 the renderer to the game side, game-free, in the source:
 
   - vk_api.h: MkwVkRenderer's version-71 members, settings_apply, capabilities and renderer_status, right after version
@@ -66,7 +66,7 @@ def main():
     apply = block(menu, "int menu_settings_apply(const LsSettings* now, const LsSettings* at_start) {")
     true("vk_menu.cpp: menu_settings_apply refuses a snapshot of another layout first",
          apply.index("if (!snapshot_ok(now) || !snapshot_ok(at_start)) return 0;") < apply.index("menu::settings_appliers()"), apply)
-    # (#2434 f: each module's applier takes what it holds or acts on, a restart's from at_start: take_setting(held, at_start.x))
+    # (each module's applier takes what it holds or acts on, a restart's from at_start: take_setting(held, at_start.x))
     true("the appliers are given both snapshots", "a.apply(*now, *at_start);" in apply, apply)
     true("vk_menu.cpp: nothing of a snapshot goes back from the renderer (no save, no line handed back)",
          not re.search(r"\bsave\(\)|hand_back_lines|game_options_load", apply), apply)

@@ -54,7 +54,7 @@ pub struct DefaultRepo {
     pub key: &'static str,
 }
 
-/// The default repos: MagicBeanDev's own, `pixl27/ProjectReLink` (its private key is the maintainers').
+/// The default repos: ReLink's own, `pixl27/ProjectReLink` (its private key is the maintainers').
 pub const DEFAULT_REPOS: &[DefaultRepo] = &[DefaultRepo {
     url: "https://raw.githubusercontent.com/pixl27/ProjectReLink/main/mods/relink-repo.json",
     name: "ReLink mods",

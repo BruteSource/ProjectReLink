@@ -320,7 +320,7 @@ fn first_person_aim_gives_the_stick_back_at_once() {
     }
 }
 
-/// ReLink #1728: the view turned away from Link's facing as he walks through a loading zone (the mouse's angles,
+/// The view turned away from Link's facing as he walks through a loading zone (the mouse's angles,
 /// held), and the new map's camera put behind him, as its update does while the map loads, while the arrival's event
 /// plays and over its first frames. The camera keeps running in state 3 through it, so nothing else starts the mouse
 /// again from the game's angles: the held ones were put back over the new map's, a swing by how far the view stood
@@ -363,7 +363,7 @@ fn a_new_maps_camera_is_the_games_not_the_last_maps_mouse() {
     assert!(near(yaw(), held), "an event alone: still held: {}", yaw());
 }
 
-/// ReLink #1728 on a fast PC: the load is over between two of the camera's updates, the camera ran within 150 ms
+/// The same on a fast PC: the load is over between two of the camera's updates, the camera ran within 150 ms
 /// and in state 3 throughout, and no arrival event plays. Only the map's name changed; the new map keeps the camera's
 /// yaw in its own frame, so the old map's yaw held is another direction there.
 #[test]

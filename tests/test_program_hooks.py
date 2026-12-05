@@ -41,7 +41,7 @@ class ProgramHooks(unittest.TestCase):
         self.assertGreaterEqual(api_version(api), 73)
         members = host_members(api)
         self.assertTrue(in_order(members, ["clipboard_put", "game_program_hooks", "game_programs_seen", "scene_rgba16f"]))
-        # (later versions' members after them: the game's settings, #2434 f)
+        # (later versions' members after them: the game's settings)
         self.assertEqual(members[members.index("scene_rgba16f"):],
                          ["scene_rgba16f", "game_settings_changed", "keyboard_counts", "turf_actor_position",
                           "game_language", "builder_bug_report", "cursor", "game_settings", "game_settings_at_start",
@@ -76,7 +76,7 @@ class ProgramHooks(unittest.TestCase):
             self.assertIsNone(re.search(r"0x[0-9a-fA-F]{16}", read(VK / f)), f)
 
     def test_shadow_tweaks_are_the_shadows_mods(self):
-        # (#2434 step 2: the tree-shadow mask's key and the shadow maps' biases are game/mods/shadows', not the renderer's)
+        # (the tree-shadow mask's key and the shadow maps' biases are game/mods/shadows', not the renderer's)
         gone = ("3427a1dbefd5e02c", "RX_VK_MASK_BLEND", "RX_VK_MASK_RADIUS", "RX_VK_SHADOW_BIAS", "RX_VK_CASCADE_BIAS",
                 "RX_VK_LOG_CASCADE_BIAS", "mask_weight", "MaskGuard", "mask_stabilize", "shadow_stab")
         for path in sorted(VK.rglob("*")):

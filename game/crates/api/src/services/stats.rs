@@ -1,5 +1,5 @@
-//! The renderer's frame statistics (`relink/stats`, permission `stats.read`, and `stats.system` for the hardware's names;
-//! #2434): the FPS counter's numbers, which
+//! The renderer's frame statistics (`relink/stats`, permission `stats.read`, and `stats.system` for the hardware's names):
+//! the FPS counter's numbers, which
 //! the system mod fps-counter draws, read from the renderer (`host_sys::settings_link::frame_stats`,
 //! `MkwVkRenderer.frame_stats`, `game/settings_caps.h` `LsFrameStats`). Each read says how much it needs; the renderer
 //! measures that much for a second after the last read that asked, and nothing while none does.

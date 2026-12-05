@@ -1,6 +1,6 @@
 # Interface (`system/interface`)
 
-A system mod, always on and required: the declarations of the engine's interface settings (#2434).
+A system mod, always on and required: the declarations of the engine's interface settings.
 
 The Insert menu's own settings and the FPS counter: the menu's size, look, language and keys, and the counter's lines.
 

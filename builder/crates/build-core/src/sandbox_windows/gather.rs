@@ -212,7 +212,7 @@ fn nup_of(image: Option<&str>, game: &str, cwd: &Path) -> Option<String> {
     };
     let mut index = format!("{dir}\\relink_romfs.idx");
     if !exists(&index) && image.is_none() {
-        index = format!("{dir}\\data\\relink_romfs.idx"); // (an organized folder's, #2708)
+        index = format!("{dir}\\data\\relink_romfs.idx"); // (an organized folder's)
     }
     exists(&index).then(|| nup_named(Path::new(&index))).flatten().and_then(|n| whole(Some(&n), cwd))
 }

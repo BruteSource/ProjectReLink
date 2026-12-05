@@ -5,7 +5,7 @@
 // differs is written whole, one that doesn't is never written; a chunk's odd words one by one. A vector the GPU did not change
 // may be older in the mirror than in guest memory, a CPU write after the mirror had the page (the game's worker threads go on
 // writing after a submission): a subgroup's span written whole when any vector of it differed put the mirror's older words over
-// such writes (issue 2079: the lock-on arrows' particle records back to the effect heap's 0x6f6f6f6f fill). The vector, not
+// such writes (the lock-on arrows' particle records back to the effect heap's 0x6f6f6f6f fill). The vector, not
 // the word, is the unit: word by word took ~4x the GPU time (Hyrule Field, an RTX 5080: ~0.2 against ~1.0 ms a frame), and
 // the GPU's writes to system memory word by word went at ~1 GB/s.
 // (relink) Stamps (the late pages' fix, vk_memory.cpp): a chunk with bit 1 of vecs set has the address of its stamps in a

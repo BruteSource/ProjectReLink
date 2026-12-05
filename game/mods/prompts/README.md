@@ -1,7 +1,7 @@
 # Button prompts (`system/prompts`)
 
 A system mod, always on: the button prompts' textures and layouts changed where the game keeps them while it runs
-(#2434).
+.
 
 The host builds the prompts' files at the start (`host/prompts.c`: the face, the controls, the files served from
 `cache/prompts/`) and chooses the runs a change writes. This mod owns what reaches the game's memory:

@@ -308,7 +308,7 @@ impl Ui {
         let map_page =
             n.class.map_layout && (n.map_mode == MapMode::Page || (n.map_mode == MapMode::Unscoped && n.as_menu));
         // (the dungeon's map on the map page: fitted again it was drawn r / (16:9) smaller than the markers the game
-        // places over it, off their rooms on 16:10 and narrower, ReLink #2069)
+        // places over it, off their rooms on 16:10 and narrower)
         let fitted_inside = map_page && n.class.fitted_inside;
         if parent == 0
             && (!n.class.hud || map_page)
@@ -685,7 +685,7 @@ mod tests {
 
     #[test]
     fn the_map_pages_dungeon_map_is_not_fitted_a_second_time() {
-        // (a root of its own, drawn in the page's root, whose fit it takes there: ReLink #2069)
+        // (a root of its own, drawn in the page's root, whose fit it takes there)
         for ratio in [16.0 / 10.0, 4.0 / 3.0] {
             let mut ui = Ui::new();
             let mut mem = FakeMem::default();

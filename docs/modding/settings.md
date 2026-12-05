@@ -169,7 +169,7 @@ press), kept as the line `toggle_<name>=1` or `0`; `pad = true` says the control
 that it has the Toggle column (one without is always `false`). Its inputs are the host's own lines, `pad_<name>=` and
 `key_<name>=` (`host/nn_hid.c`), which the file keeps as they are. It names no `codec`.
 
-The game owns these settings and the file (#2434). The Insert menu's system mod (`system/menu`) lays them out: its tabs,
+The game owns these settings and the file. The Insert menu's system mod (`system/menu`) lays them out: its tabs,
 pages, headings and links are its own (`game/mods/menu/src/layout.ts`), and each row goes where its `place` says
 ([Rows in the Insert menu](#rows-in-the-insert-menu)).
 

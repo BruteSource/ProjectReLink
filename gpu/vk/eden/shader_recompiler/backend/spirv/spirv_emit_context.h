@@ -461,7 +461,7 @@ public:
     Id MeshFallbackWord(Id address);
     /// (relink, mma_layout.h mesh_fallback_shared_warp) a pointer to one of the shared warp's counters past the records
     Id MeshFallbackWarpCounter(u32 counter);
-    /// (relink #1477 BC-1a) the four words at a device address (the mesh fallback's Packed4 runs of four lines)
+    /// (relink) the four words at a device address (the mesh fallback's Packed4 runs of four lines)
     Id MeshFallbackVec4(Id address);
 
     Id load_const_func_u8{};

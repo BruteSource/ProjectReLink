@@ -56,7 +56,7 @@ const FLAG_THRESH: f32 = 250.0;
 const BIAS: f32 = 0.5;
 const FLAG_MASK: u32 = 3;
 
-/// main's test generator (its Python test's `frand`, #2903).
+/// main's test generator (its Python test's `frand`).
 struct Lcg(u32);
 
 impl Lcg {

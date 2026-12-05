@@ -2,7 +2,7 @@
 of another's (an add-on's, a Vulkan layer's: here addon.dll, in a folder of its own) opens a file that Windows refuses
 the container (hos_file_test_force: Wine has no AppContainer) and the builder refuses too (a stub that refuses all).
 The log says the path and the DLL, once a path; the program's own refusal is never said (its modules are the game's).
-Streamline's DLLs (sl.*.dll) are beside the program and are NVIDIA's, not the game's: said too (#3109).
+Streamline's DLLs (sl.*.dll) are beside the program and are NVIDIA's, not the game's: said too.
 
     python -I -B tests/test_sandbox_refusals_wine.py     (needs RELINK_MINGW, llvm-mingw's folder, and wine)
 """

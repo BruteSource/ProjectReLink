@@ -359,7 +359,7 @@ static MOVIE_SEEN_AT: AtomicI64 = AtomicI64::new(0);
 /// or with `HOS_FPS_MOVIE=0`.
 ///
 /// First of all it stamps the time of the update ([`movie_seen_ns`]): a fresh stamp means a movie is playing, and the
-/// host's pacing then goes to 240 fps at the console's cap (issue #73), since the player takes at most one picture
+/// host's pacing then goes to 240 fps at the console's cap, since the player takes at most one picture
 /// per update and a 60 fps loop undersupplies a 59.95-picture-second movie.
 pub fn movie_frames(player: u64) -> u32 {
     MOVIE_SEEN_AT.store(host_sys::time::now_ns(), Ordering::Relaxed);
@@ -1145,7 +1145,7 @@ impl Realtime {
         out
     }
 
-    /// (issue #1639) The game's alternating pacing mode, logged when it changes: the frame-time oscillation that set
+    /// The game's alternating pacing mode, logged when it changes: the frame-time oscillation that set
     /// in after an ocarina song or a zone change at a cap of 60, and left only at a reload, is suspected to be it.
     fn pacing_mode(&mut self, p: &Present, lines: &mut Vec<String>) {
         let Some(byte) = layout::PACING_MODE.read(p.module) else { return };
@@ -1236,7 +1236,7 @@ impl Realtime {
         // (Per frame advances a 60th of game time per frame; the other caps use wall time to keep normal speed: below
         // 60 (30, 45) not to run slow, above it not to run fast. The rate this wrote last, one over the cap, is ours from before the
         // cap came down)
-        // (Fast-forward, #2800: while the trigger is held the host hands a multiplier over 100%, and the frame's game time
+        // (Fast-forward: while the trigger is held the host hands a multiplier over 100%, and the frame's game time
         // is the timed step's, scaled by it, even at the 60 cap in Per frame. Not held (100%), every path below is as
         // before, so the parity runs, which never hold it, keep Per frame's exact 60th.)
         let ff_active = p.fast_forward_pct > 100;
@@ -1642,7 +1642,7 @@ mod tests {
         p.cap = 45;
         p.now_ns += 1;
         r.step(&p, &sw);
-        assert_eq!(read_i32(MODULE + layout::LIMITER.offset()), 45, "45 lowers it too (#1585)");
+        assert_eq!(read_i32(MODULE + layout::LIMITER.offset()), 45, "45 lowers it too");
     }
 
     #[test]

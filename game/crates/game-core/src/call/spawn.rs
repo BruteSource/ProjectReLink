@@ -1,4 +1,4 @@
-//! Calls into the game for the spawner (crate::spawn), #68's routines, with the same arguments in the same order. All
+//! Calls into the game for the spawner (crate::spawn), the co-op work's routines, with the same arguments in the same order. All
 //! but [`respawn_set_own`] are made from Link's own update, on the stack at `sp`: what a routine reads from its stack
 //! the caller puts at `sp` first.
 

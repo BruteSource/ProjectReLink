@@ -118,9 +118,9 @@ affected by a new tour.
 These were one file, `assets/pipeline_states.bin.xz`, merged from three sources in turn. It was split by source with
 nothing left out: the three lists hold the same 11,527 pipelines of 6,672 programs.
 
-- `contrib/hckrman101-first-play`: **1,261 pipelines**, the first list (#1918).
+- `contrib/hckrman101-first-play`: **1,261 pipelines**, the first list.
 - `contrib/joey-magnus-linux-dlss-hd-pack`: **3,015 more**, from a second player's play on Linux (RTX 4070 Ti, DLSS,
-  HD texture pack Lite) (#1935).
+  HD texture pack Lite).
 - `contrib/jarynclouatre-most-of-the-game`: **7,251 more**, from play on Windows (RTX 4070 Ti SUPER). There were three
   runs of a scripted route through five areas, and a player's sessions through most of the game's areas and dungeons,
-  as child and as adult (#2029).
+  as child and as adult.

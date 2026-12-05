@@ -304,7 +304,7 @@ impl Toolchain {
             l
         } else if cfg!(windows) {
             // (-fuse-ld=lld through -B: clang ignores --ld-path for the MSVC target and ran Microsoft's link.exe.
-            // oldnames: recent Windows SDKs no longer ship it, issue 439)
+            // oldnames: recent Windows SDKs no longer ship it)
             let dir = lld_link(s, work)?;
             vec![
                 "-fuse-ld=lld".into(),

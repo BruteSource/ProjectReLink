@@ -288,7 +288,7 @@ frames (LimitError past either); all mods together, 128. A mod with `actors.spaw
 manifest must say `multiplayer = "all"` or `"host"` ([the manifest](manifest.md)): `"local"`, the default, is
 refused. In a **co-op room** `spawn` is NotAvailableError (its `feature` is
 `actors.spawn`): there an actor one player makes has to exist in every member's game, and spawning becomes a
-shared-world event when co-op lands ([#68](https://github.com/pixl27/ProjectReLink/pulls)).
+shared-world event when co-op lands.
 
 The [octorok-ambush](examples/octorok-ambush) example spawns an Octorok a few seconds after Link enters a map
 and removes it a minute later. Spawning itself has run in the game (the feature tests spawn a pot and an Octorok), but this example has not; what a
@@ -686,7 +686,7 @@ only one that never returns, after 2 s, as any callback); in the game each call 
 ## Not yet
 
 - **Spawning and attaching in a co-op room**: NotAvailableError until co-op lands, where each becomes a shared-world
-  event ([#68](https://github.com/pixl27/ProjectReLink/pulls)).
+  event.
 - **A physics joint** between two actors' bodies, and the game's multi-bone bind: not offered, [Attaching](#attaching)
   says why.
 - **Other questions** of the trees (an actor's life, whether it is carried): [docs/dev/reference/actors.md](../dev/reference/actors.md#answers)

@@ -1,5 +1,5 @@
 // The FPS counter's drawing (main.tsx mounts it): up to three Canvases in a column, no plate, drawn as the renderer's
-// own counter drew them (gpu/vk/vk_menu.cpp draw_fps, before #2434 moved it here), from a frozen relink/stats
+// own counter drew them (gpu/vk/vk_menu.cpp draw_fps, before it moved here), from a frozen relink/stats
 // FrameStats and the mod's settings. The head (the number, the frame generation line, the frame time) and the body
 // (the legend, Dev's numbers, the footer) are drawn four times a second; the graph (graph.ts) is
 // one strip Canvas drawn when a column comes (relink/stats history), sliding left by one drift the game moves every

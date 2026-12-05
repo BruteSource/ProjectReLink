@@ -874,7 +874,7 @@ static int game_main(int argc, char **argv) {
         }
     }
     {   // (the whole process, not only the window's thread: the renderer asks the window's size from its own, and on a 4K screen at 150%
-        // Windows answered such a thread 2560 x 1440: the picture was that size, in the corner of the window. ReLink issues 15, 18, 20)
+        // Windows answered such a thread 2560 x 1440: the picture was that size, in the corner of the window.)
         typedef BOOL(WINAPI * SetAware)(void *);
         SetAware set = (SetAware)(void *)GetProcAddress(GetModuleHandleA("user32.dll"), "SetProcessDpiAwarenessContext");
         if (set && !env_on("HOS_DPI_UNAWARE")) set((void *)(intptr_t)-4);
@@ -896,8 +896,7 @@ static int game_main(int argc, char **argv) {
                           window that can't be reserved, an image that can't be opened) writes its line direct —
                           physically before the queued banner, so the crash dialog's reader gated at the run's
                           run_id would never see the failure it is there to explain. The flush costs one write at
-                          start, and the report keeps both the version and the startup-failure line (issue #1374,
-                          review round three)) */
+                          start, and the report keeps both the version and the startup-failure line) */
     hos_game_layout_log();
     driver_env_log();
 #ifndef __EMSCRIPTEN__

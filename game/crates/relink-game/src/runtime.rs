@@ -216,11 +216,20 @@ fn switch_on(name: &str) -> bool {
     paths::switch(name).is_some_and(|v| !v.is_empty() && v != "0")
 }
 
-/// This ReLink's release from the host's version text (`"<release> (source <fingerprint>)"`, a `v` dropped).
+/// This ReLink's release from the host's version text (`"<release> (source <fingerprint>)"`, a `v` dropped). ReLink's
+/// releases have a fourth number (`v0.7.9.4`): a mod's `relink` dependency is judged on the first three.
 #[must_use]
 pub fn release_of(version: &str) -> Option<Version> {
     let r = version.split(" (").next().unwrap_or("").trim();
-    Version::parse(r.strip_prefix('v').unwrap_or(r), false)
+    let r = r.strip_prefix('v').unwrap_or(r);
+    match r.rsplit_once('.') {
+        Some((three, fourth))
+            if three.matches('.').count() == 2 && !fourth.is_empty() && fourth.bytes().all(|b| b.is_ascii_digit()) =>
+        {
+            Version::parse(three, false)
+        }
+        _ => Version::parse(r, false),
+    }
 }
 
 /// `"<major>.<minor>"` as two numbers.
@@ -621,6 +630,10 @@ mod tests {
     fn the_release_and_the_api_are_read_from_their_texts() {
         assert_eq!(release_of("0.9.3 (source abc123)"), Version::parse("0.9.3", false));
         assert_eq!(release_of("v1.2.0 (source x)"), Version::parse("1.2.0", false));
+        assert_eq!(release_of("v0.7.9.4 (source x)"), Some(Version::new(0, 7, 9)));
+        assert_eq!(release_of("v0.7.9.4-12-g6b09809a1 (source x)"), None);
+        assert_eq!(release_of("v0.7.9.x"), None);
+        assert_eq!(release_of("1.2"), None);
         assert_eq!(api_of("0.3"), (0, 3));
         assert_eq!(api_of("bad"), (0, 0));
     }

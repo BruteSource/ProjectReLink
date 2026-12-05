@@ -25,7 +25,7 @@ static inline int mkw_vk_key_press_counts(int taken, int focused) {
 #ifdef __cplusplus
 #endif
 
-#define MKWVK_API_VERSION 93   /* (93, relink: region_release_gaps on MkwVkHost) (92, nvn_skip_tail_wait last on MkwVkRenderer: the frame limiter's wait up to the frame before's upscale, Skip Upscaler Wait) (91, no bind on MkwVkHost: the game owns the controls' bindings) (90, game_reshade_presets, _release and _generation last on MkwVkHost: the ReShade presets installed, every mod's) (89, game_settings and game_settings_at_start last on MkwVkHost: the settings before mkwvk_init reads any) (88, cursor last on MkwVkHost: UI's cursor shapes, the system cursor over what is under the pointer) (87, frame_samples last on MkwVkRenderer: relink/stats history's raw frames, on the host's clock) (86, shot_full last on MkwVkRenderer: a mod's gfx.screenshot at the picture's own size) (85, builder_bug_report last on MkwVkHost: the Bug report is the builder's) (84, #2434: main_thread_times' [3], the acquire phase's CPU time) (83, #2434 area 2: no game_options_load, _key, _value or _has: the renderer reads the settings from the snapshots settings_apply hands it, valid for the run, and writes none back; game_language last on MkwVkHost: the language the game plays in, as the host chose it) (82: the old menu's members gone from MkwVkHost: tex_layout, guest_alloc, gyro_status, nfc_dir, reset_binding, rebind_control, binding_is_default, game_settings_generation, game_setting_text, game_setting_hint) (81, #2434: main's keyboard_counts (#152) and turf_actor_position (#2772) last on MkwVkHost, turf_stats last on MkwVkRenderer) (80, #2434: builder_perf_send, builder_save_download, builder_open, once broker_*: the names alone) (79, #2434: frame_stats, last: the FPS counter is the system mod fps-counter, on relink/stats) (78, #2434: startup_view: the game side draws the start-up screen) (77, #2434: no setting, setting_set or renderer_setting_*: the game's settings own every row) (45: Windows Vulkan loader resolver; 46: romfs_read; 47: no romfs_dir; 48: game_menu_rows; 49: the game side's
+#define MKWVK_API_VERSION 93   /* (93, relink: region_release_gaps on MkwVkHost) (92, nvn_skip_tail_wait last on MkwVkRenderer: the frame limiter's wait up to the frame before's upscale, Skip Upscaler Wait) (91, no bind on MkwVkHost: the game owns the controls' bindings) (90, game_reshade_presets, _release and _generation last on MkwVkHost: the ReShade presets installed, every mod's) (89, game_settings and game_settings_at_start last on MkwVkHost: the settings before mkwvk_init reads any) (88, cursor last on MkwVkHost: UI's cursor shapes, the system cursor over what is under the pointer) (87, frame_samples last on MkwVkRenderer: relink/stats history's raw frames, on the host's clock) (86, shot_full last on MkwVkRenderer: a mod's gfx.screenshot at the picture's own size) (85, builder_bug_report last on MkwVkHost: the Bug report is the builder's) (84: main_thread_times' [3], the acquire phase's CPU time) (83, #2434 area 2: no game_options_load, _key, _value or _has: the renderer reads the settings from the snapshots settings_apply hands it, valid for the run, and writes none back; game_language last on MkwVkHost: the language the game plays in, as the host chose it) (82: the old menu's members gone from MkwVkHost: tex_layout, guest_alloc, gyro_status, nfc_dir, reset_binding, rebind_control, binding_is_default, game_settings_generation, game_setting_text, game_setting_hint) (81: main's keyboard_counts and turf_actor_position last on MkwVkHost, turf_stats last on MkwVkRenderer) (80: builder_perf_send, builder_save_download, builder_open, once broker_*: the names alone) (79: frame_stats, last: the FPS counter is the system mod fps-counter, on relink/stats) (78: startup_view: the game side draws the start-up screen) (77: no setting, setting_set or renderer_setting_*: the game's settings own every row) (45: Windows Vulkan loader resolver; 46: romfs_read; 47: no romfs_dir; 48: game_menu_rows; 49: the game side's
                                   settings, options lines, Debug actions and post-process passes in its place; 50: the Mods
                                   tab's snapshot; 51: the sandbox broker's members; 52: the mods' UI, ui_snapshot and ui_post,
                                   after the mods_* and cheat_* members; 53: GameSettingRow's default_value; 54: texture packs,
@@ -432,17 +432,17 @@ typedef struct MkwVkHost {
        hos_scene_rgba16f, the hook site render.sceneFormat): a mod asks for it, and the host takes it with Native HDR
        alone (HDR on Native). The upscalers take that scene then. Any thread */
     int (*scene_rgba16f)(void);
-    /* (version 77, #2434) the game's settings not at their defaults, a line each, into out (cap bytes, NUL-ended): the bug
+    /* (version 77) the game's settings not at their defaults, a line each, into out (cap bytes, NUL-ended): the bug
        report's "Changes from the defaults" (game/game.h game_settings_changed) */
     void (*game_settings_changed)(char *out, size_t cap);
     /* (version 81, relink) shared keyboard acceptance policy; mouse buttons stay independent. nn_hid.c's
        keyboard_counts(): 1 On (a keyboard beside a controller), 0 Auto (only while no controller is connected), 2 Off -
-       gameplay's key() and the Insert menu's own key intake answer by the same rule (issue #1563) */
+       gameplay's key() and the Insert menu's own key intake answer by the same rule */
     int (*keyboard_counts)(int key);
     /* (version 81) Link's current world position, in game units (game/game.h game_turf_actor_position). Returns zero before
-       play and when the actor has not been updated recently. Independent of the active camera (#2772) */
+       play and when the actor has not been updated recently. Independent of the active camera */
     int (*turf_actor_position)(float position[3]);
-    /* (version 83, #2434) the language the game plays in, as the host chose it at the start (host/nn_applet.c
+    /* (version 83) the language the game plays in, as the host chose it at the start (host/nn_applet.c
        hos_game_language: HOS_LANGUAGE, the settings' Game language, a mod's game language's base, language.txt, else
        "en-US"), once the game chose it, NULL before: the renderer reads no settings line for it. Any thread */
     const char *(*game_language)(void);
@@ -455,7 +455,7 @@ typedef struct MkwVkHost {
        0 the arrow, 1 a hand over what a click works, 2 an I-beam over a text field...): the window's thread sets it while the
        cursor shows over the window, the arrow otherwise. The thread that presents, only when it changed */
     void (*cursor)(uint32_t shape);
-    /* (version 89, #2434) the game's settings as they are and as the run started (game/game.h game_settings,
+    /* (version 89) the game's settings as they are and as the run started (game/game.h game_settings,
        game_settings_at_start): asked by mkwvk_init before anything there reads one (Streamline's start, the device). NULL
        before the game has them. Any thread */
     const LsSettings *(*game_settings)(void);
@@ -555,7 +555,7 @@ typedef struct MkwVkRenderer {
        hosts and shows: system/menu's in the Insert menu, a debug page's mod in play; null none), focus (the focused
        control's label; null none) and ui_focus (a UI window or the hosted page has the focus). Any thread */
     int (*control_state)(char *out, size_t cap);
-    /* (version 71) the game's settings, which it owns (#2434): `now` the values as the game holds them, `at_start` as they
+    /* (version 71) the game's settings, which it owns: `now` the values as the game holds them, `at_start` as they
        were when this run started (a setting that applies at the next start is read from it, never from `now`). Each a
        snapshot of game/settings_abi.h's layout (a size or layout of another is refused: 0); valid for the run (the game
        keeps every snapshot it hands out: the renderer reads its fields per use, settings_now). 1 taken. Any thread: the
@@ -566,7 +566,7 @@ typedef struct MkwVkRenderer {
     int (*capabilities)(LsCapabilities *out);
     /* (version 71) what the renderer does now: 1 filled. Any thread */
     int (*renderer_status)(LsRendererStatus *out);
-    /* (version 74) what the game asks the renderer to do (game/settings_caps.h LsRendererAction, #2434): a button pressed,
+    /* (version 74) what the game asks the renderer to do (game/settings_caps.h LsRendererAction): a button pressed,
        the menu's question answered, a mod's screen effect's player switch, a mod's debug page opened. 1 done, 0 no such
        button, mod or question, -2 refused (a value out of its range, an action of another layout). Any thread */
     int (*renderer_action)(const LsRendererAction *action);
@@ -582,7 +582,7 @@ typedef struct MkwVkRenderer {
     /* (version 79) the frame statistics a mod reads (game/settings_caps.h LsFrameStats, relink/stats): detail (LS_STATS_*)
        is what the reader needs, measured from now while one asks within a second; 1 filled. Any thread: the stats' lock */
     int (*frame_stats)(LsFrameStats *out, int detail);
-    /* (version 81) the simulated turf around Link's statistics (#2772, MkwVkTurfStats): 1 filled. The control bridge's
+    /* (version 81) the simulated turf around Link's statistics (MkwVkTurfStats): 1 filled. The control bridge's
        turf_stats. Any thread */
     int (*turf_stats)(MkwVkTurfStats *out);
     /* (version 86) a PNG of the next present at the picture's own size (the game's output after the output effects,

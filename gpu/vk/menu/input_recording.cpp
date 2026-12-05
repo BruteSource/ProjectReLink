@@ -1,4 +1,4 @@
-// The Insert menu's input recordings (issue 1113, host/input_movie.c), the Debug tab's Input recording section after the
+// The Insert menu's input recordings (host/input_movie.c), the Debug tab's Input recording section after the
 // Developer one (the tab draws its rows itself: vk_menu.cpp debug_rows, the tools' group, the Developer's, then this): Record
 // input starts a recording of everything the player's input does to the game (the controller, the gyroscope, the mouse
 // camera, the Debug tools' actions and rows) from Link's next update, and stops it; Play recording opens the Play recording
@@ -11,7 +11,7 @@
 #include <functional>
 #include <string>
 
-#include "menu/settings_apply.h"   // (#2434: MENU_PRESS)
+#include "menu/settings_apply.h"   // (MENU_PRESS)
 
 namespace mkwvk {
 
@@ -35,7 +35,7 @@ void record_press() { menu_input_record(menu_input_status().mode != 1); }
 } // namespace
 
 
-// (#2434: its buttons by their keys, apart from the rows: the game's typed press)
+// (its buttons by their keys, apart from the rows: the game's typed press)
 MENU_PRESS(record_input, "record_input", false) { record_press(); }
 MENU_PRESS(stop_playback, "stop_playback", false) { menu_input_play(0); }
 MENU_PRESS(last_recording, "last_recording", false) { play_or_stop(-1); }

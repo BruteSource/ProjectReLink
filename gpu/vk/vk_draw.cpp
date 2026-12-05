@@ -1530,7 +1530,7 @@ bool pcache_load_off() {
 /// they were made for it (or for it under an earlier program cache format, pipelines_stamp_ok, as their stamp file says, so a
 /// build of that format keeps them too); another translator's carried within their bound, as most of their pipelines are this
 /// one's too; dropped past it, or for a folder from before the stamp file: a file that only grew, read whole at every start and
-/// held by the driver (issue 388). Once a run, before the first of pcache_init and prepare_run: whether files went, so that
+/// held by the driver. Once a run, before the first of pcache_init and prepare_run: whether files went, so that
 /// prepare_run makes the stage libraries the warm pass kept in them again (prepared_for.warmed), whatever its record says. With
 /// the file not read (pcache_load_off) they are judged too: a start that reads it would judge them the same
 bool pcache_drop_stale() {
@@ -1584,7 +1584,7 @@ static bool movie_upscale_init() {
     ci.stage = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_COMPUTE_BIT, m, "main", nullptr};
     ci.layout = movie_upscale_layout;
     // (vk_texture.cpp: through the pipeline cache, and without the optimizer where the driver refuses it. Asked once,
-    // optimized, here: an Arc A580 on 101.9175 refused the typed upscale helper's, a network's output a blit, #1874)
+    // optimized, here: an Arc A580 on 101.9175 refused the typed upscale helper's, a network's output a blit)
     if (!m || texture_compute_pipeline(ci, movie_upscale_pipe) != VK_SUCCESS) movie_upscale_pipe = VK_NULL_HANDLE;
     vkDestroyShaderModule(dev.device, m, nullptr);
     VkSamplerCreateInfo si{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
@@ -1912,7 +1912,7 @@ void driver_fault_note(uint64_t key) {
     fclose(f);
 }
 
-// (relink) A driver's compiler that faults on a shader (amdvlk64.dll on a mesh program, ReLink issue 26) costs that one draw, not the game
+// (relink) A driver's compiler that faults on a shader (amdvlk64.dll on a mesh program) costs that one draw, not the game
 std::atomic<int> st_driver_faults{0};
 /// (the faults caught below, counted: a driver can stop answering after one, and the preparation's watchdog says so, vk_main.cpp
 /// driver_faults)
@@ -12882,7 +12882,7 @@ bool upscale_stub(VkCommandBuffer cmd, const NvnState& s, uint64_t key) {
 /// RX_VK_TAAU_KEYS=<program key prefixes,...> (default fd029a317a9a4b94; "-": none, the network runs)
 bool taau_key(uint64_t key) {
     // (the real network where the card runs it as the console does; on the software multiplies it cost most of a frame on AMD's cards, and a
-    // locked 60 with this in its place: ReLink issue 52)
+    // locked 60 with this in its place)
     static const char* keys = getenv("RX_VK_TAAU_KEYS") ? getenv("RX_VK_TAAU_KEYS")
                               : Shader::Backend::SPIRV::mma_software || env_on("RX_VK_NO_F16")
                                     ? "fd029a317a9a4b94" : "-";   // (RX_VK_NO_F16: vk_shader.cpp leaves the network out)
@@ -13178,7 +13178,7 @@ void wheel_scene_note(VkCommandBuffer cmd, const NvnState& s, const Program& p, 
     level = std::min(level, out->levels - 1);
     framegen_wheel_scene(cmd, out->image, out->format, std::max(1u, out->width >> level), std::max(1u, out->height >> level), level);
 }
-/// (vk_framegen.cpp, #1075) Whether frame generation wants the HUD copies: for AMD FSR 3.1's interpolation where it is
+/// (vk_framegen.cpp) Whether frame generation wants the HUD copies: for AMD FSR 3.1's interpolation where it is
 /// asked, and for NVIDIA DLSS Frame Generation through NGX's HUD-less picture while it makes the frames
 bool framegen_hud_wanted();
 /// (relink) The picture a gameplay upscale writes (its output, found as temporal_stand_in finds it), for frame generation's

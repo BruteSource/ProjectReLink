@@ -409,7 +409,7 @@ Resolve resolve_one(const std::wstring& path) {
 
 /// Whether a plugin of Streamline's can resolve this folder, as each does while it loads: its own folder and NVIDIA's
 /// models folder, with std::filesystem::weakly_canonical of Microsoft's library (Streamline's isAppDenylisted). A refusal
-/// throws inside the plugin, which Streamline then takes as half loaded, and the game faults (#3109, the sandboxed game).
+/// throws inside the plugin, which Streamline then takes as half loaded, and the game faults (the sandboxed game).
 /// A folder that is not there is no refusal, but the library then resolves its parents, and one of those can be
 bool folder_resolves(const wchar_t* folder) {
     const Resolve whole = resolve_one(folder);

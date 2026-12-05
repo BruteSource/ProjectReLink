@@ -1,5 +1,5 @@
 """The cores the game sees (host/hos_thread.c hos_cores), with the host_cores setting at Auto (0, HOS_CORES unset): 8 where
-the PC reports at least 8 logical processors, else a Switch 2 application's 6 (main's #2876); a game set up for more
+the PC reports at least 8 logical processors, else a Switch 2 application's 6; a game set up for more
 cores (hos_game_cores) over either; host_cores 1 to 8 over everything.
 
 hos_cores is compiled as it is, with the setting, the game's count and the PC's logical processors (sysconf; on Windows

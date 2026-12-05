@@ -206,7 +206,7 @@ void logf_at(LogLevel level, const char* fmt, ...) {
     va_end(a);
 }
 
-// (relink, issue 1280) The renderer's C++ allocations at Windows' commit limit (RAM plus the page file full). operator new gets
+// (relink) The renderer's C++ allocations at Windows' commit limit (RAM plus the page file full). operator new gets
 // nothing from malloc and throws std::bad_alloc; nothing catches it (often nothing can: the unwind itself fails on its way up,
 // 0xc00000ff), and the game ends with exception 0x20474343, "An unexpected error", with no wait and no out-of-memory notice.
 // The host's own allocations wait there (host/mkw_glue.c hos_alloc_failed); this is the same for the renderer's.
@@ -1019,7 +1019,7 @@ bool create_device() {
     logf("vk: mesh shaders: %s, from %s: %s", mesh_mode == 2 ? "Compute" : mesh_mode == 1 ? "Native" : "Automatic",
          mesh_choice.why, dev.mesh_shader ? (dev.mesh_only_fallback ? "mesh-only and task + mesh draws on the compute path"
                             : dev.task_mesh_fallback ? "native, task + mesh draws on the compute path" : "native")
-                         : dev.mesh_fallback ? (radv_compute ? "the compute path (RADV's own can hang the GPU, issue 2245)"
+                         : dev.mesh_fallback ? (radv_compute ? "the compute path (RADV's own can hang the GPU)"
                                                             : "the compute path")
                                              : "none");
     mesh_note = mesh_rule::device_note(dev.mesh_capable, dev.mesh_shader, mesh_mode, radv_compute);
@@ -1523,7 +1523,7 @@ bool create_swapchain(uint32_t width, uint32_t height) {
     if (opts.hdr) {
         const bool headset_on = headset::on();   // (its picture is the game's SDR one)
         // (A2B10G10R10 when it is listed, in any order: gamescope's WSI layer lists A2R10G10B10 too, but makes a swapchain
-        // only in a format the driver has, and NVIDIA's has A2B10G10R10 alone, so A2R10G10B10 was refused (#1682). The HDR
+        // only in a format the driver has, and NVIDIA's has A2B10G10R10 alone, so A2R10G10B10 was refused. The HDR
         // picture is blitted in (present_image_with_trial), so either one shows the same colours)
         for (const auto& f : formats)
             if (f.colorSpace == VK_COLOR_SPACE_HDR10_ST2084_EXT && !headset_on &&
@@ -2652,7 +2652,7 @@ static const MkwVkRenderer* init_body(const MkwVkHost* h) {
         if (host && host->out_of_memory) host->out_of_memory(what);   // (does not return)
     };
     cxx_escape::g_hooks.fatal = fatal_end;   // (vk_replay.cpp's replay_fatal: the crash window reads its "vk: FATAL:")
-    // (#2434: the settings before anything reads them. Once: load_global's dlssg_load and create_device ask settings_start();
+    // (the settings before anything reads them. Once: load_global's dlssg_load and create_device ask settings_start();
     // before menu_init, its start pass reads the same snapshots)
     if (host->game_settings && host->game_settings_at_start)
         (void)menu_settings_apply(host->game_settings(), host->game_settings_at_start());

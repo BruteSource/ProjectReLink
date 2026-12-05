@@ -16,7 +16,7 @@ thread = "worker"
 args = ["x8:u64:size"]
 # e0f3ccfa: Widescreen and ultrawide (mods/widescreen): C after a few of the game's instructions, each reading host values that
 # stay 0 for a 16:9 window. The sites and what each does come from NX2navi's recomp/patches-v111.txt, credited to
-# Ivan0xFF (MIT); the HUD's layout sites from NotRexed/Hookshot#2843; the save picture's is Longshot's own. Each is an
+# Ivan0xFF (MIT); the HUD's layout sites from ozwaldorf's pane planner; the save picture's is ReLink's own. Each is an
 # after site at the instruction the C used to be spliced after (Lifter.after), its word part of the signature.
 signature_offset = 0x204
 signature = "f2c0b408 f80142a8"   # (movk x8, #0x5a0, lsl #32; stur x8, [x21, #0x14])
