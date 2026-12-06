@@ -4,7 +4,7 @@
 //!
 //! - [`versions`]: the channels and the version order.
 //! - [`trust`]: the release key, and a release's `SHA256SUMS` checked against its signature.
-//! - [`forge`]: the forge's release list and a release's files, through Cloudflare's edge first ([`forge::Edge`]).
+//! - [`forge`]: the release list and a release's files, from GitHub.
 //! - [`curl`]: the network, by the system's curl (as the builder's other downloads), cancellable, with progress.
 //! - [`manifest`]: a release's manifest for a platform, and the single delta from a kept file.
 //! - [`chain`]: a chain of up to 5 deltas through earlier releases, within a look-back of 20.

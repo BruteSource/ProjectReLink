@@ -30,8 +30,9 @@ The builder and the checks taken into this tree were written for a CI that ReLin
 - **The checks' workflow** (`ci.yml` and its `changes`, `rust`, `host-windows`, `renderer`, `lint`, `tests` and website
   jobs, `scripts/ci_changes.py`), **its CI images and runners**, **the website's preview and deploy** and **the signed
   `relink-builder` releases** ([releases](releases.md)) have no workflow here.
-- **`tools.lock`'s archives** and the builder's release lookup (`release::forge`) still point at the package store and
-  forge of the tree they come from.
+- **`tools.lock`'s archives** are named on the GitHub release `build-tools` and the builder's release lookup
+  (`release::forge`) asks GitHub's API; the archives are not uploaded there yet, and no workflow publishes
+  `relink-builder` releases.
 
 ## Before you push
 

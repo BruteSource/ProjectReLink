@@ -316,7 +316,8 @@ is the archive's folder that is the tool (`-`: the whole archive); `dest` is whe
 - `toolchain/<name>`: compiles a builder from a commit's source, or a checkout's. Never in a release.
 
 **What each may be downloaded from** (build-tools' `lock.rs` `hosts`; another URL is refused when the list is read):
-ReLink's package store (its Cloudflare edge, then the store itself: the hosts tools.lock's lines name) for every tool, the
+ReLink's store (the files of the GitHub release `build-tools` of pixl27/ProjectReLink: `build_tools::lock::STORE`, each
+named `<name>-<system>-<version>-<sha256>.tar.zst`) for every tool, the
 project's own releases for two: `rust` from `https://static.rust-lang.org/dist/`, `glslang` from
 `https://github.com/KhronosGroup/glslang/releases/download/`. The first URL that gives the line's bytes is taken, so a
 copy in the store can follow an upstream URL. https only; GitHub redirects a release's file to its storage host, which

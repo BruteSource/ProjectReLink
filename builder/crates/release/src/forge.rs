@@ -5,17 +5,12 @@
 //! The addresses, all anonymous `GET`s over https (no token is ever sent, so no redirect can carry one):
 //!
 //! ```text
-//! https://api.github.com/repos/pixl27/ProjectReLink/releases?limit=50&page=<n>   the list, 50 a page
-//! https://api.github.com/repos/pixl27/ProjectReLink/releases/tags/<tag>         one release
+//! https://api.github.com/repos/pixl27/ProjectReLink/releases?per_page=50&page=<n>   the list, 50 a page
+//! https://api.github.com/repos/pixl27/ProjectReLink/releases/tags/<tag>            one release
 //! <the asset's browser_download_url>   https://github.com/pixl27/ProjectReLink/releases/download/<tag>/<file>
 //! ```
 //!
-//! Each is asked of Cloudflare's edge first, `https://git-cdn.magicbean.dev` with the same path (a list kept a minute
-//! there; a file served from the forge's R2 store), then of git.magicbean.dev itself when the edge fails. A download
-//! asked of git.magicbean.dev carries `cdn=0`, or the forge's own redirect rule would send it back to the edge that
-//! just failed; it then redirects to its storage's signed link, which curl follows (https only). Cloudflare's 100 MB
-//! limit is on uploads alone: downloads of any size go through the edge. `RELINK_NO_CDN=1` (or the launcher's
-//! `RELINK_LAUNCHER_NO_CDN=1`) asks git.magicbean.dev alone.
+//! GitHub redirects a file's download to its own storage, which curl follows (https only).
 
 use crate::trust::{self, Key};
 use crate::{Cancel, FetchError};
@@ -23,16 +18,10 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// The forge.
-pub const ORIGIN: &str = "https://git.magicbean.dev";
-/// Cloudflare's edge in front of its release files and lists.
-pub const CDN: &str = "https://git-cdn.magicbean.dev";
+/// GitHub's API.
+pub const ORIGIN: &str = "https://api.github.com";
 /// The repository whose releases these are.
 pub const REPO: &str = "pixl27/ProjectReLink";
-/// The query that keeps git.magicbean.dev from redirecting a download to the edge.
-pub const NO_REDIRECT: &str = "cdn=0";
-/// The variables that turn the edge off.
-pub const NO_CDN_VARIABLES: [&str; 2] = ["RELINK_NO_CDN", "RELINK_LAUNCHER_NO_CDN"];
 /// The release list's pages read at most (50 a page).
 pub const MAX_PAGES: u32 = 20;
 /// The largest answer of the API read.
@@ -67,103 +56,6 @@ pub trait Net {
     fn text(&self, url: &str, max: u64) -> Result<String, NetError>;
     /// `url` into the file `to` (made, or emptied first), at most `max` bytes; `progress` told the bytes so far.
     fn download(&self, url: &str, to: &Path, max: u64, progress: &mut dyn FnMut(u64)) -> Result<(), NetError>;
-}
-
-/// A release file's or package's link on git.magicbean.dev, on the edge; None for any other link.
-#[must_use]
-pub fn cdn_of(url: &str) -> Option<String> {
-    let path = url.strip_prefix(ORIGIN)?;
-    if !path.starts_with('/') {
-        return None;
-    }
-    let parts: Vec<&str> = path.split(['?', '#']).next().unwrap_or("").split('/').collect();
-    let release =
-        parts.len() > 4 && !parts[1].is_empty() && !parts[2].is_empty() && parts[3..5] == ["releases", "download"];
-    (release || path.starts_with("/api/packages/")).then(|| format!("{CDN}{path}"))
-}
-
-/// A release list's (any page) or a release's (by its tag) link on git.magicbean.dev's API, on the edge; None for any
-/// other.
-#[must_use]
-pub fn list_cdn_of(url: &str) -> Option<String> {
-    let path = url.strip_prefix(ORIGIN)?;
-    let parts: Vec<&str> = path.split('?').next().unwrap_or("").split('/').collect();
-    let ok = |p: &[&str]| p.iter().all(|s| !s.is_empty());
-    let list = match parts.as_slice() {
-        ["", "api", "v1", "repos", o, r, "releases"] => ok(&[o, r]),
-        ["", "api", "v1", "repos", o, r, "releases", "tags", t] => ok(&[o, r, t]),
-        _ => false,
-    };
-    list.then(|| format!("{CDN}{path}"))
-}
-
-/// A release file's link as git.magicbean.dev answers it itself, not redirected to the edge: [`NO_REDIRECT`] in its
-/// query. Any other link as it is.
-#[must_use]
-pub fn direct(url: &str) -> String {
-    if cdn_of(url).is_none() {
-        return url.to_string();
-    }
-    let (link, fragment) = url.split_at(url.find('#').unwrap_or(url.len()));
-    let query = link.split_once('?').map_or("", |(_, q)| q);
-    if query.split('&').any(|p| p == NO_REDIRECT) {
-        return url.to_string();
-    }
-    let sep = if link.ends_with('?') {
-        ""
-    } else if link.contains('?') {
-        "&"
-    } else {
-        "?"
-    };
-    format!("{link}{sep}{NO_REDIRECT}{fragment}")
-}
-
-/// A [`Net`] that asks the edge first, then git.magicbean.dev ([`cdn_of`], [`list_cdn_of`], [`direct`]); with the
-/// edge off, git.magicbean.dev alone. `said`: each fall back, for the log.
-pub struct Edge<'a> {
-    /// The network asked.
-    pub inner: &'a dyn Net,
-    /// Whether the edge is asked first.
-    pub enabled: bool,
-    /// Told each time the edge failed and the forge is asked instead.
-    pub said: &'a dyn Fn(String),
-}
-
-impl Edge<'_> {
-    /// Whether the edge is on (`get`: the environment).
-    #[must_use]
-    pub fn enabled_by(get: &dyn Fn(&str) -> Option<String>) -> bool {
-        !NO_CDN_VARIABLES.iter().any(|v| get(v).is_some_and(|x| x.trim() == "1"))
-    }
-}
-
-impl Net for Edge<'_> {
-    fn text(&self, url: &str, max: u64) -> Result<String, NetError> {
-        if self.enabled
-            && let Some(cdn) = list_cdn_of(url)
-        {
-            match self.inner.text(&cdn, max) {
-                Ok(t) => return Ok(t),
-                Err(e) if e.cancelled => return Err(e),
-                Err(e) => (self.said)(format!("git-cdn.magicbean.dev failed ({}): trying git.magicbean.dev", e.text)),
-            }
-        }
-        self.inner.text(url, max)
-    }
-
-    fn download(&self, url: &str, to: &Path, max: u64, progress: &mut dyn FnMut(u64)) -> Result<(), NetError> {
-        if self.enabled
-            && let Some(cdn) = cdn_of(url)
-        {
-            match self.inner.download(&cdn, to, max, progress) {
-                Ok(()) => return Ok(()),
-                Err(e) if e.cancelled => return Err(e),
-                Err(e) => (self.said)(format!("git-cdn.magicbean.dev failed ({}): trying git.magicbean.dev", e.text)),
-            }
-        }
-        self.inner.download(&direct(url), to, max, progress)
-    }
 }
 
 /// A file of a release, as the API lists it.
@@ -300,7 +192,7 @@ impl<'a> Forge<'a> {
     /// The forge's releases of [`REPO`] through `net`; `scratch`: a folder for small downloads (SHA256SUMS, manifests).
     #[must_use]
     pub fn new(net: &'a dyn Net, keys: Vec<Key>, cancel: &'a Cancel, scratch: &Path) -> Forge<'a> {
-        Forge { net, api: format!("{ORIGIN}/api/v1/repos/{REPO}"), keys, cancel, scratch: scratch.to_path_buf() }
+        Forge { net, api: format!("{ORIGIN}/repos/{REPO}"), keys, cancel, scratch: scratch.to_path_buf() }
     }
 
     fn checked(&self) -> Result<(), FetchError> {
@@ -311,7 +203,7 @@ impl<'a> Forge<'a> {
         if e.cancelled {
             FetchError::cancelled()
         } else {
-            FetchError::new("release_unreachable", format!("git.magicbean.dev did not answer: {}", e.text))
+            FetchError::new("release_unreachable", format!("GitHub did not answer: {}", e.text))
         }
     }
 
@@ -320,7 +212,7 @@ impl<'a> Forge<'a> {
         let mut all = Vec::new();
         for page in 1..=MAX_PAGES {
             self.checked()?;
-            let url = format!("{}/releases?limit=50&page={page}", self.api);
+            let url = format!("{}/releases?per_page=50&page={page}", self.api);
             let text = match self.net.text(&url, MAX_TEXT) {
                 Ok(t) => t,
                 Err(e) if page > 1 && !e.cancelled => break,
@@ -348,7 +240,7 @@ impl<'a> Forge<'a> {
             } else {
                 FetchError::new(
                     "no_such_release",
-                    format!("git.magicbean.dev has no ReLink release {tag}, or did not answer ({})", e.text),
+                    format!("GitHub has no ReLink release {tag}, or did not answer ({})", e.text),
                 )
             }
         })?;
@@ -360,7 +252,7 @@ impl<'a> Forge<'a> {
         if listed.tag != tag {
             return Err(FetchError::new(
                 "no_such_release",
-                format!("git.magicbean.dev answered {tag} with the release {}: not the one asked for", listed.tag),
+                format!("GitHub answered {tag} with the release {}: not the one asked for", listed.tag),
             ));
         }
         Ok(listed)
@@ -426,30 +318,50 @@ impl<'a> Forge<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::RefCell;
+
+    /// Answers each list page with `pages[n - 1]` and records the links asked.
+    struct Pages {
+        pages: Vec<String>,
+        asked: RefCell<Vec<String>>,
+    }
+
+    impl Net for Pages {
+        fn text(&self, url: &str, _max: u64) -> Result<String, NetError> {
+            self.asked.borrow_mut().push(url.to_string());
+            let n = self.asked.borrow().len();
+            self.pages.get(n - 1).cloned().ok_or_else(|| NetError::new("no such page"))
+        }
+
+        fn download(&self, _: &str, _: &Path, _: u64, _: &mut dyn FnMut(u64)) -> Result<(), NetError> {
+            Err(NetError::new("not in this test"))
+        }
+    }
 
     #[test]
-    fn the_edge_s_links_and_the_forge_s_own() {
-        let file = "https://github.com/pixl27/ProjectReLink/releases/download/v3.0.0/a.json";
+    fn the_list_is_asked_of_github_s_api_page_by_page() {
+        let release = |tag: &str| {
+            format!(
+                r#"{{"tag_name":"{tag}","draft":false,"prerelease":false,"assets":[{{"name":"a.json","size":3,"browser_download_url":"https://github.com/pixl27/ProjectReLink/releases/download/{tag}/a.json"}}]}}"#
+            )
+        };
+        let full = format!("[{}]", (0..50).map(|i| release(&format!("v1.0.{i}"))).collect::<Vec<_>>().join(","));
+        let net = Pages { pages: vec![full, format!("[{}]", release("v0.9.0"))], asked: RefCell::new(vec![]) };
+        let cancel = Cancel::default();
+        let forge = Forge::new(&net, vec![], &cancel, Path::new("."));
+        let list = forge.list().unwrap();
         assert_eq!(
-            cdn_of(file).as_deref(),
-            Some("https://github.com/pixl27/ProjectReLink/releases/download/v3.0.0/a.json")
+            *net.asked.borrow(),
+            [
+                "https://api.github.com/repos/pixl27/ProjectReLink/releases?per_page=50&page=1",
+                "https://api.github.com/repos/pixl27/ProjectReLink/releases?per_page=50&page=2",
+            ]
         );
-        assert_eq!(direct(file), format!("{file}?cdn=0"));
-        assert_eq!(direct(&format!("{file}?x=1")), format!("{file}?x=1&cdn=0"));
-        assert_eq!(direct(&format!("{file}?cdn=0")), format!("{file}?cdn=0"));
-        assert_eq!(cdn_of("https://example.com/a/b/releases/download/x/y"), None);
-        assert_eq!(direct("https://example.com/f"), "https://example.com/f");
-        let list = "https://api.github.com/repos/pixl27/ProjectReLink/releases?limit=50&page=2";
+        assert_eq!(list.len(), 51);
         assert_eq!(
-            list_cdn_of(list).as_deref(),
-            Some("https://api.github.com/repos/pixl27/ProjectReLink/releases?limit=50&page=2")
+            list[50].assets[0].url,
+            "https://github.com/pixl27/ProjectReLink/releases/download/v0.9.0/a.json"
         );
-        assert!(
-            list_cdn_of("https://api.github.com/repos/pixl27/ProjectReLink/releases/tags/v3.0.0").is_some()
-        );
-        assert_eq!(list_cdn_of("https://api.github.com/repos/pixl27/ProjectReLink/pulls"), None);
-        assert!(!Edge::enabled_by(&|k| (k == "RELINK_LAUNCHER_NO_CDN").then(|| "1".into())));
-        assert!(Edge::enabled_by(&|_| None));
     }
 
     #[test]

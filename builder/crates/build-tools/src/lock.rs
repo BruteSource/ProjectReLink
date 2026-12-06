@@ -12,7 +12,8 @@
 //! `toolchain/<name>` what compiles a builder from source, carried by none.
 //!
 //! The first URL that gives the bytes the line names is taken; every URL is https and on the line's allowlist
-//! ([`hosts`]): ReLink's package store, or the one place upstream a tool of that name is published at.
+//! ([`hosts`]): ReLink's store (the files of its GitHub release `build-tools`), or the one place upstream a tool of
+//! that name is published at.
 
 use crate::paths::relative_ok;
 use std::path::Path;
@@ -24,12 +25,12 @@ pub const REQUIRED: [(&str, &[&str]); 2] = [
     ("windows-x64", &["llvm-mingw", "headers", "ffmpeg", "sdl", "rust", "glslang", "shaderc"]),
     ("linux-x64", &["llvm", "headers", "ffmpeg", "sdl", "sysroot", "rust", "glslang", "shaderc", "llvm-ar"]),
 ];
-/// The store's owner: each archive of ours is a file of a generic package of this organization.
-pub const OWNER: &str = "MagicBeanDev";
-/// The store's own address.
-pub const SERVER: &str = "https://git.magicbean.dev";
-/// The same files from Cloudflare's edge (git-cdn serves the server's package paths from its R2 store, cached).
-pub const CDN: &str = "https://git-cdn.magicbean.dev";
+/// The repository whose release holds the archives of ours.
+pub const REPO: &str = "pixl27/ProjectReLink";
+/// That release's tag: a prerelease that is never the latest, its files never replaced (a new archive is a new name).
+pub const RELEASE: &str = "build-tools";
+/// Where its files are downloaded from: `<STORE><file>`.
+pub const STORE: &str = "https://github.com/pixl27/ProjectReLink/releases/download/build-tools/";
 /// The extension of an archive of ours.
 pub const EXT: &str = ".tar.zst";
 /// The archives a line may name.
@@ -40,10 +41,10 @@ const UPSTREAM: [(&str, &str); 2] = [
     ("glslang", "https://github.com/KhronosGroup/glslang/releases/download/"),
 ];
 
-/// What a URL of the tool `name` may start with: ReLink's store (its edge, then its own address), then upstream's
-/// place for it. A tool of a name not known here comes from the store alone.
+/// What a URL of the tool `name` may start with: ReLink's store, then upstream's place for it. A tool of a name not
+/// known here comes from the store alone.
 pub fn hosts(name: &str) -> Vec<String> {
-    let mut v: Vec<String> = [CDN, SERVER].iter().map(|s| format!("{s}/api/packages/{OWNER}/generic/")).collect();
+    let mut v = vec![STORE.to_string()];
     v.extend(UPSTREAM.iter().filter(|(n, _)| *n == name).map(|(_, u)| (*u).to_string()));
     v
 }
@@ -72,16 +73,9 @@ impl Part {
         EXTS.into_iter().find(|e| self.urls.first().is_some_and(|u| u.ends_with(e))).unwrap_or(EXT)
     }
 
-    /// Its file in ReLink's package store: `(package, version, file)`; none for one of upstream's.
-    pub fn in_store(&self) -> Option<(&str, &str, &str)> {
-        let path = [CDN, SERVER].iter().find_map(|s| {
-            self.urls.iter().find_map(|u| u.strip_prefix(&format!("{s}/api/packages/{OWNER}/generic/")))
-        })?;
-        let mut w = path.split('/');
-        match (w.next(), w.next(), w.next(), w.next()) {
-            (Some(p), Some(v), Some(f), None) => Some((p, v, f)),
-            _ => None,
-        }
+    /// Its file's name in ReLink's store; none for one of upstream's.
+    pub fn in_store(&self) -> Option<&str> {
+        self.urls.iter().find_map(|u| u.strip_prefix(STORE)).filter(|f| !f.is_empty() && !f.contains('/'))
     }
 }
 
@@ -141,19 +135,12 @@ impl Tool {
         }
     }
 
-    /// The store's two URLs for an archive of ours of this tool with this SHA-256: the file `<sha256>-<name>.tar.zst`
-    /// of the generic package `<name>-<system>`, version the tool's. A package version's files never change (the store
-    /// refuses a second upload of a name) and nothing prunes them.
+    /// The store's URL for an archive of ours of this tool with this SHA-256: the file
+    /// `<name>-<system>-<version>-<sha256>.tar.zst` of the release (a version's `+` written `_`, which GitHub keeps in a
+    /// file's name). Its files never change (a second upload of a name is refused) and nothing prunes them.
     pub fn store_urls(&self, sha256: &str) -> Vec<String> {
-        [CDN, SERVER]
-            .iter()
-            .map(|server| {
-                format!(
-                    "{server}/api/packages/{OWNER}/generic/{}-{}/{}/{sha256}-{}{EXT}",
-                    self.name, self.system, self.version, self.name
-                )
-            })
-            .collect()
+        let version = self.version.replace('+', "_");
+        vec![format!("{STORE}{}-{}-{version}-{sha256}{EXT}", self.name, self.system)]
     }
 }
 
@@ -177,14 +164,14 @@ fn path_ok(p: &str) -> bool {
 }
 
 /// Whether `url` may be a URL of the tool `name`: on its allowlist, only plain names after that (no `.`, `..`, or `%`
-/// that a server reads as one), the store's a package, a version and a file, and an archive.
+/// that a server reads as one), the store's a file alone, and an archive.
 fn url_ok(name: &str, url: &str) -> bool {
     let plain =
         |c: &str| !matches!(c, "" | "." | "..") && c.bytes().all(|b| b.is_ascii_alphanumeric() || b"._+-".contains(&b));
-    let store = |h: &str| h.contains("/generic/");
+    let store = |h: &str| h == STORE;
     hosts(name).iter().any(|h| {
         url.strip_prefix(h.as_str())
-            .is_some_and(|rest| rest.split('/').all(plain) && (!store(h) || rest.split('/').count() == 3))
+            .is_some_and(|rest| rest.split('/').all(plain) && (!store(h) || rest.split('/').count() == 1))
     }) && EXTS.iter().any(|e| url.ends_with(e))
 }
 
@@ -357,7 +344,8 @@ pub(crate) mod tests {
             ("glslang", "https://github.com/KhronosGroup/glslang/releases/download/../../../x/y/z.tar.gz"),
             ("glslang", "https://github.com/KhronosGroup/glslang/releases/download/%2e%2e/%2E%2e/x/y/z.tar.gz"),
             ("glslang", "https://github.com/KhronosGroup/glslang/releases/download/./16.6.0/z.tar.gz"),
-            ("llvm", "https://git.magicbean.dev/api/packages/MagicBeanDev/generic/p/1/f/x.tar.zst"),
+            ("llvm", "https://github.com/someone/ProjectReLink/releases/download/build-tools/x.tar.zst"),
+            ("llvm", &format!("{STORE}a/x.tar.zst")),
             ("rust", "http://static.rust-lang.org/dist/rustc-1.tar.xz"),
             ("rust", "https://static.rust-lang.org.example/dist/rustc-1.tar.xz"),
             ("rust", "https://static.rust-lang.org/dist/rustc-1.tar.xz?x=.tar.xz"),
@@ -389,8 +377,8 @@ pub(crate) mod tests {
         for bad in [
             good.replace("https://", "http://"),
             good.replace(&format!(" {a64} "), &format!(" {} ", "A".repeat(64))),
-            good.replace("https://git-cdn.magicbean.dev", "https://elsewhere.example"),
-            good.replace("MagicBeanDev/generic", "Someone/generic"),
+            good.replace("https://github.com", "https://elsewhere.example"),
+            good.replace("download/build-tools/", "download/other/"),
             good.replace(" 10 ", " -1 "),
             good.replace("tools/zstd", "../zstd"),
             good.replace("tools/zstd", "tools/other"),
@@ -419,7 +407,10 @@ pub(crate) mod tests {
         assert!(new.starts_with("# a comment\n"));
         assert_eq!(missing(&both, "linux-x64").len(), REQUIRED[1].1.len() - 1);
         let p = &parse(&new).unwrap()[1].parts[0];
-        let file = format!("{}-ffmpeg.tar.zst", "c".repeat(64));
-        assert_eq!(p.in_store(), Some(("ffmpeg-linux-x64", "2", file.as_str())));
+        let file = format!("ffmpeg-linux-x64-2-{}.tar.zst", "c".repeat(64));
+        assert_eq!(p.in_store(), Some(file.as_str()));
+        assert_eq!(p.urls, [format!("https://github.com/pixl27/ProjectReLink/releases/download/build-tools/{file}")]);
+        let plus = tool("sdl", "3.4.0+r1", "windows-x64", &"d".repeat(64), 1);
+        assert_eq!(plus.parts[0].in_store(), Some(format!("sdl-windows-x64-3.4.0_r1-{}.tar.zst", "d".repeat(64)).as_str()));
     }
 }

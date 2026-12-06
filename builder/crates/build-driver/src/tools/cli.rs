@@ -1,12 +1,12 @@
 //! The command line over tools.lock, the build tools relink-builder carries (docs/dev/reference/releases.md,
-//! "tools.lock" and "Bumping a tool"): `relink-builder dev tools` (developers, CI, the release CI's ReLink tools workflow) and
+//! "tools.lock" and "Bumping a tool"): `relink-builder dev tools` (developers, CI) and
 //! `relink-packager tools` (a release's jobs), one code over build-tools (the lock and its installer) and
 //! [`store`](super::store).
 //!
 //! ```text
 //! check [--require [<name> ...]]   the lock read and checked, and a lock without a tool a build needs refused;
 //!                                  --require: also each archive of ours in ReLink's store with its size and SHA-256
-//!                                  (the release, which uploads none: Release's ReLink tools workflow does; upstream's
+//!                                  (the release, which uploads none: `add` does, with RELEASE_TOKEN; upstream's
 //!                                  are their own project's); --require <name>...: also those tools named
 //! install <folder> [--system <s>] [--cache <folder>] [--only <name> ...]
 //!                                  the tools a builder carries (or those named) unpacked at their dests under folder,
@@ -148,8 +148,8 @@ fn check(tools: &[Tool], require: Option<&[String]>) -> bool {
         .collect();
     if !gone.is_empty() {
         console::error(format_args!(
-            "error: not in ReLink's store as tools.lock names them: {}; the release CI's ReLink tools \
-             workflow (relink-tools.yml) uploads them, docs/dev/reference/releases.md, Bumping a tool",
+            "error: not in ReLink's store as tools.lock names them: {}; `dev tools add` \
+             uploads them (RELEASE_TOKEN), docs/dev/reference/releases.md, Bumping a tool",
             gone.join("; ")
         ));
         return false;
@@ -248,7 +248,7 @@ mod tests {
         assert!(args("install . --system mac").is_err());
         assert!(args("install").is_err());
         assert!(args("make dir --out a.tar.zst").is_err(), "build-tools makes an archive");
-        assert!(args("missing").is_err(), "a release uploads no tool: Release's ReLink tools workflow does");
+        assert!(args("missing").is_err(), "a release uploads no tool: `dev tools add` does");
         assert!(args("publish sdl a.tar.zst --system windows-x64").is_err());
         assert!(args("add n 1 a.tar.zst --no-upload").unwrap().no_upload);
         assert!(args("repack x").is_err());

@@ -15,8 +15,9 @@
 use crate::clean::json;
 use std::fmt::Write as _;
 
-/// Where reports go (the launcher's BuildReports.Address).
-pub const ADDRESS: &str = "https://data-services.magicbean.dev/telemetry/build";
+/// Where reports go (the launcher's BuildReports.Address): none yet (06/12/2026), so [`send`] sends nothing, as an empty
+/// `crash_reports` or `perf_reports` in `assets/addresses.ini` turns those off.
+pub const ADDRESS: &str = "";
 /// Who sent it.
 pub const CLIENT: &str = "relink-builder";
 /// The user agent it is posted with.
@@ -415,6 +416,9 @@ impl Build {
 /// Posts a build report: sent, what the page says, whether trying again could help ([`crate::names::answer`]'s
 /// words, the build's server).
 pub fn send(json_text: &str, payload: &std::path::Path, address: &str) -> (bool, String, bool) {
+    if address.is_empty() {
+        return (false, "Not sent: ReLink has no report server yet.".into(), false);
+    }
     if std::fs::write(payload, json_text).is_err() {
         return (false, "Not sent: the report could not be saved for sending.".into(), false);
     }
@@ -427,6 +431,14 @@ pub fn send(json_text: &str, payload: &std::path::Path, address: &str) -> (bool,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn no_address_sends_nothing_and_writes_nothing() {
+        let payload = std::env::temp_dir().join(format!("relink-br-{}.json", std::process::id()));
+        let (sent, said, again) = send("{}", &payload, "");
+        assert!(!sent && !again, "{said}");
+        assert!(!payload.exists());
+    }
 
     #[test]
     fn scrub_takes_the_users_name_out_of_paths() {

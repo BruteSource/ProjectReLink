@@ -336,12 +336,12 @@ int main(int argc, char** argv) {
     {
         std::string url;
         const std::string stamp = "version=nightly-419-257c5491\nsource=5bd71d51\n"
-                                  "crash_reports=https://data-services.magicbean.dev/telemetry/crash\n"
-                                  "perf_reports=https://data-services.magicbean.dev/telemetry/perf\n";
+                                  "crash_reports=https://reports.example.org/telemetry/crash\n"
+                                  "perf_reports=https://reports.example.org/telemetry/perf\n";
         CHECK("perf address", pr::stamp_address(stamp, "perf_reports", url) &&
-                                  url == "https://data-services.magicbean.dev/telemetry/perf");
+                                  url == "https://reports.example.org/telemetry/perf");
         CHECK("crash address", pr::stamp_address(stamp, "crash_reports", url) &&
-                                   url == "https://data-services.magicbean.dev/telemetry/crash");
+                                   url == "https://reports.example.org/telemetry/crash");
         CHECK("no key", !pr::stamp_address(stamp, "build_reports", url));
         CHECK("http refused", !pr::stamp_address("perf_reports=http://local/telemetry/perf\n", "perf_reports", url));
         CHECK("space refused", !pr::stamp_address("perf_reports=https://x/y more\n", "perf_reports", url));

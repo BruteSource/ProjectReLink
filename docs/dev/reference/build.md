@@ -441,7 +441,7 @@ manifest's stamps). The launcher calls it for every version it installs; the ste
 [releases](releases.md#deltas-applied)'s:
 
 1. The forge's published releases listed (`https://api.github.com/repos/pixl27/ProjectReLink/releases`,
-   50 a page), asked of the edge `release::forge::CDN` names first, then of `release::forge::ORIGIN` itself; `stable` and `nightly` are
+   50 a page), asked of GitHub's API (`release::forge::ORIGIN`); `stable` and `nightly` are
    their channel's newest, a tag not in the list is asked for by its tag.
 2. Its `SHA256SUMS` checked against `SHA256SUMS.sig` with the release key the builder carries
    (`scripts/release_keys.json`; `RELINK_LAUNCHER_TRUST` or `RELINK_TRUST` naming one more PEM key, for a test
@@ -456,7 +456,7 @@ manifest's stamps). The launcher calls it for every version it installs; the ste
 
 Every download is an anonymous `GET` over https by the system's curl (Windows' own `System32\curl.exe`), redirects
 followed over https only; no token or cookie is sent, so none can follow a redirect to the forge's storage.
-`RELINK_NO_CDN=1` (or `RELINK_LAUNCHER_NO_CDN=1`) asks `ORIGIN` alone. It is cancellable (the progress
+It is cancellable (the progress
 window's Cancel with `--output user`; a launcher ends the process, and the next fetch clears what was left). With
 `--output json` it says `fetch_progress` events, its `log` lines (which delta, why a fall back), then `fetched` or an
 `error` ([events](build-events.md#the-events)). Exit status 0 done, 1 stopped.
@@ -797,7 +797,7 @@ carries them), cargo's target folder 2 GB, the tree 0.6 GB. The program is about
 | `static.rust-lang.org` | Rust |
 | `github.com` (its release storage, redirected to) | glslang |
 | `index.crates.io`, `static.crates.io` | the crates (cargo's sparse index, then the downloads) |
-| tools.lock's hosts (its package store's edge, then the store) | the other tools (tools.lock's URLs) |
+| `github.com` (the release `build-tools`, redirected to its storage) | the other tools (tools.lock's URLs) |
 
 ### Its trust
 

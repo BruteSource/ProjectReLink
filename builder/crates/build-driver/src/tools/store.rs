@@ -1,10 +1,10 @@
-//! ReLink's store, the server's generic package registry (docs/dev/reference/releases.md, "tools.lock"): a tool's
-//! archive downloaded, asked after and uploaded, with curl (as the builder's other downloads: crate::runtimes). Also the
-//! server's release API, read the same way ([`json`], [`download_checked`]: `relink-packager release fetch-bases`).
-//! Anyone downloads with no account; an upload takes a token with write access to the organization's packages
-//! (`RELEASE_TOKEN`), and goes to `FORGEJO_UPLOAD_API` (`<server>/api/v1`, past Cloudflare's 100 MB limit) when set.
+//! ReLink's store, the files of the GitHub release `build-tools` (docs/dev/reference/releases.md, "tools.lock"): a
+//! tool's archive downloaded, asked after and uploaded, with curl (as the builder's other downloads: crate::runtimes).
+//! Also a release API read the same way ([`json`], [`download_checked`]: `relink-packager release fetch-bases`).
+//! Anyone downloads and asks with no account; an upload takes a token that writes the repository's releases
+//! (`RELEASE_TOKEN`).
 
-use super::lock::{OWNER, Part, SERVER};
+use super::lock::{Part, RELEASE, REPO};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -121,49 +121,64 @@ pub enum InStore {
     Unreached(String),
 }
 
-/// Whether a tool's copy is in the store, from the package API's list of its version's files (anonymous; a HEAD
-/// through Cloudflare gives no size), asked up to three times in all as [`json`] is when it can't be reached.
-pub fn exists(p: &Part) -> InStore {
-    let Some((package, version, file)) = p.in_store() else { return InStore::Missing };
-    let api = format!("{SERVER}/api/v1/packages/{OWNER}/generic/{package}/{version}/files");
-    let Ok(c) = curl() else { return InStore::Unreached("no curl on this PC".into()) };
+/// The release's API address: its files, each with its size and SHA-256 (`digest`), and its id.
+fn release_api() -> String {
+    format!("https://api.github.com/repos/{REPO}/releases/tags/{RELEASE}")
+}
+
+/// The release's API answer as `<body>\n<HTTP status>` (anonymous), asked up to three times in all as [`json`] is
+/// when it can't be reached; `Err` when it never said anything.
+fn ask_release() -> Result<Vec<u8>, String> {
+    let api = release_api();
+    let c = curl().map_err(|_| "no curl on this PC".to_string())?;
     let mut last = String::new();
     for n in 0..TRIES {
         wait_before(n);
-        // (no -f: a 404, no such version, is an answer, not a failure)
+        // (no -f: a 404, no such release, is an answer, not a failure)
         let out = build_core::child::output(
             build_core::child::command(&c)
                 .args(crate::runtimes::CURL_SAFE)
-                .args(["-sSL", "--max-time", "60", "-A", "relink-tools", "-H", "Accept: application/json"])
+                .args(["-sSL", "--max-time", "60", "-A", "relink-tools", "-H", "Accept: application/vnd.github+json"])
                 .args(["-w", "\n%{http_code}"])
                 .arg(&api),
-        );
-        let o = match out {
-            Ok(o) => o,
-            Err(e) => return InStore::Unreached(format!("curl did not start: {e}")),
-        };
-        match answer(&o.stdout, file) {
-            Ok(found) => return found,
-            Err(why) => last = format!("{api}: {why}"),
+        )
+        .map_err(|e| format!("curl did not start: {e}"))?;
+        let text = String::from_utf8_lossy(&out.stdout);
+        match text.rsplit_once('\n').map(|(_, c)| c.trim()).unwrap_or("") {
+            "" | "000" => last = format!("{api}: not reached"),
+            c if c.starts_with('5') => last = format!("{api}: HTTP {c}"),
+            _ => return Ok(out.stdout),
         }
     }
-    InStore::Unreached(last)
+    Err(last)
 }
 
-/// What the package API's answer (`<body>\n<HTTP status>`) says of `file`; `Err` when it says nothing (no answer, the
-/// server's own error, a body that is not the list).
+/// Whether a tool's copy is in the store, from the release's list of its files (anonymous).
+pub fn exists(p: &Part) -> InStore {
+    let Some(file) = p.in_store() else { return InStore::Missing };
+    match ask_release() {
+        Ok(out) => answer(&out, file).unwrap_or_else(|why| InStore::Unreached(format!("{}: {why}", release_api()))),
+        Err(why) => InStore::Unreached(why),
+    }
+}
+
+/// What the release API's answer (`<body>\n<HTTP status>`) says of `file`; `Err` when it says nothing (no answer, the
+/// server's own error, a body that is not a release).
 fn answer(out: &[u8], file: &str) -> Result<InStore, String> {
     let text = String::from_utf8_lossy(out);
     let (body, code) = text.rsplit_once('\n').unwrap_or(("", &text));
     match code.trim() {
         "404" => Ok(InStore::Missing),
         "200" => {
-            let Ok(serde_json::Value::Array(files)) = serde_json::from_str(body) else {
-                return Err("an answer that is not the list of files".into());
+            let Ok(release) = serde_json::from_str::<serde_json::Value>(body) else {
+                return Err("an answer that is not a release".into());
+            };
+            let Some(files) = release["assets"].as_array() else {
+                return Err("an answer that is not a release".into());
             };
             Ok(files.iter().find(|f| f["name"].as_str() == Some(file)).map_or(InStore::Missing, |f| InStore::There {
-                size: f.get("Size").or_else(|| f.get("size")).and_then(serde_json::Value::as_u64),
-                sha256: f["sha256"].as_str().map(str::to_string),
+                size: f["size"].as_u64(),
+                sha256: f["digest"].as_str().and_then(|d| d.strip_prefix("sha256:")).map(str::to_string),
             }))
         }
         "000" | "" => Err("not reached".into()),
@@ -171,45 +186,44 @@ fn answer(out: &[u8], file: &str) -> Result<InStore, String> {
     }
 }
 
-/// Where an upload goes: `FORGEJO_UPLOAD_API`'s server when it names one (`<server>/api/v1`), else the store's.
-pub fn upload_server(upload_api: Option<&str>) -> String {
-    let base = upload_api.unwrap_or("").trim_end_matches('/');
-    base.strip_suffix("/api/v1").unwrap_or(SERVER).to_string()
-}
-
-/// The curl options an upload to `to` starts with: [`CURL_SAFE`](crate::runtimes::CURL_SAFE), HTTPS alone, for the
-/// store; plain HTTP too for an `http://` `FORGEJO_UPLOAD_API` (the server's own address, inside its network), its
-/// redirects still HTTPS alone, as `release fetch-bases`'s own asks of it.
-fn put_protocols(to: &str) -> &'static [&'static str] {
-    if to.starts_with("http://") {
-        &["-q", "--globoff", "--proto", "=http,https", "--proto-redir", "=https"]
-    } else {
-        crate::runtimes::CURL_SAFE
+/// The release's id, from its API answer.
+fn release_id(out: &[u8]) -> Result<u64, String> {
+    let text = String::from_utf8_lossy(out);
+    let (body, code) = text.rsplit_once('\n').unwrap_or(("", &text));
+    match code.trim() {
+        "200" => serde_json::from_str::<serde_json::Value>(body)
+            .ok()
+            .and_then(|v| v["id"].as_u64())
+            .ok_or_else(|| "an answer that is not a release".to_string()),
+        "404" => Err(format!("{REPO} has no release {RELEASE}: make it first (a prerelease, never the latest)")),
+        c => Err(format!("HTTP {c}")),
     }
 }
 
-/// The archive at `path` put in the store as `t`'s copy (PUT). A copy there already (409) is kept when it is the same:
-/// its bytes cannot change.
+/// The archive at `path` put in the store as `t`'s copy (POST to the release's uploads). A copy there already (422) is
+/// kept when it is the same: its bytes cannot change.
 pub fn put(path: &Path, t: &Part, mut say: impl FnMut(&str)) -> Result<(), String> {
-    let url = t.urls.iter().find(|u| u.starts_with(SERVER)).ok_or("no address in the store")?.clone();
-    let to = url.replacen(SERVER, &upload_server(crate::env("FORGEJO_UPLOAD_API").as_deref()), 1);
+    let file = t.in_store().ok_or("no address in the store")?.to_string();
     let token = crate::env("RELEASE_TOKEN")
         .filter(|t| !t.is_empty())
-        .ok_or_else(|| format!("RELEASE_TOKEN is needed (a token with write access to {OWNER}'s packages)"))?;
+        .ok_or_else(|| format!("RELEASE_TOKEN is needed (a token that writes {REPO}'s releases)"))?;
+    let id = release_id(&ask_release()?)?;
+    let to = format!("https://uploads.github.com/repos/{REPO}/releases/{id}/assets?name={file}");
     // (the token by stdin, never on the command line: `-H @-`)
-    let mut put = build_core::child::command(curl()?);
-    put.args(put_protocols(&to))
-        .args(["-sS", "-X", "PUT", "--max-time", "1800", "-A", "relink-tools"])
-        .args(["-H", "@-", "-H", "Content-Type: application/zstd", "--upload-file"])
+    let mut post = build_core::child::command(curl()?);
+    post.args(crate::runtimes::CURL_SAFE)
+        .args(["-sS", "-X", "POST", "--max-time", "1800", "-A", "relink-tools"])
+        .args(["-H", "@-", "-H", "Accept: application/vnd.github+json", "-H", "Content-Type: application/zstd"])
+        .arg("--upload-file")
         .arg(path)
         .args(["-w", "\n%{http_code}"])
         .arg(&to)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = build_core::child::spawn(&mut put).map_err(|e| format!("curl did not start: {e}"))?;
+    let mut child = build_core::child::spawn(&mut post).map_err(|e| format!("curl did not start: {e}"))?;
     if let Some(mut stdin) = child.stdin.take() {
-        stdin.write_all(format!("Authorization: token {token}\n").as_bytes()).map_err(|e| e.to_string())?;
+        stdin.write_all(format!("Authorization: Bearer {token}\n").as_bytes()).map_err(|e| e.to_string())?;
     }
     let out = child.wait_with_output().map_err(|e| e.to_string())?;
     for line in String::from_utf8_lossy(&out.stderr).lines() {
@@ -218,21 +232,21 @@ pub fn put(path: &Path, t: &Part, mut say: impl FnMut(&str)) -> Result<(), Strin
     let text = String::from_utf8_lossy(&out.stdout);
     let (body, code) = text.rsplit_once('\n').unwrap_or(("", &text));
     match code.trim() {
-        "200" | "201" => say(&format!("uploaded {url}")),
-        "409" => {
+        "200" | "201" => say(&format!("uploaded {file}")),
+        "422" => {
             let (size, sha) = match exists(t) {
                 InStore::There { size, sha256 } => (size, sha256),
                 _ => (None, None),
             };
             if size != Some(t.size) || sha.as_deref() != Some(t.sha256.as_str()) {
                 return Err(format!(
-                    "{url} is in the package registry already with other bytes ({size:?} bytes, SHA-256 {sha:?}): a new \
+                    "{file} is in the release already with other bytes ({size:?} bytes, SHA-256 {sha:?}): a new \
                      version, then"
                 ));
             }
-            say(&format!("{url} is in the package registry already"));
+            say(&format!("{file} is in the release already"));
         }
-        c => return Err(format!("PUT {url}: HTTP {c} {}", body.chars().take(300).collect::<String>())),
+        c => return Err(format!("POST {file}: HTTP {c} {}", body.chars().take(300).collect::<String>())),
     }
     Ok(())
 }
@@ -258,36 +272,20 @@ pub(crate) mod tests {
 
     #[test]
     fn missing_and_unreached_are_told_apart() {
-        let f = "abc-llvm.tar.zst";
-        let list = format!(r#"[{{"name":"{f}","Size":12,"sha256":"abc"}}]"#);
+        let f = "llvm-linux-x64-1-abc.tar.zst";
+        let release = format!(
+            r#"{{"id":42,"assets":[{{"name":"{f}","size":12,"digest":"sha256:abc"}},{{"name":"x","size":1}}]}}"#
+        );
         assert_eq!(
-            answer(format!("{list}\n200").as_bytes(), f),
+            answer(format!("{release}\n200").as_bytes(), f),
             Ok(InStore::There { size: Some(12), sha256: Some("abc".into()) })
         );
-        assert_eq!(answer(b"[]\n200", f), Ok(InStore::Missing));
-        assert_eq!(answer(b"{\"message\":\"package does not exist\"}\n404", f), Ok(InStore::Missing));
+        assert_eq!(answer(format!("{release}\n200").as_bytes(), "y"), Ok(InStore::Missing));
+        assert_eq!(answer(b"{\"message\":\"Not Found\"}\n404", f), Ok(InStore::Missing));
         assert!(answer(b"\n000", f).is_err(), "not reached");
         assert!(answer(b"<html>bad gateway</html>\n502", f).is_err());
-        assert!(answer(b"<html>a login page</html>\n200", f).is_err(), "not the list");
-    }
-
-    #[test]
-    fn an_upload_goes_to_the_upload_api_s_server() {
-        assert_eq!(upload_server(Some("http://forgejo:3000/api/v1")), "http://forgejo:3000");
-        assert_eq!(upload_server(Some("http://forgejo:3000/api/v1/")), "http://forgejo:3000");
-        assert_eq!(upload_server(None), SERVER);
-        assert_eq!(upload_server(Some("elsewhere")), SERVER, "not an API address: the store's own");
-    }
-
-    #[test]
-    fn an_upload_to_an_http_api_lets_curl_use_http() {
-        // (curl's --proto =https refused the http:// FORGEJO_UPLOAD_API before it asked: "HTTP 000")
-        let http = put_protocols("http://forgejo:3000/api/packages/x");
-        assert_eq!(http[..2], crate::runtimes::CURL_SAFE[..2]);
-        assert!(http.windows(2).any(|w| w == ["--proto", "=http,https"]));
-        assert!(http.windows(2).any(|w| w == ["--proto-redir", "=https"]), "a redirect is still HTTPS alone");
-        let https = put_protocols(&format!("{SERVER}/api/packages/x"));
-        assert_eq!(https, crate::runtimes::CURL_SAFE);
-        assert!(https.windows(2).any(|w| w == ["--proto", "=https"]));
+        assert!(answer(b"<html>a login page</html>\n200", f).is_err(), "not a release");
+        assert_eq!(release_id(format!("{release}\n200").as_bytes()), Ok(42));
+        assert!(release_id(b"{}\n404").unwrap_err().contains("make it first"));
     }
 }

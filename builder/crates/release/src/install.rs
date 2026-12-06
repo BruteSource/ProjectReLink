@@ -257,7 +257,7 @@ fn find_release(forge: &Forge<'_>, list: &[Listed], want: &Want) -> Result<Liste
         Want::Channel(c) => crate::forge::on_channel(list, *c).first().map(|r| (*r).clone()).ok_or_else(|| {
             FetchError::new(
                 "no_release_on_channel",
-                format!("git.magicbean.dev has no {} release of ReLink", c.name()),
+                format!("GitHub has no {} release of ReLink", c.name()),
             )
         }),
         Want::Tag(t) => match list.iter().find(|r| &r.tag == t) {

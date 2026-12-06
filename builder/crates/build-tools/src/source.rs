@@ -255,7 +255,7 @@ pub(crate) mod tests {
         assert!(is_commit(C) && is_commit(&C.to_uppercase()));
         assert!(!is_commit(&C[..39]) && !is_commit(&format!("{}g", &C[..39])));
         assert_eq!(archive_url(&format!("{REPOSITORY}/"), C).unwrap(), format!("{REPOSITORY}/archive/{C}.tar.gz"));
-        assert!(archive_url("http://git.magicbean.dev/x", C).is_err(), "https only");
+        assert!(archive_url("http://example.org/x", C).is_err(), "https only");
         assert!(archive_url("https://x y", C).is_err());
     }
 }

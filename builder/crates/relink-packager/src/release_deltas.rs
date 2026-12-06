@@ -39,7 +39,7 @@ pub const LONG: u32 = 30;
 /// The platforms and their full file's extension.
 pub const PLATFORMS: [(&str, &str); 2] = [("linux-x64", ""), ("windows-x64", ".exe")];
 /// The release API's default server and repository.
-pub const API: &str = "https://git.magicbean.dev/api/v1";
+pub const API: &str = "https://api.github.com";
 /// The repository whose releases are read.
 pub const REPO: &str = "pixl27/ProjectReLink";
 
@@ -227,7 +227,7 @@ pub fn fetch_bases(b: &Bases<'_>, net: &Net<'_>, say: &mut dyn FnMut(String)) ->
     let (mut candidates, mut unread) = (0usize, false);
     let mut page = 1;
     while (got.len() < b.keep || !also_met) && page < 20 {
-        let url = format!("{}/repos/{}/releases?draft=false&limit=50&page={page}", b.api, b.repo);
+        let url = format!("{}/repos/{}/releases?per_page=50&page={page}", b.api, b.repo);
         let releases = match json(&url) {
             Ok(Value::Array(r)) if !r.is_empty() => r,
             Ok(_) => break,
@@ -657,11 +657,11 @@ mod tests {
     fn page(releases: Vec<Value>) -> BTreeMap<String, Result<Value, String>> {
         BTreeMap::from([
             (
-                "https://git.magicbean.dev/api/v1/repos/r/releases?draft=false&limit=50&page=1".to_string(),
+                "https://api.github.com/repos/r/releases?per_page=50&page=1".to_string(),
                 Ok(Value::Array(releases)),
             ),
             (
-                "https://git.magicbean.dev/api/v1/repos/r/releases?draft=false&limit=50&page=2".to_string(),
+                "https://api.github.com/repos/r/releases?per_page=50&page=2".to_string(),
                 Ok(json!([])),
             ),
         ])
@@ -716,7 +716,7 @@ mod tests {
                 let full = json!({"name": full_name(t, P), "sha256": "0".repeat(64), "size": 1});
                 answers.insert(format!("manifest:{t}"), Ok(json!({ "full": full })));
             }
-            let url = format!("https://git.magicbean.dev/api/v1/repos/r/releases?draft=false&limit=50&page={}", i + 1);
+            let url = format!("https://api.github.com/repos/r/releases?per_page=50&page={}", i + 1);
             answers.insert(url, Ok(Value::Array(list)));
         }
         answers
@@ -786,7 +786,7 @@ mod tests {
 
     #[test]
     fn the_bases_come_through_the_mirror_then_the_public_address() {
-        let public = |t: &str| format!("https://git.magicbean.dev/x/{t}");
+        let public = |t: &str| format!("https://github.com/x/{t}");
         let rel = |t: &str| {
             json!({"tag_name": t, "assets": [
                 {"name": full_name(t, P), "browser_download_url": public(&format!("full-{t}"))},
@@ -794,11 +794,13 @@ mod tests {
             ]})
         };
         let manifest = |t: &str| Ok(json!({"full": {"name": full_name(t, P), "sha256": "0", "size": 1}}));
-        let list = "repos/r/releases?draft=false&limit=50&page=";
+        let list = "repos/r/releases?per_page=50&page=";
+        // (the API's requests go through the mirror, page 2 missing there; the files are on github.com, not the API's
+        // server, so they come from their public address)
         let mut answers = BTreeMap::from([
-            (format!("http://10.0.0.2:3000/api/v1/{list}1"), Ok(json!([rel("nightly-3-a"), rel("nightly-2-a")]))),
-            (format!("http://10.0.0.2:3000/api/v1/{list}2"), Ok(json!([]))),
-            ("http://10.0.0.2:3000/x/manifest-nightly-3-a".to_string(), manifest("nightly-3-a")),
+            (format!("http://10.0.0.2:3000/{list}1"), Ok(json!([rel("nightly-3-a"), rel("nightly-2-a")]))),
+            (format!("{API}/{list}2"), Ok(json!([]))),
+            (public("manifest-nightly-3-a"), manifest("nightly-3-a")),
             (public("manifest-nightly-2-a"), manifest("nightly-2-a")),
         ]);
         let (files, said) = run_via(&answers, &[], Some("http://10.0.0.2:3000/api/v1"));
@@ -814,7 +816,7 @@ mod tests {
 
     #[test]
     fn a_url_through_the_mirror() {
-        let (public, mirror) = (API, "http://10.0.0.2:3000/api/v1");
+        let (public, mirror) = ("https://github.com", "http://10.0.0.2:3000/api/v1");
         assert_eq!(
             through("https://github.com/pixl27/ProjectReLink/releases/download/v1/f", public, mirror)
                 .as_deref(),
@@ -827,7 +829,7 @@ mod tests {
     #[test]
     fn an_unreadable_release_list_leaves_no_bases() {
         let answers = BTreeMap::from([(
-            "https://git.magicbean.dev/api/v1/repos/r/releases?draft=false&limit=50&page=1".to_string(),
+            "https://api.github.com/repos/r/releases?per_page=50&page=1".to_string(),
             Err::<Value, String>("down".into()),
         )]);
         let (files, said) = run_it(&answers, &[]);

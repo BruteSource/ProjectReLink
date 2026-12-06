@@ -27,7 +27,7 @@ fn link(tag: &str, name: &str) -> String {
 impl Net for FakeForge {
     fn text(&self, url: &str, _max: u64) -> Result<String, NetError> {
         self.asked.borrow_mut().push(url.to_string());
-        if url == format!("{API}/releases?limit=50&page=1") {
+        if url == format!("{API}/releases?per_page=50&page=1") {
             return Ok(Value::Array(self.releases.clone()).to_string());
         }
         if let Some(tag) = url.strip_prefix(&format!("{API}/releases/tags/")) {

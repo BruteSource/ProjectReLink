@@ -257,8 +257,10 @@ mod tests {
     fn a_tool_is_kept_by_its_hash_from_the_first_url_that_gives_its_bytes() {
         let d = scratch("ensure");
         let (b, sha, size) = archive(&[("bin/clang", b"ELF")]);
-        let t = tool("llvm", "1", "linux-x64", &sha, size);
-        let n = net(vec![("git-cdn", b"changed".to_vec()), ("git.magicbean", b.clone())]);
+        let mut t = tool("llvm", "1", "linux-x64", &sha, size);
+        let again = t.parts[0].urls[0].replace("https://github.com/", "https://mirror.example/");
+        t.parts[0].urls.push(again);
+        let n = net(vec![("github.com", b"changed".to_vec()), ("mirror.example", b.clone())]);
         let got = ensure(&d, &[&t], &n).unwrap();
         assert_eq!((n.asked.borrow().len(), got.downloaded), (2, size));
         let dir = got.dir("llvm").unwrap();

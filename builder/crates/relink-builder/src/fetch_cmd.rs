@@ -79,12 +79,10 @@ impl crate::progress::UserUi for Quiet {
 pub fn fetch(a: &FetchArgs, r: &Reporter, cancel: &Cancel, show: bool) -> Result<Fetched, Error> {
     let curl = release::curl::Curl::new(cancel.clone()).map_err(|t| Error::player("release_unreachable", t))?;
     let get = |k: &str| build_driver::env(k);
-    let say = |s: String| r.log(s);
-    let edge = release::forge::Edge { inner: &curl, enabled: release::forge::Edge::enabled_by(&get), said: &say };
     let out = std::path::absolute(&a.out).map_err(|e| Error::io(&a.out, e))?;
     let made_out = !out.exists();
     let scratch = out.join(install::STAGING);
-    let forge = release::forge::Forge::new(&edge, release::trust::keys(&get), cancel, &scratch);
+    let forge = release::forge::Forge::new(&curl, release::trust::keys(&get), cancel, &scratch);
     let req =
         Request { want: Want::parse(&a.want), out: out.clone(), from: a.from.clone(), platform: a.platform.clone() };
     let mut ui: Box<dyn crate::progress::UserUi> =

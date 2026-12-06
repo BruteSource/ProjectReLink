@@ -147,7 +147,7 @@ class RecipeTests(unittest.TestCase):
         # (an archive of ours is a line of ReLink's store; upstream's, Rust's and glslang's, need no recipe. The headers are
         # one archive, both systems': linux-x64's recipe)
         ours = {"%s/%s" % (w[3], w[1]) for w in (l.split() for l in lock)
-                if w and w[0] == "tool" and w[8].startswith("https://git-cdn.magicbean.dev/")}
+                if w and w[0] == "tool" and w[8].startswith("https://github.com/pixl27/ProjectReLink/releases/download/build-tools/")}
         self.assertEqual(set(listed), ours - {"windows-x64/headers"}, "make.sh's ALL is tools.lock's archives of ours")
         for t in listed:
             with self.subTest(t):
