@@ -15,6 +15,11 @@
 // it. That is on AMD by default, where the hang was seen. Other drivers keep building a program's state variants in parallel, as
 // before, and only the quarantine applies to them.
 // RX_VK_DRIVER_FAULTS=0: off (every program asked of the driver, as before); =2: serial on every driver.
+// (relink, PR 224) An earlier run's fault is the optimizer's: AMD's compiler (RX 6700 XT, Adrenalin 26.11.2) faults building
+// Kokiri's cloth program 6eaa646d07ea4e43 and two others, and kept out of every later run their stitching and fringes were
+// missing and the lighting showed the holes as white lines (issue 190). So a program read from the file is built without the
+// driver's optimizer (kNoOpt) instead of being left out; one that faults that way too is kept out from then on, and a fault in
+// this run is kept out for the run as before. RX_VK_FAULTED_NOOPT=0: left out, as before.
 #pragma once
 
 #include <condition_variable>
@@ -55,10 +60,11 @@ inline std::unordered_set<uint64_t> parse(const std::string& text, uint32_t vend
 /// The programs kept out of the driver, and the gate that lets one build of a program at a time into it
 class Quarantine {
 public:
-    /// The keys of earlier runs (parse); added to those this run found
-    void load(const std::unordered_set<uint64_t>& keys) {
+    /// The keys of earlier runs (parse), or a fault this run found outside a build (a shader module): kept out. earlier: an
+    /// earlier run's, built without the optimizer (kNoOpt) until it faults that way too
+    void load(const std::unordered_set<uint64_t>& keys, bool earlier = false) {
         std::lock_guard lk(mu_);
-        bad_.insert(keys.begin(), keys.end());
+        (earlier ? earlier_ : bad_).insert(keys.begin(), keys.end());
     }
     bool contains(uint64_t key) const {
         std::lock_guard lk(mu_);
@@ -74,19 +80,20 @@ public:
         std::lock_guard lk(mu_);
         return serial_;
     }
-    enum Gate { kGo, kBusy, kFaulted };
+    enum Gate { kGo, kBusy, kFaulted, kNoOpt };
     /// Before a build of the program goes to the driver. kGo: call it, then end(). kFaulted: the program is (or has just become)
     /// one the driver faulted on: do not call it. When serial, while another thread builds the same program, waits for that
     /// build to end; with wait false (a build that must not block, such as a cold probe on the render thread) answers kBusy
-    /// instead. When not serial, never waits nor answers kBusy
+    /// instead. When not serial, never waits nor answers kBusy. kNoOpt: as kGo, built without the driver's optimizer (an
+    /// earlier run's fault, load's earlier)
     Gate begin(uint64_t key, bool wait = true) {
         std::unique_lock lk(mu_);
-        if (!serial_) return bad_.count(key) ? kFaulted : kGo;
+        if (!serial_) return bad_.count(key) ? kFaulted : earlier_.count(key) ? kNoOpt : kGo;
         if (wait) cv_.wait(lk, [&] { return bad_.count(key) || !building_.count(key); });
         if (bad_.count(key)) return kFaulted;
         if (building_.count(key)) return kBusy;
         building_.insert(key);
-        return kGo;
+        return earlier_.count(key) ? kNoOpt : kGo;
     }
     /// After the driver returned (begin was kGo). faulted: it faulted on the program; true when that is new
     bool end(uint64_t key, bool faulted) {
@@ -94,7 +101,7 @@ public:
         {
             std::lock_guard lk(mu_);
             building_.erase(key);
-            if (faulted) fresh = bad_.insert(key).second;
+            if (faulted) fresh = bad_.insert(key).second, earlier_.erase(key);   // (without the optimizer too: out from now on)
         }
         cv_.notify_all();
         return fresh;
@@ -103,7 +110,7 @@ public:
 private:
     mutable std::mutex mu_;
     std::condition_variable cv_;
-    std::unordered_set<uint64_t> bad_, building_;
+    std::unordered_set<uint64_t> bad_, building_, earlier_;
     bool serial_ = true;
 };
 

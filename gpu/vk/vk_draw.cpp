@@ -1892,6 +1892,12 @@ int driver_faults_mode() {
     return mode;
 }
 bool driver_faults_on() { return driver_faults_mode() != 0; }
+/// (relink, PR 224) An earlier run's faulted program built without the driver's optimizer, not left out (driver_faults.h).
+/// RX_VK_FAULTED_NOOPT=0: left out, as before
+bool faulted_noopt_on() {
+    static const bool on = !getenv("RX_VK_FAULTED_NOOPT") || atoi(getenv("RX_VK_FAULTED_NOOPT")) != 0;
+    return on;
+}
 std::string driver_faults_path() { return cache_path("relink_driver_faults.txt"); }
 driver_faults::Quarantine& fault_quarantine() {
     static driver_faults::Quarantine q;
@@ -1905,12 +1911,13 @@ driver_faults::Quarantine& fault_quarantine() {
             fclose(f);
         }
         const auto keys = driver_faults::parse(text, dev.props.vendorID, dev.props.driverVersion);
-        q.load(keys);
+        q.load(keys, faulted_noopt_on());
         // (device_policy.h fault_gate_serial: AMD's Windows driver, whose hang this is; not RADV)
         q.set_serial(driver_faults_mode() == 2 || dev.policy.fault_gate_serial);
         if (!keys.empty())
-            logf("vk: %zu programs the driver faulted on in earlier runs are not asked of it (%s; RX_VK_DRIVER_FAULTS=0: they are)",
-                 keys.size(), driver_faults_path().c_str());
+            logf("vk: %zu programs the driver faulted on in earlier runs are %s (%s; RX_VK_DRIVER_FAULTS=0: built as any other)",
+                 keys.size(), faulted_noopt_on() ? "built without its optimizer (RX_VK_FAULTED_NOOPT=0: not asked of it)" : "not asked of it",
+                 driver_faults_path().c_str());
         if (q.serial())
             logf("vk: one build of a program goes to the driver at a time (%s; RX_VK_DRIVER_FAULTS=0: as many as ask)",
                  driver_faults_mode() == 2 ? "RX_VK_DRIVER_FAULTS=2" : "AMD");
@@ -4224,8 +4231,10 @@ VkPipeline build_graphics(const Program& p, const NvnState& s, const Targets& at
     // probe does not wait: another build of its program under way is, for it, a compile that is required. Nor does a quick
     // build: behind the program's full build it would be no quicker; the draw goes on without it
     const bool gated = driver_faults_on();
+    bool noopt_gate = false;   // (an earlier run's fault: built without the optimizer, driver_faults.h kNoOpt)
     if (gated) {
         const auto gate = fault_quarantine().begin(p.key, !cold && !quick_build);
+        if (gate == driver_faults::Quarantine::kNoOpt) ci.flags |= VK_PIPELINE_CREATE_DISABLE_OPTIMIZATION_BIT, noopt_gate = true;
         if (gate == driver_faults::Quarantine::kBusy) return gate_busy = true, cold ? (*cold = true, VK_NULL_HANDLE) : VK_NULL_HANDLE;
         if (gate == driver_faults::Quarantine::kFaulted) {
             static std::atomic<int> told{0};
@@ -4269,6 +4278,13 @@ VkPipeline build_graphics(const Program& p, const NvnState& s, const Targets& at
         if (told++ < 20)
             logf("vk: %s %016llx failed (%d) with the driver's optimizer: %s", part >= 0 ? "a library of" : "graphics pipeline for",
                  (unsigned long long)p.key, (int)first, r == VK_SUCCESS ? "made without it" : "not made without it either");
+    }
+    if (noopt_gate) {
+        static std::atomic<int> told{0};
+        if (told++ < 20)
+            logf("vk: %s %016llx (the driver faulted on it in an earlier run) built without its optimizer: %s",
+                 part >= 0 ? "a library of" : "graphics pipeline for", (unsigned long long)p.key,
+                 r == VK_SUCCESS ? "made" : r == kDriverFault ? "faulted again, kept out" : "not made");
     }
     if (gated && fault_quarantine().end(p.key, r == kDriverFault)) {
         logf("vk: the driver faulted building a pipeline of %016llx: that program is not asked of it again (%s)",
@@ -10594,7 +10610,7 @@ bool fallback_buffers_of(const Program& p, FallbackBuffers*& out) {
         FallbackBuffers made;
         void* mapped = nullptr;
         const VkBufferUsageFlags usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT |
-                                         VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
+                                         VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
         // (relink) Only the payload outgrown: the records' arena and the batch arguments are big enough and are the same for every
         // program, so the new set takes the current ones and makes just the bigger payload. Each growth made another arena (up to
         // 64 MB) that nothing used again, 80-195 MB over a session. RX_VK_FALLBACK_REGROW=1: all made again, as before
@@ -10921,6 +10937,131 @@ void fallback_note(const Program& p, const DrawArgs& d, const FallbackPlan& plan
              (unsigned long long)run_all.load(), (unsigned long long)most_asked.load());
 }
 
+/// GPU words of the mesh fallback read back 8 presents later. Kind 0, RX_VK_FB_COUNTS=<frames> (every 600 presents, for that
+/// many frames): the slots each task batch started, summed by program in the log. Kind 1: an indirect mesh draw's count as the
+/// GPU had it, which sets the program's learned count (fb_learned) its later draws plan their batches with
+/// (RX_VK_FB_LEARN=0: off)
+namespace {
+constexpr uint32_t kFbcFrames = 8, kFbcEntries = 4096;
+struct FbcState {
+    VkBuffer buf = VK_NULL_HANDLE;
+    VmaAllocation mem = nullptr;
+    std::atomic<uint32_t*> map{nullptr};
+    bool failed = false;
+    std::mutex mu;
+    uint64_t keys[kFbcFrames][kFbcEntries]{};
+    uint8_t kinds[kFbcFrames][kFbcEntries]{};
+    std::mutex learn_mu;
+    std::unordered_map<uint64_t, uint32_t> learned;   // program -> the count its indirect draws plan for
+    std::atomic<uint32_t> n[kFbcFrames]{};
+    std::atomic<uint64_t> ready_value[kFbcFrames]{};
+    std::atomic<bool> blocked[kFbcFrames]{};
+    std::atomic<int64_t> present{-1};
+};
+FbcState& fbc() {
+    static FbcState* s = new FbcState;
+    return *s;
+}
+int fbc_frames() {
+    static const int n = getenv("RX_VK_FB_COUNTS") ? atoi(getenv("RX_VK_FB_COUNTS")) : 0;
+    return n;
+}
+bool fb_learn_on() {
+    static const bool on = !getenv("RX_VK_FB_LEARN") || atoi(getenv("RX_VK_FB_LEARN")) != 0;
+    return on;
+}
+uint32_t fb_learned(uint64_t key) {
+    if (!fb_learn_on()) return 0;
+    FbcState& s = fbc();
+    std::lock_guard lk(s.learn_mu);
+    const auto it = s.learned.find(key);
+    return it == s.learned.end() ? 0 : it->second;
+}
+void fb_counts_note(VkCommandBuffer cmd, uint64_t key, VkBuffer args, VkDeviceSize at, int kind) {
+    FbcState& s = fbc();
+    const int64_t p = s.present.load(std::memory_order_relaxed);
+    if (p < 0) return;
+    if (kind == 0 && (fbc_frames() <= 0 || p % 600 >= fbc_frames())) return;
+    if (kind == 1 && !fb_learn_on()) return;
+    const uint32_t fs = (uint32_t)(p % kFbcFrames);
+    if (s.blocked[fs].load(std::memory_order_acquire)) return;
+    uint32_t* mapped = s.map.load(std::memory_order_acquire);
+    if (!mapped) {
+        std::lock_guard lk(s.mu);
+        mapped = s.map.load(std::memory_order_relaxed);
+        if (!mapped && !s.failed) {
+            void* m = nullptr;
+            if (create_buffer((uint64_t)kFbcFrames * kFbcEntries * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, true, s.buf, s.mem, &m) && m) {
+                std::memset(m, 0xff, (size_t)kFbcFrames * kFbcEntries * 4);
+                mapped = (uint32_t*)m;
+                s.map.store(mapped, std::memory_order_release);
+            } else {
+                s.failed = true;
+            }
+        }
+        if (!mapped) return;
+    }
+    const uint32_t i = s.n[fs].fetch_add(1);
+    if (i >= kFbcEntries) return;
+    s.keys[fs][i] = key;
+    s.kinds[fs][i] = (uint8_t)kind;
+    const VkBufferCopy c{at, ((VkDeviceSize)fs * kFbcEntries + i) * 4, 4};
+    vkCmdCopyBuffer(cmd, args, s.buf, 1, &c);
+}
+} // namespace
+void fb_counts_present_now(int64_t presents, uint64_t value) {
+    FbcState& s = fbc();
+    const uint32_t fs = (uint32_t)(presents % kFbcFrames);
+    const int64_t old = presents - kFbcFrames;
+    uint32_t* mapped = s.map.load(std::memory_order_acquire);
+    const uint64_t ready = s.ready_value[fs].load(std::memory_order_acquire);
+    // The slot cannot be read or reused until the queue has completed its last copy.
+    const bool can_read = ready == 0 || vk_timeline_completed() >= ready;
+    if (mapped && ready && can_read) {   // (learned counts: up at once, down by a 64th a draw)
+        invalidate_mapped(s.mem, (uint64_t)kFbcEntries * 4, (uint64_t)fs * kFbcEntries * 4);
+        std::lock_guard lk(s.learn_mu);
+        const uint32_t n = std::min(s.n[fs].load(), kFbcEntries);
+        for (uint32_t i = 0; i < n; i++) {
+            const uint32_t v = mapped[(size_t)fs * kFbcEntries + i];
+            if (s.kinds[fs][i] != 1 || v == 0xffffffffu) continue;
+            uint32_t& l = s.learned[s.keys[fs][i]];
+            l = v >= l ? v : l - std::max<uint32_t>(1, (l - v) / 64);
+        }
+    }
+    if (mapped && can_read && fbc_frames() > 0 && old >= 0 && old % 600 < fbc_frames()) {
+        std::map<uint64_t, std::pair<uint32_t, uint64_t>> by;   // key -> batches, started slots
+        uint32_t pending = 0;
+        const uint32_t n = std::min(s.n[fs].load(), kFbcEntries);
+        for (uint32_t i = 0; i < n; i++) {
+            if (s.kinds[fs][i] != 0) continue;
+            const uint32_t v = mapped[(size_t)fs * kFbcEntries + i];
+            if (v == 0xffffffffu) { pending++; continue; }
+            auto& e = by[s.keys[fs][i]];
+            e.first++, e.second += v;
+        }
+        char line[3000];
+        int k = snprintf(line, sizeof line, "vk: fb counts p%lld: %u batches (%u not read back)", (long long)old, n, pending);
+        for (const auto& [key, e] : by)
+            if (k < (int)sizeof line - 48) k += snprintf(line + k, sizeof line - k, " %016llx:%u/%llu", (unsigned long long)key, e.first,
+                                                        (unsigned long long)e.second);
+        logf("%s", line);
+    }
+    if (can_read) {
+        s.n[fs].store(0);
+        s.ready_value[fs].store(0, std::memory_order_release);
+        s.blocked[fs].store(false, std::memory_order_release);
+        if (mapped) std::memset(&mapped[(size_t)fs * kFbcEntries], 0xff, (size_t)kFbcEntries * 4);
+    } else {
+        s.blocked[fs].store(true, std::memory_order_release);
+    }
+    const uint32_t previous = (uint32_t)((presents - 1) % kFbcFrames);
+    if (!s.blocked[previous].load(std::memory_order_acquire) &&
+        s.n[previous].load(std::memory_order_relaxed) != 0) {
+        s.ready_value[previous].store(value, std::memory_order_release);
+    }
+    s.present.store(presents, std::memory_order_relaxed);
+}
+
 /// The words of batch b's arguments in an indirect draw's buffer (vk_mesh_split.h), in bytes
 VkDeviceSize fallback_args_at(uint32_t b, uint32_t word) {
     return ((VkDeviceSize)kMeshSplitHeadWords + (VkDeviceSize)b * kMeshSplitBatchWords + word) * 4;
@@ -11001,6 +11142,7 @@ bool fallback_batch(VkCommandBuffer cmd, Program& p, uint32_t b) {
             vkCmdDispatch(cmd, (capacity + 63) / 64, 1, 1);
         }
         full_barrier(cmd);
+        fb_counts_note(cmd, p.key, f->args, compact_at, 0);
         // (the program's own bindings again: the compaction's layout came between)
         if (!bind_descriptors(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, p)) return false;
         push_constants(cmd, p, nullptr);
@@ -11110,13 +11252,20 @@ bool fallback_record(VkCommandBuffer cmd, Program& p, const DrawArgs& d) {
         // count still costs its pass break and barriers: on the fallback forced, Kokiri, the hold with the quarter ran ~47 %
         // more batches, +1.5 ms of GPU, most nearly empty. RX_VK_FB_HELD_MARGIN=1: the quarter on held counts too)
         static const bool held_margin = getenv("RX_VK_FB_HELD_MARGIN") && atoi(getenv("RX_VK_FB_HELD_MARGIN")) != 0;
-        const uint64_t want = (uint64_t)hint + (from_hold && !held_margin ? 0 : hint / 4) + plan.per_batch;
+        // (the CPU's copy is of a count the GPU writes in the same frame: below the GPU's own, the batches cut the rest, the
+        // grass a different amount each frame. The count read back from earlier draws of the program raises it, with the
+        // quarter more; a held count above it keeps the hold's rule)
+        const uint32_t learned = fb_learned(p.key);
+        const uint32_t seen = std::max(hint, learned);
+        const bool held_wins = from_hold && hint >= learned;
+        const uint64_t want = (uint64_t)seen + (held_wins && !held_margin ? 0 : seen / 4) + plan.per_batch;
         plan.batches = (uint32_t)std::clamp<uint64_t>((want + plan.per_batch - 1) / plan.per_batch, 1, kFallbackBatches);
         end_pass(cmd);
         full_barrier(cmd);   // (the count's writer before the copy, and the last draw's reads of the arguments)
         const VkBufferCopy count{src.offset, 0, 4};
         vkCmdCopyBuffer(cmd, src.buffer, f->args, 1, &count);
         full_barrier(cmd);
+        fb_counts_note(cmd, p.key, f->args, 0, 1);
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, split);
         const MeshSplitPush push{f->args_address, plan.per_batch, plan.threads, p.fallback_vertices_per_workgroup, plan.batches};
         vkCmdPushConstants(cmd, split_layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof push, &push);
@@ -12854,6 +13003,10 @@ void draw(VkCommandBuffer cmd, NvnState& s, const DrawArgs& d) {
             // (issue 640: batch by batch, each batch's dispatches out of the pass, then its draw in it. The graphics pipeline and
             // descriptors stay bound across the passes; the push constants, which the dispatches set, are set again. The draw's
             // occlusion query ends with the first batch's pass: a query cannot span two)
+            // (relink, PR 222) so a draw of more than one batch begins none: it counted the first batch's samples only, and with
+            // every batch run Kokiri's foliage (13-14 batches) reported a fraction of its samples and the grass went white at
+            // some camera angles (RX 6700 XT). Unbegun, its report stays visible, as a draw's that returns early
+            if (fallback_plan.batches > 1) occ.drop(kOccTaskBatches);
             for (uint32_t b = 0; b < fallback_plan.batches; b++) {
                 if (b) {
                     occ.end();
@@ -17067,4 +17220,5 @@ UniformUpload uniform_upload(uint64_t size) {
 }
 
 bool note_key_holds(const Program& p, const PipeNote& n) { return note_key_check(p, n); }   // (vk_pipelines.h)
+void fb_counts_present(int64_t presents, uint64_t value) { fb_counts_present_now(presents, value); }   // (vk_replay.cpp: the readback slots, each present)
 } // namespace mkwvk

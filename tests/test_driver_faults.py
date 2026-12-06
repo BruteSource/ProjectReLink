@@ -124,8 +124,32 @@ static void not_serial() {
     assert(q.begin(0xF1) == Quarantine::kFaulted && q.begin(0xF1, false) == Quarantine::kFaulted);
 }
 
+/// (PR 224) An earlier run's fault, loaded as earlier: built without the optimizer (kNoOpt), serial or not, until it faults that
+/// way too; a module's fault (load without earlier) and this run's are kept out
+static void earlier_without_optimizer() {
+    for (bool serial : {true, false}) {
+        Quarantine q;
+        q.set_serial(serial);
+        q.load({0xA1ull, 0xA2ull}, true);
+        assert(!q.contains(0xA1));                                         // (its shader module is made: not kept out)
+        assert(q.begin(0xA1) == Quarantine::kNoOpt);
+        if (serial) assert(q.begin(0xA1, false) == Quarantine::kBusy);   // (one build of it at a time, as any program's)
+        assert(!q.end(0xA1, false));                                      // (built without it: it stays a kNoOpt)
+        assert(q.begin(0xA1) == Quarantine::kNoOpt);
+        q.end(0xA1, false);
+        assert(q.begin(0xA2) == Quarantine::kNoOpt);
+        assert(q.end(0xA2, true));                                        // (faulted without it too: new, out from now on)
+        assert(q.contains(0xA2) && q.begin(0xA2) == Quarantine::kFaulted);
+        q.load({0xA3ull});                                                // (a module's fault in this run)
+        assert(q.begin(0xA3) == Quarantine::kFaulted);
+        assert(q.begin(0xA4) == Quarantine::kGo);
+        q.end(0xA4, false);
+    }
+}
+
 int main() {
     file_lines();
+    earlier_without_optimizer();
     refused_after_fault();
     second_build_waits(true);
     second_build_waits(false);
@@ -186,6 +210,10 @@ def main():
     policy = (ROOT / "gpu" / "vk" / "device_policy.h").read_text(encoding="utf-8")
     assert "p.fault_gate_serial = f.driver_id == VK_DRIVER_ID_AMD_PROPRIETARY;" in policy, "the serial gate is not AMD's Windows driver's"
     assert 'std::clamp(atoi(getenv("RX_VK_DRIVER_FAULTS")), 0, 2)' in draw, "RX_VK_DRIVER_FAULTS is not read as 0, 1 or 2"
+    # (PR 224: the earlier runs' faults loaded as earlier, and a kNoOpt build made without the optimizer, inside the gate)
+    assert "q.load(keys, faulted_noopt_on());" in draw, "the earlier runs' faults are not built without the optimizer"
+    i_noopt = build.find("if (gate == driver_faults::Quarantine::kNoOpt) ci.flags |= VK_PIPELINE_CREATE_DISABLE_OPTIMIZATION_BIT")
+    assert 0 <= i_begin < i_noopt < calls[0], "a kNoOpt build is not made without the optimizer before the driver is asked"
 
     with tempfile.TemporaryDirectory(prefix="driver-faults-") as tmp:
         work = Path(tmp)

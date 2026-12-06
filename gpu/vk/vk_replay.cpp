@@ -93,6 +93,7 @@
 namespace mkwvk {
 extern std::recursive_mutex settings_mu;
 extern std::atomic<bool> movie_networks_slow;   // (vk_draw.cpp: the movie networks left out)
+void fb_counts_present(int64_t presents, uint64_t value);   // (vk_draw.cpp)
 int64_t presents_now;   // (the presents so far, for SlowWatch)
 /// (relink) The last present confirmed *shown* by VK_KHR_present_wait, in microseconds from vkQueuePresentKHR to the
 /// frame reaching the screen: written by the presenter thread, taken by the frame trace. -1 when no present was waited
@@ -6719,6 +6720,7 @@ void do_present(const nvn_tex* t, const int crop[4], uint64_t native_generation 
         if (ab_running()) st_mc_frames[std::clamp(mesh_conv_mode(), 0, 2)]++;   // (RX_VK_MESH_CONV's A/B: the frame's side)
         wide_sides_tick();
         if (presents == 1) hang_watch_start(), gpu_hang_watch_start();
+        fb_counts_present(presents, value);   // (the mesh fallback's readback slots: read 8 presents later)
         {   // (EvilBoyce, diagnostics) RX_VK_WATCH_CPU=<present>:<gpu address>[,...] (hex addresses): from that present on, the
             // CPU's writes to those 4 KB pages logged with the writer's stack (host page watch: 12 reports)
             static bool armed = false;
