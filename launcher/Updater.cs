@@ -146,6 +146,7 @@ static class Updater
         await DownloadWithRetries(w, http, setupUrl, setupApiUrl, setup, setupSize, setupDigest, token);
         var si = new ProcessStartInfo(setup) { UseShellExecute = false, WorkingDirectory = cache };
         foreach (var arg in args) si.ArgumentList.Add(arg);
+        if (Storage.PortableBase is { } portable) si.Environment["RELINK_SETUP_BASE"] = portable;   // (the new version goes where this one is)
         Process.Start(si);
         Application.Current.Shutdown();
     }
@@ -210,6 +211,7 @@ static class Updater
             await KeepBeforeUpdate(w, folder);
             var si = new ProcessStartInfo(setup) { UseShellExecute = false, WorkingDirectory = cache };
             foreach (var arg in new[] { "--update", folder, "--tag", newTag, "--fetched" }) si.ArgumentList.Add(arg);
+            if (Storage.PortableBase is { } portable) si.Environment["RELINK_SETUP_BASE"] = portable;
             Process.Start(si);
             Application.Current.Shutdown();
         }
