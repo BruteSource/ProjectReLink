@@ -22,6 +22,17 @@ static class Game
         catch (Exception) { return false; }
     }
 
+    /// (relink, issue 200) The folder was built with NVIDIA's DLSS SDK: make_game.py's place_ngx_runtime puts DLSS's runtime in its
+    /// ngx folder then, and takes it away when the folder is built again without it
+    public static bool HasDlss(string? folder)
+    {
+        try
+        {
+            return folder is { Length: > 2 } && File.Exists(Path.Combine(folder, "ngx", "nvngx_dlss.dll"));
+        }
+        catch (Exception) { return false; }
+    }
+
     /// The release that built the folder (its version file); null for a folder built from the sources
     public static string? Version(string folder)
     {
