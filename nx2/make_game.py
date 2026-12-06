@@ -85,8 +85,9 @@ def no_throttle(handle=None):
 
 # (--progress-lines, RecompLauncher's setup step: recomplauncher.json) each step is also said as "progress <0..1> <text>", its share
 # of the whole build, the line RecompLauncher shows under the step. The @@ lines stay as they are. The compile is most of a build
-STAGE_SHARE = {"read": (0.0, 0.1), "lift": (0.1, 0.25), "compile": (0.25, 0.95), "finish": (0.95, 1.0)}
-progress_lines = {"on": False, "lo": 0.0, "hi": 0.0, "text": ""}
+# (and the game's own --prepare-shaders after them, "shaders": minutes on some GPUs, its bar and its counts: prepared_line)
+STAGE_SHARE = {"read": (0.0, 0.1), "lift": (0.1, 0.25), "compile": (0.25, 0.9), "finish": (0.9, 0.93), "shaders": (0.93, 1.0)}
+progress_lines = {"on": False, "lo": 0.0, "hi": 0.0, "text": "", "at": 0.0, "detail": ""}
 
 
 OUT_LOCK = threading.RLock()   # (whole lines: the steps that run beside the lift and the compile (Background) print too)
@@ -1240,10 +1241,61 @@ def prepare_skipped(a, environ=None):
     return None
 
 
+COUNT_NOUNS = {"programs": "programs", "predicted": "predicted pipelines", "noted": "noted pipelines"}
+
+
+def prepared_words(words):
+    """(relink) What the game's --prepare-shaders said (gpu/vk/vk_progress.h PrepareCountsLine), as the text under its step:
+    "@@counts programs|predicted|noted <done> <total>" -> "5,000 of 65,000 programs", "@@phase <words>" -> the words.
+    None for anything else"""
+    if words[:1] == ["phase"] and len(words) > 1:
+        return " ".join(words[1:])
+    if words[:1] == ["counts"] and len(words) == 4 and words[1] in COUNT_NOUNS:
+        try:
+            done, total = int(words[2]), int(words[3])
+        except ValueError:
+            return None
+        if total > 0:
+            return "{:,} of {:,} {}".format(min(done, total), total, COUNT_NOUNS[words[1]])
+    return None
+
+
+def prepared_line(line):
+    """(relink) One @@ line of the game's --prepare-shaders said as RecompLauncher's "progress <0..1> <text>" (--progress-lines,
+    --prepare): its bar is the "shaders" share of the whole build, its text the step's words and its real counts
+    ("Preparing shaders · 5,000 of 65,000 programs"). A line the bar does not use says nothing"""
+    p = progress_lines
+    words = line[2:].split()
+    if not words:
+        return
+    if words[0] == "stage" and len(words) > 2:
+        p["lo"], p["hi"] = STAGE_SHARE.get(words[1], (p["hi"], p["hi"]))
+        p["text"], p["detail"], p["at"] = " ".join(words[2:]), "", p["lo"]
+    elif words[0] == "progress" and len(words) == 2:
+        try:
+            p["at"] = p["lo"] + min(1.0, max(0.0, float(words[1]))) * (p["hi"] - p["lo"])
+        except ValueError:
+            return
+    elif words[0] in ("counts", "phase"):
+        detail = prepared_words(words)
+        if detail is None:
+            return
+        p["detail"] = detail
+    else:
+        return
+    out_line("progress %.3f %s%s" % (p["at"], p["text"], " \u00b7 " + p["detail"] if p["detail"] else ""))
+
+
 def show_prepared(line):
-    """The game's @@stage and @@progress lines go on to the builder; its own @@done and @@error would end or fail the build there,
-    so they go on as plain text"""
-    return line if line.startswith(("@@stage ", "@@progress ")) or not line.startswith("@@") else line[2:]
+    """The game's @@stage and @@progress lines go on to the builder, and its real counts (@@counts, @@phase) for the shader
+    step's text; its own @@done and @@error would end or fail the build there, so they go on as plain text. For RecompLauncher
+    (--progress-lines) and --prepare the bar's lines are also said as "progress <0..1> <text>" (prepared_line)"""
+    bar = line.startswith(("@@stage ", "@@progress ", "@@counts ", "@@phase "))
+    if bar and (progress_lines["on"] or PREPARE):
+        prepared_line(line)
+        if PREPARE:   # (--prepare prints no @@ lines)
+            return None
+    return line if bar or not line.startswith("@@") else line[2:]
 
 
 def prepare_shaders(cmd, folder=None, silence=PREPARE_SILENCE):
