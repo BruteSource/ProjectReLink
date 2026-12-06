@@ -2038,6 +2038,18 @@ def patch_file(s, name, protect_hearts=False):
     if cue != out:
         lines.append("oot_patches: the song playbacks' note flag once a note above 60 fps in " + name)
     out = cue
+    out, relink_counts, relink_lines = patch_file_relink(out, name, protect_hearts)
+    counts.update(relink_counts)
+    lines += relink_lines
+    return out, counts, lines
+
+
+def patch_file_relink(s, name, protect_hearts=False):
+    """(relink) ReLink's own edits of one lifted file, which no site of the game's has: made with nx2's other edits, and alone
+    when those are off (nx2/chunks.py edit_c, the game's sites doing the rest): (its text, the places counted, the lines)"""
+    counts = collections.Counter()
+    lines = []
+    out = s
     # (relink) the item wheel's menu hook; the game's zstd sequence loop and name searches run natively (the supported build)
     wheel = patch_wheel_menu_tick(out)
     if wheel is not None:
@@ -2054,6 +2066,13 @@ def patch_file(s, name, protect_hearts=False):
         out = names
         counts["name searches"] += 1
         lines.append("oot_patches: native name searches in " + name)
+    # (a file patched by an earlier pass over the same lift: its edits are there, counted as made)
+    if wheel is None and "hos_wheel_menu_tick(c," in out:
+        counts["item wheel menu hook"] += 1
+    if zseq is None and protect_hearts and ZSEQ_HEAD in out and ZSEQ_CALL in out:
+        counts["zstd sequence loop"] += 1
+    if names is None and protect_hearts and NAMES_HEAD in out and "hos_names_lower(c)" in out:
+        counts["name searches"] += 1
     return out, counts, lines
 
 

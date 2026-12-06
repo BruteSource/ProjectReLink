@@ -57,6 +57,8 @@ static int start_read(const char *key, int other) { ++ini_reads; return !strcmp(
 #define HOS_SETTING_START(field, otherwise) start_read(#field, otherwise)
 static int64_t movie_seen;   /* (game/game.h game_movie_seen_ns: a movie player's last update, the game side's) */
 int64_t game_movie_seen_ns(void) { return movie_seen; }
+static int video_playing;   /* (ReLink: nn_video.c's movie playing, which holds a cap over 60 at 60 unless HOS_VIDEO_UNLOCKED=1) */
+int hos_video_playing(void) { return video_playing; }
 /* (no menu, no load, no refresh known: tests/test_pacing_policy.py's) */
 int game_menu_up(void) { return 0; }
 int game_loading(void) { return 0; }
@@ -97,6 +99,17 @@ int main(int argc, char **argv) {
         assert(hos_vi_native_interval(NULL, 2) == 2 && present_interval == (movie_on ? 2 : 1));
         chosen = 0; now += MOVIE_STALE_NS + 1; fps_refresh(); assert(fps_max() == 60);
         chosen = -1; fps_refresh(); assert(fps_max() == 30);
+    }
+    /* (ReLink) a movie playing holds a cap over 60 at 60 (the credits' ending at 120), whatever HOS_MOVIE_PACE says, and
+       gives the cap back when it ends; a cap of 60 or under is left as it is */
+    if (!override) {
+        now += MOVIE_STALE_NS + 1; movie_seen = 0;
+        video_playing = 1;
+        chosen = 2; fps_refresh(); assert(fps_max() == 60);
+        chosen = 6; fps_refresh(); assert(fps_max() == 60);
+        chosen = -1; fps_refresh(); assert(fps_max() == 30);
+        video_playing = 0;
+        chosen = 2; fps_refresh(); assert(fps_max() == 120);
     }
     assert(env_reads == 1 && ini_reads == 2 && movie_reads == 1);
 }

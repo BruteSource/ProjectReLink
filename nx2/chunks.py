@@ -629,6 +629,18 @@ def _edit_patches(job):
     return counts, lines
 
 
+def _edit_relink(job):
+    """(edit_c, one file, in a process of its own) ReLink's own edits alone (oot_patches.patch_file_relink), nx2's others off"""
+    import oot_patches
+    path, supported = job
+    with open(path, encoding="utf-8", newline="") as f:
+        s = f.read()
+    out, counts, lines = oot_patches.patch_file_relink(s, os.path.basename(path), supported)
+    if out != s:
+        whole_write.write_whole(path, out, newline="")
+    return counts, lines
+
+
 def _edit_marks(path):
     """(edit_c, one file, in a process of its own) the output-size edits, then the page marks of each group of stores
     (a64_lift.mark_groups, which changes the text they match)"""
@@ -762,6 +774,20 @@ def edit_c(gen, stats, supported, whole=True, took=None, jobs=None, patches=True
         took("patches (%d processes)" % jobs)
     else:   # (relink, T7: nx2/lift.py NX2_EDITS; the output size's edits below stay, their host side is the runtime's)
         print("oot_patches: off (the game's edits are its Rust sites: RELINK_NX2_EDITS=1 for nx2's)")
+        # (relink) but ReLink's own edits, which no site has (the item wheel's menu hook, the native zstd sequence loop and
+        # name searches): lost from T7 to here, the wheel never opened and the two ran lifted
+        done = _each(_edit_relink, [(p, supported) for p in paths], jobs)
+        total = collections.Counter()
+        for counts, lines in done:
+            total.update(counts)
+            if lines:
+                print("\n".join(lines))
+        if supported:
+            missing = [k for k in ("item wheel menu hook", "zstd sequence loop", "name searches") if total[k] != 1]
+            if missing:
+                raise SystemExit("oot_patches: ReLink's own edits not made once each in the supported build: " +
+                                 ", ".join("%s (%d)" % (k, total[k]) for k in missing))
+        took("ReLink's own edits (%d processes)" % jobs)
     found = [0] * len(oot_patches.OUT_EDITS)
     for here, lines, st in _each(_edit_marks, paths, jobs):
         found = [a + b for a, b in zip(found, here)]

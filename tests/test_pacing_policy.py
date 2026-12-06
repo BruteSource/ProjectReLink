@@ -71,6 +71,7 @@ volatile uint32_t hos_fixed_scale_bits;
 // (game/game.h: the movie player's last update, and the game's part of each present, the cap it was handed)
 int64_t movie_seen_ns;
 int64_t game_movie_seen_ns() { return movie_seen_ns; }
+int hos_video_playing() { return 0; }   // (ReLink: nn_video.c's movie playing, which holds a cap over 60 at 60: none here)
 int menu_up_now;   // (game/game.h game_menu_up: the title and file select, the pause menu or game over)
 int game_menu_up() { return menu_up_now; }
 int insert_menu_now;   // (rx_menu_open: the Insert menu)

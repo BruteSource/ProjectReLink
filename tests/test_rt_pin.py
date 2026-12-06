@@ -414,6 +414,8 @@ namespace cxx_escape {   // (enqueue starts the render thread through cxx_escape
 template <class F> void spawn_needed(const char*, F&& f) { std::thread(f).detach(); }
 }   // namespace cxx_escape
 static bool async_on() { return true; }
+static bool defer_main_replay_on() { return false; }   // (relink: RX_VK_DEFER_MAIN_REPLAY, off here)
+static void drain_deferred_submits(uint64_t = UINT64_MAX) {}
 std::mutex sync_order_mu;
 static void burst_begin(int) {}
 static void schedule() {}

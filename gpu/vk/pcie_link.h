@@ -4,8 +4,8 @@
 // all of it, for a player's report: the mirrors (vk_memory.cpp mirror_sync) bring the pages the CPU wrote to VRAM every
 // submission, and the write-backs bring the GPU's back, and on a card behind a narrow link (a laptop's x8, a x4 slot, an
 // eGPU) that traffic costs a lot more than on a x16 one. Nothing changes with the link: the line only says what it is.
-// RX_VK_PCIE_PROBE=0 leaves the probe out (a driver that mishandles it). The idea of a measured probe is HeyListen's
-// (Sacrappy, GPL-3) and ProjectReLink's; no code was taken, it is ReLink's own.
+// RX_VK_PCIE_PROBE=0 leaves the probe out (a driver that mishandles it). The idea of a measured probe is Sacrappy's
+// (GPL-3, NOTICE.md) and ProjectReLink's; no code was taken, it is ReLink's own.
 // Plain code with no Vulkan calls: tests/test_pcie_link.py runs it.
 #pragma once
 

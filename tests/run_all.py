@@ -804,16 +804,22 @@ def main():
             print("  " + e, file=sys.stderr)
         return 2
     # (relink) the checks of parts ReLink keeps its own of, or of an infrastructure it does not use (tests/relink_divergence.py)
-    sys.path.insert(0, os.path.join(ROOT, "tests"))
-    import relink_divergence
-    gone = sorted(t for t in relink_divergence.DIVERGES if not os.path.isfile(os.path.join(ROOT, t)))
+    # (read from this run's ROOT, not an import cached from another tree: a tree without the file diverges in nothing)
+    diverges = {}
+    divergence_file = os.path.join(ROOT, "tests", "relink_divergence.py")
+    if os.path.isfile(divergence_file):
+        spec = importlib.util.spec_from_file_location("relink_divergence", divergence_file)
+        divergence = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(divergence)
+        diverges = divergence.DIVERGES
+    gone = sorted(t for t in diverges if not os.path.isfile(os.path.join(ROOT, t)))
     if gone:
         print("tests/run_all.py: tests/relink_divergence.py names checks that are not there: " + ", ".join(gone), file=sys.stderr)
         return 2
     for rel in tests:
         reason = decls[rel]["skip"].get(OS)
-        if rel in relink_divergence.DIVERGES:
-            reason = "(relink) " + relink_divergence.DIVERGES[rel]
+        if rel in diverges:
+            reason = "(relink) " + diverges[rel]
         run, missing = python_check(rel, decls[rel], tools, a.timeout)
         c = Check(rel, run)
         c.alone = decls[rel]["alone"]

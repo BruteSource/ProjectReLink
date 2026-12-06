@@ -99,7 +99,7 @@ static struct {
     uint8_t xbox_direct;   /* (the Xbox mix it was opened with) */
     uint8_t touch_was, touch_press;   /* (the touchpad's click last poll; Map and Pause's press: 1 Minus, 2 Plus) */
 } pads[MAX_PADS];
-/* (longshot) R2's pull, 0 to 1000, the deepest of the pads' (the Hookshot's squeeze, nn_hid.c), and the touchpad's Map
+/* (relink) R2's pull, 0 to 1000, the deepest of the pads' (the Hookshot's squeeze, nn_hid.c), and the touchpad's Map
    and Pause press held (1 Minus, 2 Plus) */
 static volatile LONG r2_pull, touch_presses;
 static uint32_t pads_opened;

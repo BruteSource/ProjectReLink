@@ -42,7 +42,10 @@ project, this is where: TomShafford's heap retry fix (a Hookshot fork, GPL-3.0);
 HUD's layouts on every screen shape (Hookshot pull request 2843); HypeZ85's DLSS NR parameters (Hookshot pull request
 1590), brought to Longshot by TheDevil; auz466's frame rate gate for the Lichii emulator (zortos293/Lichii pull request
 1289, GPL-3.0); mooki's co-op actor spawner (upstream pull request 68); thegrandao's sprint (upstream pull request 196);
-YunaraDebugs' readback pages (upstream pull request 430); sardigital's language choice (SkyboundTotk pull request 16); Drommedhar's ray-traced emissive lights and lamp shadows, brought into Longshot 4.0 by HumanBean (GPL-3.0).
+YunaraDebugs' readback pages (upstream pull request 430); sardigital's language choice (SkyboundTotk pull request 16); the ray tracing brought into Longshot 4.0 by HumanBean: winterelfeas' ambient occlusion, sun shadows, global illumination
+and reflections (upstream pull request 727), Drommedhar's emissive lights (upstream pull request 1151) and the lamp shadows
+of upstream pull request 2755, whose author it does not name (GPL-3.0); Sacrappy's measured PCIe link probe and present
+slot line, ideas only, no code (HeyListen, GPL-3.0).
 
 The Travel page's list of places (`gpu/vk/oot_tp_places.h`) follows the destination list of the Fast Travel mod
 (https://github.com/afiaka87/oots2-release), released under the MIT License:

@@ -1600,7 +1600,7 @@ static void npad_states(Ctx *c) {
                                    sprint_blocked);
         __atomic_store_n(&free_camera_axes, axes, __ATOMIC_RELAXED);
         __atomic_store_n(&free_camera_height, height, __ATOMIC_RELAXED);
-        /* (longshot) the Hookshot's squeeze to fire and let go to cancel (game-core's triggers; both off by default) */
+        /* (relink) the Hookshot's squeeze to fire and let go to cancel (game-core's triggers; both off by default) */
         _Static_assert(B_ZR == 9 && B_B == 1, "relink-game's triggers.rs ZR and B");
         int hos_pad_r2_pull(void);   /* (pad_sdl.c; -1 while its last poll is old: ZR gone then is no let-go to cancel on) */
         const int r2 = hos_pad_r2_pull();

@@ -5,7 +5,7 @@
 // cap's. The game's step follows the same line (host/nn_vi.c hos_vi_native_presented), so what moves between two
 // pictures is exactly what their interval shows.
 //
-// The rules (the idea of HeyListen's slot line, by Sacrappy; written again here):
+// The rules (the idea of Sacrappy's slot line, NOTICE.md; written again here):
 //  - the line is the game's own clock, not the presents': each frame's place is the place before plus one period, or the
 //    time the game's thread presented it when that is later (the display queue host/nn_vi.c keeps, on the renderer's
 //    clock). Taken from the presents instead, the line followed itself: a held present holds the render thread's next

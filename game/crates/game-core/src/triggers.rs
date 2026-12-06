@@ -9,7 +9,7 @@
 //! off unless the player turns them on.
 //!
 //! Ported from RenHDrum's reference patch (github.com/trzz1214/RenHDrum,
-//! integrations/recomp-c/reference/longshot-reference.patch; GPL-3.0-or-later): the item codes, and the Hookshot controls' thresholds and rules.
+//! its recomp-c reference patch; GPL-3.0-or-later): the item codes, and the Hookshot controls' thresholds and rules.
 
 use crate::flags::{FlagKind, GameData};
 use crate::layout::player as layout;

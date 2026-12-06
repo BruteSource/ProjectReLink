@@ -292,6 +292,13 @@ static void fps_refresh(void) {
     const int custom = custom_raw < 30 ? 30 : custom_raw > 240 ? 240 : custom_raw;
     const int row = env == -1 ? display_hz() : env ? env : i == CUSTOM_CAP ? custom : i >= FIRST_CAP && i <= LAST_CAP ? caps[i - FIRST_CAP] : 60;
     int v = row, movie = 0;
+    {   /* (relink, 0.7.9.3) 60 while a movie plays (HOS_MOVIE_PACE above says why). The movies are 60 fps pictures: nothing is
+           lost. HOS_VIDEO_UNLOCKED=1: the cap as asked */
+        static int video_unlocked = -1;
+        if (video_unlocked < 0) video_unlocked = env_on("HOS_VIDEO_UNLOCKED");
+        int hos_video_playing(void);
+        if (v > 60 && !video_unlocked && hos_video_playing()) v = 60;
+    }
     /* (while a movie's player is updating, pace at FPS_MOVIE even at the console's cap: its pictures come one
        per update and the updates follow the frame loop, so a 60 fps loop undersupplies a 59.95-picture-second movie.
        Raised at each present and lowered a quarter second after the movie's last update: a game not playing a movie

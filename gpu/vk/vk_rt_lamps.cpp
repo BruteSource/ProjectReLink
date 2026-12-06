@@ -1,4 +1,4 @@
-// (Ported from Drommedhar's lamp loop, GPL.)
+// (Ported from an earlier GPL lamp-shadow patch, see NOTICE.md.)
 // Ray-traced shadows for the lamps nearby (vk_rt.h, RX_VK_RT bit 16): the game lights its lanterns (spot lights), torches and the
 // fairy (point lights) from a table of lights with no shadow for any, and the lit colour is where they can be taken back out.
 //

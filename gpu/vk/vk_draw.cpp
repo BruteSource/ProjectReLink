@@ -7814,9 +7814,11 @@ void push_constants(VkCommandBuffer cmd, const Program& p, const Targets* at, ui
 }
 }  // namespace
 
-/// (vk_rt_scene.cpp) The mesh fallback's records buffer as the last fallback draw on this thread left it: its
-/// device address (the header, then a record a primitive corner), 0 before any
-uint64_t fallback_records_now() { return fallback_records_address; }
+/// (vk_rt_scene.cpp) The mesh fallback's records buffer for the ray-traced scene to read: (relink) always 0, none. The
+/// scene part reads a heap behind 8 header words (rt_scene_mesh.comp record_word); ReLink's own fallback lays its records
+/// out by workgroup slot (MESH_FALLBACK_CAPACITY), so a fallback draw's records, on a card without mesh shaders or in the
+/// static shadow map's batch, are never read there (both readers stop at 0)
+uint64_t fallback_records_now() { return 0; }
 
 void draw_state_disturbed() {
     descriptors_disturbed();

@@ -576,7 +576,7 @@ Nothing is tuned by a switch: the numbers are constants of `rt_emitters_policy.h
 ## Lamp shadows
 
 The game lights the lamps nearby (a village's lanterns are spot lights, torches and the fairy point lights) from a table of
-lights with no shadow for any. Ported from Drommedhar's lamp loop (GPL), `vk_rt_lamps.cpp` with `shaders/rt_lamps.comp`.
+lights with no shadow for any. Ported from an earlier GPL lamp-shadow patch (NOTICE.md), `vk_rt_lamps.cpp` with `shaders/rt_lamps.comp`.
 
 **The lights.** Every lit draw binds the fragment stage's storage buffer 1 (98368 bytes, 96 bytes a light) and the 0x4240 byte
 light block (a uniform buffer, the one `probe_light_block` in `vk_rt_gi.cpp` logs: its float at 0x380 is the exposure). The
