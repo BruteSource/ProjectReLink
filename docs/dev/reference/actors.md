@@ -282,7 +282,7 @@ Runs (2026-12-01, `dev.py game-tests` of a probe mod, headless from `kokiri-star
 ## Spawning
 
 `actors.spawn`, `actors.remove` and `actors.despawn` use the spawner taken from
-The co-op work (whose two-game runs proved the calls): the same
+the co-op work (whose two-game runs proved the calls): the same
 routines in the same order with the same arguments.
 
 - The create request: the game loads `Pack/Actor/<name>.pack` and makes the actor over the next frames. The request's

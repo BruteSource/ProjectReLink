@@ -15,6 +15,7 @@
 using VkPipeline = uint64_t;
 constexpr VkPipeline VK_NULL_HANDLE = 0;
 using VkPrimitiveTopology = unsigned;
+struct Program;   // (relink: PipeEntry keeps the program object it was built from, RX_VK_PIPE_BY_PROGRAM)
 #include "pipe_entry.inc"
 static thread_local bool note_locked = false;
 struct CacheMutex {

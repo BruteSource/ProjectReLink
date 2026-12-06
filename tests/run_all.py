@@ -596,12 +596,12 @@ class Result:
 # (--changed, the dev-loop proposal's D1) the checks that read what changed: most tests name the files they cut code from or run,
 # by path or by name, so a test whose text names a changed file is picked. A change to this runner, or to a shared .py of tests/
 # that is not a test, picks every check. Before a pull request the whole run is still the one that counts (docs/dev/developing.md#from-claim-to-merge)
-RELINK_REMOTE = "git.magicbean.dev/magicbeandev/relink"   # (forge.py's HOST and REPO, as add_remote matches them)
+RELINK_REMOTE = "github.com/pixl27/projectrelink"   # (ReLink's repository, as a remote's URL names it, lower case)
 
 
 def default_base():
-    """--changed's base when none is named: main on the remote that points at ReLink (forge.py, from MagicBeanDev/Tooling,
-    adds one as forge unless one already does: Tooling's docs/forge.md: git rebase forge/main), else origin/main"""
+    """--changed's base when none is named: main on the remote that points at ReLink's repository (a fork's clone has it
+    beside its own origin), else origin/main"""
     r = subprocess.run(["git", "-C", ROOT, "remote", "-v"], capture_output=True, text=True)
     for line in (r.stdout if r.returncode == 0 else "").splitlines():
         parts = line.split()
@@ -803,8 +803,17 @@ def main():
         for e in errors:
             print("  " + e, file=sys.stderr)
         return 2
+    # (relink) the checks of parts ReLink keeps its own of, or of an infrastructure it does not use (tests/relink_divergence.py)
+    sys.path.insert(0, os.path.join(ROOT, "tests"))
+    import relink_divergence
+    gone = sorted(t for t in relink_divergence.DIVERGES if not os.path.isfile(os.path.join(ROOT, t)))
+    if gone:
+        print("tests/run_all.py: tests/relink_divergence.py names checks that are not there: " + ", ".join(gone), file=sys.stderr)
+        return 2
     for rel in tests:
         reason = decls[rel]["skip"].get(OS)
+        if rel in relink_divergence.DIVERGES:
+            reason = "(relink) " + relink_divergence.DIVERGES[rel]
         run, missing = python_check(rel, decls[rel], tools, a.timeout)
         c = Check(rel, run)
         c.alone = decls[rel]["alone"]

@@ -279,9 +279,9 @@ class Update(unittest.TestCase):
         with self.fake_build():
             update.cmd_update(args(game=self.game))
             base = self.read(update.MARK)
-            self.commit_file("a.txt", "a\n", "feat(x): a")
-            b = self.commit_file("b.txt", "b\n", "fix(y): b")
-            self.commit_file("c.txt", "c\n", "perf(z): c")
+            self.commit_file("a.txt", "a\n", "feat(x): a (#11)")
+            b = self.commit_file("b.txt", "b\n", "fix(y): b (#12)")
+            self.commit_file("c.txt", "c\n", "perf(z): c (#13)")
             update.cmd_update(args(pick="13,#11"))
             self.assertEqual(self.tree_file("a.txt"), "a\n")
             self.assertIsNone(self.tree_file("b.txt"))
@@ -300,8 +300,8 @@ class Update(unittest.TestCase):
     def test_pick_that_needs_one_left_out(self):
         with self.fake_build():
             update.cmd_update(args(game=self.game))
-            self.commit_file("a.txt", "one\n", "feat(x): a")
-            self.commit_file("a.txt", "two\n", "fix(x): a again")
+            self.commit_file("a.txt", "one\n", "feat(x): a (#21)")
+            self.commit_file("a.txt", "two\n", "fix(x): a again (#22)")
             before = len(self.builds)
             with self.assertRaises(SystemExit) as e:
                 update.cmd_update(args(pick="22"))
@@ -313,17 +313,17 @@ class Update(unittest.TestCase):
     def test_pick_unknown(self):
         with self.fake_build():
             update.cmd_update(args(game=self.game))
-            self.commit_file("a.txt", "a\n", "feat(x): a")
+            self.commit_file("a.txt", "a\n", "feat(x): a (#31)")
             with self.assertRaises(SystemExit):
                 update.cmd_update(args(pick="99"))
 
     def test_list_json(self):
         with self.fake_build():
             update.cmd_update(args(game=self.game))
-        self.commit_file("a.txt", "a\n", "feat(x): a")
+        self.commit_file("a.txt", "a\n", "feat(x): a (#41)")
         d = json.loads(self.output(lambda: update.cmd_update(args(list_json=True))))
         self.assertTrue(d["known"])
-        self.assertEqual([(r["pr"], r["subject"]) for r in d["commits"]], [(41, "feat(x): a")])
+        self.assertEqual([(r["pr"], r["subject"]) for r in d["commits"]], [(41, "feat(x): a (#41)")])
 
     def test_logs(self):
         for rel, text in (("logs/relink_log.txt", "line"), ("logs/relink_frames.csv", "f"),
@@ -406,8 +406,8 @@ class Update(unittest.TestCase):
         with self.fake_build(), mock.patch.object(update, "open_prs", lambda s: ([], "")):
             update.cmd_update(args(game=self.game))
             base = self.read(update.MARK)
-            self.commit_file("a.txt", "a\n", "feat(x): a")
-            self.commit_file("b.txt", "b\n", "fix(y): b")
+            self.commit_file("a.txt", "a\n", "feat(x): a (#61)")
+            self.commit_file("b.txt", "b\n", "fix(y): b (#62)")
             self.pull(63, "c.txt", "c\n", "perf: c", base=base)   # (off the folder's commit: it brings no main commit)
             update.cmd_update(args(pick="61", with_="63"))
             self.assertEqual(self.tree_file("a.txt"), "a\n")
@@ -432,7 +432,7 @@ class Update(unittest.TestCase):
                 update.cmd_update(args(with_="999"))
 
     def test_search(self):
-        merged = {"pr": 1874, "subject": "perf(vk): faster", "short": "abc1234"}
+        merged = {"pr": 1874, "subject": "perf(vk): faster (#1874)", "short": "abc1234"}
         opened = {"pr": 1932, "title": "WIP: feat(dev): dev.py update", "author": "GummiNaomi"}
         self.assertTrue(update.matches(merged, "187"))
         self.assertTrue(update.matches(merged, "#1874"))
@@ -446,8 +446,8 @@ class Update(unittest.TestCase):
     def test_forge_api(self):
         for url, want in (("https://github.com/pixl27/ProjectReLink.git",
                            "https://api.github.com/repos/pixl27/ProjectReLink"),
-                          ("git@git.magicbean.dev:pixl27/ProjectReLink.git",
-                           "https://api.github.com/repos/pixl27/ProjectReLink"),
+                          ("git@git.example.org:o/ReLink.git",
+                           "https://git.example.org/api/v1/repos/o/ReLink"),
                           ("https://github.com/someone/ReLink", "https://api.github.com/repos/someone/ReLink"),
                           ("ssh://git@example.org:2222/o/r.git", "https://example.org/api/v1/repos/o/r")):
             with mock.patch.object(update, "git", lambda *a, **k: url):

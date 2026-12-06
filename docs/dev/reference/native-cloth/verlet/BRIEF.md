@@ -14,7 +14,7 @@ You may read ONLY these files in `C:\Repos\ReLink-work\relink-dev\cloth-spec\ver
 `HARNESS.md`, `cloth_verlet.h`, `cloth_wlane.hpp`, `cloth_common.hpp`. Do NOT open or search anything else: not
 `check.py`'s source (run it, do not read it), not the work folders it builds in, not the harness folder
 `relink-dev\cloth-rewrite-tools`, not any other folder of this repository, not any ReLink repository or worktree
-(`C:\Repos\ReLink*`, `G:\ReLink*`) or its git history, not the translated game code (`build-relink\...\gen`), not
+() or its git history, not the translated game code (`<build>\...\gen`), not
 the game image, not notes. Your only feedback is `check.py`'s output (pass or fail, and for a mismatch the case's inputs,
 the expected bytes and yours).
 

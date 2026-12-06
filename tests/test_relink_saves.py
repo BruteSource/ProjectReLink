@@ -1,4 +1,4 @@
-"""scripts/longshot_saves.py, game-free: finding Hookshot's and every emulator's folders, importing and exporting, the backups,
+"""scripts/relink_saves.py, game-free: finding Hookshot's and every emulator's folders, importing and exporting, the backups,
 the guards, and the Hookshot import's checks (the launcher's). Temp folders and made-up saves only: HOME, XDG_DATA_HOME,
 APPDATA and LOCALAPPDATA all point into one.
 
@@ -300,7 +300,7 @@ class Copy(Case):
         self.assertEqual(tree(backup), before)
 
     def test_old_names_are_gone(self):
-        # (to-lichii, to-longshot and --lichii were Hookshot-era spellings of export lichii, import lichii and --from/--to)
+        # (to-lichii, to-relink and --lichii were Hookshot-era spellings of export lichii, import lichii and --from/--to)
         for argv in (["to-lichii"], ["to-relink"], ["import", "--lichii", str(self.data / "eden")]):
             with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 saves.main(argv)
@@ -696,7 +696,7 @@ class Guard(Case):
 
 
 class Hookshot(Case):
-    """Hookshot, the project Longshot was forked from: the same files in the same layout under its own folders"""
+    """Hookshot: the same files in the same layout under its own folders"""
 
     def setUp(self):
         super().setUp()
@@ -778,11 +778,11 @@ class Hookshot(Case):
         make_save(hk, b"W")
         game = self.tmp / "ReLink game"
         with mock.patch.object(saves, "WINDOWS", True):
-            code, out, err = self.run_main("import", "hookshot", "--longshot", str(game))   # (no such folder: nowhere to put it)
+            code, out, err = self.run_main("import", "hookshot", "--relink", str(game))   # (no such folder: nowhere to put it)
             self.assertEqual(code, 1)
             self.assertIn("no folder at", err)
             game.mkdir(parents=True)
-            code, out, err = self.run_main("import", "hookshot", "--longshot", str(game))
+            code, out, err = self.run_main("import", "hookshot", "--relink", str(game))
             self.assertEqual(code, 0, err)
         self.assertEqual(tree(game / "user" / "save" / saves.USER_ID), tree(hk))
 
@@ -1272,7 +1272,7 @@ class WindowsDefault(Case):
         empty.mkdir()
         for folder, where in ((game, game / "user" / "save" / saves.USER_ID), (user, user / "save" / saves.USER_ID),
                               (empty, empty / "user" / "save" / saves.USER_ID)):
-            code, out, err = self.run_main("import", "hookshot", "--longshot", str(folder))
+            code, out, err = self.run_main("import", "hookshot", "--relink", str(folder))
             self.assertEqual(code, 0, err)
             self.assertEqual(tree(where), tree(self.hk), folder)
             self.assertNotIn("the old game folder", out)
@@ -1280,7 +1280,7 @@ class WindowsDefault(Case):
         self.assertEqual(saves.locate(saves.RELINK, str(user), "--relink")[1], {saves.USER_ID: str(user / "save" / saves.USER_ID)})
 
     def test_hookshot_keeps_its_game_folder(self):
-        # (only Longshot's default moved: Hookshot's is still %USERPROFILE%\Games\Hookshot\user\save, made when that folder is there)
+        # (only ReLink's default moved: Hookshot's is still %USERPROFILE%\Games\Hookshot\user\save, made when that folder is there)
         make_save(self.launcher, b"R")
         code, out, err = self.run_main("export", "hookshot")
         self.assertEqual(code, 1)

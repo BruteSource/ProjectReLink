@@ -35,7 +35,7 @@ class Rust(unittest.TestCase):
 
     def test_owner_and_dependents(self):
         self.assertEqual(testchanged.rust_plan(["game/crates/schema/src/lib.rs"], WS),
-                         (["api", "relink-game", "modtool", "schema"], False))
+                         (["api", "modtool", "relink-game", "schema"], False))   # (sorted by name)
         self.assertEqual(testchanged.rust_plan(["game/crates/relink-game/src/x.rs", "docs/a.md"], WS),
                          (["relink-game"], False))
         self.assertEqual(testchanged.rust_plan(["builder/crates/lift/src/a.rs"], WS), (["builder", "lift"], False))

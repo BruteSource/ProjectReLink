@@ -2,16 +2,12 @@
 first installs, on Linux, the headers, glslang and Python packages the game-free checks use.
 Safe to run again: each step does only what is missing, then a summary says what was done and what is left for you.
 
-    - the team's Tooling repository beside this checkout (../Tooling, where every doc and skill runs it from): cloned when missing, else
-      brought up to date (git pull --ff-only) when it is a git checkout on a branch; a jj repository or a detached HEAD
-      is left alone
     - the pre-commit and commit-msg hooks (pre-commit install)
-    - Claude Code's magicbean plugin, when Claude Code is installed: the commands to install it when it is missing
     - Rust, which a build compiles relink-builder with
     - tools.lock's build tools behind the checkout's tools/: `mise run tools` when they are missing (one install in the
       PC's shared tools-store, which dev.py's builds use too; tools/ links to it)
 
-It never signs in and never reads or writes a token: sign in yourself, `python -I ../Tooling/scripts/forge.py login`.
+It never signs in and never reads or writes a token: sign in yourself (`gh auth login`).
 Standard library only.
 
     python -I scripts/setup.py
@@ -23,8 +19,6 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TOOLING_URL = "https://git.magicbean.dev/MagicBeanDev/Tooling.git"
-PLUGIN = "magicbean@magicbean"
 SETUP_DOC = "docs/dev/setup.md"
 
 
@@ -43,40 +37,6 @@ def last_line(text):
     return text.strip().splitlines()[-1] if text.strip() else "no output"
 
 
-def tooling_path():
-    return (ROOT.parent / "Tooling").resolve()
-
-
-def tooling(done, todo):
-    """Clone Tooling when it is missing; fast-forward a git checkout on a branch; leave anything else as it is"""
-    path = tooling_path()
-    if not shutil.which("git"):
-        todo.append("Tooling (%s): git is not installed; install it, then run setup again" % path)
-        return
-    if not path.exists():
-        code, out = run(["git", "clone", TOOLING_URL, str(path)])
-        if code == 0:
-            done.append("Tooling: cloned into %s" % path)
-        else:
-            todo.append("Tooling: the clone into %s failed (%s): git clone %s %s" % (path, last_line(out), TOOLING_URL, path))
-        return
-    if (path / ".jj").exists():
-        done.append("Tooling: %s is a jj repository, left alone (update it with jj)" % path)
-        return
-    if not (path / ".git").exists():
-        todo.append("Tooling: %s is not a git checkout; move it away and run setup again" % path)
-        return
-    code, _ = run(["git", "-C", str(path), "symbolic-ref", "-q", "HEAD"])
-    if code != 0:
-        done.append("Tooling: %s has a detached HEAD, left alone" % path)
-        return
-    code, out = run(["git", "-C", str(path), "pull", "--ff-only"])
-    if code == 0:
-        done.append("Tooling: %s %s" % (path, "up to date" if "up to date" in out.lower() else "updated"))
-    else:
-        todo.append("Tooling: git -C %s pull --ff-only failed (%s)" % (path, last_line(out)))
-
-
 def hooks(done, todo):
     """The hooks .pre-commit-config.yaml asks for (default_install_hook_types: pre-commit and commit-msg)"""
     if not (ROOT / ".git").exists():
@@ -91,22 +51,6 @@ def hooks(done, todo):
         done.append("git hooks: pre-commit and commit-msg installed")
     else:
         todo.append("git hooks: pre-commit install failed (%s)" % last_line(out))
-
-
-def plugin(done, todo):
-    """Claude Code's magicbean plugin; nothing to say when Claude Code is not installed. Installing it is yours to do"""
-    claude = shutil.which("claude")
-    if not claude:
-        return
-    code, out = run([claude, "plugin", "list"], timeout=60)
-    if code != 0:
-        todo.append("Claude Code plugin: claude plugin list failed (%s)" % last_line(out))
-    elif PLUGIN in out:
-        done.append("Claude Code plugin: %s installed" % PLUGIN)
-    else:
-        todo.append("Claude Code plugin: %s is missing; in Claude Code, type\n"
-                    "      /plugin marketplace add %s\n"
-                    "      /plugin install %s" % (PLUGIN, TOOLING_URL, PLUGIN))
 
 
 RUST = "1.99"   # (mise.toml's: relink-builder and the lifter, docs/dev/reference/builder.md)
@@ -142,7 +86,7 @@ def build_tools(done, todo):
 def main():
     argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
     done, todo = [], []
-    for step in (tooling, hooks, plugin, toolchain, build_tools):
+    for step in (hooks, toolchain, build_tools):
         step(done, todo)
     print("setup: done")
     for line in done:
@@ -151,8 +95,7 @@ def main():
         print("setup: left for you")
         for line in todo:
             print("  - " + line)
-    print("Sign in once, if you have not: python -I %s login (%s)"
-          % (os.path.relpath(tooling_path() / "scripts" / "forge.py", ROOT), SETUP_DOC))
+    print("To push: gh auth login, then gh repo fork --remote (%s)" % SETUP_DOC)
 
 
 if __name__ == "__main__":

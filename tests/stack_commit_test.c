@@ -47,6 +47,17 @@ static void hos_fatal(void *c, const char *fmt, ...) {
 static int env_on(const char *name) { return !strcmp(name, "HOS_HEADLESS"); }   /* (no notice window in a test) */
 static void *hos_guest_range(uint64_t a, uint64_t n) { (void)a, (void)n; return NULL; }
 void hos_alloc_gave_up(size_t n, const char *what);
+/* (relink) what mkw_glue.c adds in the cut: the commit's marks (HOS_COMMIT_MARK_MB, defined before the cut) and the heap
+   committed as it is touched (hos_heap_ensure: off here, its check returns before the heap's base and size are read) */
+static void commit_marks(uint64_t lo, uint64_t hi) { (void)lo, (void)hi; }
+static int hos_heap_lazy = 0;
+static uint64_t hos_heap_size = 0;
+#define HOS_HEAP_BASE 0x1000000000ULL
+static int64_t hos_now_ns(void) {   /* (the lazy heap's first-touch timing) */
+    LARGE_INTEGER t, f;
+    QueryPerformanceCounter(&t), QueryPerformanceFrequency(&f);
+    return (int64_t)((double)t.QuadPart * 1e9 / (double)f.QuadPart);
+}
 
 #include "stack_commit.inc"
 

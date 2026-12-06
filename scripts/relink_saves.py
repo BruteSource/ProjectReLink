@@ -1,4 +1,4 @@
-"""Copy the game's saves between ReLink, ReLink and the emulators and ports that run the game: they all keep the
+"""Copy the game's saves between ReLink, Hookshot and the emulators and ports that run the game: they all keep the
 same files, so a copy is all it takes.
 
     python -I scripts/relink_saves.py list
@@ -13,10 +13,10 @@ import copies into ReLink, export copies out of it. <name> is hookshot or one of
 orchid, pokedinner, eden, eglantine or nx2navi. --from/--to name the other side's folder instead of where it is looked
 for: the save folder itself (the one with account.sav and slot_*), or a folder above it (an emulator's data folder, a
 portable user folder, a game folder), which is searched for the game's saves. --relink DIR does the same for
-ReLink's side, --hookshot DIR for ReLink's. ReLink's and ReLink's saves are in their data folder on Linux
+ReLink's side, --hookshot DIR for Hookshot's. ReLink's and Hookshot's saves are in their data folder on Linux
 ($XDG_DATA_HOME/relink or /hookshot, default ~/.local/share/...). On Windows ReLink's are in the launcher's folder,
 %APPDATA%\\ReLink\\save (the old game folder %USERPROFILE%\\Games\\ReLink\\user\\save is still found, and said), and
-ReLink's in the game folder's user\\save (default %USERPROFILE%\\Games\\ReLink). The side being overwritten is copied first to
+Hookshot's in the game folder's user\\save (default %USERPROFILE%\\Games\\Hookshot). The side being overwritten is copied first to
 <backup>/<import or export>-<name>-<YYYYmmdd-HHMMSS> (Linux: $XDG_DATA_HOME/relink/save-backup, beside the saves, where the
 launcher keeps its backups; Windows: %LOCALAPPDATA%\\ReLink\\oot-save-backups; --backup-dir changes it). Backups an older
 script made on Linux stay in $XDG_DATA_HOME/oot-save-backups. Close every game first: --force skips that check.
@@ -48,7 +48,7 @@ WINDOWS = os.name == "nt"
 # its save\<id>), then the game folder of before the launcher, the builder's and a build started on its own (saves in its
 # user\save\<id>)
 RELINK_FOLDERS = {"linux": ["{data}/relink"], "windows": ["{appdata}/ReLink", "{home}/Games/ReLink"]}
-RELINK_FOLDERS = {"linux": ["{data}/hookshot"], "windows": ["{home}/Games/Hookshot", "{home}/Games/Hookshot/*"]}
+HOOKSHOT_FOLDERS = {"linux": ["{data}/hookshot"], "windows": ["{home}/Games/Hookshot", "{home}/Games/Hookshot/*"]}
 EDEN_FOLDERS = {"linux": ["{data}/eden"], "windows": ["{appdata}/eden"]}
 # (Lichii has a data folder of its own since its build 150, 2026-11-10; a build from before keeps its saves in Eden's)
 LICHII_FOLDERS = {"linux": ["{data}/lichii"] + EDEN_FOLDERS["linux"], "windows": ["{appdata}/lichii"] + EDEN_FOLDERS["windows"]}
@@ -57,7 +57,7 @@ NX2NAVI_FOLDERS = {"linux": ["{home}/Games/Ocarina"], "windows": ["{localappdata
 # Where a copy's backup of the side it overwrites goes: the launcher's backups folder, so the launcher finds the script's
 # backups with its own (Linux: beside ReLink's saves)
 BACKUP_FOLDER = {"linux": "{data}/relink/save-backup", "windows": "{localappdata}/ReLink/oot-save-backups"}
-# ReLink's and ReLink's saves under their data folder: SAVE_DIR/<user id>, or GAME_SAVE_DIR/<user id> in a Windows game
+# ReLink's and Hookshot's saves under their data folder: SAVE_DIR/<user id>, or GAME_SAVE_DIR/<user id> in a Windows game
 # folder. The one user they play as is host/nn_applet.c's user_uid (host/nn_fs.c names its save folder after it): a save
 # copied into either when it has none yet goes in a folder of that name
 SAVE_DIR = "save"
@@ -69,7 +69,7 @@ LAYOUTS = (
     ("nand", "user", "save", "account", "<id>", TITLE, "0"),   # Eden's newer layout: used first when it exists
     ("nand", "user", "save", NO_ACCOUNT, "<id>", TITLE),        # Eden and its forks (Lichii, Eglantine, ...)
     ("profile", "save", "<id>"),                                 # NX2navi's game folder
-    tuple(GAME_SAVE_DIR.split(os.sep)) + ("<id>",),              # ReLink's and ReLink's game folder on Windows
+    tuple(GAME_SAVE_DIR.split(os.sep)) + ("<id>",),              # ReLink's and Hookshot's game folder on Windows
     (SAVE_DIR, "<id>"),                                          # their data folder on Linux, the launcher's on Windows
 )
 
@@ -86,7 +86,7 @@ EMULATORS = [
     Program("nx2navi", "NX2navi", NX2NAVI_FOLDERS, ["nx2navi", "ocarina"], []),
 ]
 RELINK = Program("relink", "ReLink", RELINK_FOLDERS, ["relink", "relink-game"], [])   # (the builder, the game it starts)
-HOOKSHOT = Program("hookshot", "Hookshot", RELINK_FOLDERS, ["hookshot"], [])
+HOOKSHOT = Program("hookshot", "Hookshot", HOOKSHOT_FOLDERS, ["hookshot"], [])
 OTHERS = [HOOKSHOT] + EMULATORS
 FOLDER = Program("folder", "the folder", {"linux": [], "windows": []}, [], [])
 
@@ -222,8 +222,8 @@ def old_folder_note(program, override, used):
 
 
 def new_save_folder(program, override):
-    """Where a save copied into ReLink or ReLink goes when it has none yet: save/USER_ID in its data folder on Linux; on
-    Windows ReLink's goes to save/USER_ID in the launcher's folder (made, as on Linux) and ReLink's to user/save/USER_ID in
+    """Where a save copied into ReLink or Hookshot goes when it has none yet: save/USER_ID in its data folder on Linux; on
+    Windows ReLink's goes to save/USER_ID in the launcher's folder (made, as on Linux) and Hookshot's to user/save/USER_ID in
     its game folder (which has to be there: no save is made where nothing was built). A folder named with --relink or
     --hookshot on Windows is a game folder (user/save/USER_ID), or the folder a game was started with --user when it has a
     save folder and no user folder (save/USER_ID). None for the others: their profile ids are their own."""
@@ -251,7 +251,7 @@ def pick(found, name, flag, wanted=None):
 
 
 def side(program, override, flag, wanted, target):
-    """The save folder of one side. The target of a copy into ReLink or ReLink may have no save yet: new_save_folder."""
+    """The save folder of one side. The target of a copy into ReLink or Hookshot may have no save yet: new_save_folder."""
     try:
         located = locate(program, override, flag)
         found = located[1]
@@ -289,7 +289,7 @@ def process_names():
 
 
 def running_games():
-    """What is running among ReLink, ReLink and the emulators."""
+    """What is running among ReLink, Hookshot and the emulators."""
     known = process_names()
     names = set()
     if WINDOWS:
@@ -385,7 +385,7 @@ def refuse_links(path):
 
 
 def save_problems(path):
-    """What keeps a ReLink save folder from being imported, as the launcher checks it (Core/HookshotSaves.cs Validate):
+    """What keeps a Hookshot save folder from being imported, as the launcher checks it (Core/HookshotSaves.cs Validate):
     only account.sav, option.sav and slot_NN folders holding progress.sav and caption.sav, no link, no empty file and none
     over 4 MB, at least one slot and a progress.sav in each."""
     problems = []
@@ -483,7 +483,7 @@ def copy_saves(src, dst, backup, keep_settings, dry_run):
         raise
     left = [p for p in (incoming, aside) if not remove_tree(p)]
     if left:
-        # (a leftover folder in a save makes save_problems refuse it as a ReLink save to import)
+        # (a leftover folder in a save makes save_problems refuse it as a Hookshot save to import)
         print("Copied, but could not delete %s: delete %s by hand." % (" and ".join(left), "them" if len(left) > 1 else "it"))
     print("Done." + (" Backup of the old %s in %s" % (dst, backup) if had else ""))
 
@@ -565,7 +565,7 @@ GAME_MADE = ("account.sav", "option.sav")
 REPO_CAPS = {"progress.sav": 512 << 10, "caption.sav": 16 << 10, "README.md": 16 << 10}
 
 # caption.sav, as host/control.c's caption_json reads it and as every caption.sav looked at so far (ReLink's and
-# ReLink's, 12 files) has it: the magic 04 03 02 01; the scene's and the map's names at 684 and 748 (up to 64
+# Hookshot's, 12 files) has it: the magic 04 03 02 01; the scene's and the map's names at 684 and 748 (up to 64
 # printable characters, NUL-ended); a 32-bit little-endian 1392 at 540 (the offset of the field that follows, it seems:
 # the same in every file, so it is checked and kept); at 1392 the JPEG's length, 32-bit little-endian; the JPEG at 1396,
 # up to the end of the file (nothing after it). No other header field holds the JPEG's length or the file's size. A file
@@ -1186,7 +1186,7 @@ def run(args):
         raise Fail("%s what? Name it (%s) or the folder (%s <folder>)"
                    % (args.command, ", ".join(p.name for p in OTHERS), flag))
     if args.hookshot and other is not HOOKSHOT:
-        raise Fail("--hookshot is ReLink's folder: it goes with import hookshot or export hookshot")
+        raise Fail("--hookshot is Hookshot's folder: it goes with import hookshot or export hookshot")
     folder = args.folder or (args.hookshot if other is HOOKSHOT else None)
     importing = args.command == "import"
     ours = side(RELINK, args.relink, "--relink", None, importing)
@@ -1197,7 +1197,7 @@ def run(args):
     if other is HOOKSHOT and importing:
         problems = save_problems(src)
         if problems:
-            raise Fail("%s is not a ReLink save that can be imported: %s. Nothing was copied" % (src, "; ".join(problems)))
+            raise Fail("%s is not a Hookshot save that can be imported: %s. Nothing was copied" % (src, "; ".join(problems)))
     if not args.force:
         for save in (src, dst):
             tx = pending_commit(save)
@@ -1229,7 +1229,7 @@ def main(argv=None):
     p.add_argument("--to", dest="to_dir", metavar="DIR", help="export to this folder (a save, or one to search)")
     p.add_argument("--relink", metavar="DIR", help="ReLink's data folder (Windows: the launcher's %%APPDATA%%\\ReLink, "
                    "a portable launcher's user folder, or a game folder)")
-    p.add_argument("--hookshot", metavar="DIR", help="ReLink's data folder (Windows: the game folder)")
+    p.add_argument("--hookshot", metavar="DIR", help="Hookshot's data folder (Windows: the game folder)")
     p.add_argument("--profile", metavar="ID", help="the emulator's profile, when several have saves")
     p.add_argument("--backup-dir", metavar="DIR", help="where the backup of the overwritten side goes")
     p.add_argument("--keep-settings", action="store_true", help="leave the target's option.sav (the game's settings) alone")

@@ -200,7 +200,7 @@ class Trace(unittest.TestCase):
         self.assertEqual(ab.verdict_in_run(summary)[0], "loss")
 
 
-LOG = """relink v0.9.1-12-gabc
+LOG = """Project ReLink v0.9.1-12-gabc
 run_id 1234
 vk: device 0: AMD Radeon RX 580, Vulkan 1.3, driver 0x80000; mesh shaders: compute
 [main] vk: switches set (3): HOS_FPS_MAX=1000 (player), RX_VK_FRAME_TRACE=1 (diag), HOS_COLLECT_WIDE=0 (kill)

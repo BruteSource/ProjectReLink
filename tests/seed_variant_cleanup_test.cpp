@@ -88,6 +88,8 @@ void translate_mesh_into(Program& p, const NvnState& s, const Code*, const Code&
     ++mesh_calls;
     synthetic_translation(p, s, 2);
 }
+// (relink) vk_shader.cpp's check that every answer names a stage and a slot of it: this fixture's answers always do
+bool answers_fit(const Program&, const std::vector<Program::Answer>&) { return true; }
 #include "seed_function.inc"
 
 int main(int argc, char** argv) {

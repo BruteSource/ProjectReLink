@@ -58,12 +58,12 @@ class ChangedTests(unittest.TestCase):
             self.assertEqual(run_all.changed_files("origin/main"), ["nx2/a.py", "nx2/b.py", "tests/test_new.py"])
 
     def test_the_base_is_main_on_the_remote_that_points_at_relink(self):
-        # (forge.py adds forge for it unless a remote points there already; a GitHub-era clone's origin is GitHub)
-        cases = (("forge\thttps://github.com/pixl27/ProjectReLink.git (fetch)\n"
-                  "origin\thttps://github.com/NotRexed/Hookshot.git (fetch)\n", "forge/main"),
-                 ("relink\thttps://github.com/pixl27/ProjectReLink.git (fetch)\n"
-                  "forge-fork\thttps://git.magicbean.dev/someone/ReLink.git (fetch)\n", "relink/main"),
-                 ("origin\thttps://git.magicbean.dev/someone/ReLink.git (fetch)\n", "origin/main"))
+        # (a fork's clone: its origin is the fork, ReLink's repository another remote)
+        cases = (("upstream\thttps://github.com/pixl27/ProjectReLink.git (fetch)\n"
+                  "origin\thttps://github.com/someone/ProjectReLink-fork.git (fetch)\n", "upstream/main"),
+                 ("relink\thttps://github.com/pixl27/ProjectReLink (fetch)\n"
+                  "fork\thttps://github.com/someone/ReLink.git (fetch)\n", "relink/main"),
+                 ("origin\thttps://github.com/someone/ReLink.git (fetch)\n", "origin/main"))
         for out, want in cases:
             def git(cmd, **kw):
                 self.assertEqual(cmd[3:], ["remote", "-v"])

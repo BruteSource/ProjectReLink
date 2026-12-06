@@ -845,7 +845,7 @@ other processes' named objects. To be checked by a run, each with the log's `san
 | **A restart from the Insert menu** | the builder starts the game again (the channel's `restart`): the game starts no process (`PROCESS_CREATION_CHILD_PROCESS_RESTRICTED`), and a builder that does not take it leaves the game only exiting | the restart comes back, still confined (`sandbox: in the AppContainer`) |
 | **The control bridge** (`HOS_CONTROL`, development only) | the builder serves it ([control-bridge](control-bridge.md)) | `dev.py` tools that use it |
 
-The Test Farm's sandbox check (the AppContainer one) is where these are settled: one run on each GPU vendor with a script
+The Test Farm's sandbox check (the AppContainer) is where these are settled: one run on each GPU vendor with a script
 mod on, a window, sound and pads, with `HOS_SANDBOX=1`, and the same run without it to compare. On a Windows run with
 it on, a step that fails ends the start with its error line, but a step that succeeds
 and leaves something broken (a pad, a driver's cache) is found by comparing with the default.
