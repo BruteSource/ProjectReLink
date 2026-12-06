@@ -322,8 +322,10 @@ public partial class MainWindow
         MovesSub.Text = (s.FrameGeneration >= 2 ? L("Génération d'images", "Frame generation") : L("Sans génération d'images", "No frame generation")) +
                         (s.VSync != 0 ? " · V-Sync" : "");
         // (the sky's line: once, after an install or an update, what the first start does; the rest of the time the name's)
-        HeroSub.Text = justBuilt ? L("Prêt à jouer ! Le premier lancement prépare les shaders pour votre carte graphique : une fois, environ 15 minutes.",
-                                     "Ready to play! The first start prepares the shaders for your graphics card: once, about 15 minutes.")
+        HeroSub.Text = justBuilt && shadersLeft ? L("Prêt à jouer ! Le premier lancement prépare les shaders pour votre carte graphique : une fois, environ 15 minutes.",
+                                                    "Ready to play! The first start prepares the shaders for your graphics card: once, about 15 minutes.")
+                     : justBuilt ? L("Prêt à jouer ! Les shaders sont déjà préparés pour votre carte graphique.",
+                                     "Ready to play! The shaders are already prepared for your graphics card.")
                                  : L("recompilé pour votre PC", "recompiled for your PC");
         UpdateHomeCards();
     }
@@ -598,10 +600,20 @@ public partial class MainWindow
     }
 
     // ---------------------------------------------------------------- play
-    void Play()
+    async void Play()
     {
         var folder = s.Folder;
         if (game != null || runner != null || !Game.Installed(folder)) return;
+        // (relink) room in NVIDIA's shader cache before the driver reads it, once a session (NvidiaCache.cs; may ask the
+        // administrator once)
+        if (!nvidiaCacheChecked)
+        {
+            nvidiaCacheChecked = true;
+            MainButton.IsEnabled = false;
+            await Task.Run(() => NvidiaCache.AutoHere(Storage.Base));
+            MainButton.IsEnabled = true;
+            if (game != null || runner != null || !Game.Installed(folder)) return;
+        }
         s.Folder = folder;
         try { s.Save(); }
         catch (Exception ex) { MainNote.Text = L("Réglages non enregistrés : ", "Settings not saved: ") + ex.Message; return; }

@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <Compile Include="..\..\launcher\SaveSets.cs" Link="launcher\SaveSets.cs" />
+    <Compile Include="..\..\launcher\NvidiaCache.cs" Link="launcher\NvidiaCache.cs" />
   </ItemGroup>
 
   <ItemGroup>

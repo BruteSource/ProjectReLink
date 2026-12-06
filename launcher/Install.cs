@@ -95,6 +95,7 @@ public partial class MainWindow
         var steps = new List<(string, string)>
         {
             ("read", L("Lecture", "Read")), ("lift", L("Traduction", "Translate")), ("compile", L("Compilation", "Compile")), ("finish", L("Assemblage", "Assemble")),
+            ("shaders", L("Shaders", "Shaders")),
         };
         if (update) steps.Insert(0, ("download", L("Réception", "Download")));
         staff.Set(steps.ToArray());
@@ -371,10 +372,12 @@ public partial class MainWindow
         ("lift", L("Traduire le jeu en code PC", "Translate the game to PC code"), L("Traduire le jeu en code PC", "Translate the game to PC code")),
         ("compile", L("Compiler", "Compile"), L("Compiler ce qui a changé", "Compile what changed")),
         ("finish", L("Assembler le jeu", "Put the game together"), L("Mettre le nouveau jeu en place", "Swap in the new game")),
+        // (relink) the game's --prepare-shaders after the build (nx2/make_game.py prepare_shaders): minutes on some GPUs
+        ("shaders", L("Préparer les shaders", "Prepare the shaders"), L("Préparer les shaders", "Prepare the shaders")),
     };
     static readonly Dictionary<string, (double From, double Size)> Weight = new()
     {
-        ["download"] = (0, 0.04), ["read"] = (0.04, 0.04), ["lift"] = (0.08, 0.14), ["compile"] = (0.22, 0.74), ["finish"] = (0.96, 0.04),
+        ["download"] = (0, 0.04), ["read"] = (0.04, 0.04), ["lift"] = (0.08, 0.14), ["compile"] = (0.22, 0.70), ["finish"] = (0.92, 0.02), ["shaders"] = (0.94, 0.06),
     };
 
     void MakeRows(bool update)
@@ -403,10 +406,21 @@ public partial class MainWindow
         current = id;
         if (rows.TryGetValue(id, out var row)) row.Begin();
         staff[id]?.Active();
+        if (id == "shaders") UpdateSide();   // (the card's way on: Shaders now)
     }
+
+    /// (relink) NVIDIA's shader cache looked at this session (NvidiaCache.cs): a build's shader step and a start both fill it
+    bool nvidiaCacheChecked;
+    /// (relink) the build left the shaders to the game's first start (unticked, or the preparation could not run here)
+    bool shadersLeft;
 
     void Run(Tools tools, List<string> args, bool keepRows = false)
     {
+        if (!nvidiaCacheChecked && !snapshot)
+        {
+            nvidiaCacheChecked = true;
+            _ = Task.Run(() => NvidiaCache.AutoHere(Storage.Base));
+        }
         if (!keepRows)
         {
             updating = false;
@@ -417,6 +431,7 @@ public partial class MainWindow
         log.Clear();
         Log.Clear();
         finished = "";
+        shadersLeft = false;
         compiled = 0;
         filesDone = filesOf = 0;
         filesChanged = -1;
@@ -463,17 +478,51 @@ public partial class MainWindow
             }
             return;
         }
+        else if (line.StartsWith("@@counts ") || line.StartsWith("@@phase "))   // (relink) the shader preparation's real counts
+        {
+            if (rows.TryGetValue("shaders", out var sh) && ShaderCountText(line) is { } text) sh.Small(text);
+            return;
+        }
         else if (line.StartsWith("@@plan ") || line.StartsWith("@@file ") || line.StartsWith("@@eta ") || line.StartsWith("@@times "))
         {
             Number(line);
             return;
         }
         else if (line.StartsWith("@@done ")) finished = line[7..];
+        else if (line.StartsWith("the shaders were not prepared now")) shadersLeft = true;   // (make_game.py NOT_PREPARED: the first start does it)
         else if (FilesLine.Match(line) is { Success: true } m) filesOf = int.Parse(m.Groups[1].Value);
         else if (FileLine.IsMatch(line)) filesDone++;
         if (current == "compile" && filesChanged < 0 && filesOf > 0 && rows.TryGetValue("compile", out var c))
             c.Small(L($"{filesDone} fichiers sur {filesOf}", $"{filesDone} of {filesOf} files"));
         AddLog(line);
+    }
+
+    /// (relink) The shader step's words from the game's --prepare-shaders (gpu/vk/vk_progress.h PrepareCountsLine):
+    /// "@@counts programs|predicted|noted <done> <total>" and "@@phase <words>"; null for a line it does not know
+    internal static string? ShaderCountText(string line)
+    {
+        var p = line.Split(' ', 2);
+        if (p[0] == "@@phase" && p.Length == 2)
+            return p[1].Trim() switch
+            {
+                "Reading the game's shaders" => L("Lecture des shaders du jeu", "Reading the game's shaders"),
+                "Reading the pipeline notes" => L("Lecture des notes de pipelines", "Reading the pipeline notes"),
+                "Loading the shader cache" => L("Chargement du cache de shaders", "Loading the shader cache"),
+                "Saving the pipeline cache" => L("Enregistrement du cache de pipelines", "Saving the pipeline cache"),
+                var other => other,
+            };
+        var w = line.Split(' ');
+        if (w.Length != 4 || w[0] != "@@counts" || !long.TryParse(w[2], out var done) || !long.TryParse(w[3], out var total) || total <= 0)
+            return null;
+        var c = System.Globalization.CultureInfo.CurrentCulture;
+        string d = done.ToString("N0", c), t = total.ToString("N0", c);
+        return w[1] switch
+        {
+            "programs" => L($"{d} programmes sur {t}", $"{d} of {t} programs"),
+            "predicted" => L($"{d} pipelines prévus sur {t}", $"{d} of {t} predicted pipelines"),
+            "noted" => L($"{d} pipelines notés sur {t}", $"{d} of {t} noted pipelines"),
+            _ => null,
+        };
     }
 
     /// The compile timer's lines: build.py says which files this run really rebuilds and how long each took before (the

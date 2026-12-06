@@ -368,6 +368,16 @@ public partial class MainWindow : Window
                 SetProgress(0.54);
                 BuildNote.Text = L("Encore 19 minutes environ. Le PC reste utilisable.", "About 19 minutes left. Your PC stays usable.");
                 break;
+            case "shaders":   // (relink) the game's --prepare-shaders after the build, its counts read as a build reads them (Line)
+                outPath = @"E:\Games\ReLink";
+                MakeRows(update: false);
+                Show(View.Build);
+                BuildTitle.Text = L("Installation en cours", "Installing the game");
+                BuildSub.Text = outPath;
+                foreach (var l in new[] { "@@stage read x", "@@stage lift x", "@@stage compile x", "@@stage finish x",
+                                          "@@stage shaders Preparing shaders", "@@progress 0.4", "@@counts programs 5000 65000" })
+                    Line(l);
+                break;
             case "update":
                 BeginUpdate(outPath, "v0.7.0");
                 Stage("read"); rows["download"].Small(L("3 Mo, outils inchangés", "3 MB, build tools unchanged"));

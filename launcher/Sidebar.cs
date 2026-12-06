@@ -58,7 +58,7 @@ public partial class MainWindow
     }
 
     /// The way from the player's copy to Play, in the card while the game is installed or built: done, here (or stopped), to come.
-    /// (the shaders are the game's own first start, its loading screen: said here so the wait there is not a surprise)
+    /// (the shaders: the build's last step, the game's --prepare-shaders; its first start when that step was left out)
     void Steps(int at, bool stopped = false)
     {
         StepList.Children.Clear();
@@ -66,7 +66,7 @@ public partial class MainWindow
         {
             updating ? L("La mise à jour", "The update") : L("Votre copie", "Your copy"),
             L("Construction", "Build"),
-            L("Shaders (1er lancement)", "Shaders (1st start)"),
+            L("Shaders", "Shaders"),
             L("Jouer", "Play"),
         };
         for (var i = 0; i < names.Length; i++)
@@ -116,14 +116,14 @@ public partial class MainWindow
                 break;
             case View.Build:
                 Card(updating ? L("Mise à jour", "Update") : L("Installation", "Install"), L("En cours", "Running"), Pill.Grey);
-                Steps(1);
+                Steps(current == "shaders" ? 2 : 1);
                 MainNote.Text = CanBrowse ? L("Vous pouvez regarder les autres pages en attendant.", "You can look at the other pages meanwhile.") : "";
                 UpdateLink.Visibility = Visibility.Collapsed;
                 MainButton.Visibility = Visibility.Collapsed;   // (the percentage and Cancel are the page's)
                 break;
             case View.Problem:
                 Card(updating ? L("Mise à jour", "Update") : L("Installation", "Install"), L("Arrêtée", "Stopped"), Pill.Red);
-                Steps(1, stopped: true);
+                Steps(current == "shaders" ? 2 : 1, stopped: true);
                 MainNote.Text = "";
                 UpdateLink.Visibility = Visibility.Collapsed;
                 // (Repair is the card's when the tools are to repair; otherwise the page's Back and report are the way on)
