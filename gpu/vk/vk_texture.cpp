@@ -1313,7 +1313,8 @@ bool astc_on_cpu() {
         const bool v = dev.policy.astc_on_cpu;   // (device_policy.h: off by default, then RX_VK_ASTC_CPU)
         if (v) logf("vk: ASTC decoded on the CPU (RX_VK_ASTC_CPU=1; unset: by the GPU)");
         // (igpu-fix) and on an AMD integrated GPU unless RX_VK_ASTC_CPU says otherwise: the GPU decoder held the replay there
-        if (!v && !env_on("RX_VK_ASTC_CPU") && amd_igpu()) {
+        // (the switch read by device_policy_env's rule: set at all, =0 included, it is the switch's answer)
+        if (!v && !dev.policy.set(Sw::astc_on_cpu) && amd_igpu()) {
             logf("vk: an AMD integrated GPU: ASTC textures decoded on the CPU (RX_VK_ASTC_CPU=0: on the GPU)");
             return true;
         }
