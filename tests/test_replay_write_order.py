@@ -63,6 +63,7 @@ PREFIX = r'''
 namespace mkwvk {
 enum { NOP_CLEAR_BUF = 1 };
 @@BUFFERREF@@;
+thread_local uint64_t ub_gen = 0;   // (relink: counts the CPU writes into uniform buffers; draws' overlays key on it)
 
 // ---- guest memory, imported in place: game pools 0 and 1 adjacent, a gap, pool 2, and pool 3 whose import fails ----
 constexpr uint64_t kSize = 0x50000, kVirt = 1ull << 41;
@@ -499,7 +500,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="replay-write-order-") as tmp:
         cpp, exe = Path(tmp) / "t.cpp", Path(tmp) / ("t.exe" if os.name == "nt" else "t")
         cpp.write_text(SETTINGS_CXX + source, encoding="utf-8")
-        cmd = [a.cxx, "-std=c++20", "-O1", "-Wno-missing-field-initializers", "-I" + str(a.headers), str(cpp), "-o", str(exe)]
+        cmd = [a.cxx, "-std=c++20", "-include", str(ROOT / "gpu/vk/compat/relink_env.h"), "-O1", "-Wno-missing-field-initializers", "-I" + str(a.headers), str(cpp), "-o", str(exe)]
         if os.name == "nt":
             cmd.append("-static")
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)

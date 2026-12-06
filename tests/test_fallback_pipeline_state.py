@@ -84,6 +84,7 @@ struct {
     bool vertex_divisor = false, eds3_clamp = false, eds3_polygon = false;
     bool provoking_vertex = false, eds3_a2c = false, eds3_blend = false;
     bool task_mesh_fallback = false;
+    bool mesh_shader = true;   // ((relink) native mesh shaders: the mesh pipelines are made)
     uint32_t max_vertex_divisor = 0;
     VkPhysicalDeviceProperties props{};
     VkDriverId driver_id = VK_DRIVER_ID_INTEL_OPEN_SOURCE_MESA;
@@ -103,7 +104,7 @@ bool gpl_libs_cached() { return false; }
 bool driver_faults_on() { return false; }
 namespace driver_faults {
 struct Quarantine {
-    enum { kReady, kBusy, kFaulted };
+    enum { kReady, kBusy, kFaulted, kNoOpt };   // ((relink) kNoOpt: built without the optimizer)
     int begin(uint64_t, bool) { return kReady; }
     bool end(uint64_t, bool) { return false; }
 };
@@ -112,6 +113,8 @@ driver_faults::Quarantine& fault_quarantine() { static driver_faults::Quarantine
 std::string driver_faults_path() { return {}; }
 void driver_fault_note(uint64_t) {}
 constexpr VkResult kDriverFault = static_cast<VkResult>(-77);
+constexpr VkResult kPrepareSkip = static_cast<VkResult>(-78);   // ((relink) a program the preparation left out)
+bool format_blends(VkFormat) { return true; }   // ((relink) the fixture's colour formats all blend)
 bool driver_cache_only = false, quick_build = false, gate_busy = false, slow_full_build = false;
 int test_slow_ms() { return 0; }
 VkPipelineCache pcache = VK_NULL_HANDLE, driver_ask_cache = VK_NULL_HANDLE;

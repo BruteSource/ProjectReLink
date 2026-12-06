@@ -66,7 +66,7 @@ bool overlaps(const Ranges* r, uint64_t a, uint64_t b) {
     return !r || std::any_of(r->begin(), r->end(), [=](auto x) { return a < x.second && b > x.first; });
 }
 struct Texture {
-    bool astc = false; uint32_t block_w = 1, block_h = 1;
+    bool astc = false, bc = false; uint32_t block_w = 1, block_h = 1;   // ((relink) bc: the BC copies' block pitch)
     VkImageType type = VK_IMAGE_TYPE_2D; VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
     uint32_t layers = 2; struct { uint64_t layer_size = 1536; } L;
     uint64_t gpu = 0;

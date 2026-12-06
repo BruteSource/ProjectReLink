@@ -87,7 +87,8 @@ int main() {
     with tempfile.TemporaryDirectory(prefix="relink-copy-span-") as directory:
         cpp, exe = Path(directory) / "test.cpp", Path(directory) / "test.exe"
         cpp.write_text(fixture, encoding="utf-8")
-        flags = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if args.sanitize else []
+        flags = ["-include", str(ROOT / "gpu/vk/compat/relink_env.h")]   # (relink: env_on in the copy code)
+        flags += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if args.sanitize else []
         if args.gpu:
             flags += ["-Wno-missing-field-initializers"]
             flags += ["-static"] if os.name == "nt" and "mingw" in args.cxx.lower() else []

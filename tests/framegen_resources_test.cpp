@@ -32,6 +32,7 @@ constexpr uint32_t FG_COPY_COMP_SPV[] = {0}, FG_LUMA_COMP_SPV[] = {0}, FG_FLOW_C
 /* ACTUAL_STRUCTS */
 int multiplier() { return opts.framegen; }
 bool dlssg_active() { return false; }   // (vk_dlssg.cpp: NVIDIA DLSS Frame Generation not running)
+bool pace_only() { return false; }   // ((relink) vk_framegen.cpp: frame generation's pacing alone, not asked here)
 int framegen_running() { return opts.framegen; }   // (the menu's frame generation, nothing held: test_framegen_hold.py's)
 int framegen_now() { return framegen_running(); }   // (no Auto by DLSS FG here: the row as it runs)
 int display_refresh_mhz() { return 60000; }

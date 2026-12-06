@@ -37,6 +37,7 @@ struct Texture {
     uint64_t gpu=0x1000;
     uint32_t width=64,height=32,depth=1,layers=4,levels=4,skip=0;
     int nvn_format=1; bool bc=false,astc=false,sparse=false,gpu_written=false,released=false,only_cleared=false;
+    uint32_t id=7;   // ((relink) the pass trace's texture number)
 } tex;
 inline bool is_depth_texture(const Texture* t) {
     return t && (t->aspect & (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT)) != 0;
@@ -67,6 +68,10 @@ void end_pass(VkCommandBuffer) {}
 void full_barrier(VkCommandBuffer) {}
 struct GprofSpan { GprofSpan(VkCommandBuffer,const char*) {} };
 void texture_written(Texture* t) { t->gpu_written=true; }
+// ((relink) the clear's target for the texture write tracking, and the pass trace, off)
+void texture_write_targets(Texture* const*,int,Texture*) {}
+bool pass_trace_on() { return false; }
+template<typename... T> void trace_line(const char*,T...) {}
 ''' + "\n".join(block(texture, m) for m in ("unsigned view_level(", "unsigned image_level(", "unsigned view_layer(")) + r'''
 TextureAttachment texture_attachment(Texture* t,const nvn_tex*,const nvn_view* view) {
     selected_mip=image_level(t,view_level(view)); first_layer=view_layer(view);
@@ -156,7 +161,7 @@ int main() {
         cpp, exe = Path(directory) / "test.cpp", Path(directory) / "test.exe"
         cpp.write_text(fixture, encoding="utf-8")
         flags = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if args.sanitize else []
-        subprocess.run([args.cxx,"-std=c++20","-O1","-Wall","-Werror",
+        subprocess.run([args.cxx,"-std=c++20","-include",str(ROOT/"gpu/vk/compat/relink_env.h"),"-O1","-Wall","-Werror",
                         "-Wno-missing-field-initializers",*flags,
                         "-I"+str(args.headers),str(cpp),"-o",str(exe)],check=True)
         subprocess.run([str(exe)],check=True,timeout=10)

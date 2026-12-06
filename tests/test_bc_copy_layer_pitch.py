@@ -38,7 +38,7 @@ FIXTURE = r"""
 #include <cstdlib>
 #include <cstring>
 #include <vector>
-struct Texture { VkImage image = (VkImage)1; };
+struct Texture { VkImage image = (VkImage)1; uint64_t gpu = 0; uint32_t id = 0; };   // ((relink) gpu, id: the checkpoint note)
 struct { struct { bool bc_copy_per_layer = false; } policy; } dev;
 VkPipeline bc_pipe = (VkPipeline)1, bc7_pipe = (VkPipeline)2;
 VkPipelineLayout bc_layout = (VkPipelineLayout)1;
@@ -47,6 +47,7 @@ VkBuffer bc_out = (VkBuffer)1;
 bool bc7_enabled() { return false; }
 void full_barrier(VkCommandBuffer) {}
 void descriptors_disturbed() {}
+void checkpoint_note(VkCommandBuffer, uint64_t, char, const char*, ...) {}   // ((relink) the copy's checkpoint note)
 void vkCmdBindPipeline(VkCommandBuffer, VkPipelineBindPoint, VkPipeline) {}
 void vkCmdPushDescriptorSetKHR(VkCommandBuffer, VkPipelineBindPoint, VkPipelineLayout, uint32_t, uint32_t, const VkWriteDescriptorSet*) {}
 void vkCmdDispatch(VkCommandBuffer, uint32_t, uint32_t, uint32_t) {}

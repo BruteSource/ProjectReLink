@@ -78,6 +78,9 @@ BOUNDARY_OK = {
     "vk_progcache.cpp": "program_cache_borrow's and a partial record's own modules and layouts, which no recorded command uses",
     "vk_headset.cpp": "the headset's thread: its own command pool, buffer and fence, which no recorded command uses",
     "vk_paint.cpp": "its own textures' views and descriptor sets, which only its direct recordings use",
+    # ((relink) ReLink's own mesh fallback)
+    "vk_mesh_split.cpp": "the fallback's compaction and batch programs' own modules, destroyed once their pipeline is made, which "
+                         "no recorded command uses",
 }
 # (the names a boundary has: a new one in a vk_work.h file must be in RX_REC_BOUNDARIES)
 BOUNDARY_NAME = re.compile(r"\b(vk(?:Begin|End|Reset)\w*|vkQueue\w+|vkWait\w+|vkDeviceWaitIdle|vkDestroy\w+|vkFree\w+|"
@@ -105,7 +108,8 @@ UI_RECORD_CALL = re.compile(r"\bui\s*::\s*record(?:_to)?\s*\(")
 # (and DLSS 5's direct path, vk_dlss.cpp NrDirect: the FP16 model's own create and evaluate, d.create and d.evaluate through
 # the forwarder, record into cmd as NGX's do)
 NGX_RECORD_CALL = re.compile(r"\b(?:NGX_(?:VULKAN_\w+_EXT|VK_\w+_DLSSG)|NVSDK_NGX_VULKAN_(?:CreateFeature|EvaluateFeature))\s*\("
-                             r"|\bd\s*\.\s*(?:create|evaluate)\s*\(\s*d\s*\.\s*model_(?:create|evaluate)\b")
+                             r"|\bd\s*\.\s*(?:create|evaluate)\s*\(\s*d\s*\.\s*model_(?:create|evaluate)\b"
+                             r"|\bfsr_dispatch\s*\(")   # ((relink) FSR 3 inside ReLink's vk_dlss.cpp: FFX records into cmd too)
 FFX_RECORD_CALL = re.compile(r"\bl\s*\.\s*dispatch\s*\(")   # (AMD FidelityFX's ffxDispatch, through its loaded pointer: its own commands into cmd)
 XESS_RECORD_CALL = re.compile(r"\bl\s*\.\s*execute\s*\(")   # (Intel XeSS's xessVKExecute, through its loaded pointer: its own commands into cmd)
 # (vk_rt_scene.cpp: vkCmdBuildAccelerationStructuresKHR, vkCmdBuildMicromapsEXT and the transform feedback calls through the
@@ -250,7 +254,12 @@ def check_sources():
     problems += direct_unbounded(dlss, "vk_dlss.cpp", NGX_RECORD_CALL)
     if B_DIRECT_STMT in dlss and not direct_unbounded(dlss.replace(B_DIRECT_STMT, "", 1), "vk_dlss.cpp", NGX_RECORD_CALL):
         problems.append("the B_DIRECT check missed an NGX recording without its boundary")
-    for name in ("NVSDK_NGX_VULKAN_CreateFeature", "NVSDK_NGX_VULKAN_EvaluateFeature", "d.create", "d.evaluate"):
+    # ((relink) ReLink's own DLSS calls NGX through its _EXT helpers and FSR 3 through fsr_dispatch, in the same file)
+    ngx_sites = ("NVSDK_NGX_VULKAN_CreateFeature", "NVSDK_NGX_VULKAN_EvaluateFeature", "d.create", "d.evaluate")
+    if "NVSDK_NGX_VULKAN_CreateFeature(" not in dlss:
+        ngx_sites = ("NGX_VULKAN_CREATE_DLSS_EXT", "NGX_VULKAN_EVALUATE_DLSS_EXT", "NGX_VK_CREATE_DLSSG", "NGX_VK_EVALUATE_DLSSG",
+                     "fsr_dispatch")
+    for name in ngx_sites:
         site = dlss.index(name + "(")
         boundary = dlss.rindex(B_DIRECT_STMT, 0, site)
         broken = dlss[:boundary] + dlss[boundary + len(B_DIRECT_STMT):]

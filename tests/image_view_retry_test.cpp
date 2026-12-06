@@ -77,6 +77,10 @@ VkResult vkCreateImageView(VkDevice, const VkImageViewCreateInfo* ci, const VkAl
 void vkDestroyImageView(VkDevice, VkImageView v, const VkAllocationCallbacks*) {
     require(live.erase(v) == 1, "destroy only a newly owned live view, exactly once"); destroyed++;
 }
+// ((relink) vk_texture.cpp stand_in_view, issue 21: a plain image standing in for a compressed one as a raw colour target.
+// Off here: the views checked are the image's own)
+bool stand_ins_on() { return false; }
+VkImageView stand_in_view(Texture*, VkFormat, uint32_t, uint32_t) { return VK_NULL_HANDLE; }
 /* ACTUAL */
 
 VkImageView route(Texture& tex, const std::string& name, uint32_t level=0) {

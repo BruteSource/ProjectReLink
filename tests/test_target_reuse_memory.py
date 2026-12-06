@@ -615,7 +615,10 @@ class ReuseMemoryTests(unittest.TestCase):
         # (that the builder takes no VMA without vmaGetAllocationInfo2 is build-compile's src/packages_tests.rs)
         self.assertIn("vmaGetAllocationInfo(vma, allocation, &info)", info)
         self.assertIn("info.pUserData != &target_blocks_tag", info)
-        image = block(self.vma, "bool create_image(const VkImageCreateInfo& ci")
+        # ((relink) create_image times create_image_raw, which makes the image)
+        image = block(self.vma, "bool create_image_raw(const VkImageCreateInfo& ci, VkImage& image, VmaAllocation& allocation, "
+                                "bool dedicated, bool target,\n                      bool textures, ImageNeed* need) {") \
+            if "bool create_image_raw(" in self.vma else block(self.vma, "bool create_image(const VkImageCreateInfo& ci")
         self.assertIn("if (pool == target_image_pool) pai.pUserData = &target_blocks_tag;", image)
         self.assertIn("static const uint64_t", block(self.vma, "uint64_t target_block_bytes()"))   # (read once)
 
@@ -653,7 +656,10 @@ class ReuseMemoryTests(unittest.TestCase):
         self.assertEqual(make.count("create_image_in_class("), 1)
         self.assertLess(classed, make.index("create_image_in_class(need, x.image, x.allocation)"))
         self.assertLess(classed, make.index("st_pool_made++"))
-        self.assertLess(classed, make.index("!create_image(ci, x.image, x.allocation, false, as_target"))
+        # ((relink) the choice is a lambda there, its plain make "made = create_image(...)", after the recycled spares)
+        plain = "made = create_image(ci, x.image, x.allocation, false, as_target" if "made = create_image(ci, x.image" in make \
+            else "!create_image(ci, x.image, x.allocation, false, as_target"
+        self.assertLess(classed, make.index(plain))
         cls = block(self.vma, "bool create_image_in_class(ImageNeed& need, VkImage& image, VmaAllocation& allocation)")
         for part in ("target_images_pool()", "const VkMemoryRequirements* mr = need.get();",
                      "!(mr->memoryTypeBits >> target_image_pool_type & 1)", "target_pool::class_bytes(mr->size, target_block_bytes())",

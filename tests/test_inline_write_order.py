@@ -175,7 +175,9 @@ def main():
         wrappers.append(lines[0])
     source = PREFIX + note + "\n}\n" + "\n".join(wrappers) + "\nnamespace mkwvk {\n" + declarations[0] + "\n" + barrier + write + SUFFIX
     variants = [("current", source, 0),
-                ("missing_barrier", source.replace("full_barrier(cmd);", ""), 1),
+                # ((relink) and gpu_write's own barrier between two overlapping writes, which orders them too)
+                ("missing_barrier", source.replace("full_barrier(cmd);", "").replace(
+                    'full_barrier(cmd, "barrier (overlapping inline writes)");', "(void)0;"), 1),
                 ("missing_work_count", source.replace('(::mkwvk::note_other_work(), MKWVK_GLUE("vkCmdUpdateBuffer"', '(MKWVK_GLUE("vkCmdUpdateBuffer"'), 1)]
     with tempfile.TemporaryDirectory(prefix="inline-write-") as tmp:
         for name, text, expected in variants:

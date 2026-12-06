@@ -38,6 +38,10 @@ bool dlssg_active() { return false; }
 bool dlssg_hudless_wanted() { return false; }
 template <class... A> bool framegen_hudless_for_dlssg(A...) { return false; }
 template <class... A> void dlssg_hudless(A...) {}
+// ((relink) the present's checkpoint note, with the present's count and whether the frame log copies after it)
+static int64_t presents = 0;
+bool framelog_on() { return false; }
+void checkpoint_note(VkCommandBuffer,uint64_t,char,const char*,...) {}
 // @PRODUCTION_HELPERS@
 void record_actual(VkCommandBuffer command,VkImage src,uint32_t sw,uint32_t sh,const int* crop,VkImage dst) {
     struct { VkCommandBuffer cmd; } f{command};

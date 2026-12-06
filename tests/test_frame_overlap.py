@@ -80,7 +80,7 @@ def check_source():
          "the frame overlap's line is not logged with the render thread's, or changed its name")
 
     # (each draw and dispatch only counted where it pushes its constants; the removed things stay removed)
-    push = block(draw, "void push_constants(VkCommandBuffer cmd, const Program& p, const Targets* at, uint32_t fallback_first = 0) {")
+    push = block(draw, "void push_constants(VkCommandBuffer cmd, const Program& p, const Targets* at")   # ((relink) no fallback_first)
     need(push.index("frame_overlap_op(follows);") < push.index("if (!p.uses_push) return;") and "bool follows = !at;" in push and
          "follows |= st.info.uses_global_memory;" in push, "a draw or dispatch is not counted, or not as reading the game's memory when it does")
     op = block(replay, "void frame_overlap_op(bool follows) {")

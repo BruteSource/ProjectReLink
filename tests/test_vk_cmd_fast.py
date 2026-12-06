@@ -98,7 +98,7 @@ constexpr uint32_t GUEST_PAGES_PUSH_OFFSET = 24;
 constexpr uint32_t MESH_FIRST_PUSH_OFFSET = 32;
 constexpr uint32_t MESH_FALLBACK_PAYLOAD_PUSH_OFFSET = 40;
 constexpr uint32_t MESH_FALLBACK_RECORDS_PUSH_OFFSET = 48;
-constexpr uint32_t MESH_FALLBACK_INDIRECT_INPUT_PUSH_OFFSET = 56;
+[[maybe_unused]] constexpr uint32_t MESH_FALLBACK_INDIRECT_INPUT_PUSH_OFFSET = 56;   // ((relink) not pushed by ReLink's fallback)
 constexpr uint32_t MESH_FALLBACK_PUSH_END = 64;
 }
 
@@ -133,6 +133,7 @@ struct Program {
 };
 struct NvnState { uint64_t rt_serial = 1; };
 struct Targets {
+    uint8_t stand_in = 0;   // ((relink) colour i bit i: a plain image standing in for a compressed target)
     Texture* color[8]{};
     VkImageView color_view[8]{};
     VkImage block_image[8]{};
@@ -149,6 +150,7 @@ struct Targets {
 };
 
 struct Pass {
+    uint8_t stand_in = 0;   // ((relink) the stand-ins copied back at the pass's end)
     bool open = false;
     VkImageView color[8]{};
     VkImage block_image[8]{};
@@ -223,7 +225,8 @@ static void frame_overlap_op(bool) {}
 static uint64_t memory_guest_pages() { return 0x1122334455667788ull; }
 static bool mesh_args_ready() { return false; }
 static uint64_t mesh_args_address = 0;
-static thread_local uint64_t fallback_payload_address = 0, fallback_records_address = 0, fallback_indirect_input = 0;
+static thread_local uint64_t fallback_payload_address = 0, fallback_records_address = 0;
+[[maybe_unused]] static thread_local uint64_t fallback_indirect_input = 0;   // ((relink) the same)
 
 static int g_begin_calls = 0, g_end_calls = 0;
 static void end_pass(VkCommandBuffer) { if (g_pass.open) { g_pass.open = false; g_end_calls++; } }
@@ -233,6 +236,7 @@ static void copy_block_attachment(VkCommandBuffer, const Texture&, VkImage, uint
 static void texture_transition_layout(VkCommandBuffer, Texture*, VkImageLayout, bool = false) {}
 static void texture_written(Texture*, const char*) {}
 static void texture_rendered(Texture*) {}
+static bool texture_stand_in_copy(VkCommandBuffer, Texture*, VkImageView, bool) { return true; }   // ((relink) none here)
 static void gprof_begin(VkCommandBuffer) {}
 static bool depth_aspect(VkFormat f) { return f == VK_FORMAT_D32_SFLOAT; }
 static bool has_stencil(VkFormat) { return false; }

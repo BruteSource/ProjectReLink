@@ -56,6 +56,8 @@ bool garbage = false, arm_owner_commit = false, arm_failure_commit = false, cach
 bool lod_per_id = false;   // (the limit cases: each id its own sampler, by its base level)
 std::string policy;
 std::string descriptor_policy;
+bool stand_in_case = false;   // ((relink) RX_VK_SAMPLER_RETRY left on: sampler_failed_stand_in's plain sampler)
+unsigned refuse_next = 0;     // ((relink) creations the driver refuses before it makes samplers again)
 float registration_lod_max = 8;
 struct Saved {
     VkSamplerCreateInfo ci{};
@@ -68,6 +70,12 @@ uint32_t row_times = 0;   // (the Anisotropic filtering row as vk_draw.cpp aniso
 uint32_t anisotropy_row() { return row_times; }
 float up_bias = 0;   // (vk_draw.cpp upscale_lod_bias: DLSS or FSR drawing the 3D smaller than the game's 3/4)
 float upscale_lod_bias() { return up_bias; }
+// ((relink) ReLink's own DLSS / FSR bias (vk_dlss.cpp upscaler_lod_bias), off here: no upscaler of its own drawing, so the
+// temporal chain's bias above is the one these cases see; the stand-in flag and the scene-draw flag from vk_draw.cpp)
+float upscaler_lod_bias() { return 0.0f; }
+bool dlss_wanted() { return false; }
+thread_local bool sampler_stand_in = false;
+thread_local bool lod_scene_draw = false;
 uint64_t mix(uint64_t a, uint64_t b) { return (a ^ b) * 0x9e3779b97f4a7c15ull; }
 uint64_t texture_frame_no() { return frame_no; }
 bool sampler_cache_on() { return !cache_off; }
@@ -104,6 +112,8 @@ const char* getenv(const char* name) {
     if (!std::strcmp(name, "RX_VK_PUSH_ALL") && descriptor_policy == "descriptor-whole") return "1";
     if (!std::strcmp(name, "RX_VK_SAMPLER_CACHE") && cache_off) return "0";
     if (!std::strcmp(name, "RX_VK_FORCE_LINEAR") && policy == "force-linear") return "1";
+    // ((relink) the plain stand-in for a sampler not made: its own case; the others keep a failure as a null sampler)
+    if (!std::strcmp(name, "RX_VK_SAMPLER_RETRY") && !stand_in_case) return "0";
     return nullptr;
 }
 bool env_on(const char* name) { const char* v = getenv(name); return v && !env_value_off(v); }   // (the switches through the stand-in)
@@ -121,6 +131,7 @@ VkResult vkCreateSampler(VkDevice, const VkSamplerCreateInfo* ci, const VkAlloca
     *out = garbage ? reinterpret_cast<VkSampler>(uintptr_t(0xdead)) : VK_NULL_HANDLE;
     const uint32_t most = dev.props.limits.maxSamplerAllocationCount;   // (0: the existing cases' device, no limit modelled)
     if (most && live.size() >= most) { limit_failures++; return VK_ERROR_OUT_OF_DEVICE_MEMORY; }
+    if (refuse_next) { refuse_next--; return VK_ERROR_OUT_OF_DEVICE_MEMORY; }
     if (create_result != VK_SUCCESS) {
         if (arm_failure_commit) { arm_failure_commit = false; fail_cache = Failure; }
         return create_result;
@@ -320,6 +331,20 @@ void run(const std::string& test) {
     dev.props.limits.maxSamplerLodBias = 16; dev.props.limits.maxSamplerAnisotropy = 8;
     dev.features.samplerAnisotropy = VK_TRUE; dev.custom_border_color = true;
     if (limit_case(test)) return;
+    if (test == "stand-in") {   // ((relink) a sampler the driver refuses: a plain one stands in until the next present)
+        stand_in_case = true, refuse_next = 1;
+        const VkSampler plain = get();
+        valid(plain); assert(creates == 2 && sampler_stand_in);   // (the refused one, then the plain one)
+        const VkSamplerCreateInfo& ci = live.at(plain).ci;
+        assert(ci.magFilter == VK_FILTER_LINEAR && ci.minFilter == VK_FILTER_LINEAR && !ci.compareEnable &&
+               ci.addressModeU == VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE && ci.maxLod == VK_LOD_CLAMP_NONE);
+        assert(get() == plain && creates == 2);   // (not tried again in this present; the stand-in not kept as the real one)
+        frame_no++;
+        const VkSampler real = get();
+        valid(real); assert(real != plain && creates == 3 && !sampler_stand_in);   // (the next present: the real one)
+        assert(get() == real && creates == 3);   // (kept now)
+        return;
+    }
     if (test.find("descriptor-") == 0) {
         descriptor_policy = test;
         recording.pool = make_pool();   // A live recording already owns its initial pool before binding.

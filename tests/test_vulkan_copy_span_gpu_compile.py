@@ -40,7 +40,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="relink-copy-span-gpu-compile-") as directory:
         cpp, exe = Path(directory) / "fixture.cpp", Path(directory) / "fixture.exe"
         cpp.write_text(fixture, encoding="utf-8")
-        flags = ["-std=c++20", "-O1", "-Wall", "-Wextra", "-Werror", "-Wno-missing-field-initializers"]
+        flags = ["-std=c++20", "-include", str(ROOT / "gpu/vk/compat/relink_env.h"), "-O1", "-Wall", "-Wextra", "-Werror", "-Wno-missing-field-initializers"]
         if os.name == "nt" and "mingw" in compiler.lower():
             flags.append("-static")
         libraries = ["-ldl"] if os.name != "nt" else []

@@ -40,6 +40,8 @@ def main():
     here = lambda markers: [m for m in markers if m not in moved or m in source]
     actual = head + "\n".join(block(source, marker) for marker in here([
         "VkSamplerAddressMode wrap(", "uint32_t aniso_override() {", "VkCompareOp compare_op(",
+        *(["VkSampler sampler_failed_stand_in(bool compare, VkResult why) {"]   # ((relink) its plain stand-in)
+          if "VkSampler sampler_failed_stand_in(" in source else []),
         "VkSampler sampler_make(int id, bool compare, bool one_level) {",
         "VkSampler sampler_for(int id, bool compare, bool one_level) {"]))
     # Keep standard-container behavior, replacing only the allocator to target an individual cache.
@@ -77,6 +79,8 @@ def main():
              "unknown-id", "force-linear", "wrap", "lod-clamp", "custom-reduction",
              "descriptor-push", "descriptor-pool", "descriptor-compute", "descriptor-whole",
              "limit", "limit-full", "limit-reuse", "limit-alias-commit", "limit-retire-commit"]
+    if "VkSampler sampler_failed_stand_in(" in source:
+        cases.append("stand-in")   # ((relink) the plain sampler that stands in for one not made)
     failed = []
     with tempfile.TemporaryDirectory(prefix="sampler-admission-") as temp:
         cpp, exe = Path(temp) / "fixture.cpp", Path(temp) / "fixture.exe"

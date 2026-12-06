@@ -825,7 +825,8 @@ def check_wiring(replay, draw):
     assert fn.index("begin_pass(cmd, at);") < guard
     assert "vkCmdBeginQuery" not in fn and "d.occ_pool" not in fn[:guard].replace("batch.occ_pool", "")
     body = fn[guard:]
-    calls = [m.start() for m in re.finditer(r"\bvkCmdDraw\w*\(", body)]
+    # ((relink) fallback_draw records the mesh fallback's draw command for one batch: vkCmdDrawIndirect or vkCmdDraw)
+    calls = [m.start() for m in re.finditer(r"\bvkCmdDraw\w*\(|\bfallback_draw\(", body)]
     issues = [m.start() for m in re.finditer(r"occ\.issue\(\);", body)]
     assert len(calls) >= 12, "draw commands after the guard: %d" % len(calls)
     for at in calls:
@@ -839,8 +840,14 @@ def check_wiring(replay, draw):
         assert nxt < len(body) and "SKIP_HERE" not in between and "return" not in between, \
             "occ.issue() with a way out before its draw command"
     assert "if (!vertex_complete) occ.drop(kOccVertexInput);" in fn
-    batches = batch_code(draw)
-    assert batches.index("batch.occ_pool = VK_NULL_HANDLE") < batches.index("draw(cmd, s, batch);")
+    # ((relink) ReLink's mesh fallback runs a mesh draw's batches in draw() itself, one pass each: a draw of more than one batch
+    # begins no query (its report stays visible), dropped before the batches' loop)
+    if "if (p.fallback_task && !d.indirect) {" in fn:
+        batches = batch_code(draw)
+        assert batches.index("batch.occ_pool = VK_NULL_HANDLE") < batches.index("draw(cmd, s, batch);")
+    else:
+        own = fn.index("if (fallback_plan.batches > 1) occ.drop(kOccTaskBatches);")
+        assert own < fn.index("for (uint32_t b = 0; b < fallback_plan.batches; b++) {", own)
 
 
 def compile_and_run(cxx, tmp, name, code, env=None, includes=()):
@@ -864,7 +871,19 @@ def main():
     draw = DRAW.read_text(encoding="utf-8")
     with tempfile.TemporaryDirectory(prefix="occ-queries-") as tmp:
         code = FIXTURE.replace("%RING%", ring_code(replay)).replace("%GUARD%", guard_code(draw))
-        code = code.replace("%BATCH%", batch_code(draw))
+        if "if (p.fallback_task && !d.indirect) {" in draw:
+            code = code.replace("%BATCH%", batch_code(draw))
+        else:
+            # ((relink) ReLink's mesh fallback has no task-batch block before the guard: its batches run in draw() itself and
+            # drop the query on the guard (checked in check_wiring), so the batch case is left out of this run)
+            for old, new in (("        prog.fallback_task = true, task_batch = 2;\n", ""),
+                             ("        one(0x3030, kDraws, 5);   // (5 task groups in batches of 2: three draws of the batch path)\n", ""),
+                             ("        prog.fallback_task = false;\n", ""),
+                             ("CHECK(nd[0] == 1 && nd[1] == 1 && nd[2] == 1);", "CHECK(nd[0] == 1 && nd[1] == 1 && nd[2] == 0);"),
+                             ("        CHECK(guest[0x3030] == 4096);   // (task batches: one query cannot be begun in each)\n", "")):
+                assert old in code, old
+                code = code.replace(old, new)
+            code = code.replace("%BATCH%", "    (void)p;\n")
         subprocess.run([str(compile_and_run(args.cxx, tmp, "ring", code))], check=True)
         exe = compile_and_run(args.cxx, tmp, "switch", SWITCH.replace("%SWITCH%", block(replay, "bool occ_queries_on()")))
         for extra, want in SWITCH_CASES:

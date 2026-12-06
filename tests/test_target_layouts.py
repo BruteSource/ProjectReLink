@@ -367,6 +367,7 @@ static inline bool is_depth_texture(const Texture* t) {
     return t && (t->aspect & (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT)) != 0;
 }
 struct Targets {
+    uint8_t stand_in = 0;   // ((relink) colour i bit i: a plain image standing in for a compressed target)
     Texture* color[8]{};
     VkImageView color_view[8]{};
     VkImage block_image[8]{};
@@ -382,6 +383,7 @@ struct Targets {
     uint64_t rt_serial = ~0ull;
 };
 struct Pass {
+    uint8_t stand_in = 0;   // ((relink) the stand-ins copied back at the pass's end)
     bool open = false;
     VkImageView color[8]{};
     VkImage block_image[8]{};
@@ -440,6 +442,7 @@ static void pass_start_barrier(VkCommandBuffer) {}
 static void copy_block_attachment(VkCommandBuffer, const Texture&, VkImage, uint32_t, uint32_t, bool) {}
 static void texture_written(Texture*, const char*) { tex_written_count++; }
 static void texture_rendered(Texture*) {}
+static bool texture_stand_in_copy(VkCommandBuffer, Texture*, VkImageView, bool) { return true; }   // ((relink) none here)
 static void gprof_begin(VkCommandBuffer) {}
 static void logf(const char*, ...) {}
 static bool depth_aspect(VkFormat f) { return f == VK_FORMAT_D32_SFLOAT || f == VK_FORMAT_D24_UNORM_S8_UINT; }
@@ -677,6 +680,8 @@ static bool env_on(const char*) { return false; }
 static void logf(const char*, ...) {}
 static void warn(int, const char*) {}
 static void log_big_copy(const char*, const Texture*, uint32_t, uint32_t, int, int, uint32_t, uint32_t, uint64_t) {}
+static bool pass_trace_on() { return false; }   // ((relink) the frame's pass trace, off)
+template <class... A> static void trace_line(const char*, A...) {}
 static void end_pass(VkCommandBuffer) {}
 static void full_barrier(VkCommandBuffer, const char* = "") {}
 static void texture_written(Texture*, const char* = "?") {}
@@ -709,7 +714,8 @@ static bool buffer_side(const NvnState&, const Sub&, uint64_t, uint64_t& size, V
 
 static Texture* lookup_tex(const nvn_tex* t) { return reinterpret_cast<Texture*>(static_cast<uintptr_t>(t->gpu)); }
 static Texture* texture_get(const nvn_tex* t, bool) { return lookup_tex(t); }
-static bool resolve(const nvn_tex* t, const nvn_view* v, bool has_v, const NVNcopyRegion& r, Sub& s, bool = false) {
+static bool resolve(const nvn_tex* t, const nvn_view* v, bool has_v, const NVNcopyRegion& r, Sub& s, bool = false,
+                    bool = false) {   // ((relink) dst: whether the copy writes this side)
     s.tex = lookup_tex(t);
     s.aspect = s.tex->aspect == (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT)
                    ? (VkImageAspectFlags)VK_IMAGE_ASPECT_DEPTH_BIT : s.tex->aspect;

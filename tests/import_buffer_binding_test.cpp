@@ -56,7 +56,10 @@ struct StartSettings { int32_t dmabuf_piece_mb = 0; };   // (the game's settings
 const StartSettings& settings_start() { static const StartSettings s; return s; }
 using SIZE_T = size_t;
 constexpr int MEM_COMMIT = 1, MEM_RESERVE = 2, PAGE_READWRITE = 4;
-struct MEMORY_BASIC_INFORMATION { uint8_t* BaseAddress; size_t RegionSize; int State; };
+struct MEMORY_BASIC_INFORMATION { uint8_t* BaseAddress; size_t RegionSize; unsigned long State, Protect = 0, Type = 0; };   // (DWORDs)
+// ((relink) the import diagnostics' (RX_VK_IMPORT_DIAG, off here): the table of imports and the pools retired)
+std::map<uint64_t, Pool> imported;
+size_t retired_pools_count() { return 0; }
 void* VirtualAlloc(void* p, size_t, int, int) { return p; }
 size_t VirtualQuery(void*, MEMORY_BASIC_INFORMATION*, size_t) { return 0; }
 VkResult vkGetMemoryHostPointerPropertiesEXT(VkDevice, VkExternalMemoryHandleTypeFlagBits, const void*, VkMemoryHostPointerPropertiesEXT* hp) {
