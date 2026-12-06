@@ -137,8 +137,8 @@ extern std::atomic<uint32_t> g_table_check_unchecked;
 #include "vk_dlssg.h"        // (dlssg_loaded for temporal scene gating)
 #include "xess_rules.h"      // (xess_rules::env_mode for temporal scene gating)
 #include "draw_overhead_lean.h"   // (RX_VK_DRAW_OVERHEAD_LEAN: inline draw/descriptor/pass lean guards)
-#include "vk_work.h"   // (after the others: counts the commands that do GPU work, for full_barrier)
 #include <psapi.h>     // (relink: committed memory before and after the compute programs' modules go)
+#include "vk_work.h"   // (after the others: counts the commands that do GPU work, for full_barrier)
 
 namespace mkwvk {
 static bool route_scene_format(VkFormat f);   // (the FPS counter footer's, below upscale_stub)
@@ -7779,7 +7779,7 @@ struct CmdBound {
 TLS_OBJECT(bound, CmdBound)
 thread_local uint64_t fallback_payload_address = 0, fallback_records_address = 0;   // (the draw's fallback buffers)
 
-void push_constants(VkCommandBuffer cmd, const Program& p, const Targets* at, uint32_t fallback_first = 0) {
+void push_constants(VkCommandBuffer cmd, const Program& p, const Targets* at) {
     checkpoint(cmd, p, at ? 'd' : 'c');
     {   // (frame overlap, vk_replay.cpp: each draw and dispatch counted here, where every one comes by whatever it pushes.
         // A dispatch, the mesh fallback's compute stages, and a draw whose program follows pointers through the page table

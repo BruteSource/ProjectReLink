@@ -1460,7 +1460,7 @@ bool make_feature(VkCommandBuffer cmd, uint32_t rw, uint32_t rh, uint32_t ow, ui
     ::mkwvk::rec::boundary(::mkwvk::rec::B_DIRECT);   // (relink: NGX records into cmd itself: what this thread recorded through vk_work.h reaches cmd first)
     const NVSDK_NGX_Result r = NGX_VULKAN_CREATE_DLSS_EXT(cmd, 1, 1, &s.feature, s.params, &cp);
     const double made_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-    note_work();   // (NGX's own commands, which vk_work.h does not see: the next full_barrier is not left out)
+    note_other_work();   // (NGX's own commands, which vk_work.h does not see: a dispatch, so the next pass starts with the full barrier)
     if (NVSDK_NGX_FAILED(r) || !s.feature) {
         logf("vk: NVIDIA DLSS: its feature was not made (%#x) for %ux%u -> %ux%u", (unsigned)r, max_w, max_h, ow, oh);
         s.feature = nullptr;
@@ -2340,7 +2340,7 @@ bool dlss_upscale(VkCommandBuffer cmd, uint64_t key, bool known, Texture* in, Vk
         f.perceptual = !linear && !fsr_linear && !hdr_path;   // (dlss_prep.comp's colour is the network's input: the square root of the tonemapped colour)
         ::mkwvk::rec::boundary(::mkwvk::rec::B_DIRECT);   // (relink: FFX records into cmd itself, as NGX does)
         const uint32_t r = fsr_dispatch(s.fsr, cmd, f);
-        note_work();   // (FFX's own commands, which vk_work.h does not see)
+        note_other_work();   // (FFX's own commands, which vk_work.h does not see: dispatches)
         layouts(cmd, inputs, n_inputs, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL);
         if (r) {
             logf("vk: AMD FSR: its dispatch failed (FFX's code %u): the game's upscale from now on", r);
@@ -2363,7 +2363,7 @@ bool dlss_upscale(VkCommandBuffer cmd, uint64_t key, bool known, Texture* in, Vk
         ep.InMVScaleX = ep.InMVScaleY = 1.0f;
         ::mkwvk::rec::boundary(::mkwvk::rec::B_DIRECT);   // (relink: NGX records into cmd itself: what this thread recorded through vk_work.h reaches cmd first)
         const NVSDK_NGX_Result r = NGX_VULKAN_EVALUATE_DLSS_EXT(cmd, s.feature, s.params, &ep);
-        note_work();   // (as at its creation: the barrier after it, and the game's next one, are recorded)
+        note_other_work();   // (as at its creation: NGX's dispatches, the next pass and the game's next barrier full)
         if (NVSDK_NGX_FAILED(r)) {
             logf("vk: NVIDIA DLSS: its evaluation failed (%#x): the game's upscale from now on", (unsigned)r);
             s.failed = true;
@@ -2603,7 +2603,7 @@ int dlssg_generate(VkCommandBuffer cmd, VkImage back, VkImageView back_view, con
         const auto t0 = std::chrono::steady_clock::now();
         ::mkwvk::rec::boundary(::mkwvk::rec::B_DIRECT);   // (relink: NGX records into cmd itself: what this thread recorded through vk_work.h reaches cmd first)
         const NVSDK_NGX_Result r = NGX_VK_CREATE_DLSSG(cmd, 1, 1, &s.fg_feature, s.fg_params, &cp);
-        note_work();
+        note_other_work();   // (relink: NGX's dispatches: the next pass starts with the full barrier)
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         if (NVSDK_NGX_FAILED(r) || !s.fg_feature) {
             s.fg_feature = nullptr, s.fg_refused = key;
@@ -2659,7 +2659,7 @@ int dlssg_generate(VkCommandBuffer cmd, VkImage back, VkImageView back_view, con
         op.outputInterpSubrectBase = {0, 0}, op.outputInterpSubrectSize = {w, h};
         ::mkwvk::rec::boundary(::mkwvk::rec::B_DIRECT);   // (relink: NGX records into cmd itself: what this thread recorded through vk_work.h reaches cmd first)
         const NVSDK_NGX_Result r = NGX_VK_EVALUATE_DLSSG(cmd, s.fg_feature, s.fg_params, &ep, &op);
-        note_work();
+        note_other_work();   // (relink: NGX's dispatches: the next pass starts with the full barrier)
         if (NVSDK_NGX_FAILED(r)) {
             logf("vk: NVIDIA DLSS Frame Generation: its evaluation failed (%#x): ReLink's frames from now on", (unsigned)r);
             s.fg_failed = true;

@@ -89,7 +89,8 @@ DRIVER_CALLS_OK = {
 }
 
 C_COMMENT_OR_STRING = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', re.S)
-NGX_RECORD_CALL = re.compile(r"\bNGX_(?:VULKAN_\w+_EXT|VK_\w+_DLSSG)\s*\(")   # (NVIDIA NGX's create/evaluate: DLSS's, frame generation's)
+# (NVIDIA NGX's create/evaluate: DLSS's, frame generation's; (relink) and the DLSS row's FSR in vk_dlss.cpp, fsr_dispatch)
+NGX_RECORD_CALL = re.compile(r"\bNGX_(?:VULKAN_\w+_EXT|VK_\w+_DLSSG)\s*\(|\bfsr_dispatch\s*\(")
 FFX_RECORD_CALL = re.compile(r"\bl\s*\.\s*dispatch\s*\(")   # (AMD FidelityFX's ffxDispatch, through its loaded pointer)
 XESS_RECORD_CALL = re.compile(r"\bl\s*\.\s*execute\s*\(")   # (Intel XeSS's xessVKExecute, through its loaded pointer)
 NR_RECORD_CALL = re.compile(r"\bnr_(?:create|evaluate)_feature\s*\(")   # (DLSS 5's create/evaluate through NGX, vk_dlss.cpp)

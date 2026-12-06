@@ -50,6 +50,7 @@ FIXTURE = r"""
 static VkDriverId driver_id = VK_DRIVER_ID_NVIDIA_PROPRIETARY;
 static struct { VkPhysicalDevice physical = nullptr; VkPhysicalDeviceProperties props{}; } dev;
 static void logf(const char*, ...) {}
+static bool reshade_compat() { return false; }   // ((relink) ReShade not loaded: its rule keeps the compute queue off then)
 static int& row = mkwvk::test_settings().present_queue;   // (the Present queue row in the game's snapshot as the run started)
 static void vkGetPhysicalDeviceProperties2(VkPhysicalDevice, VkPhysicalDeviceProperties2* p) {
     auto* d = static_cast<VkPhysicalDeviceDriverProperties*>(p->pNext);
@@ -137,7 +138,9 @@ def main():
     assert "dev.present_queue_supported ?" in lost and "Present queue" in lost and "replay_fatal(lost);" in lost, \
         "device_lost: the way back named while the presents are on their own queue"
     dlss = (ROOT / "gpu" / "vk" / "vk_dlss.cpp").read_text(encoding="utf-8")
-    close = between(dlss, "void dlss_fg_close() {\n    // (not only where it is asked for now", "\n}\n", where="gpu/vk/vk_dlss.cpp")
+    # ((relink) ReLink's DLSS has its frame generation apart: its dlss_fg_close is empty, which takes no lock and waits on nothing)
+    close = "" if "void dlss_fg_close() {}" in dlss else \
+        between(dlss, "void dlss_fg_close() {\n    // (not only where it is asked for now", "\n}\n", where="gpu/vk/vk_dlss.cpp")
     assert "_queue_mu" not in close and "wait_idle" not in close and "present_mu" not in close, \
         "dlss_fg_close: no queue's lock taken and no idle wait, which a present stuck on its queue would hold (test_dlss_fg_exit.py)"
     print("PASS: the presents on their own compute queue only with the Present queue row On")

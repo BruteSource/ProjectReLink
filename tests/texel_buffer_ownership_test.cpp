@@ -129,6 +129,11 @@ void vkDestroyBufferView(VkDevice, VkBufferView view, const VkAllocationCallback
     assert(live.erase(view) == 1);   // (undefined error output and duplicate destruction both fail)
     destroyed_views++; destruction_order.push_back('V');
 }
+// ((relink) the recordings' values for the views a pool's change lets go, the pools' generation (vk_memory.cpp), and the
+// release of what the game freed under an import given back)
+uint64_t completed_value = 0, rec_value = 1, pools_gen = 1;
+uint64_t memory_pools_generation() { return pools_gen; }
+void release_uncovered(uint64_t, uint64_t) {}
 /* ACTUAL */
 
 VkBufferView get(nvn_tex& tex, const nvn_view* v = nullptr, bool storage = false) {
@@ -230,6 +235,12 @@ void run(const std::string& test) {
             mem_completed = 5; imports_give_back();
             assert(live.empty() && destroyed_buffers == 1 && evicted_pools.empty());
             assert(destruction_order == std::vector<char>({'V', 'B'}));
+        } else if (test == "pool-gen") {   // ((relink) a pool left the table: the views made again, an old one kept for the GPU)
+            pools_gen++, rec_value = 5;
+            auto second = get(tex);
+            assert(second && second != first && creates == 2 && live.count(first) && destroyed_views == 0);
+            completed_value = 6; assert(get(tex) == second && live.count(first));   // (recording 5 may still read it)
+            completed_value = 7; assert(get(tex) == second && !live.count(first) && destroyed_views == 1);
         } else if (test == "storage") {
             assert(get(tex, nullptr, true) == first); assert(creates == 1 && writes == 1);
             assert(written_gpu == tex.gpu && written_size == 64 && lookups == 2);

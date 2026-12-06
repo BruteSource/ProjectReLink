@@ -117,6 +117,7 @@ struct Dev {
     VkPhysicalDevice physical = handle<VkPhysicalDevice>(0x20);
     uint32_t queue_family = 0, present_family = 0;
     bool present_queue_supported = false, host_query_reset = true;
+    bool present_gate_queue = false;   // (the presents' queue the present gate's: none here)
     VkQueue queue = handle<VkQueue>(0x30), present_queue = VK_NULL_HANDLE;
     VkPhysicalDeviceProperties props{};
 } dev;

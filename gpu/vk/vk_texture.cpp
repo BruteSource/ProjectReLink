@@ -6036,51 +6036,6 @@ void full_barrier(VkCommandBuffer cmd, const char* why) {
     other_work_since_barrier = false;
 }
 
-// (relink) Scene changes made hundreds of textures in one frame (leaving the house: 562 textures in frame 2702, the way to
-// Saria: 329, then 431 at her cutscene): the replay and the GPU's ASTC decodes took that frame to 60-110 ms. Nearly all of them
-// had been registered by the game more than 30 frames before their first draw (hs176, RX_VK_LOG_PREFETCH). So each new
-// registered texture object is queued (vk_bank.cpp) and, at the start of a recording, once a frame, a few compressed ones
-// (ASTC, BC: the game's assets, never its render targets) are made and uploaded now, into this recording's uploads. A texture
-// the game writes later is uploaded again at its next use, as any other (the page marks). Not past 88% of the VRAM the driver
-// allows. RX_VK_PREFETCH=<textures a frame> (6 tried), unset or 0: off. OFF BY DEFAULT: hs177 made 1542 ahead, yet the bursts
-// stayed: the game registers a whole area's textures at its load (the bursts' were registered over 600 frames before, hs178),
-// and at the outdoor load VRAM was 6.9 of 7.26 GB (render targets, the pools' mirrors and shadows): 1489 textures were evicted
-// at once, the ones made ahead with them; the extra work a frame made the forest worse (1.55 repeats/s against 0.75)
-int64_t st_prefetched, st_prefetch_bytes;
-void texture_prefetch_some() {
-    static const int per_frame = getenv("RX_VK_PREFETCH") ? atoi(getenv("RX_VK_PREFETCH")) : 0;
-    if (per_frame <= 0) return;
-    static uint64_t done_frame = ~0ull;
-    if (frame_no == done_frame || frame_no < 300) return;
-    done_frame = frame_no;
-    {
-        // (RX_VK_PREFETCH_MAX_PCT: the share of what the driver allows past which it waits, default 88)
-        static const uint64_t pct = getenv("RX_VK_PREFETCH_MAX_PCT") ? (uint64_t)std::clamp(atoi(getenv("RX_VK_PREFETCH_MAX_PCT")), 50, 97) : 88;
-        uint64_t used = 0, allowed = 0, block_free = 0;
-        if (vram_usage(&used, &allowed, &block_free) && used > allowed / 100 * pct) return;
-    }
-    const int64_t made0 = (int64_t)st_made, bytes0 = st_bytes;
-    const auto t0 = std::chrono::steady_clock::now();
-    nvn_tex t;
-    for (int tries = 0; tries < per_frame * 16 && (int64_t)st_made - made0 < per_frame && st_bytes - bytes0 < (8ll << 20); tries++) {
-        if (std::chrono::steady_clock::now() - t0 > std::chrono::milliseconds(3)) break;
-        if (!texture_prefetch_pop(&t)) break;
-        const VkFormat f = vk_format(t.d.format).format;
-        if (!is_astc(f) && !is_bc(f)) { st_pf_skipped_fmt++; continue; }
-        if (t.d.target != NVN_TEXTURE_TARGET_2D && t.d.target != NVN_TEXTURE_TARGET_2D_ARRAY && t.d.target != NVN_TEXTURE_TARGET_CUBEMAP)
-            continue;
-        tl_prefetching = true;
-        texture_get(&t, true);
-        tl_prefetching = false;
-    }
-    st_prefetched += (int64_t)st_made - made0, st_prefetch_bytes += st_bytes - bytes0;
-    if (frame_no % 600 == 0)
-        logf("vk: textures made ahead of their first draw: %lld (%lld MB uploaded); drawn later %lld (after <60 presents %lld, <600 %lld, "
-             "<3600 %lld, more %lld), evicted before any draw %lld, made again by a draw after that %lld; skipped for their format %lld",
-             (long long)st_prefetched, (long long)(st_prefetch_bytes >> 20), (long long)st_pf_hits, (long long)st_pf_lead[0],
-             (long long)st_pf_lead[1], (long long)st_pf_lead[2], (long long)st_pf_lead[3], (long long)st_pf_evicted, (long long)st_pf_remade,
-             (long long)st_pf_skipped_fmt);
-}
 namespace {
 std::atomic<int64_t> st_pass_relaxed{0};
 std::atomic<int64_t> st_game_frag{0};
@@ -6178,6 +6133,51 @@ void texture_begin_recording(VkCommandBuffer upload, uint64_t value) {
     memory_table_begin();
     memory_rb_recording_begun();   // (which readback pages its uploads may refresh: memory_rb_refresh)
     texture_async_install();   // (igpu-fix: the background decodes done, copied in)
+}
+// (relink) Scene changes made hundreds of textures in one frame (leaving the house: 562 textures in frame 2702, the way to
+// Saria: 329, then 431 at her cutscene): the replay and the GPU's ASTC decodes took that frame to 60-110 ms. Nearly all of them
+// had been registered by the game more than 30 frames before their first draw (hs176, RX_VK_LOG_PREFETCH). So each new
+// registered texture object is queued (vk_bank.cpp) and, at the start of a recording, once a frame, a few compressed ones
+// (ASTC, BC: the game's assets, never its render targets) are made and uploaded now, into this recording's uploads. A texture
+// the game writes later is uploaded again at its next use, as any other (the page marks). Not past 88% of the VRAM the driver
+// allows. RX_VK_PREFETCH=<textures a frame> (6 tried), unset or 0: off. OFF BY DEFAULT: hs177 made 1542 ahead, yet the bursts
+// stayed: the game registers a whole area's textures at its load (the bursts' were registered over 600 frames before, hs178),
+// and at the outdoor load VRAM was 6.9 of 7.26 GB (render targets, the pools' mirrors and shadows): 1489 textures were evicted
+// at once, the ones made ahead with them; the extra work a frame made the forest worse (1.55 repeats/s against 0.75)
+int64_t st_prefetched, st_prefetch_bytes;
+void texture_prefetch_some() {
+    static const int per_frame = getenv("RX_VK_PREFETCH") ? atoi(getenv("RX_VK_PREFETCH")) : 0;
+    if (per_frame <= 0) return;
+    static uint64_t done_frame = ~0ull;
+    if (frame_no == done_frame || frame_no < 300) return;
+    done_frame = frame_no;
+    {
+        // (RX_VK_PREFETCH_MAX_PCT: the share of what the driver allows past which it waits, default 88)
+        static const uint64_t pct = getenv("RX_VK_PREFETCH_MAX_PCT") ? (uint64_t)std::clamp(atoi(getenv("RX_VK_PREFETCH_MAX_PCT")), 50, 97) : 88;
+        uint64_t used = 0, allowed = 0, block_free = 0;
+        if (vram_usage(&used, &allowed, &block_free) && used > allowed / 100 * pct) return;
+    }
+    const int64_t made0 = (int64_t)st_made, bytes0 = st_bytes;
+    const auto t0 = std::chrono::steady_clock::now();
+    nvn_tex t;
+    for (int tries = 0; tries < per_frame * 16 && (int64_t)st_made - made0 < per_frame && st_bytes - bytes0 < (8ll << 20); tries++) {
+        if (std::chrono::steady_clock::now() - t0 > std::chrono::milliseconds(3)) break;
+        if (!texture_prefetch_pop(&t)) break;
+        const VkFormat f = vk_format(t.d.format).format;
+        if (!is_astc(f) && !is_bc(f)) { st_pf_skipped_fmt++; continue; }
+        if (t.d.target != NVN_TEXTURE_TARGET_2D && t.d.target != NVN_TEXTURE_TARGET_2D_ARRAY && t.d.target != NVN_TEXTURE_TARGET_CUBEMAP)
+            continue;
+        tl_prefetching = true;
+        texture_get(&t, true);
+        tl_prefetching = false;
+    }
+    st_prefetched += (int64_t)st_made - made0, st_prefetch_bytes += st_bytes - bytes0;
+    if (frame_no % 600 == 0)
+        logf("vk: textures made ahead of their first draw: %lld (%lld MB uploaded); drawn later %lld (after <60 presents %lld, <600 %lld, "
+             "<3600 %lld, more %lld), evicted before any draw %lld, made again by a draw after that %lld; skipped for their format %lld",
+             (long long)st_prefetched, (long long)(st_prefetch_bytes >> 20), (long long)st_pf_hits, (long long)st_pf_lead[0],
+             (long long)st_pf_lead[1], (long long)st_pf_lead[2], (long long)st_pf_lead[3], (long long)st_pf_evicted, (long long)st_pf_remade,
+             (long long)st_pf_skipped_fmt);
 }
 VkCommandBuffer upload_command_buffer() {
     return upload_cmd();
@@ -8502,19 +8502,11 @@ VkBufferView texel_buffer_view(const nvn_tex* t, const nvn_view* v, bool storage
         // layer reports and a driver may fault on. RX_VK_TEXEL_FORMAT_CHECK=0: asked of the driver as before
         static const bool check = !(getenv("RX_VK_TEXEL_FORMAT_CHECK") && atoi(getenv("RX_VK_TEXEL_FORMAT_CHECK")) == 0);
         const VkFormatFeatureFlags need = storage ? VK_FORMAT_FEATURE_STORAGE_TEXEL_BUFFER_BIT : VK_FORMAT_FEATURE_UNIFORM_TEXEL_BUFFER_BIT;
+        // (and a dummy view where the device has no null descriptor: a null one is invalid there, VUID 02995)
         if (check && !(format_props(f).bufferFeatures & need)) {
             static std::atomic<int> logged{0};
             if (logged.fetch_add(1, std::memory_order_relaxed) < 8)
                 logf("vk: a %s texel buffer of format %d: the device has none, left unbound", storage ? "storage" : "uniform", (int)f);
-            return VK_NULL_HANDLE;
-        }
-    }
-    {   // (a format the device has no texel buffers of, e.g. some 3-component ones: no view rather than an invalid one; a
-        // dummy view where the device has no null descriptor)
-        if (!(format_props(f).bufferFeatures & (storage ? VK_FORMAT_FEATURE_STORAGE_TEXEL_BUFFER_BIT : VK_FORMAT_FEATURE_UNIFORM_TEXEL_BUFFER_BIT))) {
-            static std::atomic<int> logged{0};
-            if (logged.fetch_add(1, std::memory_order_relaxed) < 8)
-                logf("vk: texel buffer of format %d (%s) not supported by the device: unbound", (int)f, storage ? "storage" : "uniform");
             return dev.null_descriptor ? VK_NULL_HANDLE : dummy_texel_view(f);
         }
     }

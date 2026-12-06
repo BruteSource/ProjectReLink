@@ -53,6 +53,8 @@ def main():
              "cached-after-failure", "independent", "retirement", "eviction", "reuse-handle",
              "storage", "alignment", "zero-limit", "clamped-range", "invalid", "unsupported", "unsupported-dummy",
              "concurrent"]
+    if "texel_old_views" in texture:
+        cases.append("pool-gen")   # ((relink) views made again when a pool left the table)
     with tempfile.TemporaryDirectory(prefix="texel-buffer-ownership-") as temp:
         cpp, exe = Path(temp) / "fixture.cpp", Path(temp) / "fixture.exe"
         cpp.write_text(fixture, encoding="utf-8")

@@ -6854,7 +6854,7 @@ void release_uncovered(uint64_t lo, uint64_t hi) {   // (pools_mu held)
     };
     for (auto it = imported.lower_bound(hi); it != imported.begin();) {   // (the pools starting below hi, the last ones first)
         --it;
-        if (it->second.hi + (1ull << 30) < lo) break;   // (imports are at most 1 GB: none further down reaches lo)
+        if (it->second.hi <= lo && import_reach::beyond(live_reach, it->second.lo, lo)) break;   // (none further down reaches lo)
         note(it->second.lo, it->second.hi);
     }
     for (const auto& nh : retired_pools)
@@ -6979,7 +6979,7 @@ void imports_give_back() {   // (pools_mu held)
                 guest_pages_set(p.lo, p.hi, 0);
                 p.retired_value = mem_rec_value;   // (freed once this submission's recording is done on the GPU)
                 bytes += p.hi - p.lo;
-                evicted_pools.push_back(imported.extract(it));
+                evicted_pools.push_back(imported_take(it));   // (live_reach counts it out)
             }
             pools_gen++;
             last_pool = nullptr;
