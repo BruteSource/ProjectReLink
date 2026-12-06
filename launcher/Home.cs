@@ -21,7 +21,7 @@ public partial class MainWindow
     bool display60Possible;
 
     CheckBox Fullscreen = null!, Display60 = null!, Ultrawide = null!, FramePacing = null!, VSync = null!, Audio = null!, Handheld = null!, InvertY = null!,
-             NvidiaDlss = null!;
+             NvidiaDlss = null!, InstallDlss = null!;
     WrapPanel ResolutionGroup = null!, UpscalerGroup = null!, UpscaleGroup = null!, FrameRateGroup = null!, SpeedGroup = null!, FramegenGroup = null!, FpsCounterGroup = null!, UiLanguageGroup = null!, ThemeGroup = null!;
     Slider Sharpness = null!;
     TextBlock SharpnessText = null!, Display60Hint = null!, FolderText = null!;
@@ -58,6 +58,15 @@ public partial class MainWindow
         return panel;
     }
 
+    // (NVIDIA DLSS: the Display page's switch and the install page's, one setting, s.NvidiaDlss)
+    string DlssLabel => L("NVIDIA DLSS (cartes RTX)", "NVIDIA DLSS (RTX cards)");
+    string DlssHint(bool again) =>
+        (again ? L("Le jeu est reconstruit avec le SDK DLSS, téléchargé chez NVIDIA. ", "The game is built again with the DLSS SDK, downloaded from NVIDIA. ")
+               : L("Le jeu est construit avec le SDK DLSS, téléchargé chez NVIDIA. ", "The game is built with the DLSS SDK, downloaded from NVIDIA. "))
+        + L("L'activer, c'est accepter la licence du SDK NVIDIA DLSS (github.com/NVIDIA/DLSS). Ensuite, choisissez DLSS ou DLAA dans le menu du jeu (touche Insert, Upscaler).",
+            "Turning this on accepts NVIDIA's DLSS SDK license (github.com/NVIDIA/DLSS). Then choose DLSS or DLAA in the game's menu (Insert key, Upscaler).")
+        + (again ? "" : L(" Plus tard, l'activer dans les options reconstruit tout le jeu.", " Turning it on later in the options builds the whole game again."));
+
     void BuildHomeRows()
     {
         // ---- display
@@ -75,10 +84,11 @@ public partial class MainWindow
                     "What scales the 3D up to the screen and smooths its edges. AMD FSR 3.1 works on every graphics card, FSR 4 where the card and its driver run it; NVIDIA DLSS needs an RTX card and the NVIDIA DLSS switch below. With DLSS or DLAA, Sharpness is 40 % by default: about as crisp as the game's own. None: the 3D at full size, shown as it is drawn: nothing smoothed, nothing that trails, jagged edges."),
                   "Upscaler", (0, L("Celui du jeu", "The game's own")), (3, "AMD FSR 3.1"), (4, "AMD FSR 4"), (5, L("AMD FSR 4, AA natif", "AMD FSR 4 native AA")), (1, "NVIDIA DLSS"), (2, "NVIDIA DLAA"), (7, "Intel XeSS"), (8, L("Intel XeSS, AA natif", "Intel XeSS native AA")), (6, L("Aucun", "None")));
         UpscaleGroup = ChoiceRow(RowsDisplay, L("Filtre d'agrandissement de la fenêtre", "Window scaling filter"), L("Quand l'image est plus petite que la fenêtre.", "When the picture is smaller than the window."), "Upscale", (0, L("Simple", "Simple")), (1, "Catmull-Rom"), (2, "Lanczos"));
-        SwitchRow(RowsDisplay, L("NVIDIA DLSS (cartes RTX)", "NVIDIA DLSS (RTX cards)"),
-                  L("Le jeu est reconstruit avec le SDK DLSS, téléchargé chez NVIDIA. L'activer, c'est accepter la licence du SDK NVIDIA DLSS (github.com/NVIDIA/DLSS). Ensuite, choisissez DLSS ou DLAA dans le menu du jeu (touche Insert, Upscaler).",
-                    "The game is built again with the DLSS SDK, downloaded from NVIDIA. Turning this on accepts NVIDIA's DLSS SDK license (github.com/NVIDIA/DLSS). Then choose DLSS or DLAA in the game's menu (Insert key, Upscaler)."),
-                  out NvidiaDlss, out _);
+        SwitchRow(RowsDisplay, DlssLabel, DlssHint(again: true), out NvidiaDlss, out _);
+        // (relink, 0.7.9.5: the same switch on the install page, so DLSS is in the first build and not a second one afterwards)
+        var dlssRow = SwitchRow(InstallDlssPanel, DlssLabel, DlssHint(again: false), out InstallDlss, out _);
+        dlssRow.Padding = new Thickness(0);
+        dlssRow.BorderThickness = new Thickness(0);
 
         Sharpness = new Slider { Style = St("Line"), Minimum = 0, Maximum = 100, TickFrequency = 5, IsSnapToTickEnabled = true, Width = 210, LargeChange = 10, SmallChange = 5 };
         SharpnessText = new TextBlock { Width = 48, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Foreground = Res("BoneSoft") };
@@ -366,6 +376,14 @@ public partial class MainWindow
         foreach (var r in Radios(p))
             r.Checked += (_, _) => { if (!loading) { set((int)r.Tag); Changed(); } };
     }
+    /// The other switch of a setting shown twice set to it, its own change not run again
+    void Follow(CheckBox c, bool v)
+    {
+        var was = loading;
+        loading = true;
+        c.IsChecked = v;
+        loading = was;
+    }
     void OnSwitch(CheckBox c, Action<bool> set)
     {
         c.Checked += (_, _) => { if (!loading) { set(true); Changed(); } };
@@ -386,11 +404,18 @@ public partial class MainWindow
         OnSwitch(NvidiaDlss, v =>
         {
             s.NvidiaDlss = v;
+            Follow(InstallDlss, v);
             // (turned on with a game installed: built again now, NVIDIA's SDK fetched first; off: the next build is without it)
             // (relink, issue 200) not when the game is still built with it: turned off and on again, it has DLSS's runtime yet
             var tools = Tools.Find();
             if (v && tools != null && game == null && Game.Installed(s.Folder) && !Game.HasDlss(s.Folder))
                 Dispatcher.BeginInvoke(() => Rebuild(tools, s.Folder));
+        });
+        // (the install page's: the next build, the first one, is with NVIDIA's SDK; nothing is built from here)
+        OnSwitch(InstallDlss, v =>
+        {
+            s.NvidiaDlss = v;
+            Follow(NvidiaDlss, v);
         });
         OnPick(ResolutionGroup, v => s.Resolution = v);
         OnPick(UpscalerGroup, v =>
@@ -433,6 +458,7 @@ public partial class MainWindow
         Handheld.IsChecked = s.Handheld != 0;
         InvertY.IsChecked = s.InvertY;
         NvidiaDlss.IsChecked = s.NvidiaDlss;
+        InstallDlss.IsChecked = s.NvidiaDlss;
         Pick(ResolutionGroup, s.Resolution);
         Pick(UpscalerGroup, s.Upscaler);
         Pick(UpscaleGroup, s.Upscaling);
