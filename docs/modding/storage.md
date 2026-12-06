@@ -290,7 +290,7 @@ profile's `saves/` when there is one, else the user folder):
 ```
 
 The user folder is the one the game keeps its saves in (`~/.local/share/relink` on Linux, `%APPDATA%\ReLink`
-with the launcher on Windows: [where ReLink keeps saves](../user/saves.md#where-relink-keeps-them)). Each file is
+with the launcher on Windows: where ReLink keeps saves). Each file is
 one mod's scope, as JSON:
 
 ```json
@@ -309,7 +309,7 @@ The `<list>` of a profile is `list-` and the FNV-1a 64-bit hash, in hex, of the 
 
 ## For the launcher
 
-The launcher copies, imports, exports and backs up the game's slots ([moving your saves](../user/saves.md)); the mods' data
+The launcher copies, imports, exports and backs up the game's slots (moving your saves); the mods' data
 of a slot is `modstore/save/<user id>/slot_NN/` beside them, and should go the same way:
 
 - **Copying slot A to slot B**: replace `slot_BB/` with a copy of `slot_AA/` (or remove `slot_BB/` when A has none).

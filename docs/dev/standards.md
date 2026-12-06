@@ -56,8 +56,6 @@ A switch is an environment variable the game reads ([how switches work](referenc
   outside them, in a new folder with its own provenance note. For a deliberate refresh from upstream, say so in the
   part's note and run `python -I scripts/check_third_party.py --update <part>` in the same commit.
 - **New code is GPL-compatible** ([Licensing](../../CONTRIBUTING.md#licensing)).
-- **Recorded user-guide screenshots:** a change to recorded menu, Launcher, font or shared renderer inputs triggers the
-  [user-guide screenshot source review](../user/images/guide/README.md#developer-maintenance-plan).
 
 ### Rules the checks enforce
 

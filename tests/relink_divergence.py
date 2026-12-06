@@ -66,6 +66,6 @@ DIVERGES = {
     # (the docs and the website)
     "tests/test_no_game_title.py": ("ReLink names its game (README, workflows, RecompLauncher manifest) and has no "
                                     "website/src/lib/public-copy.ts: the rule never to name it is not ReLink's"),
-    "tests/test_guide_screenshots.py": ("the player guide's captures (docs/user/images/guide) are of the launcher the tree "
-                                        "came with, not ReLink's; its launcher and ReLink are one repository here"),
+    "tests/test_guide_screenshots.py": ("the player guide's captures (docs/user/images/guide) were of the launcher the tree "
+                                        "came with, not ReLink's, and were not taken"),
 }

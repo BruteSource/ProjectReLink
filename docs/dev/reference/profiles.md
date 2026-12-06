@@ -186,7 +186,7 @@ too, [mods](mods.md)). Only the mods and the
 trust: a mod switched that a build takes either way, or mods whose order does not matter moved, changes nothing; no
 mod with code is `builds/default`. When the Mods tab changes a mod whose code waits for a build, the menu's restart
 asks the builder over the game's channel to build first (`restart` with `build`, [build](build.md#building-again-for-the-game))
-and exits 0, and the builder builds and starts it again ([using mods](../../user/using-mods.md)).
+and exits 0, and the builder builds and starts it again (using mods).
 
 ## The settings file
 
