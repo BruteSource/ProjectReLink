@@ -31,4 +31,4 @@ ReLink.exe mod test game/mods/crt
 
 ## Why it is built in
 
-It replaces the Insert menu's CRT rows (`gpu/vk/menu/crt.cpp`), keeping their keys and places. The shaders are adapters of pinned libretro sources (`third_party/crt_shaders`); `ReLink.exe mod shaders` compiles them.
+It replaces the Insert menu's CRT rows (`gpu/vk/settings/crt.cpp`), keeping their keys and places. The shaders are adapters of pinned libretro sources (`third_party/crt_shaders`); `ReLink.exe mod shaders` compiles them.

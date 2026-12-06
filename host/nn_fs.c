@@ -1374,6 +1374,9 @@ HLE(_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci) {
             hos_log("fs: movie %s", hos_last_movie);
         }
     }
+    { const size_t n = strlen(g);   /* (game.h: the widescreen mod's movie site, told once the movie is open, so a movie
+                                       that fails to open changes nothing) */
+      if (!want_write && n > 5 && !_stricmp(g + n - 5, ".webm")) hos_movie_opened(g); }
     RET(0);
 }
 

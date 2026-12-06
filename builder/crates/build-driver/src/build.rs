@@ -296,11 +296,8 @@ fn finished_files(
     }
     // (SDL2.dll is sdl2-compat: it loads SDL3.dll from beside the exe, else no controller works. DLSS 5's forwarder
     // beside the renderer, which loads it from its own folder: a Windows build with NVIDIA's NGX SDK makes it)
-    let beside: &[&str] = if windows {
-        &["SDL2.dll", "SDL3.dll", "renhdrum.dll", build_compile::NR_FORWARDER]
-    } else {
-        &["libSDL2-2.0.so.0", "renhdrum.so"]
-    };
+    let beside: &[&str] =
+        if windows { &["SDL2.dll", "SDL3.dll", build_compile::NR_FORWARDER] } else { &["libSDL2-2.0.so.0"] };
     let mut names: Vec<String> = beside.iter().map(|s| s.to_string()).collect();
     if windows {
         // (a shared FFmpeg's DLLs, which the compile put beside the game)
@@ -320,9 +317,13 @@ fn finished_files(
     files.push((p.work.image.join("image.bin"), p.out.join("data/image.bin")));
     // (shaderc's: linked into the game's Rust, for the mods' screen effects)
     let shaderc = ["LICENSE.shaderc", "LICENSE.glslang", "LICENSE.spirv-tools", "LICENSE.spirv-headers"];
-    for (vendor, licences) in
-        [("reshade_fx", &["LICENSE.md"][..]), ("stb_image", &["LICENSE"][..]), ("shaderc", &shaderc[..])]
-    {
+    // (RenHDrum's: linked into the game's Rust, host/rumble_renhdrum.c)
+    for (vendor, licences) in [
+        ("reshade_fx", &["LICENSE.md"][..]),
+        ("stb_image", &["LICENSE"][..]),
+        ("shaderc", &shaderc[..]),
+        ("renhdrum", &["LICENSE-MIT", "LICENSE-APACHE", "NOTICE"][..]),
+    ] {
         for name in licences.iter().copied().chain(["PROVENANCE.md"]) {
             let src = p.root.join("third_party").join(vendor).join(name);
             if src.is_file() {
@@ -425,6 +426,24 @@ pub fn report_plan(o: &BuildOptions, work: &Work, jobs: usize, launching: bool, 
     }
     r.plan(plan, shaders_cached);
     unpack
+}
+
+/// What the player reads when switched mods, as the profile has them, make a function call or branch where no code is
+/// (`t`): built in, the game would stop there.
+fn no_code_error(t: &build_core::NoCode) -> Error {
+    let on: Vec<&str> = t.mods.iter().filter(|&(_, &on)| on).map(|(m, _)| m.as_str()).collect();
+    let (them, one) = if on.len() == 1 { ("it", "it") } else { ("them", "one of them") };
+    Error::player(
+        "unsafe_patch_switch",
+        format!(
+            "The ExeFS patches of {} make the game's function at {:#x} call or branch to {:#x}, where there is no code: \
+             the game would stop there. Turn {one} off in the Mods tab, or ask for a version of {them} made for this \
+             game.",
+            on.join(", "),
+            t.entry,
+            t.target
+        ),
+    )
 }
 
 /// The build `o` asks for, in `p`, by `st`'s stages, said through `r`.
@@ -588,18 +607,13 @@ pub fn build(o: &BuildOptions, p: &Places, st: &Stages, r: &Reporter) -> Result<
         });
         let rest = (|| -> Result<_> {
             let tables = p.root.join("game");
-            let patches = st.game.patches(&p.work.exefs, o.profile.as_deref(), &tables, r)?;
+            let mut patches = st.game.patches(&p.work.exefs, o.profile.as_deref(), &tables, r)?;
             if patches.applied > 0 {
                 r.log(format!("the mods' ExeFS patches: {} files applied", patches.applied));
             }
             r.progress(0.5);
-            st.game.image(
-                &p.work.exefs,
-                &patches,
-                &crate::hle::for_exefs(&p.root, &p.work.exefs, r)?,
-                &p.work.image,
-                r,
-            )?;
+            let hle = crate::hle::for_exefs(&p.root, &p.work.exefs, r)?;
+            st.game.image(&p.work.exefs, &mut patches, &hle, &p.work.image, r)?;
             r.progress(1.0);
             clock.done("read");
 
@@ -608,7 +622,7 @@ pub fn build(o: &BuildOptions, p: &Places, st: &Stages, r: &Reporter) -> Result<
                 crate::modsites::collect(o.profile.as_deref(), Some(&crate::play::mod_store()), &mut |l| r.log(l));
 
             // ---- lift
-            let ask = LiftAsk {
+            let mut ask = LiftAsk {
                 image: p.work.image.clone(),
                 gen_dir: p.work.gen_dir.clone(),
                 root: p.root.clone(),
@@ -617,11 +631,29 @@ pub fn build(o: &BuildOptions, p: &Places, st: &Stages, r: &Reporter) -> Result<
                 jobs: p.jobs,
                 store: Some(p.stores.lifts()),
                 mod_sites: crate::modsites::taken(&mod_sites),
-                // (the builder's own table: one it cannot read is its error)
-                switches: lift::whole::switches::Switches::parse(&patches.switches)
-                    .map_err(|e| Error::format("the mods' switches", e))?,
+                switches: Default::default(),
             };
-            let lifted = st.lift.lift(&ask, r)?;
+            let lifted = loop {
+                ask.switches = lift::whole::switches::Switches::parse(&patches.switches)
+                    .map_err(|e| Error::format("the mods' switches", e))?;
+                match st.lift.lift(&ask, r) {
+                    Err(Error::PatchSwitch { mods, no_code, detail })
+                        if patches.files.iter().any(|f| f.switch.is_some() && mods.contains(&f.mod_name)) =>
+                    {
+                        // (built in as the profile has them, a function is the version of their state: one that goes
+                        // where no code is would keep that, so the build stops before making the image again)
+                        let on = |m: &str| patches.files.iter().any(|f| f.mod_name == m && f.on);
+                        if let Some(t) = no_code.iter().find(|t| t.mods.iter().all(|(m, &v)| on(m) == v)) {
+                            return Err(no_code_error(t));
+                        }
+                        r.log(format!("exefs: {detail}. Fixing those mods as selected for this build."));
+                        game_files::switches::fix(&mut patches.files, &mods);
+                        patches.update_lists(&game_files::nso::Nso::load(&p.work.exefs.join("main"))?);
+                        st.game.image(&p.work.exefs, &mut patches, &hle, &p.work.image, r)?;
+                    }
+                    result => break result?,
+                }
+            };
             let lifted_list = crate::modsites::lifted(&p.work.gen_dir, !ask.mod_sites.is_empty());
             let mod_list = crate::modsites::list(&mod_sites, lifted_list.as_deref());
             clock.done("lift");
@@ -685,8 +717,10 @@ pub fn build(o: &BuildOptions, p: &Places, st: &Stages, r: &Reporter) -> Result<
         .filter(|rel| {
             let rel = rel.strip_prefix("data/").unwrap_or(rel);
             let made = crate::assets::MADE.iter().any(|m| rel == *m || rel.starts_with(&format!("{m}/")));
-            // (an older build's system mods: embedded in the program now, never read from there)
-            made || crate::sdk::is_tools(rel) || rel.starts_with(&format!("{SYSTEM_MODS}/"))
+            // (an older build's system mods: embedded in the program now, never read from there; its RenHDrum
+            // library: part of the game now)
+            let library = rel == "renhdrum.so" || rel == "renhdrum.dll";
+            made || library || crate::sdk::is_tools(rel) || rel.starts_with(&format!("{SYSTEM_MODS}/"))
         })
         .map(|rel| p.out.join(rel))
         .filter(|dst| !files.iter().any(|f| &f.1 == dst))
@@ -1026,8 +1060,8 @@ pub fn read_only(
     r.stage(Stage::Read, "Reading your game files");
     std::fs::create_dir_all(out).at(out)?;
     st.game.read_exefs(game, &work.exefs, &work.finish(), r)?;
-    let patches = st.game.patches(&work.exefs, profile, &root.join("game"), r)?;
-    st.game.image(&work.exefs, &patches, &crate::hle::for_exefs(root, &work.exefs, r)?, &work.image, r)?;
+    let mut patches = st.game.patches(&work.exefs, profile, &root.join("game"), r)?;
+    st.game.image(&work.exefs, &mut patches, &crate::hle::for_exefs(root, &work.exefs, r)?, &work.image, r)?;
     r.progress(1.0);
     Ok(())
 }

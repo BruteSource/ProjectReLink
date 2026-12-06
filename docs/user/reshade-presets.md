@@ -1,16 +1,11 @@
 # ReShade FX presets
 
-Open **Graphics → Post-processing** in the Insert menu. The **ReShade preset** row offers Off, User, ReLink's own
+Open **Graphics → Post-processing** in the menu (<kbd>F1</kbd>). The **ReShade preset** row offers Off, User, ReLink's own
 presets (Warm, Cool, HDR Vibrance, Depth View, Depth Haze and twenty Clarity presets) and the presets of the
 [mods](../modding/reshade.md) that are on. Adding, removing or switching a mod of presets changes the list at once,
 with no restart. The renderer prepares an
 effect after it sees the gameplay scene at its current size. The row shows the preparation result. If an import
 fails, the last working preset can continue at the same scene size until you select Off or another preset.
-
-During gameplay, open **Compare ReShade Preset** to see the scene with a compact toolbar. **Enabled** toggles the
-effect. Use Up and Down to move between rows and Left and Right to browse presets, or click the arrows. When you
-reach **User**, a third row lets you browse the imported INI files. **Back** returns to Graphics and restores the
-saved preset and user file.
 
 ## Clarity for the game
 
@@ -35,7 +30,7 @@ generated game's `licenses` directory. Imported presets, shaders and textures ar
 
 ## Import a preset
 
-Select User and activate **Rescan ReShade presets** to create the folders beside the active `relink_options.ini`.
+Select User and activate **Rescan ReShade presets** to create the folders in a `reshade` folder beside the active `settings.toml`.
 Place the original INI in `reshade/presets`, FX and FXH files in `reshade/shaders`, and PNG textures in
 `reshade/textures`. Rescan again and select the file on **User preset file**. The file name is saved separately so
 adding a new preset preserves the selection. Rescan also reloads the selected user preset after an edit.

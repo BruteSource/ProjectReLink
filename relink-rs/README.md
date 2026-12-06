@@ -4,11 +4,12 @@ The Rust the game links, as one staticlib (`librelink_rs.a`): it re-exports the 
 
 ## Main parts
 
-- [`src/lib.rs`](src/lib.rs): `pub use relink_game; pub use game-core;`.
+- [`src/lib.rs`](src/lib.rs): `pub use relink_game; pub use game-core; pub use renhdrum;`.
 
 ## Used by / uses
 
-Used by the game's link (the builder links it). Uses `relink-game` and `game-core`.
+Used by the game's link (the builder links it). Uses `relink-game`, `game-core` and
+[`renhdrum`](../game/crates/renhdrum/Cargo.toml) (third-party; its Opus calls are resolved by the game's libopus).
 
 ## Tests
 

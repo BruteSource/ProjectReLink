@@ -3,7 +3,7 @@
 #pragma once
 #include <stdint.h>
 
-#define LS_SETTINGS_LAYOUT 0x2dafc4e0f2347ca7ull   /* the fields' hash: a snapshot of another is refused */
+#define LS_SETTINGS_LAYOUT 0xbf15d5326c1964d3ull   /* the fields' hash: a snapshot of another is refused */
 #define LS_SETTINGS_ID_BYTES 512
 
 /* The game's settings a native side reads, as the game holds them now: the renderer gets one at its start and at
@@ -30,10 +30,14 @@ typedef struct LsSettings {
     int32_t button_prompts;                  /* button_prompts (controls: renderer, host, at the next start) */
     int32_t mouse_camera;                    /* mouse_camera (controls: host) */
     int32_t mouse_sensitivity;               /* mouse_sensitivity (controls: host) */
+    int32_t mouse_aim_sensitivity;           /* mouse_aim_sensitivity (controls: host) */
     int32_t invert_mouse_vertical;           /* invert_mouse_vertical (controls: host) */
     int32_t invert_mouse_horizontal;         /* invert_mouse_horizontal (controls: host) */
     int32_t invert_camera_x;                 /* invert_camera_x (controls: host) */
     int32_t invert_camera_y;                 /* invert_camera_y (controls: host) */
+    int32_t invert_aim_x;                    /* invert_aim_x (controls: host) */
+    int32_t invert_aim_y;                    /* invert_aim_y (controls: host) */
+    int32_t ocarina_controls;                /* ocarina_controls (controls: host) */
     int32_t camera_speed;                    /* camera_speed (controls: host) */
     int32_t controller_in_background;        /* controller_in_background (controls: host) */
     int32_t keyboard;                        /* keyboard (controls: host) */
@@ -42,6 +46,17 @@ typedef struct LsSettings {
     int32_t vibration;                       /* vibration (controls: renderer, host) */
     int32_t rumble_strength;                 /* rumble_strength (controls: host) */
     int32_t dualsense_hd_haptics;            /* dualsense_hd_haptics (controls: host) */
+    int32_t dualsense_hd_triggers;           /* dualsense_hd_triggers (controls: host) */
+    int32_t dualsense_light_bar;             /* dualsense_light_bar (controls: host) */
+    int32_t touchpad_map_pause;              /* touchpad_map_pause (controls: host) */
+    int32_t hookshot_deep_fire;              /* hookshot_deep_fire (controls: host) */
+    int32_t hookshot_cancel;                 /* hookshot_cancel (controls: host) */
+    int32_t dualsense_crisp_notes;           /* dualsense_crisp_notes (controls: host) */
+    int32_t rumble_low_boost;                /* rumble_low_boost (controls: host) */
+    int32_t xbox_rumble_direct;              /* xbox_rumble_direct (controls: host) */
+    int32_t xbox_rumble_detail;              /* xbox_rumble_detail (controls: host) */
+    int32_t xbox_rumble_accents;             /* xbox_rumble_accents (controls: host) */
+    int32_t xbox_trigger_mix;                /* xbox_trigger_mix (controls: host) */
     int32_t motion_controls;                 /* motion_controls (controls: host) */
     int32_t motion_sensitivity_x;            /* motion_sensitivity_x (controls: host) */
     int32_t motion_sensitivity_y;            /* motion_sensitivity_y (controls: host) */
@@ -76,6 +91,26 @@ typedef struct LsSettings {
     int32_t present_queue;                   /* present_queue (developer: renderer, at the next start) */
     int32_t game_queue_priority;             /* game_queue_priority (developer: renderer, at the next start) */
     int32_t robust_buffers;                  /* robust_buffers (developer: renderer, at the next start) */
+    int32_t fog_volumetric_off;              /* fog_volumetric_off (fog: renderer) */
+    int32_t fog_preset;                      /* fog_preset (fog: renderer) */
+    int32_t fog_ground_enabled;              /* fog_ground_enabled (fog: renderer) */
+    int32_t fog_ground_near_density;         /* fog_ground_near_density (fog: renderer) */
+    int32_t fog_ground_far_density;          /* fog_ground_far_density (fog: renderer) */
+    int32_t fog_ground_noise;                /* fog_ground_noise (fog: renderer) */
+    int32_t fog_ground_scattering_percent;   /* fog_ground_scattering_percent (fog: renderer) */
+    int32_t fog_ground_absorption;           /* fog_ground_absorption (fog: renderer) */
+    int32_t fog_ground_emission_percent;     /* fog_ground_emission_percent (fog: renderer) */
+    int32_t fog_sky_enabled;                 /* fog_sky_enabled (fog: renderer) */
+    int32_t fog_sky_near_density;            /* fog_sky_near_density (fog: renderer) */
+    int32_t fog_sky_far_density;             /* fog_sky_far_density (fog: renderer) */
+    int32_t fog_sky_noise;                   /* fog_sky_noise (fog: renderer) */
+    int32_t fog_sky_scattering_percent;      /* fog_sky_scattering_percent (fog: renderer) */
+    int32_t fog_sky_absorption;              /* fog_sky_absorption (fog: renderer) */
+    int32_t fog_sky_emission_percent;        /* fog_sky_emission_percent (fog: renderer) */
+    int32_t fog_ground_scattering;           /* fog_ground_scattering (fog: renderer) */
+    int32_t fog_ground_emission;             /* fog_ground_emission (fog: renderer) */
+    int32_t fog_sky_scattering;              /* fog_sky_scattering (fog: renderer) */
+    int32_t fog_sky_emission;                /* fog_sky_emission (fog: renderer) */
     int32_t game_speed;                      /* game_speed (gameplay: renderer, host) */
     int32_t fast_forward_trigger;            /* fast_forward_trigger (gameplay: host) */
     int32_t fast_forward_speed;              /* fast_forward_speed (gameplay: host) */
@@ -85,6 +120,7 @@ typedef struct LsSettings {
     int32_t fullscreen;                      /* fullscreen (graphics: renderer, host) */
     int32_t fullscreen_monitor;              /* fullscreen_monitor (graphics: renderer, host) */
     char fullscreen_monitor_id[LS_SETTINGS_ID_BYTES]; /* fullscreen_monitor (graphics: renderer, host) */
+    int32_t fullscreen_mode;                 /* fullscreen_mode (graphics: renderer) */
     int32_t vsync;                           /* vsync (graphics: renderer) */
     int32_t upscaling;                       /* upscaling (graphics: renderer) */
     int32_t frame_generation;                /* frame_generation (graphics: renderer) */
@@ -111,6 +147,7 @@ typedef struct LsSettings {
     int32_t dlss_model;                      /* dlss_model (graphics: renderer) */
     int32_t fsr4_model;                      /* fsr4_model (graphics: renderer) */
     int32_t dlss_pre_bloom;                  /* dlss_pre_bloom (graphics: renderer) */
+    int32_t game_aa;                         /* game_aa (graphics: renderer) */
     int32_t skip_upscaler_wait;              /* skip_upscaler_wait (graphics: renderer) */
     int32_t drs_min_scale;                   /* drs_min_scale (graphics: renderer) */
     int32_t resolution;                      /* resolution (graphics: renderer) */
@@ -138,6 +175,13 @@ typedef struct LsSettings {
     int32_t capture_min_mb;                  /* capture_min_mb (graphics: renderer, at the next start) */
     int32_t astc_bc_all;                     /* astc_bc_all (graphics: renderer, at the next start) */
     int32_t mirror_heat;                     /* mirror_heat (graphics: renderer, at the next start) */
+    int32_t rt_ambient_occlusion;            /* rt_ambient_occlusion (graphics: renderer) */
+    int32_t rt_sun_shadows;                  /* rt_sun_shadows (graphics: renderer) */
+    int32_t rt_lamp_shadows;                 /* rt_lamp_shadows (graphics: renderer) */
+    int32_t rt_global_illumination;          /* rt_global_illumination (graphics: renderer) */
+    int32_t rt_lantern_lights;               /* rt_lantern_lights (graphics: renderer) */
+    int32_t rt_reflections;                  /* rt_reflections (graphics: renderer) */
+    int32_t rt_reflections_roughness;        /* rt_reflections_roughness (graphics: renderer) */
     int32_t game_language;                   /* game_language (interface: renderer, host, at the next start) */
     int32_t menu_language;                   /* menu_language (interface: renderer) */
     int32_t menu_size;                       /* menu_size (interface: renderer) */
@@ -164,6 +208,7 @@ typedef struct LsSettings {
     int32_t mirror_hot_mb;                   /* mirror_hot_mb (memory-settings: renderer, at the next start) */
     int32_t mirror_small_pct;                /* mirror_small_pct (memory-settings: renderer, at the next start) */
     int32_t buffer_mirrors;                  /* buffer_mirrors (memory-settings: renderer, at the next start) */
+    int32_t sparse_keep;                     /* sparse_keep (memory-settings: renderer, at the next start) */
     int32_t texture_capture_max_mb;          /* texture_capture_max_mb (memory-settings: renderer, at the next start) */
     int32_t staging_idle_seconds;            /* staging_idle_seconds (memory-settings: renderer, at the next start) */
     int32_t staging_keep_mb;                 /* staging_keep_mb (memory-settings: renderer, at the next start) */
@@ -307,10 +352,14 @@ typedef struct LsSettings {
     X(button_prompts, "button_prompts") \
     X(mouse_camera, "mouse_camera") \
     X(mouse_sensitivity, "mouse_sensitivity") \
+    X(mouse_aim_sensitivity, "mouse_aim_sensitivity") \
     X(invert_mouse_vertical, "invert_mouse_vertical") \
     X(invert_mouse_horizontal, "invert_mouse_horizontal") \
     X(invert_camera_x, "invert_camera_x") \
     X(invert_camera_y, "invert_camera_y") \
+    X(invert_aim_x, "invert_aim_x") \
+    X(invert_aim_y, "invert_aim_y") \
+    X(ocarina_controls, "ocarina_controls") \
     X(camera_speed, "camera_speed") \
     X(controller_in_background, "controller_in_background") \
     X(keyboard, "keyboard") \
@@ -319,6 +368,17 @@ typedef struct LsSettings {
     X(vibration, "vibration") \
     X(rumble_strength, "rumble_strength") \
     X(dualsense_hd_haptics, "dualsense_hd_haptics") \
+    X(dualsense_hd_triggers, "dualsense_hd_triggers") \
+    X(dualsense_light_bar, "dualsense_light_bar") \
+    X(touchpad_map_pause, "touchpad_map_pause") \
+    X(hookshot_deep_fire, "hookshot_deep_fire") \
+    X(hookshot_cancel, "hookshot_cancel") \
+    X(dualsense_crisp_notes, "dualsense_crisp_notes") \
+    X(rumble_low_boost, "rumble_low_boost") \
+    X(xbox_rumble_direct, "xbox_rumble_direct") \
+    X(xbox_rumble_detail, "xbox_rumble_detail") \
+    X(xbox_rumble_accents, "xbox_rumble_accents") \
+    X(xbox_trigger_mix, "xbox_trigger_mix") \
     X(motion_controls, "motion_controls") \
     X(motion_sensitivity_x, "motion_sensitivity_x") \
     X(motion_sensitivity_y, "motion_sensitivity_y") \
@@ -338,6 +398,26 @@ typedef struct LsSettings {
     X(present_queue, "present_queue") \
     X(game_queue_priority, "game_queue_priority") \
     X(robust_buffers, "robust_buffers") \
+    X(fog_volumetric_off, "fog_volumetric_off") \
+    X(fog_preset, "fog_preset") \
+    X(fog_ground_enabled, "fog_ground_enabled") \
+    X(fog_ground_near_density, "fog_ground_near_density") \
+    X(fog_ground_far_density, "fog_ground_far_density") \
+    X(fog_ground_noise, "fog_ground_noise") \
+    X(fog_ground_scattering_percent, "fog_ground_scattering_percent") \
+    X(fog_ground_absorption, "fog_ground_absorption") \
+    X(fog_ground_emission_percent, "fog_ground_emission_percent") \
+    X(fog_sky_enabled, "fog_sky_enabled") \
+    X(fog_sky_near_density, "fog_sky_near_density") \
+    X(fog_sky_far_density, "fog_sky_far_density") \
+    X(fog_sky_noise, "fog_sky_noise") \
+    X(fog_sky_scattering_percent, "fog_sky_scattering_percent") \
+    X(fog_sky_absorption, "fog_sky_absorption") \
+    X(fog_sky_emission_percent, "fog_sky_emission_percent") \
+    X(fog_ground_scattering, "fog_ground_scattering") \
+    X(fog_ground_emission, "fog_ground_emission") \
+    X(fog_sky_scattering, "fog_sky_scattering") \
+    X(fog_sky_emission, "fog_sky_emission") \
     X(game_speed, "game_speed") \
     X(fast_forward_trigger, "fast_forward_trigger") \
     X(fast_forward_speed, "fast_forward_speed") \
@@ -345,6 +425,7 @@ typedef struct LsSettings {
     X(nfc_tag, "nfc_tag") \
     X(anisotropic_filtering, "anisotropic_filtering") \
     X(fullscreen, "fullscreen") \
+    X(fullscreen_mode, "fullscreen_mode") \
     X(vsync, "vsync") \
     X(upscaling, "upscaling") \
     X(frame_generation, "frame_generation") \
@@ -367,6 +448,7 @@ typedef struct LsSettings {
     X(dlss_model, "dlss_model") \
     X(fsr4_model, "fsr4_model") \
     X(dlss_pre_bloom, "dlss_pre_bloom") \
+    X(game_aa, "game_aa") \
     X(skip_upscaler_wait, "skip_upscaler_wait") \
     X(drs_min_scale, "drs_min_scale") \
     X(resolution, "resolution") \
@@ -394,6 +476,13 @@ typedef struct LsSettings {
     X(capture_min_mb, "capture_min_mb") \
     X(astc_bc_all, "astc_bc_all") \
     X(mirror_heat, "mirror_heat") \
+    X(rt_ambient_occlusion, "rt_ambient_occlusion") \
+    X(rt_sun_shadows, "rt_sun_shadows") \
+    X(rt_lamp_shadows, "rt_lamp_shadows") \
+    X(rt_global_illumination, "rt_global_illumination") \
+    X(rt_lantern_lights, "rt_lantern_lights") \
+    X(rt_reflections, "rt_reflections") \
+    X(rt_reflections_roughness, "rt_reflections_roughness") \
     X(menu_language, "menu_language") \
     X(menu_size, "menu_size") \
     X(compact_menu, "compact_menu") \
@@ -419,6 +508,7 @@ typedef struct LsSettings {
     X(mirror_hot_mb, "mirror_hot_mb") \
     X(mirror_small_pct, "mirror_small_pct") \
     X(buffer_mirrors, "buffer_mirrors") \
+    X(sparse_keep, "sparse_keep") \
     X(texture_capture_max_mb, "texture_capture_max_mb") \
     X(staging_idle_seconds, "staging_idle_seconds") \
     X(staging_keep_mb, "staging_keep_mb") \

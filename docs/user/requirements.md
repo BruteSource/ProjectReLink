@@ -4,10 +4,7 @@
 `romfs` and `exefs` folders, and keep it where it is: the game reads its files from it. Other game versions are not
 supported.
 
-These are estimates from players' reports, not a promise of a frame rate: the game runs on more than this, and
-performance depends on the resolution and settings you choose.
-
-| Component | Minimum | Recommended |
+| | Minimum | Recommended |
 |---|---|---|
 | **Operating system** | **64-bit Windows 10 / 11** (ReLink's releases are for Windows). | Same. |
 | **Processor** | A 6-core CPU, such as an AMD Ryzen 5 2600 or Intel Core i5-8400 (older CPUs: see below). | AMD Ryzen 7 7800X3D or Intel Core i5-13600K. |
@@ -21,10 +18,14 @@ performance depends on the resolution and settings you choose.
 so even a 16 GB PC can need swap. Leave room for the desktop and other programs. Swap can prevent an out-of-memory exit,
 but it is not extra RAM: heavy swapping can make the whole desktop unresponsive.
 
-**Below the minimum:** a laptop with Intel UHD graphics and a 4-thread CPU has been reported to start, at about 35 fps on
-the title screen and with crashes in Intel's driver. See
-[Windows, Intel: the game closes in the first scene](common-issues.md#windows-intel-the-game-closes-in-the-first-scene)
-for what to set.
+- **4 GB of video memory** should also work, with the in-game *Minimum (4GB)* quality preset.
+- **No mesh shaders** (before NVIDIA's RTX 20 series or AMD's RX 6000 series): the game still runs, more slowly.
+- **No AVX2** (some older or budget CPUs): releases won't build. In the launcher, choose the **Main** channel instead:
+  it compiles for your CPU, and takes longer.
+- **12 GB of memory:** use a lower quality preset, close other programs, and keep swap (the page file) on. Swap avoids
+  a crash when memory runs short, but is slow.
+- **A hard drive:** it works, but builds are slower. About 2 GB of it stays for quick updates
+  ([how it adds up](../dev/reference/build.md#disk-space)).
 
 **Drivers:** an up-to-date graphics driver with Vulkan 1.3. 
 **We do not host, store, or distribute game files.** You need your own supported copy, and ReLink builds it on your

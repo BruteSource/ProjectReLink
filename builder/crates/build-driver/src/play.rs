@@ -28,7 +28,9 @@
 
 use crate::folder::{Record, Stamp};
 use crate::{BuildOptions, GameSource, Upscaler};
+use build_core::lock::SaveLock;
 use build_core::{Error, Result};
+use game_files::code_mods::Scan;
 use std::path::{Path, PathBuf};
 
 /// The names relink-builder plays by with any arguments (RecompLauncher's zip, relink-packager's `release
@@ -52,6 +54,12 @@ pub fn mod_store() -> PathBuf {
 #[must_use]
 pub fn mods_stamp(profile: &Path) -> Option<String> {
     game_files::code_mods::mods_stamp(profile, Some(&mod_store()))
+}
+
+/// The mods with code of the profile at `profile`, found once (its pins read from [`mod_store`]): the game folder's
+/// name ([`mods_stamp`]) and the mods now ([`rebuild_reason`]) of one check.
+fn mods_of(profile: &Path) -> Scan {
+    Scan::read(Some(profile), Some(&mod_store()))
 }
 /// The default profile's folder in a version folder.
 pub const PROFILE: &str = "profile";
@@ -654,11 +662,16 @@ pub fn game_stamp(game: &Path) -> String {
 /// The stamp a build of profile `p` (at `profile`) by builder `builder` (its version
 /// and source: [`check`]'s) records.
 pub fn stamp(profile: &Path, p: &Profile, builder: &str) -> Stamp {
+    stamp_of(profile, p, builder, &mods_of(profile))
+}
+
+/// [`stamp`], with the profile's mods `mods` found already ([`mods_of`]).
+fn stamp_of(profile: &Path, p: &Profile, builder: &str, mods: &Scan) -> Stamp {
     Stamp {
         builder: builder.to_string(),
         profile: p.key(profile),
         game: p.game_in(profile).map(|g| game_stamp(&g)).unwrap_or_default(),
-        mods: mods_stamp(profile),
+        mods: mods.mods_stamp(),
     }
 }
 
@@ -675,7 +688,8 @@ pub enum RebuildReason {
     Profile,
     /// The player's copy changed (size, time, file).
     Game,
-    /// The mods that need a build changed ([`mods_stamp`]).
+    /// The mods that need a build changed: another folder's ([`mods_stamp`]), or in this one what the last build took
+    /// (its record's mods, `mods_stamp::compare`d with `game_files::code_mods::current_stamp`).
     Mods,
     /// The shaders are to be prepared again (a new driver, another GPU: crate::shaders::would_prepare).
     Shaders,
@@ -726,9 +740,10 @@ pub fn check(
     builder: &str,
     get: impl Fn(&str) -> Option<String>,
 ) -> Option<RebuildReason> {
-    let now = stamp(profile, p, builder);
+    let mods = mods_of(profile);
+    let now = stamp_of(profile, p, builder, &mods);
     let folder = game_folder(version, now.mods.as_deref());
-    rebuild_reason(&now, &folder, profile, p.prepare_shaders, retries_streamline(p, &get), get)
+    rebuild_reason(&now, &folder, profile, &mods, p.prepare_shaders, retries_streamline(p, &get), get)
 }
 
 /// Whether a play of profile `p` tries Streamline's runtime again when the last build left it out: it wants it, and
@@ -740,13 +755,15 @@ fn retries_streamline(p: &Profile, get: &impl Fn(&str) -> Option<String>) -> boo
         && crate::runtimes::sl_retry_due(&crate::layout::cache_root(get), std::time::SystemTime::now())
 }
 
-/// Why the game folder `folder` is not current for stamp `now`, or `None`. `prepare`: whether the profile has its
-/// builds prepare the shaders: when it does not, the shaders' state is never a reason (it was: a profile built with
-/// preparation off was built again at every start, its shaders never prepared). `streamline`: [`retries_streamline`].
+/// Why the game folder `folder` is not current for stamp `now`, or `None`. `mods`: the profile's mods, found once for
+/// `now` ([`mods_of`]). `prepare`: whether the profile has its builds prepare the shaders: when it does not, the
+/// shaders' state is never a reason (it was: a profile built with preparation off was built again at every start, its
+/// shaders never prepared). `streamline`: [`retries_streamline`].
 fn rebuild_reason(
     now: &Stamp,
     folder: &Path,
     profile: &Path,
+    mods: &Scan,
     prepare: bool,
     streamline: bool,
     get: impl Fn(&str) -> Option<String>,
@@ -767,6 +784,13 @@ fn rebuild_reason(
         return Some(RebuildReason::Game);
     }
     if now.mods.is_some() && was.mods != now.mods {
+        return Some(RebuildReason::Mods);
+    }
+    // (in the folder the mods name, what the build took against what the game would take now: a patch mod turned on
+    // or off names the same folder, and only patches the build fixed in need it again, as the game's start finds)
+    if let Some(built) = &rec.mods
+        && !::mods_stamp::compare(built, &mods.current_stamp(folder)).is_empty()
+    {
         return Some(RebuildReason::Mods);
     }
     let windows = program.extension().is_some_and(|e| e == "exe");
@@ -825,10 +849,12 @@ pub fn ensure_built(
         }
     }
     let t = std::time::Instant::now();
-    let current = stamp(profile, p, builder);
+    let mods = mods_of(profile);
+    let current = stamp_of(profile, p, builder, &mods);
     let folder = game_folder(version, current.mods.as_deref());
-    let stale = force
-        .or_else(|| rebuild_reason(&current, &folder, profile, p.prepare_shaders, retries_streamline(p, &get), get));
+    let stale = force.or_else(|| {
+        rebuild_reason(&current, &folder, profile, &mods, p.prepare_shaders, retries_streamline(p, &get), get)
+    });
     checked(stale, t.elapsed());
     if let Some(why) = stale {
         let mut o = options_for(profile, p, current, folder).map_err(|e| e.to_string())?;
@@ -933,12 +959,26 @@ pub enum Played {
     StartFailed(String),
     /// A folder of the profile the game writes in can't be used (`profile_unwritable`): its text.
     ProfileUnusable(String),
+    /// The profile's saves still held by another program after [`build_core::lock::SAVE_WAIT`] (`saves_busy`: the
+    /// launcher changing a save): its text. The game is not started.
+    SavesBusy(String),
+}
+
+/// The sentence for the player when the saves of profile `profile` stay held ([`Played::SavesBusy`]).
+fn saves_busy(profile: &Path) -> String {
+    format!(
+        "ReLink did not start the game: the launcher is changing a save of the profile in {}. Wait for it to finish, \
+         then play again.",
+        profile.display()
+    )
 }
 
 /// Plays profile `p` (at `profile`) in the version folder at `version` for builder `builder` with the game's arguments
 /// `args`: the fast check, the update only when it says so, the game (given the profile in [`PROFILE_VAR`] alone: the
 /// game keeps its saves in `<profile>/saves` and its settings in `<profile>/settings/settings.toml`; the player's earlier saves
 /// copied in first, [`carry_saves`]);
+/// each game's run with the profile's saves held ([`SaveLock`], the launcher's save lock, waited for at most
+/// [`build_core::lock::SAVE_WAIT`]: [`Played::SavesBusy`] when it stays held);
 /// after the game asked to be started again (`restart`) and exited normally (0), the game again with the same
 /// arguments, through the fast check as any start, and built first when it asked for a build (at most
 /// [`MAX_RESTARTS`] builds in a row). `get`: the environment, for the shaders' key and the earlier saves. `checked`: told
@@ -991,7 +1031,17 @@ pub fn play(
         }
         let program = game_program(&folder);
         let again = restarts_asked > 0;
-        let Started { status, restart } = match host.start(&program, &game_args, &profile, again) {
+        // (the saves held while the game runs, the launcher's save lock: no save transfer of the launcher replaces a
+        // save under it, even a game started without the launcher. Taken after the update, not across it, so a build
+        // keeps no edit out; waited for, as the launcher lets its own go once this builder runs)
+        let held = match SaveLock::take_within(&profile, build_core::lock::SAVE_WAIT) {
+            Ok(Some(held)) => held,
+            Ok(None) => return Played::SavesBusy(saves_busy(&profile)),
+            Err(e) => return Played::ProfileUnusable(e.to_string()),
+        };
+        let started = host.start(&program, &game_args, &profile, again);
+        drop(held);
+        let Started { status, restart } = match started {
             Ok(s) => s,
             Err(e) => return Played::StartFailed(format!("{}: {e}", program.display())),
         };
@@ -1204,7 +1254,110 @@ mod tests {
         assert_eq!(on.len(), 16);
         assert_eq!(mods_stamp(&prof).as_deref(), Some(on.as_str()), "the same mods: the same build");
         std::fs::write(prof.join("profile.json"), r#"{"v": 1, "mods": [{"id": "x/code", "on": false}]}"#).unwrap();
-        assert_eq!(mods_stamp(&prof), None, "switched off in the profile: no patch taken");
+        assert_eq!(mods_stamp(&prof).as_deref(), Some(on.as_str()), "switched off in the profile: its patches count");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// A patch mod turned off or on keeps the profile's game folder: a switch's patches (`exefs_switch.txt`) are built
+    /// in either way, so the restart is no build there; patches the build fixed in (no switch) are built again in it.
+    #[test]
+    fn turning_a_patch_mod_off_or_on_keeps_its_game_folder() {
+        let d = scratch("play-switch-folder");
+        let (prof, p) = built(&d, "b1");
+        let m = prof.join("mods/code");
+        std::fs::create_dir_all(m.join("exefs")).unwrap();
+        std::fs::write(m.join("mod.toml"), b"id = \"x/code\"\npermissions = [\"exefs\"]\n").unwrap();
+        std::fs::write(m.join("exefs/E0.ips"), b"PATCHEOF").unwrap();
+        let hash = game_files::code_mods::code_hash(&[("exefs/E0.ips".to_owned(), b"PATCHEOF".to_vec())]);
+        let from = ::code_mods::from_content(&::code_mods::InTree { tree: &::code_mods::Fs, dir: &m });
+        let trust = format!(r#"{{"mods": [{{"id": "x/code", "from": "{from}", "accepted": "{hash}"}}]}}"#);
+        std::fs::write(prof.join("trust.json"), trust).unwrap();
+        let set = |on: bool| {
+            let list = format!(r#"{{"v": 1, "mods": [{{"id": "x/code", "on": {on}}}]}}"#);
+            std::fs::write(prof.join(PROFILE_FILE), list).unwrap();
+        };
+        // (the folder as a build of the profile now leaves it, with the switch table `table`)
+        let build = |table: &str| {
+            let folder = game_folder(&d, mods_stamp(&prof).as_deref());
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(game_program(&folder), b"game").unwrap();
+            std::fs::write(folder.join(game_files::switches::FILE), table).unwrap();
+            let mut rec = Record::new("v1", &GameSource::Nup(d.join("g.nup")), &[]);
+            rec.stamp = Some(stamp(&prof, &p, "b1"));
+            rec.mods = Some(game_files::code_mods::stamp(Some(&prof), Some(&mod_store()), table));
+            rec.write(&folder).unwrap();
+        };
+        set(true);
+        let on = mods_stamp(&prof).expect("an accepted patch mod: a build of its own");
+        build("switch\t0\tx/code\nwrite\t10\t00\tgame\nwrite\t10\t01\t0\n");
+        assert_eq!(check(&d, &prof, &p, "b1", no_prepare), None, "built, on");
+        set(false);
+        assert_eq!(mods_stamp(&prof).as_deref(), Some(on.as_str()), "turned off: the same game folder");
+        assert_eq!(check(&d, &prof, &p, "b1", no_prepare), None, "its patches a switch there: no build");
+        set(true);
+        assert_eq!(check(&d, &prof, &p, "b1", no_prepare), None, "on again: no build");
+        // (built with its patches fixed in, no switch: turned off, built again in the same folder)
+        build("");
+        assert_eq!(check(&d, &prof, &p, "b1", no_prepare), None, "built fixed, on");
+        set(false);
+        assert_eq!(check(&d, &prof, &p, "b1", no_prepare), Some(RebuildReason::Mods), "fixed patches turned off");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// A mod of the emulators' layout and its converted copy (the same patches, a manifest of its own), both accepted:
+    /// turning the copy off or on keeps the game folder too. The build takes the original only while the copy is off
+    /// (`game_files::code_mods::ordered`, the game's rule), so each switch is built again in that folder, as the fast
+    /// check finds from its record.
+    #[test]
+    fn turning_a_converted_copy_off_or_on_keeps_its_game_folder() {
+        let d = scratch("play-switch-copy");
+        let (prof, p) = built(&d, "b1");
+        let mods = prof.join("mods");
+        let put = |rel: &str, bytes: &[u8]| {
+            let f = mods.join(rel);
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+            std::fs::write(f, bytes).unwrap();
+        };
+        put("My Mod/exefs/E0.ips", b"PATCHEOF");
+        put("local~my-mod/mod.toml", b"id = \"local/my-mod\"\npermissions = [\"exefs\"]\n");
+        put("local~my-mod/exefs/E0.ips", b"PATCHEOF");
+        let hash = game_files::code_mods::code_hash(&[("exefs/E0.ips".to_owned(), b"PATCHEOF".to_vec())]);
+        let from = |dir: &str| {
+            ::code_mods::from_content(&::code_mods::InTree { tree: &::code_mods::Fs, dir: &mods.join(dir) })
+        };
+        let trust = format!(
+            r#"{{"mods": [{{"id": "local/My Mod", "from": "{}", "accepted": "{hash}"}}, {{"id": "local/my-mod", "from": "{}", "accepted": "{hash}"}}]}}"#,
+            from("My Mod"),
+            from("local~my-mod")
+        );
+        std::fs::write(prof.join("trust.json"), trust).unwrap();
+        let set = |on: bool| {
+            let list = format!(r#"{{"v": 1, "mods": [{{"id": "local/my-mod", "on": {on}}}]}}"#);
+            std::fs::write(prof.join(PROFILE_FILE), list).unwrap();
+        };
+        // (the folder as a build of the profile now leaves it, each mod a switch)
+        let build = |table: &str| {
+            let folder = game_folder(&d, mods_stamp(&prof).as_deref());
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(game_program(&folder), b"game").unwrap();
+            std::fs::write(folder.join(game_files::switches::FILE), table).unwrap();
+            let mut rec = Record::new("v1", &GameSource::Nup(d.join("g.nup")), &[]);
+            rec.stamp = Some(stamp(&prof, &p, "b1"));
+            rec.mods = Some(game_files::code_mods::stamp(Some(&prof), Some(&mod_store()), table));
+            rec.write(&folder).unwrap();
+        };
+        set(true);
+        let on = mods_stamp(&prof).expect("an accepted copy: a build of its own");
+        build("switch\t0\tlocal/my-mod\nwrite\t10\t00\tgame\nwrite\t10\t01\t0\n");
+        assert_eq!(check(&d, &prof, &p, "b1", no_prepare), None, "built, the copy on");
+        set(false);
+        assert_eq!(mods_stamp(&prof).as_deref(), Some(on.as_str()), "the copy turned off: the same game folder");
+        assert_eq!(check(&d, &prof, &p, "b1", no_prepare), Some(RebuildReason::Mods), "the original comes in");
+        build("switch\t0\tlocal/My Mod\nswitch\t1\tlocal/my-mod\nwrite\t10\t00\tgame\nwrite\t10\t01\t0\n");
+        assert_eq!(check(&d, &prof, &p, "b1", no_prepare), None, "built, the copy off");
+        set(true);
+        assert_eq!(mods_stamp(&prof).as_deref(), Some(on.as_str()), "the copy on again: the same game folder");
+        assert_eq!(check(&d, &prof, &p, "b1", no_prepare), Some(RebuildReason::Mods), "the original left to it again");
         std::fs::remove_dir_all(&d).unwrap();
     }
 
@@ -1445,10 +1598,18 @@ mod tests {
             rec.streamline = state.map(str::to_string);
             rec.write(&folder).unwrap();
             let want = retried.then_some(RebuildReason::Streamline);
-            assert_eq!(rebuild_reason(&now, &folder, &prof, true, true, no_prepare), want, "{state:?}");
-            assert_eq!(rebuild_reason(&now, &folder, &prof, true, false, no_prepare), None, "{state:?}: not wanted");
             assert_eq!(
-                rebuild_reason(&now, &folder, &prof, true, true, own),
+                rebuild_reason(&now, &folder, &prof, &mods_of(&prof), true, true, no_prepare),
+                want,
+                "{state:?}"
+            );
+            assert_eq!(
+                rebuild_reason(&now, &folder, &prof, &mods_of(&prof), true, false, no_prepare),
+                None,
+                "{state:?}: not wanted"
+            );
+            assert_eq!(
+                rebuild_reason(&now, &folder, &prof, &mods_of(&prof), true, true, own),
                 None,
                 "{state:?}: the developer's own SDK"
             );
@@ -1495,7 +1656,7 @@ mod tests {
         crate::shaders::remember(&dir, Some(&prof), windows, level, none);
         let now = stamp(&prof, &p, "b1");
         assert_eq!(
-            rebuild_reason(&now, &folder, &prof, true, false, none),
+            rebuild_reason(&now, &folder, &prof, &mods_of(&prof), true, false, none),
             None,
             "prepared for the profile's settings"
         );
@@ -1507,16 +1668,23 @@ mod tests {
             "[\"system/hdr\"]\nhdr = \"native-the-game-s\"\nhdr_tone_mapper = \"psychov35\"\n",
         )
         .unwrap();
-        assert_eq!(rebuild_reason(&now, &folder, &prof, true, false, none), Some(RebuildReason::Shaders));
+        assert_eq!(
+            rebuild_reason(&now, &folder, &prof, &mods_of(&prof), true, false, none),
+            Some(RebuildReason::Shaders)
+        );
         let mut rec = Record::read(&folder).unwrap();
         rec.streamline = Some(crate::runtimes::SL_SKIPPED.to_string());
         rec.write(&folder).unwrap();
         assert_eq!(
-            rebuild_reason(&now, &folder, &prof, true, true, none),
+            rebuild_reason(&now, &folder, &prof, &mods_of(&prof), true, true, none),
             Some(RebuildReason::Streamline),
             "the runtime to try again first"
         );
-        assert_eq!(rebuild_reason(&now, &folder, &prof, true, false, none), Some(RebuildReason::Shaders), "not due");
+        assert_eq!(
+            rebuild_reason(&now, &folder, &prof, &mods_of(&prof), true, false, none),
+            Some(RebuildReason::Shaders),
+            "not due"
+        );
         // (the routine a play runs: a whole update, with the runtime and the profile the preparation reads; Windows
         // alone wants Streamline)
         if cfg!(windows) {
@@ -1721,6 +1889,8 @@ mod tests {
         updates: Vec<RebuildReason>,
         starts: Vec<(Vec<String>, PathBuf)>,
         again: Vec<bool>,
+        /// At each start: whether the profile's saves were held (another take of their lock refused).
+        saves_held: Vec<bool>,
         fail_update: bool,
         too_many: bool,
     }
@@ -1745,6 +1915,7 @@ mod tests {
         fn start(&mut self, _: &Path, args: &[String], profile: &Path, again: bool) -> std::io::Result<Started> {
             self.starts.push((args.to_vec(), profile.to_path_buf()));
             self.again.push(again);
+            self.saves_held.push(SaveLock::take(profile).unwrap().is_none());
             let (status, restart) = if self.statuses.is_empty() { (0, Restart::No) } else { self.statuses.remove(0) };
             Ok(Started { status, restart })
         }
@@ -1755,6 +1926,40 @@ mod tests {
 
     fn fake(statuses: &[(i32, Restart)]) -> Fake {
         Fake { statuses: statuses.to_vec(), ..Fake::default() }
+    }
+
+    #[test]
+    fn the_game_runs_with_the_saves_held_and_waits_for_an_edit_of_them() {
+        // (the launcher edits a save under the same lock, so no edit replaces a save
+        // under a running game, even one started without the launcher)
+        let d = scratch("play-save-lock");
+        let prof = d.join(PROFILE);
+        std::fs::create_dir_all(&prof).unwrap();
+        std::fs::write(d.join("g.nup"), b"nup").unwrap();
+        let p = Profile::new(d.join("g.nup"));
+        p.write(&prof).unwrap();
+        // (held at each start, a restart's too, and let go once the game has ended)
+        let mut h = fake(&[(0, Restart::Start), (0, Restart::No)]);
+        let r = play(&d, &prof, &p, "b1", &[], &no_prepare, &mut h, &mut |_, _| {});
+        assert_eq!((r, h.saves_held.as_slice()), (Played::Exited(0), &[true, true][..]));
+        assert!(SaveLock::take(&prof).unwrap().is_some(), "let go after the game");
+        // (an edit holding them as the game is to start: waited for, then the game starts with them held)
+        let edit = SaveLock::take(&prof).unwrap().expect("free");
+        let let_go = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            drop(edit);
+        });
+        let mut h = fake(&[]);
+        let r = play(&d, &prof, &p, "b1", &[], &no_prepare, &mut h, &mut |_, _| {});
+        let_go.join().unwrap();
+        assert_eq!((r, h.saves_held.as_slice()), (Played::Exited(0), &[true][..]));
+        // (an edit that never lets go: the game is not started, and the player is told why)
+        let edit = SaveLock::take(&prof).unwrap().expect("free");
+        let mut h = fake(&[]);
+        let r = play(&d, &prof, &p, "b1", &[], &no_prepare, &mut h, &mut |_, _| {});
+        assert_eq!((r, h.starts.len()), (Played::SavesBusy(saves_busy(&prof)), 0));
+        drop(edit);
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

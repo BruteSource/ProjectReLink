@@ -20,7 +20,7 @@
 #include <cstring>
 #include <mutex>
 
-#include "vk_menu.h"
+#include "settings/options.h"
 #include "vk_framegen.h"   // (relink: framegen_on, antilag_use_main_queue)
 
 namespace mkwvk {
@@ -48,7 +48,7 @@ AntiLag& al() {
 
 bool wanted() {
     static const char* e = getenv("RX_VK_ANTILAG");
-    return (e && *e ? atoi(e) : menu_antilag()) > 0;
+    return (e && *e ? atoi(e) : antilag_row()) > 0;
 }
 
 /// The mode to the driver, with one of the frame's stages or none (the mode alone)

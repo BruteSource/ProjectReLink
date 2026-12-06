@@ -5,8 +5,9 @@
 //!
 //! The game makes the same hash of the same files (`api::loader`'s `code_status`, through `code_mods` too), so a mod is
 //! taken by the build exactly when the game's Mods tab would hold it for a build: accepted as it is now, and not built
-//! in yet. Only manifest mods: a mod in the emulators' layout is never read here (`ReLink.exe mod import`,
-//! [`crate::mod_layout`]).
+//! in yet. A mod in the emulators' layout with code in its `exefs/` is one of them (`code_mods::plain_code`). A patch
+//! set (`atmosphere/exefs_patches/<name>/`, its files in the folder, no `exefs/`) is not, until `ReLink.exe mod
+//! import` copies its files into a manifest mod's `exefs/`.
 
 use crate::patches;
 use std::path::{Path, PathBuf};
@@ -23,15 +24,16 @@ pub const DEFAULT_BUILD: &str = "default";
 /// the version's game folder ([`game_folder`]), and the check compares it with the one the last update recorded. None
 /// when no mod's code is taken: the profile plays `builds/default`. The one rule: the builder's play and the tools'
 /// reading of what the game will do (`ReLink.exe mod installed`) take it.
+///
+/// A mod's ExeFS patches count whether it is on or off (each mod as if a switch: `mods_stamp::stamp`), so turning a
+/// patch mod on or off keeps the folder: a build puts a switch's patches in either way and the game sets them at its
+/// start, and patches a build fixed in (no switch) are built again there, as the fast check finds from its record
+/// (`build_driver::play::check`). A mod's code module still counts only while it is on. A mod of the emulators' layout
+/// whose patches an accepted copy brings is left out whether the copy is on or off (the build takes the original only
+/// while the copy is off: [`ordered`]), so turning the copy off or on keeps the folder too, and is built again there.
 #[must_use]
 pub fn mods_stamp(profile: &Path, store: Option<&Path>) -> Option<String> {
-    let layout = profile_mods::Layout::new(profile);
-    let choices = Choices::read(Some(profile));
-    let mods = ordered(Some(profile), store, &choices);
-    let from: Vec<(String, String)> = mods.iter().map(|m| (m.id.clone(), m.from.clone())).collect();
-    let stamp = profile_mods::stamp(&layout, &found_of(mods, &choices), &from, &[]);
-    // (a folder's name: the list's hash, short; the build record keeps the whole stamp)
-    (!stamp.mods.is_empty()).then(|| stamp.hash.get(..16).unwrap_or(&stamp.hash).to_owned())
+    Scan::read(Some(profile), store).mods_stamp()
 }
 
 /// The game folder of the version folder at `version` for the code mods' stamp `mods`: `builds/<stamp>`, or
@@ -119,10 +121,50 @@ impl Choices {
 /// id).
 #[must_use]
 pub fn ordered(profile: Option<&Path>, store: Option<&Path>, choices: &Choices) -> Vec<ManifestMod> {
+    let mods = hashed(profile, store);
+    kept(&mods, choices, |id| choices.place(id).1).into_iter().map(|h| h.m.clone()).collect()
+}
+
+/// A mod `code_mods::find` found, with what [`ordered`]'s rule and the stamps read of it, made once: whether it is of
+/// the emulators' layout, its code's hash ([`code_hash`], none without code files) and its patches'
+/// (`code_mods::patch_hash`).
+struct Hashed {
+    m: ManifestMod,
+    plain: bool,
+    code: Option<String>,
+    patches: Option<String>,
+}
+
+/// Every manifest mod of the profile at `profile` (none: no mods) as the game finds it, its pins in the mod store at
+/// `store`, hashed ([`Hashed`]).
+fn hashed(profile: Option<&Path>, store: Option<&Path>) -> Vec<Hashed> {
     let Some(dir) = profile else { return Vec::new() };
-    let mut mods = code_mods::find(dir, store);
-    mods.sort_by(|a, b| (choices.place(&a.id).0, &a.id).cmp(&(choices.place(&b.id).0, &b.id)));
-    mods
+    code_mods::find(dir, store)
+        .into_iter()
+        .map(|m| Hashed {
+            plain: m.place == Place::Folder && !::code_mods::has_manifest(&m.path),
+            code: (!m.files.is_empty()).then(|| code_hash(&m.files)),
+            patches: ::code_mods::patch_hash(&m.files),
+            m,
+        })
+        .collect()
+}
+
+/// [`ordered`]'s rule over `mods`: those it keeps, in the list's order (those it does not name after, by id). `on`
+/// says whether a mod is on, for a copy that brings an original's patches.
+fn kept<'a>(mods: &'a [Hashed], choices: &Choices, on: impl Fn(&str) -> bool) -> Vec<&'a Hashed> {
+    // (a mod of the emulators' layout is left to a copy of its patches that brings them: one switched on whose code
+    // the player accepted, as the game's `code_status` chooses. A copy off or not accepted takes nothing's place)
+    let brought: Vec<&str> = mods
+        .iter()
+        .filter(|h| !h.plain && choices.broken.is_empty() && on(&h.m.id))
+        .filter(|h| h.code.as_deref().is_some_and(|c| choices.is_accepted(&h.m.id, &h.m.from, c)))
+        .filter_map(|h| h.patches.as_deref())
+        .collect();
+    let mut out: Vec<&Hashed> =
+        mods.iter().filter(|h| !(h.plain && h.patches.as_deref().is_some_and(|p| brought.contains(&p)))).collect();
+    out.sort_by(|a, b| (choices.place(&a.m.id).0, &a.m.id).cmp(&(choices.place(&b.m.id).0, &b.m.id)));
+    out
 }
 
 /// The mods' stamp for the game folder's record (`mods-stamp`, the game's own compute: `api::loader`'s
@@ -131,38 +173,25 @@ pub fn ordered(profile: Option<&Path>, store: Option<&Path>, choices: &Choices) 
 /// for none) the build made.
 #[must_use]
 pub fn stamp(profile: Option<&Path>, store: Option<&Path>, switches: &str) -> mods_stamp::Stamp {
-    let choices = Choices::read(profile);
-    let found = found_with(profile, store, &choices);
-    let switched = mods_stamp::switch_mods(switches);
-    mods_stamp::stamp(
-        &found,
-        mods_stamp::Choices { list: &choices.order, switches: &switched, broken: !choices.broken.is_empty() },
-    )
+    Scan::read(profile, store).stamp(switches)
 }
 
 /// Every manifest mod with code the build finds in the profile at `profile`, as [`stamp`] hands them to `mods-stamp`,
 /// each with its acceptance from the profile's trust file (`profile_mods::stamp`, build_driver::play::mods_stamp).
 #[must_use]
 pub fn found(profile: Option<&Path>, store: Option<&Path>) -> Vec<mods_stamp::Found> {
-    found_with(profile, store, &Choices::read(profile))
+    Scan::read(profile, store).found()
 }
 
-fn found_with(profile: Option<&Path>, store: Option<&Path>, choices: &Choices) -> Vec<mods_stamp::Found> {
-    found_of(ordered(profile, store, choices), choices)
-}
-
-fn found_of(mods: Vec<ManifestMod>, choices: &Choices) -> Vec<mods_stamp::Found> {
-    mods.into_iter()
-        .map(|m| {
-            let accepted = choices.accepted(&m.id, &m.from).map(str::to_owned);
-            mods_stamp::Found {
-                observe_only: observe_only(&m),
-                code_hash: (!m.files.is_empty()).then(|| code_hash(&m.files)),
-                files: m.names(),
-                id: m.id,
-                manifest: true,
-                accepted,
-            }
+fn found_of(mods: &[&Hashed], choices: &Choices) -> Vec<mods_stamp::Found> {
+    mods.iter()
+        .map(|h| mods_stamp::Found {
+            observe_only: observe_only(&h.m),
+            code_hash: h.code.clone(),
+            files: h.m.names(),
+            id: h.m.id.clone(),
+            manifest: true,
+            accepted: choices.accepted(&h.m.id, &h.m.from).map(str::to_owned),
         })
         .collect()
 }
@@ -172,24 +201,81 @@ fn found_of(mods: Vec<ManifestMod>, choices: &Choices) -> Vec<mods_stamp::Found>
 /// update first (nothing: the game is up to date with the mods).
 #[must_use]
 pub fn current_stamp(game: &Path, profile: Option<&Path>, store: Option<&Path>) -> mods_stamp::Stamp {
-    let table = game.join(crate::switches::FILE);
-    let small = std::fs::metadata(&table).is_ok_and(|m| m.len() <= SWITCH_TABLE_MAX);
-    let text = if small { std::fs::read_to_string(&table).unwrap_or_default() } else { String::new() };
-    stamp(profile, store, &text)
+    Scan::read(profile, store).current_stamp(game)
 }
 
 /// The most bytes of the switch table [`current_stamp`] reads (the game's `api::loader::switch::FILE_MAX`).
 const SWITCH_TABLE_MAX: u64 = 64 << 20;
+
+/// A profile's mods with code, found once (`code_mods::find`: their files read) and their code hashed once: what the
+/// game folder's name ([`mods_stamp`]) and the stamp now ([`current_stamp`]) are both made of, so a play's fast check
+/// reads the mods once for the two.
+pub struct Scan {
+    profile: Option<PathBuf>,
+    choices: Choices,
+    mods: Vec<Hashed>,
+}
+
+impl Scan {
+    /// The mods of the profile at `profile` (none: no mods), its pins in the mod store at `store`.
+    #[must_use]
+    pub fn read(profile: Option<&Path>, store: Option<&Path>) -> Scan {
+        Scan { profile: profile.map(Path::to_path_buf), choices: Choices::read(profile), mods: hashed(profile, store) }
+    }
+
+    /// [`mods_stamp`] of these mods: the game folder's name, `None` with no mod's code taken (or no profile).
+    #[must_use]
+    pub fn mods_stamp(&self) -> Option<String> {
+        let profile = self.profile.as_deref()?;
+        // (each mod as if on: a copy accepted leaves its original out whether it is on or off)
+        let mods = kept(&self.mods, &self.choices, |_| true);
+        let from: Vec<(String, String)> = mods.iter().map(|h| (h.m.id.clone(), h.m.from.clone())).collect();
+        let every: Vec<String> = mods.iter().map(|h| h.m.id.clone()).collect();
+        let layout = profile_mods::Layout::new(profile);
+        let stamp = profile_mods::stamp(&layout, &found_of(&mods, &self.choices), &from, &every);
+        // (a folder's name: the list's hash, short; the build record keeps the whole stamp)
+        (!stamp.mods.is_empty()).then(|| stamp.hash.get(..16).unwrap_or(&stamp.hash).to_owned())
+    }
+
+    /// [`stamp`] of these mods with the switch table `switches`.
+    #[must_use]
+    pub fn stamp(&self, switches: &str) -> mods_stamp::Stamp {
+        let switched = mods_stamp::switch_mods(switches);
+        mods_stamp::stamp(
+            &self.found(),
+            mods_stamp::Choices {
+                list: &self.choices.order,
+                switches: &switched,
+                broken: !self.choices.broken.is_empty(),
+            },
+        )
+    }
+
+    /// [`current_stamp`] of these mods for game folder `game`: [`Scan::stamp`] with its switch table.
+    #[must_use]
+    pub fn current_stamp(&self, game: &Path) -> mods_stamp::Stamp {
+        let table = game.join(crate::switches::FILE);
+        let small = std::fs::metadata(&table).is_ok_and(|m| m.len() <= SWITCH_TABLE_MAX);
+        let text = if small { std::fs::read_to_string(&table).unwrap_or_default() } else { String::new() };
+        self.stamp(&text)
+    }
+
+    /// [`found`] of these mods.
+    fn found(&self) -> Vec<mods_stamp::Found> {
+        found_of(&kept(&self.mods, &self.choices, |id| self.choices.place(id).1), &self.choices)
+    }
+}
 
 /// The manifest mods in the profile at `profile`'s `mods/` folder whose ExeFS patches and code modules the build reads
 /// (name, folder, on: [`patches::Mod`]), in the list's order (a pin's are `modtool::profile::store_code_mods`', a
 /// package's never code): a mod's `exefs/` is taken only when its `mod.toml` asks for [`EXEFS`]
 /// and the player accepted its code as it is now ([`code_hash`]: the Mods tab's warning); without both its files are
 /// not read (the game holds the mod until then). Every mod left out goes to `log`, with why.
-pub fn exefs_mods(profile: Option<&Path>, log: &mut dyn FnMut(String)) -> Vec<patches::Mod> {
+pub fn exefs_mods(profile: Option<&Path>, store: Option<&Path>, log: &mut dyn FnMut(String)) -> Vec<patches::Mod> {
     let choices = Choices::read(profile);
     let mut out = Vec::new();
-    for m in ordered(profile, None, &choices) {
+    // (with the store: a mod of the emulators' layout a pinned mod holds the code of is left to that one)
+    for m in ordered(profile, store, &choices) {
         if m.place != Place::Folder
             || (patches::patch_files(&m.path).is_empty() && !crate::modules::has_modules(&m.path))
         {
@@ -219,15 +305,47 @@ pub fn exefs_mods(profile: Option<&Path>, log: &mut dyn FnMut(String)) -> Vec<pa
                 }
             ));
         }
+        // (a mod of the emulators' layout not accepted is not built at all, not even behind a switch)
+        if !taken && !::code_mods::has_manifest(&m.path) {
+            continue;
+        }
         out.push((m.id, m.path, on && taken));
     }
     out
+}
+
+/// The patch mods put in the load order, whichever way each was installed (`mods`: the folder mods' and then the
+/// pins'): the list order of the profile at `profile`, with those that ask to load last (`mod.toml`'s
+/// `"order": "last"`) behind the others. Where two patches write the same byte the later mod wins, as the game orders
+/// their files.
+pub fn in_load_order(mods: &mut [patches::Mod], profile: Option<&Path>) {
+    let choices = Choices::read(profile);
+    mods.sort_by_cached_key(|(id, dir, _)| (::code_mods::loads_last(dir), choices.place(id).0));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use sha2::{Digest, Sha256};
+
+    #[test]
+    fn patches_follow_the_lists_order_with_the_mods_that_load_last_behind() {
+        let d = crate::nup::tests::scratch("code-mods-last");
+        for (name, order) in [("rando", "order = \"last\"\n"), ("a", ""), ("b", "")] {
+            std::fs::create_dir_all(d.join(name)).unwrap();
+            std::fs::write(d.join(name).join("mod.toml"), format!("id = \"x/{name}\"\n{order}")).unwrap();
+        }
+        // (as `manifest_mods` gathers them: a folder mod before the pins, whatever the list says of the two)
+        std::fs::write(
+            d.join("profile.json"),
+            br#"{"v":1,"mods":[{"id":"rando","on":true},{"id":"b","on":true},{"id":"a","on":true}]}"#,
+        )
+        .unwrap();
+        let mut mods: Vec<patches::Mod> =
+            ["a", "rando", "b"].iter().map(|n| ((*n).to_owned(), d.join(n), true)).collect();
+        in_load_order(&mut mods, Some(&d));
+        assert_eq!(mods.iter().map(|m| m.0.as_str()).collect::<Vec<_>>(), ["b", "a", "rando"]);
+    }
 
     #[test]
     fn ids_and_places_as_the_game_reads_them() {
@@ -286,7 +404,7 @@ mod tests {
         assert_eq!(
             ids,
             ["x/two", "x/one"],
-            "the list's first, then by id; a misplaced folder and an emulator mod are none"
+            "the list's first, then by id; a misplaced folder and an emulator mod without code are none"
         );
         assert!(ordered(None, None, &Choices::read(None)).is_empty(), "no profile: no mods");
         std::fs::remove_dir_all(&d).unwrap();
@@ -338,6 +456,72 @@ mod tests {
     }
 
     #[test]
+    fn an_emulator_mods_exefs_is_taken_once_accepted_and_a_converted_copy_replaces_it() {
+        let d = crate::nup::tests::scratch("code-mods-plain");
+        let put = |rel: &str, bytes: &[u8]| {
+            let p = d.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, bytes).unwrap();
+        };
+        put("mods/My Mod/exefs/E0.ips", b"PATCHEOF");
+        put("mods/My Mod/sites.toml", b"format = 1\n");
+        let take = || exefs_mods(Some(&d), None, &mut |_| {}).into_iter().map(|(n, _, on)| (n, on)).collect::<Vec<_>>();
+        assert!(take().is_empty(), "not accepted: not built");
+        assert!(mods_stamp(&d, None).is_none());
+        let found = ordered(Some(&d), None, &Choices::default());
+        assert_eq!(found[0].names(), ["exefs/E0.ips"], "its sites.toml is not its code");
+        let (hash, from) = (code_hash(&found[0].files), found[0].from.clone());
+        let trust = format!(r#"{{"mods":[{{"id":"local/My Mod","from":"{from}","accepted":"{hash}"}}]}}"#);
+        put("trust.json", trust.as_bytes());
+        assert_eq!(take(), [(String::from("local/My Mod"), true)], "accepted");
+        assert!(mods_stamp(&d, None).is_some(), "a build of its own");
+        put("mods/local~my-mod/mod.toml", b"id = \"local/my-mod\"\npermissions = [\"exefs\"]\n");
+        put("mods/local~my-mod/exefs/E0.ips", b"PATCHEOF");
+        let original = |on| (String::from("local/My Mod"), on);
+        let copied = |on| (String::from("local/my-mod"), on);
+        assert_eq!(take(), [original(true), copied(false)], "a copy not accepted takes nothing's place");
+        // (a sites.toml the copy gained since: the same patches still, taken once the copy brings them)
+        put("mods/local~my-mod/sites.toml", b"format = 1\n");
+        let copy = ordered(Some(&d), None, &Choices::default()).into_iter().find(|m| m.id == "local/my-mod").unwrap();
+        let both = format!(
+            r#"{{"mods":[{{"id":"local/My Mod","from":"{from}","accepted":"{hash}"}},{{"id":"local/my-mod","from":"{}","accepted":"{}"}}]}}"#,
+            copy.from,
+            code_hash(&copy.files)
+        );
+        put("trust.json", both.as_bytes());
+        assert_eq!(take(), [copied(true)], "the converted copy alone");
+        put("profile.json", br#"{"v":1,"mods":[{"id":"local/My Mod","on":true},{"id":"local/my-mod","on":false}]}"#);
+        assert_eq!(take(), [original(true), copied(false)], "the copy switched off: the original is built");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn the_build_takes_no_file_the_acceptance_did_not_hash() {
+        let d = crate::nup::tests::scratch("code-mods-unhashed");
+        let put = |rel: &str, bytes: &[u8]| {
+            let p = d.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, bytes).unwrap();
+        };
+        put("mods/m/exefs/a.ips", b"PATCHEOF");
+        put("mods/m/exefs/.pchtxt", b"@enabled");
+        put("mods/m/exefs/SUBSDK9", b"x");
+        put("elsewhere/b.ips", b"PATCHEOF");
+        let m = d.join("mods/m");
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(d.join("elsewhere/b.ips"), m.join("exefs/b.ips")).unwrap();
+            std::os::unix::fs::symlink(d.join("elsewhere/b.ips"), m.join("exefs/subsdk0")).unwrap();
+        }
+        assert_eq!(patches::patch_files(&m), ["a.ips"]);
+        assert!(!crate::modules::has_modules(&m));
+        // (a folder named mod.toml makes no manifest mod: still of the emulators' layout, not built until accepted)
+        std::fs::create_dir_all(m.join("mod.toml")).unwrap();
+        assert!(exefs_mods(Some(&d), None, &mut |_| {}).is_empty());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
     fn a_manifest_mods_exefs_is_taken_under_its_permission_and_acceptance() {
         let d = crate::nup::tests::scratch("code-mods-exefs");
         let put = |rel: &str, bytes: &[u8]| {
@@ -352,7 +536,7 @@ mod tests {
         put("mods/bare/exefs/E0.ips", b"PATCHEOF");
         put("profile.json", br#"{"v":1,"mods":[{"id":"a/code","on":true}]}"#);
         let take = |log: &mut Vec<String>| {
-            exefs_mods(Some(&d), &mut |l| log.push(l)).into_iter().map(|(n, _, on)| (n, on)).collect::<Vec<_>>()
+            exefs_mods(Some(&d), None, &mut |l| log.push(l)).into_iter().map(|(n, _, on)| (n, on)).collect::<Vec<_>>()
         };
         let mut log = Vec::new();
         assert_eq!(take(&mut log), [(String::from("a/code"), false)], "not accepted: off; an emulator mod is none");
@@ -375,7 +559,7 @@ mod tests {
         put("mods/code/exefs/E0.ips", b"PATCHEOF");
         put("profile.json", b"{");
         assert_eq!(take(&mut Vec::new()), [(String::from("a/code"), false)], "a broken list: held");
-        assert!(exefs_mods(None, &mut |_| {}).is_empty(), "no profile: none");
+        assert!(exefs_mods(None, None, &mut |_| {}).is_empty(), "no profile: none");
         std::fs::remove_dir_all(&d).unwrap();
     }
 }

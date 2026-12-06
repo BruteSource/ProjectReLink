@@ -1,6 +1,6 @@
 //! DLSS 5's preset and the player's Custom set (once `gpu/vk/menu/dlss5.cpp`, now the game's):
 //! the rows the DLSS 5 preset sets (`game/mods/graphics/mod.toml`, on the DLSS 5 settings page), the Default preset's
-//! values (as tuned in the game: Kokiri Forest, an RTX 5090 at 5120x2160 with DLAA; `gpu/vk/menu/dlss5.h`), and the
+//! values (as tuned in the game: Kokiri Forest, an RTX 5090 at 5120x2160 with DLAA; `gpu/vk/settings/dlss5.h`), and the
 //! Custom set's options line (`dlss5_custom`: `"resolution:65,detail:164,..."`, each row by its name, so a row added later
 //! takes its Default value).
 //!

@@ -14,17 +14,38 @@
 //! session ends), over [`Devices`]: [`Sdl`], SDL3 loaded at run time (`SDL3.dll` beside the builder, else beside the
 //! game's program; no SDL video, only gamepads, joysticks and their events), or a test's fakes.
 
+/// The tracing target of the `pads:` lines, this module's and those said elsewhere about the pads (the sandboxes'
+/// connections, the Steam Deck's sensors): written into the game's log ([`crate::report::console::PLAY`]).
+pub const TARGET: &str = "build_core::pads";
+
+/// The game's pads connection greeted (each game run's, and a reconnect's): without SDL3 its log says the builder
+/// serves no pads. With SDL3 the run's [`Session`] says whether its gamepads started. Said for every run, not once a
+/// builder's life: a game the builder starts again gets a new `relink_log.txt`.
+pub fn greeted(available: bool) {
+    if !available {
+        tracing::warn!(
+            target: TARGET,
+            "pads: no SDL3 beside the builder or the game: the builder serves no pads (the game reads its own)"
+        );
+    }
+}
 /// The most pads a snapshot holds.
 pub const PADS_MAX: usize = 8;
-/// A pad's state on the wire (the game's `builder_link::pads` state, 224 bytes).
-pub const STATE_BYTES: usize = 224;
-/// A request on the wire: the version (2), eight commands, then whether the Steam Deck's own sensors are wanted.
-pub const REQUEST_BYTES: usize = 200;
+/// A pad's state on the wire (the game's `builder_link::pads` state, 232 bytes).
+pub const STATE_BYTES: usize = 232;
+/// A request on the wire: the version (4), eight commands, then the motion read from a controller's HID device
+/// ([`crate::hid_imu`]): `u32` the families wanted (bit 0 the Deck, 1 the Steam Controller, 2 the DualSense; 0 none,
+/// the reader stopped), `u32` options (bit 0: a Steam Controller's sensors may be turned on), `u32` the Steam Input
+/// stand-in pad used last (`vendor << 16 | product`, 0 none).
+pub const REQUEST_BYTES: usize = 208;
 /// The request's version.
-pub const VERSION: u32 = 2;
-/// The snapshot's trailer: `u32` 1 when the Steam Deck's own sensors were read this poll, then their six `f32`
-/// ([`crate::deck_imu`]).
-pub const DECK_BYTES: usize = 28;
+pub const VERSION: u32 = 4;
+/// The snapshot's trailer: `u32` 1 when a controller's own sensors were read this poll ([`crate::hid_imu`]), its
+/// family, the reader's serial, the ms since its own buttons or sticks last changed (`u32::MAX` never), the device's id
+/// (the same while it stays plugged in, never 0: [`crate::hid_imu::device_id`]), the wire id of the pad SDL opened on
+/// the same node (the same controller, SDL reading it too; 0 none), then six `f32` (accelerometer, gyroscope); all 0
+/// when none was read.
+pub const MOTION_BYTES: usize = 48;
 /// A pad's buttons (SDL's gamepad buttons, 26) and axes (6).
 const BUTTONS: u32 = 26;
 const AXES: usize = 6;
@@ -52,8 +73,8 @@ pub struct Command {
 pub struct Request {
     /// The commands, one a pad.
     pub pads: [Command; PADS_MAX],
-    /// The Steam Deck's own sensors wanted (the game has no pad with sensors, and its Motion controls are on).
-    pub deck: bool,
+    /// The motion read from a controller's HID device: the families wanted, the options, the stand-in pad's ids.
+    pub motion: crate::hid_imu::Want,
 }
 
 impl Request {
@@ -65,7 +86,10 @@ impl Request {
             return None;
         }
         let u = |i: usize| u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
-        if u(0) != VERSION || u(196) > 1 {
+        if u(0) != VERSION
+            || u(196) & !crate::hid_imu::FAMILIES_ALL != 0
+            || u(200) & !crate::hid_imu::OPTION_TRITON_ON != 0
+        {
             return None;
         }
         let mut r = Request::default();
@@ -89,7 +113,7 @@ impl Request {
                 return None;
             }
         }
-        r.deck = u(196) == 1;
+        r.motion = crate::hid_imu::Want { families: u(196), options: u(200), prefer: u(204) };
         Some(r)
     }
 
@@ -102,7 +126,9 @@ impl Request {
                 out.extend_from_slice(&v.to_le_bytes());
             }
         }
-        out.extend_from_slice(&u32::from(self.deck).to_le_bytes());
+        for v in [self.motion.families, self.motion.options, self.motion.prefer] {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
         out
     }
 }
@@ -138,6 +164,10 @@ pub struct State {
     pub motion: [f32; 6],
     /// Its name, at most 127 bytes of UTF-8 cut at a character's start.
     pub name: String,
+    /// Its battery while it runs on it: the percent plus 1; 0 on a cable, charging or not known.
+    pub battery: u32,
+    /// The first finger on its first touchpad: how far across (0 the left edge to 1000) plus 1; 0 none.
+    pub touch: u32,
 }
 
 impl State {
@@ -170,6 +200,9 @@ impl State {
         let n = cut(&self.name, 127);
         name[..n.len()].copy_from_slice(n.as_bytes());
         out.extend_from_slice(&name);
+        for v in [self.battery, self.touch] {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
         debug_assert_eq!(out.len() - start, STATE_BYTES);
     }
 }
@@ -187,17 +220,20 @@ fn cut(s: &str, max: usize) -> &str {
     &s[..n]
 }
 
-/// A snapshot's bytes, the reply's data: the count, then the pads (its populated slots alone), then the Steam Deck's
-/// own sensors ([`DECK_BYTES`]).
+/// A snapshot's bytes, the reply's data: the count, then the pads (its populated slots alone), then the motion read
+/// from a controller's HID device ([`MOTION_BYTES`]).
 #[must_use]
-pub fn snapshot(pads: &[State], deck: Option<[f32; 6]>) -> Vec<u8> {
+pub fn snapshot(pads: &[State], motion: Option<crate::hid_imu::Motion>) -> Vec<u8> {
     let n = pads.len().min(PADS_MAX);
     let mut out = (n as u32).to_le_bytes().to_vec();
     for p in pads.iter().take(PADS_MAX) {
         p.put(&mut out);
     }
-    out.extend_from_slice(&u32::from(deck.is_some()).to_le_bytes());
-    for v in deck.unwrap_or_default() {
+    let head = motion.map_or([0; 6], |m| [1, m.family as u32, m.serial, m.input_age_ms, m.device, m.pad]);
+    for v in head {
+        out.extend_from_slice(&v.to_le_bytes());
+    }
+    for v in motion.map_or([0.0; 6], |m| m.m) {
         out.extend_from_slice(&v.to_le_bytes());
     }
     out
@@ -214,14 +250,17 @@ pub const OUT_DATA_MAX: usize = 398;
 /// A pad output's ops.
 pub mod op {
     /// SDL's effect call (`SDL_SendGamepadEffect`): a Switch pad's rumble packet (10 bytes, report 0x10) or a
-    /// DualSense's effects block (47 bytes). The result `OK` when SDL took it, `FAILED` when its driver refused.
+    /// DualSense's effects block (47 bytes), or a Switch 2 Pro's HD Rumble 2 report (0x02, 64 bytes; the builder's own
+    /// pad, crate::switch2). The result `OK` when SDL took it, `FAILED` when its driver refused.
     pub const EFFECT: u32 = 1;
     /// An Xbox One or Series pad's trigger motors: the left's and right's strengths (0 to 65535) and for how long (at
     /// most 1000 ms). `OK` or `FAILED`.
     pub const TRIGGERS: u32 = 2;
     /// One output report written to the pad's HID device on the builder's own handle, off the connection's thread: a
     /// DualSense's Bluetooth haptics (0x32, 142 bytes; 0x36, 398) or a Steam Controller (2026)'s grips (0x88, 64
-    /// bytes; its mode, 0x86, 4). `OK` with `u32`: how many of the pad's writes in a row have failed so far; `BUSY`
+    /// bytes; its mode, 0x86, 4); a Switch Pro Controller's rumble (0x10, 49 or 64 bytes), `BUSY` too while its last
+    /// write is under way, so none waits behind another. `OK` with `u32`: how many of the pad's writes in a row have
+    /// failed so far; `BUSY`
     /// when the builder's queue is full.
     pub const HID_WRITE: u32 = 3;
     /// The pad's HID handle closed (the next write opens it again). `OK`.
@@ -241,8 +280,14 @@ const JOYCON_PAIR: u32 = 10;
 const SONY: u16 = 0x054c;
 /// A Switch pad's rumble packet (SDL's `SwitchCommonOutputPacket_t`: 0x10, a number, two sides of four bytes).
 const SWITCH_PACKET: usize = 10;
+/// A Switch pad's rumble output report.
+const SWITCH_RUMBLE: u8 = 0x10;
+const NINTENDO: u16 = 0x057e;
+const PRO_CONTROLLER: u16 = 0x2009;
 /// A DualSense's effects block (SDL's `DS5EffectsState_t`).
 const DS5_EFFECTS: usize = 47;
+/// A Switch 2 Pro's HD Rumble 2 report.
+const SWITCH2_REPORT: usize = 64;
 
 /// One pad output (type 16): what the game asks of a pad beyond the poll's motors and sensors.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -276,7 +321,7 @@ impl Out {
         let o = Out { id: u(4), op: u(8), a: u(12), b: u(16), c: u(20), data: b[OUT_HEADER..].to_vec() };
         let plain = o.a == 0 && o.b == 0 && o.c == 0;
         let ok = match o.op {
-            op::EFFECT => plain && matches!(o.data.len(), SWITCH_PACKET | DS5_EFFECTS),
+            op::EFFECT => plain && matches!(o.data.len(), SWITCH_PACKET | DS5_EFFECTS | SWITCH2_REPORT),
             op::TRIGGERS => o.data.is_empty() && o.a <= 65535 && o.b <= 65535 && o.c <= 1000,
             op::HID_WRITE => plain && !o.data.is_empty(),
             op::HID_CLOSE | op::HEADPHONES | op::CONTAINER => plain && o.data.is_empty(),
@@ -296,9 +341,11 @@ impl Out {
         out
     }
 
-    /// Whether a pad of this kind (SDL's type, its USB ids) takes it: a Switch pad's rumble packet (report 0x10) and a
+    /// Whether a pad of this kind (SDL's type, its USB ids) takes it: a Switch 2 Pro's HD Rumble 2 report (0x02) to
+    /// those ids; a Switch pad's rumble packet (report 0x10) and a
     /// DualSense's effects to pads of those types; trigger motors to an Xbox One or Series pad; output reports 0x32 and
-    /// 0x36 of their sizes to a Sony DualSense, 0x88 and 0x86 to a Steam Controller (2026); a jack and a container
+    /// 0x36 of their sizes to a Sony DualSense, 0x88 and 0x86 to a Steam Controller (2026), 0x10 of its report sizes to
+    /// a Switch Pro Controller (057E:2009); a jack and a container
     /// only of a Sony DualSense. Nothing else, whatever its bytes.
     #[must_use]
     pub fn fits(&self, kind: &Kind) -> bool {
@@ -306,16 +353,20 @@ impl Out {
         let sony = dualsense && kind.vendor == SONY;
         let switch = (SWITCH_PRO..=JOYCON_PAIR).contains(&kind.ty);
         let steam = u64::from(kind.vendor) == VALVE && (0x1302..=0x1304).contains(&kind.product);
+        let switch2 = kind.vendor == crate::switch2::VID && kind.product == crate::switch2::PID_PRO;
+        let switch_pro = kind.ty == SWITCH_PRO && kind.vendor == NINTENDO && kind.product == PRO_CONTROLLER;
         let first = self.data.first().copied().unwrap_or(0);
         match self.op {
             op::EFFECT => {
                 (switch && self.data.len() == SWITCH_PACKET && first == 0x10)
                     || (dualsense && self.data.len() == DS5_EFFECTS)
+                    || (switch2 && self.data.len() == SWITCH2_REPORT && first == 0x02)
             }
             op::TRIGGERS => kind.ty == XBOX_ONE,
             op::HID_WRITE => {
                 (sony && matches!((first, self.data.len()), (0x32, 142) | (0x36, 398)))
                     || (steam && matches!((first, self.data.len()), (0x88, 64) | (0x86, 4)))
+                    || (switch_pro && matches!((first, self.data.len()), (SWITCH_RUMBLE, 49 | 64)))
             }
             op::HID_CLOSE => true,
             op::HEADPHONES | op::CONTAINER => sony,
@@ -335,11 +386,16 @@ pub struct Kind {
     pub product: u16,
 }
 
-/// A DualSense's headphone jack from one of its input reports (USB report 0x01: byte 54, bit 0; bit 1 is a
-/// microphone): `None` when the report does not say.
+/// A DualSense's headphone jack from one of its input reports (USB report 0x01: byte 54, Bluetooth report 0x31:
+/// byte 55; bit 0, bit 1 being a microphone): `None` when the report does not say.
 #[must_use]
 pub fn jack_of(report: &[u8]) -> Option<i32> {
-    (report.len() >= 55 && report[0] == 0x01).then(|| i32::from(report[54] & 1))
+    let at = match report.first()? {
+        0x01 => 54,
+        0x31 => 55,
+        _ => return None,
+    };
+    report.get(at).map(|b| i32::from(b & 1))
 }
 
 /// What a pad says of itself each poll.
@@ -361,6 +417,10 @@ pub struct Info {
     pub steam: u64,
     /// Its name.
     pub name: String,
+    /// As [`State::battery`].
+    pub battery: u32,
+    /// As [`State::touch`].
+    pub touch: u32,
 }
 
 /// The pads' devices: SDL3 ([`Sdl`]) or a test's.
@@ -396,11 +456,23 @@ pub trait Devices {
     fn sensor(&self, pad: usize, t: i32) -> Option<[f32; 3]>;
     /// What it says of itself.
     fn info(&self, pad: usize) -> Info;
-    /// The Steam Deck's own sensors (Linux, [`crate::deck_imu`]): their reading at `now_ms` while `want`, `None`
-    /// without one; not wanted, the reader stops (its setting put back). None by default.
-    fn deck(&self, want: bool, now_ms: u64) -> Option<[f32; 6]> {
+    /// A controller's own sensors read from its HID device (Linux and Windows, [`crate::hid_imu`]): the reading of
+    /// the one in use at `now_ms`, of the families `want` asks for, `None` without one; no family wanted, the reader
+    /// stops (a Deck's setting put back, a Steam Controller's sensors left as they are). None by default.
+    fn motion(&self, want: crate::hid_imu::Want, now_ms: u64) -> Option<crate::hid_imu::Motion> {
         let _ = (want, now_ms);
         None
+    }
+    /// Its HID node's id ([`crate::hid_imu::node_id`] of its path), to tell the controller the reader reads among the
+    /// pads: `None` where SDL gives no path. None by default.
+    fn node(&self, pad: usize) -> Option<u32> {
+        let _ = pad;
+        None
+    }
+    /// The session's end: [`Devices::motion`] with nothing wanted, the reader stopped before it returns where it can
+    /// be (a moment at most).
+    fn motion_end(&self) {
+        self.motion(crate::hid_imu::Want::default(), 0);
     }
     /// SDL's effect call: whether its driver took it. None by default.
     fn effect(&self, pad: usize, data: &[u8]) -> bool {
@@ -450,6 +522,10 @@ pub struct Session<'a, D: Devices> {
     virtual_pad: [bool; PADS_MAX],
     scan: Option<u64>,
     holds: bool,
+    /// Whether this session said if the gamepads started (once: each run's log, [`greeted`]).
+    said: bool,
+    /// (the log: the reader's node and the pad found on it, when that changes)
+    said_node: Option<(u32, u32)>,
 }
 
 /// The replies' results this serves (builder_link's slots.rs `result`).
@@ -466,6 +542,8 @@ impl<'a, D: Devices> Session<'a, D> {
             virtual_pad: [false; PADS_MAX],
             scan: None,
             holds: false,
+            said: false,
+            said_node: None,
         }
     }
 
@@ -476,7 +554,21 @@ impl<'a, D: Devices> Session<'a, D> {
             if OCCUPIED.swap(true, std::sync::atomic::Ordering::SeqCst) {
                 return (BUSY, Vec::new());
             }
-            if !self.dev.start() {
+            let started = self.dev.start();
+            if !std::mem::replace(&mut self.said, true) {
+                if started {
+                    tracing::info!(
+                        target: TARGET,
+                        "pads: SDL3's gamepads started: the builder reads the game's controllers"
+                    );
+                } else {
+                    tracing::warn!(
+                        target: TARGET,
+                        "pads: SDL3's gamepads could not be started: the game sees no controllers"
+                    );
+                }
+            }
+            if !started {
                 OCCUPIED.store(false, std::sync::atomic::Ordering::SeqCst);
                 return (FAILED, Vec::new());
             }
@@ -540,6 +632,8 @@ impl<'a, D: Devices> Session<'a, D> {
                 steam: info.steam,
                 virtual_pad: self.virtual_pad[i],
                 name: cut(&info.name, 127).to_owned(),
+                battery: info.battery.min(101),
+                touch: info.touch.min(1001),
                 ..State::default()
             };
             for (a, v) in s.axes.iter_mut().zip(info.axes) {
@@ -565,8 +659,26 @@ impl<'a, D: Devices> Session<'a, D> {
             }
             out.push(s);
         }
-        let deck = dev.deck(req.deck, now_ms).filter(|m| m.iter().all(|x| x.is_finite()));
-        (OK, snapshot(&out, deck))
+        let mut motion = dev.motion(req.motion, now_ms).filter(|m| m.m.iter().all(|x| x.is_finite()));
+        // (the controller the reader reads, when SDL opened it too: the pad on its node. Two controllers of one kind are
+        // told apart by their nodes, never by their kind: host/hid_imu.h hid_imu_over_pad)
+        if let Some(m) = motion.as_mut() {
+            m.pad = self
+                .pads
+                .iter()
+                .flatten()
+                .find(|&&p| dev.node(p) == Some(m.node))
+                .map_or(0, |&p| dev.id(p).wrapping_add(1));
+            if self.said_node != Some((m.node, m.pad)) {
+                self.said_node = Some((m.node, m.pad));
+                if m.pad != 0 {
+                    tracing::info!("pads: motion: {} is a pad SDL reads too (wire id {})", m.family.name(), m.pad);
+                } else {
+                    tracing::info!("pads: motion: {} is no pad SDL opened", m.family.name());
+                }
+            }
+        }
+        (OK, snapshot(&out, motion))
     }
 
     /// A pad closed, its HID handle and jack reader first (SDL may give its address to the next pad).
@@ -617,7 +729,7 @@ impl<D: Devices> Drop for Session<'_, D> {
             Self::let_go(self.dev, *p);
         }
         if self.holds {
-            self.dev.deck(false, 0);
+            self.dev.motion_end();
             OCCUPIED.store(false, std::sync::atomic::Ordering::SeqCst);
         }
     }
@@ -633,14 +745,16 @@ pub fn shared(fallback: Option<&std::path::Path>, switches: impl FnOnce() -> Vec
         game = Some(s.clone());
         Sdl::load(fallback, s)
     });
-    // (the Switch 2 Pro Controller over USB, the builder's own driver: crate::switch2, which gives it to this SDL3
-    // as a virtual pad, so only with one that has the gamepads' and the virtual joysticks' calls)
+    // (the Switch 2 Pro Controller and the GameCube controller adapter over USB, the builder's own drivers:
+    // crate::switch2 and crate::gamecube, which give their controllers to this SDL3 as virtual pads, so only with one
+    // that has the gamepads' and the virtual joysticks' calls)
     #[cfg(windows)]
     if let Some(g) = game
         && sdl.available()
         && sdl.has_virtual_pads()
     {
         crate::switch2::start_driver(sdl, &g);
+        crate::gamecube::start_driver(sdl, &g);
     }
     #[cfg(not(windows))]
     let _ = game;
@@ -688,6 +802,7 @@ pub fn serve_connection_with<C: std::io::Read + std::io::Write, D: Devices>(
                     // greeting says too)
                     greeted = true;
                     served = dev.available();
+                    self::greeted(served);
                     let mut back = 1u32.to_le_bytes().to_vec();
                     let pads = if served { 1u32 << T_PADS } else { 0 };
                     back.extend_from_slice(&(1u32 << HELLO | pads).to_le_bytes());
@@ -881,6 +996,8 @@ mod sdl {
         steam: "SDL_GetGamepadSteamHandle": fn(*mut c_void) -> u64;
         joystick: "SDL_GetGamepadJoystick": fn(*mut c_void) -> *mut c_void;
         connection: "SDL_GetJoystickConnectionState": fn(*mut c_void) -> c_int;
+        power: "SDL_GetGamepadPowerInfo": fn(*mut c_void, *mut c_int) -> c_int;
+        finger: "SDL_GetGamepadTouchpadFinger": fn(*mut c_void, c_int, c_int, *mut bool, *mut f32, *mut f32, *mut f32) -> bool;
         rumble: "SDL_RumbleGamepad": fn(*mut c_void, u16, u16, u32) -> bool;
         has_sensor: "SDL_GamepadHasSensor": fn(*mut c_void, c_int) -> bool;
         sensor_enable: "SDL_SetGamepadSensorEnabled": fn(*mut c_void, c_int, bool) -> bool;
@@ -894,56 +1011,64 @@ mod sdl {
         hid_close: "SDL_hid_close": fn(*mut c_void) -> c_int;
     }
 
-    /// A pad's HID output reports, written on the builder's own handle to its device by a thread of their own, in
+    /// A pad's HID output reports, written on the builder's own handle to its device by a thread of that pad's own, in
     /// order (a Bluetooth write can take milliseconds: the game's connection, and the pads' polls on it, do not wait
-    /// for one). The queue holds 32; the game hears of failures as a count, in the next write's reply.
+    /// for one, and one pad's stalled write holds no other pad's). Each queue holds 32; the game hears of failures as a
+    /// count, in the next write's reply.
     struct Writer {
-        tx: std::sync::mpsc::SyncSender<Job>,
-        failed: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<usize, u32>>>,
+        open: unsafe extern "C" fn(*const c_char) -> *mut c_void,
+        write: unsafe extern "C" fn(*mut c_void, *const u8, usize) -> c_int,
+        close: unsafe extern "C" fn(*mut c_void) -> c_int,
+        pads: std::collections::HashMap<usize, Queue>,
     }
-    enum Job {
-        /// A pad's report, and its device's path (opened at its first report).
-        Write(usize, CString, Vec<u8>),
-        /// A pad's handle closed.
-        Close(usize),
+    /// One pad's queue: its reports (the thread ends, closing its handle, once this is dropped and the queue written)
+    /// and how many of its writes in a row have failed.
+    struct Queue {
+        tx: std::sync::mpsc::SyncSender<Vec<u8>>,
+        failed: std::sync::Arc<std::sync::atomic::AtomicU32>,
+        /// The reports queued or being written.
+        pending: std::sync::Arc<std::sync::atomic::AtomicU32>,
     }
 
     impl Writer {
-        fn start(c: &Calls) -> Option<Writer> {
-            let (open, write, close) = (c.hid_open, c.hid_write, c.hid_close);
-            let failed = std::sync::Arc::new(std::sync::Mutex::new(std::collections::HashMap::new()));
-            let (tx, rx) = std::sync::mpsc::sync_channel::<Job>(32);
-            let counts = failed.clone();
-            std::thread::Builder::new()
-                .name("pads-hid-writer".into())
-                .spawn(move || {
-                    // (a pad's handle, 0 when it would not open: not tried again until it is closed)
-                    let mut handles: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
-                    for job in rx {
-                        match job {
-                            Job::Write(pad, path, data) => {
-                                // SAFETY: a NUL-ended path SDL gave for the pad; the handle is this thread's alone.
-                                let h = *handles.entry(pad).or_insert_with(|| unsafe { open(path.as_ptr()) } as usize);
-                                // SAFETY: an open handle, and the report's bytes.
-                                let ok = h != 0 && unsafe { write(h as *mut c_void, data.as_ptr(), data.len()) } >= 0;
-                                let mut f = counts.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-                                let n: &mut u32 = f.entry(pad).or_insert(0);
-                                *n = if ok { 0 } else { n.saturating_add(1) };
+        fn new(c: &Calls) -> Writer {
+            Writer { open: c.hid_open, write: c.hid_write, close: c.hid_close, pads: std::collections::HashMap::new() }
+        }
+
+        /// `pad`'s queue, its thread started at its first report (its device opened there, by `path`).
+        fn queue(&mut self, pad: usize, path: CString) -> Option<&Queue> {
+            if let std::collections::hash_map::Entry::Vacant(slot) = self.pads.entry(pad) {
+                let (open, write, close) = (self.open, self.write, self.close);
+                let failed = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+                let count = failed.clone();
+                let pending = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+                let waiting = pending.clone();
+                let (tx, rx) = std::sync::mpsc::sync_channel::<Vec<u8>>(32);
+                std::thread::Builder::new()
+                    .name("pads-hid-writer".into())
+                    .spawn(move || {
+                        // SAFETY: a NUL-ended path SDL gave for the pad; the handle is this thread's alone. One that
+                        // would not open is not tried again until the pad is closed.
+                        let h = unsafe { open(path.as_ptr()) };
+                        for data in rx {
+                            // SAFETY: an open handle, and the report's bytes.
+                            let ok = !h.is_null() && unsafe { write(h, data.as_ptr(), data.len()) } >= 0;
+                            if ok {
+                                count.store(0, std::sync::atomic::Ordering::Relaxed);
+                            } else {
+                                count.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                             }
-                            Job::Close(pad) => {
-                                if let Some(h) = handles.remove(&pad)
-                                    && h != 0
-                                {
-                                    // SAFETY: a handle this opened, closed once.
-                                    unsafe { close(h as *mut c_void) };
-                                }
-                                counts.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(&pad);
-                            }
+                            waiting.fetch_sub(1, std::sync::atomic::Ordering::Release);
                         }
-                    }
-                })
-                .ok()?;
-            Some(Writer { tx, failed })
+                        if !h.is_null() {
+                            // SAFETY: a handle this opened, closed once.
+                            unsafe { close(h) };
+                        }
+                    })
+                    .ok()?;
+                slot.insert(Queue { tx, failed, pending });
+            }
+            self.pads.get(&pad)
         }
     }
 
@@ -956,10 +1081,12 @@ mod sdl {
         last: Option<i32>,
     }
 
-    /// SDL3's virtual joysticks (the builder's own pads: crate::switch2's controller), when this SDL3 has them.
+    /// SDL3's virtual joysticks (the builder's own pads: crate::switch2's and crate::gamecube's controllers), when
+    /// this SDL3 has them.
     macro_rules! virtual_calls {
         ($($field:ident : $name:literal : fn($($a:ty),*) $(-> $r:ty)?;)*) => {
-            /// SDL3's virtual joysticks (the builder's own pads: crate::switch2's controller), when this SDL3 has them.
+            /// SDL3's virtual joysticks (the builder's own pads: crate::switch2's and crate::gamecube's controllers),
+            /// when this SDL3 has them.
             struct Virtual { $($field: unsafe extern "C" fn($($a),*) $(-> $r)?,)* }
             impl Virtual {
                 fn load(m: *mut c_void) -> Option<Self> {
@@ -1069,8 +1196,9 @@ mod sdl {
 
     impl Sdl {
         /// A virtual gamepad attached to this SDL3 (vendor and product ids, its name, `buttons` of SDL's gamepad
-        /// buttons and `axes` axes, an accelerometer and a gyroscope at 250 Hz; `rumble` and `sensors` its callbacks),
-        /// its triggers let go. `None` until SDL3's gamepads are started (the pads' first session), or without the calls.
+        /// buttons and `axes` axes, with `motion` an accelerometer and a gyroscope at 250 Hz; `rumble` and `sensors`
+        /// its callbacks), its triggers let go. `None` until SDL3's gamepads are started (the pads' first session), or
+        /// without the calls.
         #[allow(clippy::too_many_arguments)]
         pub fn virtual_pad(
             &'static self,
@@ -1079,7 +1207,9 @@ mod sdl {
             name: &'static CStr,
             buttons: usize,
             axes: usize,
+            motion: bool,
             rumble: extern "C" fn(*mut c_void, u16, u16) -> bool,
+            effect: extern "C" fn(*mut c_void, *const c_void, c_int) -> bool,
             sensors: extern "C" fn(*mut c_void, bool) -> bool,
         ) -> Option<VirtualPad> {
             let v = self.virt.as_ref()?;
@@ -1098,20 +1228,20 @@ mod sdl {
                 nballs: 0,
                 nhats: 0,
                 ntouchpads: 0,
-                nsensors: 2,
+                nsensors: if motion { 2 } else { 0 },
                 padding2: [0; 2],
                 button_mask: ((1u64 << buttons) - 1) as u32,
                 axis_mask: ((1u64 << axes) - 1) as u32,
                 name: name.as_ptr(),
                 touchpads: std::ptr::null(),
-                sensors: SENSORS.as_ptr(),
+                sensors: if motion { SENSORS.as_ptr() } else { std::ptr::null() },
                 userdata: std::ptr::null_mut(),
                 update: None,
                 set_player_index: None,
                 rumble: Some(rumble),
                 rumble_triggers: None,
                 set_led: None,
-                send_effect: None,
+                send_effect: Some(effect),
                 set_sensors_enabled: Some(sensors),
                 cleanup: None,
             };
@@ -1142,10 +1272,12 @@ mod sdl {
         virt: Option<Virtual>,
         started: std::sync::OnceLock<bool>,
         switches: Vec<(String, String)>,
-        /// The Steam Deck's own sensors, read beside SDL (it keeps the Deck's controls ignored under Steam).
-        #[cfg(target_os = "linux")]
-        deck: std::sync::Mutex<crate::deck_imu::Reader<crate::deck_imu::Sys>>,
-        /// The HID writer, started at the first report.
+        /// A controller's own sensors, read beside SDL from its HID device (SDL opens only Steam Input's stand-in pad
+        /// under Steam, and keeps the Deck's controls ignored), on a thread of the reader's own: a request never waits
+        /// on a device.
+        #[cfg(any(target_os = "linux", windows))]
+        hid_imu: crate::hid_imu::Background<crate::hid_imu::Reader<crate::hid_imu::Sys>>,
+        /// The HID writers, made at the first report.
         writer: std::sync::Mutex<Option<Writer>>,
         /// The jacks' readers, by pad.
         jacks: std::sync::Mutex<std::collections::HashMap<usize, Jack>>,
@@ -1164,18 +1296,14 @@ mod sdl {
             let module = at.iter().find_map(|p| open(p).filter(|m| Calls::load(*m).is_some()));
             let calls = module.and_then(Calls::load);
             let virt = module.and_then(Virtual::load);
-            if calls.is_none() {
-                tracing::warn!(
-                    "pads: no SDL3 beside the builder or the game: the builder serves no pads (the game reads its own)"
-                );
-            }
+            // (no SDL3 is said in each run's log by the pads' greeting: crate::pads::greeted)
             Self {
                 calls,
                 virt,
                 started: std::sync::OnceLock::new(),
                 switches,
-                #[cfg(target_os = "linux")]
-                deck: std::sync::Mutex::new(crate::deck_imu::Reader::new(crate::deck_imu::Sys)),
+                #[cfg(any(target_os = "linux", windows))]
+                hid_imu: crate::hid_imu::Background::new(crate::hid_imu::Reader::new(crate::hid_imu::Sys)),
                 writer: std::sync::Mutex::new(None),
                 jacks: std::sync::Mutex::new(std::collections::HashMap::new()),
             }
@@ -1305,12 +1433,9 @@ mod sdl {
                 for (k, v) in self.switches.iter().filter(|(k, _)| k.starts_with("SDL_")) {
                     self.hint(k, v, false);
                 }
+                // (whether they started is said in each run's log by its session: crate::pads::Session::serve)
                 // SAFETY: plain call.
-                let ok = unsafe { (c.init)(INIT_GAMEPAD) };
-                if !ok {
-                    tracing::warn!("pads: SDL3's gamepads could not be started: the game sees no controllers");
-                }
-                ok
+                unsafe { (c.init)(INIT_GAMEPAD) }
             })
         }
         fn update(&self) {
@@ -1398,7 +1523,20 @@ mod sdl {
                 let name = (c.name)(g);
                 let j = (c.joystick)(g);
                 let state = if j.is_null() { -1 } else { (c.connection)(j) };
+                // (SDL_POWERSTATE_ON_BATTERY is 1; the percent -1 when not known)
+                let mut percent: c_int = -1;
+                let battery = if (c.power)(g, &raw mut percent) == 1 && (0..=100).contains(&percent) {
+                    percent.unsigned_abs() + 1
+                } else {
+                    0
+                };
+                let (mut down, mut x, mut y, mut pressure) = (false, 0f32, 0f32, 0f32);
+                let touched = (c.finger)(g, 0, 0, &raw mut down, &raw mut x, &raw mut y, &raw mut pressure);
+                // (`as`: a NaN is 0, anything past the ends is held to them by the clamp)
+                let touch = if touched && down { (x.clamp(0.0, 1.0) * 1000.0) as u32 + 1 } else { 0 };
                 Info {
+                    battery,
+                    touch,
                     buttons,
                     axes,
                     ty: u32::try_from((c.ty)(g)).unwrap_or(0),
@@ -1427,20 +1565,25 @@ mod sdl {
             let c = self.calls.as_ref()?;
             let path = self.path_of(pad)?;
             let mut w = self.writer.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            if w.is_none() {
-                *w = Writer::start(c);
+            let queue = w.get_or_insert_with(|| Writer::new(c)).queue(pad, path)?;
+            // (a Switch pad's rumble never waits behind another write: the game merges what comes meanwhile)
+            if data.first() == Some(&super::SWITCH_RUMBLE)
+                && queue.pending.load(std::sync::atomic::Ordering::Acquire) != 0
+            {
+                return None;
             }
-            let w = w.as_ref()?;
-            w.tx.try_send(Job::Write(pad, path, data.to_vec())).ok()?;
-            let failed = w.failed.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            Some(failed.get(&pad).copied().unwrap_or(0))
+            queue.pending.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if queue.tx.try_send(data.to_vec()).is_err() {
+                queue.pending.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+                return None;
+            }
+            Some(queue.failed.load(std::sync::atomic::Ordering::Relaxed))
         }
         fn hid_close(&self, pad: usize) {
-            let w = self.writer.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            if let Some(w) = w.as_ref() {
-                // (after the reports queued before it; a full queue waits for room, as the handle must not outlive
-                // the pad)
-                let _ = w.tx.send(Job::Close(pad));
+            let mut w = self.writer.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some(w) = w.as_mut() {
+                // (its thread writes what was queued, closes its handle and ends: not waited for here)
+                w.pads.remove(&pad);
             }
         }
         fn headphones(&self, pad: usize) -> i32 {
@@ -1496,19 +1639,18 @@ mod sdl {
         fn container(&self, pad: usize) -> Option<[u8; 16]> {
             container_of(&self.path_of(pad)?)
         }
-        #[cfg(target_os = "linux")]
-        fn deck(&self, want: bool, _now_ms: u64) -> Option<[f32; 6]> {
+        fn node(&self, pad: usize) -> Option<u32> {
+            Some(crate::hid_imu::node_id(self.path_of(pad)?.to_str().ok()?))
+        }
+        #[cfg(any(target_os = "linux", windows))]
+        fn motion(&self, want: crate::hid_imu::Want, _now_ms: u64) -> Option<crate::hid_imu::Motion> {
             // (the reader's clock the builder's life's, as the reader is: a run's own clock starts at its start)
-            static BEGAN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-            let now_ms =
-                u64::try_from(BEGAN.get_or_init(std::time::Instant::now).elapsed().as_millis()).unwrap_or(u64::MAX);
-            let mut r = self.deck.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            if want {
-                r.poll(now_ms)
-            } else {
-                r.stop();
-                None
-            }
+            self.hid_imu.motion(want)
+        }
+        #[cfg(any(target_os = "linux", windows))]
+        fn motion_end(&self) {
+            // (a Deck's setting put back before the session's end returns: the builder may exit soon after)
+            self.hid_imu.end(std::time::Duration::from_millis(500));
         }
     }
 }
@@ -1532,7 +1674,7 @@ mod tests {
         rumbles: RefCell<Vec<(u16, u16, u32)>>,
         sensors_on: RefCell<u32>,
         enable_ok: RefCell<bool>,
-        deck_asks: RefCell<Vec<bool>>,
+        motion_asks: RefCell<Vec<crate::hid_imu::Want>>,
         no_sdl: bool,
         /// Each pad's kind, by SDL's id.
         kinds: RefCell<std::collections::HashMap<u32, Kind>>,
@@ -1540,11 +1682,21 @@ mod tests {
         outs: RefCell<Vec<(usize, &'static str, Vec<u8>)>>,
         refuse: bool,
         queue_full: bool,
+        /// SDL3 there, but its gamepads do not start.
+        no_start: bool,
     }
     impl Devices for Fake {
         fn effect(&self, pad: usize, data: &[u8]) -> bool {
             self.outs.borrow_mut().push((pad, "effect", data.to_vec()));
             !self.refuse
+        }
+        fn node(&self, pad: usize) -> Option<u32> {
+            // (SDL's pad 3 is on the reader's node, 0x0e; pad 4 on another)
+            match pad {
+                103 => Some(0x0e),
+                104 => Some(0x0f),
+                _ => None,
+            }
         }
         fn rumble_triggers(&self, pad: usize, l: u16, r: u16, ms: u32) -> bool {
             let mut b = l.to_le_bytes().to_vec();
@@ -1577,12 +1729,20 @@ mod tests {
         fn available(&self) -> bool {
             !self.no_sdl
         }
-        fn deck(&self, want: bool, _: u64) -> Option<[f32; 6]> {
-            self.deck_asks.borrow_mut().push(want);
-            want.then_some([1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+        fn motion(&self, want: crate::hid_imu::Want, _: u64) -> Option<crate::hid_imu::Motion> {
+            self.motion_asks.borrow_mut().push(want);
+            (want.families != 0).then_some(crate::hid_imu::Motion {
+                family: crate::hid_imu::Family::DualSense,
+                serial: 7,
+                device: 0xd5,
+                node: 0x0e,
+                pad: 0,
+                input_age_ms: u32::MAX,
+                m: [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+            })
         }
         fn start(&self) -> bool {
-            true
+            !self.no_start
         }
         fn update(&self) {}
         fn list(&self) -> Vec<u32> {
@@ -1653,8 +1813,8 @@ mod tests {
     #[test]
     fn the_wire_sizes_are_the_c_structures() {
         assert_eq!(Request::default().put().len(), REQUEST_BYTES);
-        assert_eq!(snapshot(&[State::default()], None).len(), 4 + STATE_BYTES + DECK_BYTES);
-        assert_eq!(snapshot(&[], None).len(), 4 + DECK_BYTES);
+        assert_eq!(snapshot(&[State::default()], None).len(), 4 + STATE_BYTES + MOTION_BYTES);
+        assert_eq!(snapshot(&[], None).len(), 4 + MOTION_BYTES);
     }
 
     #[test]
@@ -1665,9 +1825,19 @@ mod tests {
         let mut v2 = ok.clone();
         v2[0] = 1;
         assert!(Request::parse(&v2).is_none(), "version 1");
-        let mut deck = ok.clone();
-        deck[196] = 2;
-        assert!(Request::parse(&deck).is_none(), "the Deck's word past 1");
+        v2[0] = 3;
+        assert!(Request::parse(&v2).is_none(), "version 3: its snapshot's trailer has no device");
+        for (at, v, what) in [(196, 8, "a family past the DualSense"), (200, 2, "an option past the first")] {
+            let mut bad = ok.clone();
+            bad[at] = v;
+            assert!(Request::parse(&bad).is_none(), "{what}");
+        }
+        let r = Request {
+            motion: crate::hid_imu::Want { families: 7, options: 1, prefer: 0xffff_ffff },
+            ..Request::default()
+        };
+        assert_eq!(Request::parse(&r.put()), Some(r), "every family, the option, any stand-in");
+        assert_eq!(&r.put()[196..], &[7, 0, 0, 0, 1, 0, 0, 0, 0xff, 0xff, 0xff, 0xff]);
         for bad in [
             Command { id: 1, flags: 2, ..Command::default() },
             Command { id: 0, flags: 1, ..Command::default() },
@@ -1704,6 +1874,7 @@ mod tests {
             assert_eq!(u(a, 8) as i32, 24000);
             assert_eq!(u(pad_at(&b, 1), 68), 1, "the second is virtual");
             let name = &a[96..224];
+            assert_eq!((u(a, 224), u(a, 228)), (0, 0), "no battery or finger said");
             let n = name.iter().position(|&c| c == 0).unwrap();
             assert_eq!(n, 126, "cut at a character's start");
             assert!(std::str::from_utf8(&name[..n]).is_ok());
@@ -1732,24 +1903,49 @@ mod tests {
         assert_eq!(Session::new(&fake).serve(&req, 5000).0, OK, "and lets another hold them");
     }
 
-    /// The Steam Deck's own sensors: read while the game asks, in the snapshot's trailer; not asked, stopped; the
-    /// session's end stops them too.
+    /// A controller's own sensors: read while the game asks, in the snapshot's trailer with its family, serial and
+    /// input age; not asked, stopped; the session's end stops them too.
     #[test]
-    fn the_deck_s_sensors_ride_the_snapshot_s_trailer() {
+    fn the_hid_motion_rides_the_snapshot_s_trailer() {
         let _one = serial();
         let fake = Fake::default();
+        let want = crate::hid_imu::Want { families: 5, options: 1, prefer: 0x054c_0ce6 };
         {
             let mut s = Session::new(&fake);
-            let r = Request { deck: true, ..Request::default() };
+            let r = Request { motion: want, ..Request::default() };
             let (code, b) = s.serve(&r.put(), 1);
-            assert_eq!((code, count(&b), b.len()), (OK, 0, 4 + DECK_BYTES));
-            assert_eq!(u(&b, 4), 1, "a reading");
-            assert_eq!(f32::from_le_bytes(b[8..12].try_into().unwrap()), 1.0);
-            assert_eq!(f32::from_le_bytes(b[28..32].try_into().unwrap()), 6.0);
+            assert_eq!((code, count(&b), b.len()), (OK, 0, 4 + MOTION_BYTES));
+            assert_eq!(
+                (u(&b, 4), u(&b, 8), u(&b, 12), u(&b, 16), u(&b, 20), u(&b, 24)),
+                (1, 2, 7, u32::MAX, 0xd5, 0),
+                "read, the DualSense, its serial, its input's age, its device, no pad SDL opened on its node"
+            );
+            assert_eq!(f32::from_le_bytes(b[28..32].try_into().unwrap()), 1.0);
+            assert_eq!(f32::from_le_bytes(b[48..52].try_into().unwrap()), 6.0);
             let (_, b) = s.serve(&Request::default().put(), 2);
-            assert_eq!((u(&b, 4), &b[8..]), (0, &[0u8; 24][..]), "not asked: none");
+            assert_eq!(&b[4..], &[0u8; MOTION_BYTES][..], "not asked: none, all 0");
         }
-        assert_eq!(*fake.deck_asks.borrow(), [true, false, false], "and stopped at the session's end");
+        let none = crate::hid_imu::Want::default();
+        assert_eq!(*fake.motion_asks.borrow(), [want, none, none], "and stopped at the session's end");
+    }
+
+    /// The controller the reader reads, when SDL opened it too: the wire id of the pad on its node, never another pad of
+    /// its kind (one on another node is another controller), 0 when none is.
+    #[test]
+    fn the_hid_motion_names_the_pad_sdl_opened_on_its_node() {
+        let _one = serial();
+        let fake = Fake::default();
+        let want = crate::hid_imu::Want { families: 7, options: 1, prefer: 0 };
+        let mut s = Session::new(&fake);
+        let r = Request { motion: want, ..Request::default() };
+        *fake.present.borrow_mut() = vec![4];
+        let (_, b) = s.serve(&r.put(), 1);
+        let at = 4 + count(&b) as usize * STATE_BYTES;
+        assert_eq!((count(&b), u(&b, at), u(&b, at + 20)), (1, 1, 0), "a pad on another node: none");
+        *fake.present.borrow_mut() = vec![4, 3];
+        let (_, b) = s.serve(&r.put(), 2000);
+        let at = 4 + count(&b) as usize * STATE_BYTES;
+        assert_eq!((count(&b), u(&b, at + 20)), (2, 4), "the pad on its node: SDL's 3, wire id 4");
     }
 
     fn out(id: u32, op: u32, data: &[u8]) -> Out {
@@ -1767,6 +1963,7 @@ mod tests {
         let ok = |o: &Out| Out::parse(&o.put()).as_ref() == Some(o);
         assert!(ok(&out(1, op::EFFECT, &report(0x10, 10))));
         assert!(ok(&out(1, op::EFFECT, &[0; 47])));
+        assert!(ok(&out(1, op::EFFECT, &report(0x02, 64))), "a Switch 2 Pro's HD Rumble 2 report");
         assert!(ok(&Out { id: 1, op: op::TRIGGERS, a: 65535, b: 0, c: 1000, data: vec![] }));
         assert!(ok(&out(1, op::HID_WRITE, &report(0x36, 398))));
         for o in [op::HID_CLOSE, op::HEADPHONES, op::CONTAINER] {
@@ -1813,11 +2010,22 @@ mod tests {
         assert_eq!(takers(&out(1, op::EFFECT, &report(0x10, 10))), [pro, joycon]);
         assert!(takers(&out(1, op::EFFECT, &report(0x01, 10))).is_empty(), "a Switch report not rumble's");
         assert_eq!(takers(&out(1, op::EFFECT, &[0; 47])), [dualsense, other_ps5]);
+        let switch2 = Kind { ty: 7, vendor: 0x057e, product: 0x2069 };
+        assert!(out(1, op::EFFECT, &report(0x02, 64)).fits(&switch2), "a Switch 2 Pro takes its report");
+        assert!(takers(&out(1, op::EFFECT, &report(0x02, 64))).is_empty(), "no other pad does");
+        assert!(!out(1, op::EFFECT, &report(0x01, 64)).fits(&switch2), "nor it another report");
         assert_eq!(takers(&Out { id: 1, op: op::TRIGGERS, ..Out::default() }), [xbox]);
         assert_eq!(takers(&out(1, op::HID_WRITE, &report(0x32, 142))), [dualsense]);
         assert_eq!(takers(&out(1, op::HID_WRITE, &report(0x36, 398))), [dualsense]);
         assert_eq!(takers(&out(1, op::HID_WRITE, &report(0x88, 64))), [steam]);
         assert_eq!(takers(&out(1, op::HID_WRITE, &report(0x86, 4))), [steam]);
+        let procon = Kind { ty: 7, vendor: 0x057e, product: 0x2009 };
+        assert!(
+            out(1, op::HID_WRITE, &report(0x10, 64)).fits(&procon)
+                && out(1, op::HID_WRITE, &report(0x10, 49)).fits(&procon)
+        );
+        assert!(!out(1, op::HID_WRITE, &report(0x01, 64)).fits(&procon), "no subcommand");
+        assert!(!out(1, op::HID_WRITE, &report(0x10, 64)).fits(&Kind { ty: 7, vendor: 0x057e, product: 0x2069 }));
         for (first, n) in [(0x31, 78), (0x32, 141), (0x36, 142), (0x88, 4), (0x80, 64), (0x02, 48), (0x86, 64)] {
             assert!(takers(&out(1, op::HID_WRITE, &report(first, n))).is_empty(), "report {first:#x} of {n}");
         }
@@ -1836,6 +2044,10 @@ mod tests {
         assert_eq!(jack_of(&r), Some(0), "a microphone alone");
         assert_eq!(jack_of(&r[..54]), None, "short");
         r[0] = 0x31;
+        r[55] = 0x01;
+        assert_eq!(jack_of(&r), Some(1), "over Bluetooth, one byte further on");
+        assert_eq!(jack_of(&r[..55]), None, "short");
+        r[0] = 0x05;
         assert_eq!(jack_of(&r), None, "another report");
     }
 
@@ -2079,5 +2291,61 @@ mod tests {
             Messages { to_read: [msg(1, &hello), msg(crate::switch2::T_SWITCH2, &state)].into(), written: Vec::new() };
         serve_connection(&mut c, &none, std::time::Instant::now());
         assert_eq!(result(&c.written[1]), crate::files_rules::result::POLICY);
+    }
+
+    /// The `pads:` lines said while `run` runs (on this thread), as the builder's sink gets them.
+    fn pads_lines(run: impl FnOnce()) -> Vec<String> {
+        use tracing_subscriber::prelude::*;
+        let lines = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let l = lines.clone();
+        let sink = crate::report::Diagnostics(move |e| {
+            if let crate::report::Event::Log { text, target, .. } = e
+                && target.starts_with(TARGET)
+            {
+                l.lock().unwrap().push(text);
+            }
+        });
+        tracing::subscriber::with_default(tracing_subscriber::registry().with(sink), run);
+        lines.lock().unwrap().clone()
+    }
+
+    /// Every game run's log says whether the builder serves its pads, not only the first run of a builder's life: a
+    /// game restarted by the builder (play's restarts) gets a new `relink_log.txt`, and the SDL3 the builder holds
+    /// started in the run before. Each run here is one pads connection over the same devices, as the builder's are.
+    #[test]
+    fn every_run_s_log_says_whether_the_builder_serves_its_pads() {
+        let _one = serial();
+        let msg = |ty: u16, p: &[u8]| crate::frame::put(ty, 0, p).unwrap();
+        let mut hello = 1u32.to_le_bytes().to_vec();
+        hello.extend_from_slice(&12u32.to_le_bytes());
+        let run = |dev: &Fake| {
+            let req = Request::default().put();
+            let mut c =
+                Messages { to_read: [msg(1, &hello), msg(12, &req), msg(12, &req)].into(), written: Vec::new() };
+            pads_lines(|| serve_connection(&mut c, dev, std::time::Instant::now()))
+        };
+        let sdl = Fake::default();
+        for k in 1..=2 {
+            let said = run(&sdl);
+            assert_eq!(
+                said.iter().filter(|l| l.starts_with("pads: SDL3's gamepads started")).count(),
+                1,
+                "run {k}: {said:?}"
+            );
+        }
+        let none = Fake { no_sdl: true, ..Fake::default() };
+        for k in 1..=2 {
+            let said = run(&none);
+            assert_eq!(said.iter().filter(|l| l.starts_with("pads: no SDL3")).count(), 1, "run {k}: {said:?}");
+        }
+        let stuck = Fake { no_start: true, ..Fake::default() };
+        for k in 1..=2 {
+            let said = run(&stuck);
+            assert_eq!(
+                said.iter().filter(|l| l.starts_with("pads: SDL3's gamepads could not be started")).count(),
+                1,
+                "run {k}, once however often the game asks: {said:?}"
+            );
+        }
     }
 }

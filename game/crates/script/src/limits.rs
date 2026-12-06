@@ -31,6 +31,10 @@
 pub const HEAP_LIMIT: usize = 64 << 20;
 /// CPU time of one callback.
 pub const CALLBACK_NS: i64 = 5_000_000;
+/// (relink) CPU time of one callback of a built-in (system) mod, ReLink's own code: the menu's first open lays its page
+/// out in one frame listener, measured at 5.0 to 5.2 ms of CPU on a Ryzen 5 5500, past a player's mod's 5 ms (a fault, a
+/// third one stops the menu). Still cut by the mod's [`MOD_FRAME_FAULT_NS`] a frame.
+pub const SYSTEM_CALLBACK_NS: i64 = MOD_FRAME_FAULT_NS;
 /// CPU time of one mod's script in a frame that is warned about.
 pub const MOD_FRAME_WARN_NS: i64 = 2_000_000;
 /// CPU time of one mod's script in a frame that is a fault.

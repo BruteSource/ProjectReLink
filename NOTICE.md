@@ -33,12 +33,16 @@ and Rust crates from crates.io under their own licenses (MIT, Apache-2.0 and oth
 copyright notices and license in its folder or package. TOTKPort's notice for the parts of `host/` and `builder/rt` after
 a64-kit is `host/NOTICE.TOTKPort.md`.
 
+With Longshot 4.0 (December 2026) it also includes the MAKO Scaler's spatial upscaler, adapted in
+`gpu/vk/shaders/mako_scale.comp` from `third_party/mako` (eugeniosegala/MAKO, GPL-3.0-or-later, Copyright (C)
+2025-2026 Eugenio Segala and contributors; its `PROVENANCE.md` pins the original).
+
 The code's comments credit the people whose work it took in by name; where that work was first published in another
 project, this is where: TomShafford's heap retry fix (a Hookshot fork, GPL-3.0); ozwaldorf's pane planner, used for the
 HUD's layouts on every screen shape (Hookshot pull request 2843); HypeZ85's DLSS NR parameters (Hookshot pull request
 1590), brought to Longshot by TheDevil; auz466's frame rate gate for the Lichii emulator (zortos293/Lichii pull request
 1289, GPL-3.0); mooki's co-op actor spawner (upstream pull request 68); thegrandao's sprint (upstream pull request 196);
-YunaraDebugs' readback pages (upstream pull request 430); sardigital's language choice (SkyboundTotk pull request 16).
+YunaraDebugs' readback pages (upstream pull request 430); sardigital's language choice (SkyboundTotk pull request 16); Drommedhar's ray-traced emissive lights and lamp shadows, brought into Longshot 4.0 by HumanBean (GPL-3.0).
 
 The Travel page's list of places (`gpu/vk/oot_tp_places.h`) follows the destination list of the Fast Travel mod
 (https://github.com/afiaka87/oots2-release), released under the MIT License:

@@ -1,4 +1,4 @@
-# Help
+# Common problems
 
 Find what you see below and follow its steps: each one names the exact message, file or setting to look for. Nothing
 fits, or the fix didn't work? [Still stuck?](#still-stuck) says where the log is and how to ask.
@@ -16,11 +16,11 @@ fits, or the fix didn't work? [Still stuck?](#still-stuck) says where the log is
 1. **Update your graphics driver.** On Linux, update Mesa or the NVIDIA driver.
 2. **Check your graphics card.** ReLink needs **Vulkan 1.3**; see [the requirements](requirements.md). A
    driver update can't add it to an older card that doesn't have it.
-3. **AMD cards** have known crashes. To try the other drawing path, add the line
-   `RX_VK_MESH_SHADERS=compute` to your profile's `relink_env.txt` (usually a little slower; delete the line to
+3. **AMD cards** have known crashes. To try the other drawing path, add the line `RX_VK_MESH_SHADERS=compute` to your
+   profile's [`relink_env.txt`](advanced.md#switches-relink_envtxt) (usually a little slower; delete the line to
    undo it).
-4. **Read the end of the log.** `relink_log.txt` in the game folder's `logs` folder has the last run; its last lines
-   usually say what failed.
+4. **Read the end of the log.** **Settings → Troubleshooting → Open logs** in the launcher shows the game's last run;
+   its last lines usually say what failed.
 
 [Search crash reports](https://github.com/pixl27/ProjectReLink/issues?q=crash) · [Search black-screen reports](https://github.com/pixl27/ProjectReLink/issues?q=black+screen)
 
@@ -31,10 +31,7 @@ The log names `igvk64.dll`, Intel's driver.
 1. **Update the graphics driver.**
 2. **Keep the Debug tab's Intel shader compiles row on Auto or One at a time.** Side by side builds faster on a CPU with
    many cores, but Intel's driver can crash the game then.
-3. **Build with Prepare shaders now ticked.** If the game folder's `cache` folder has a `relink_prepare_skipped` file,
-   delete it first. A shader the driver faulted on is listed in `relink_driver_faults.txt` there and left out on later
-   starts with the same driver; delete that file to try them all again.
-4. **On integrated graphics with 4 CPU threads or fewer,** set **Quality preset** to **Minimum (4GB)**, and leave
+3. **On integrated graphics with 4 CPU threads or fewer,** set **Quality preset** to **Minimum (4GB)**, and leave
    **ASTC as RGBA8** off: its larger textures take memory the graphics share with the rest of the PC.
 
 If it still crashes, [report it](#still-stuck) with a log from a run with `HOS_VIDEO_LOG=1` in `relink_env.txt`, and
@@ -58,7 +55,7 @@ the FPS on the title screen and in the first scene.
 
 ### Linux: Play closed before the game's log appeared
 
-Wait for the game to exit, then open `relink_startup.log` in the game folder's `logs` folder: it has up to 64 KiB of the game's
+Wait for the game to exit, then open `relink_startup.log` in the [game folder](updates-and-saves.md#where-the-files-go)'s `logs` folder: it has up to 64 KiB of the game's
 startup errors and its exit status. Started from a terminal, the game prints there instead.
 
 [Search startup reports](https://github.com/pixl27/ProjectReLink/issues?q=startup)
@@ -81,7 +78,7 @@ says `0xc00000fd` with those lines is the same thing, from a version before the 
 1. **Let Windows manage the page file.** In System > About > Advanced system settings > Performance > Advanced >
    Virtual memory, choose "Automatically manage paging file size for all drives", or give it at least 16 GB.
 2. **Close other large programs**, such as browsers and other games, while you play.
-3. **Choose a lower Quality preset** in the Insert menu: it uses less memory.
+3. **Choose a lower Quality preset** in the menu (<kbd>F1</kbd>): it uses less memory.
 
 [Search memory reports](https://github.com/pixl27/ProjectReLink/issues?q=memory)
 
@@ -99,13 +96,13 @@ Without mesh shaders, ReLink draws through its compute fallback, which leaves so
 
 ### One place has a wrong texture, or a floor or wall is missing
 
-1. **Look for `relink_damaged_files.txt`** in the game folder. The build writes it when your dump of the game is
+1. **Look for `relink_damaged_files.txt`** in the [game folder](updates-and-saves.md#where-the-files-go). The build writes it when your dump of the game is
    incomplete (about 23.3 GB instead of 23.8 GB), listing each damaged file and what was put in its place.
 2. **Look in `relink_log.txt` for `is damaged in this copy of the game`.** A game built from `romfs` and `exefs`
    folders (unpacked by another tool, or by hand) rather than from the `.nup` gets no `relink_damaged_files.txt`. The game then reads a similar
    texture in place of each damaged one as it plays, writes nothing to your game files, and logs one line per file.
-   Without it, the Great Fairy Fountain's damaged floor cost about a third of the frame rate in the starting forest
-   and the castle town's market.
+   Without it, one damaged floor texture cost about a third of the frame rate in the starting forest and the castle
+   town's market.
 3. **Dump the game again** and build from the new dump. The file and the lines go once the dump is whole.
 
 [Search texture reports](https://github.com/pixl27/ProjectReLink/issues?q=texture)
@@ -142,9 +139,10 @@ SDR: ..."), and `relink_log.txt` has the same in its `vk: HDR:` line.
 
 ### It stutters the first time you see something
 
-Normal for now: the game prepares each new shader the first time it needs it, and it is smooth the next time you pass.
-You can help remove it for everyone: [send your pipeline list](reporting-and-contributing.md#send-your-pipeline-list)
-(**Debug → Developer → Save my pipeline list** in the menu).
+The build prepares every pipeline on the game's list of known ones. One not on it yet is built the first time the game
+needs it, a short stutter, and it is smooth the next time you pass. You can help remove it for everyone: [send your pipeline list](reporting-and-contributing.md#send-your-pipeline-list)
+(**Debug → Developer → Save my pipeline list** in the menu). If it stutters everywhere, see
+[Low FPS](#low-fps-or-it-slows-down-after-a-while).
 
 If it stutters everywhere, for a long time, and the log says `the shaders' preparation was skipped at the build`: delete
 `relink_prepare_skipped` from the game folder's `cache` folder so the next start prepares them, or build again with
@@ -168,8 +166,7 @@ driver's limit itself.
    memory: Minimum (4GB), Low (6GB), Balanced (8GB) and so on. If the log says
    `vk: over the driver's video-memory allowance`, choose a lower one: its smaller render resolution needs less video
    memory.
-2. **Walk through the same spot twice** once the shaders are prepared. Note whether the slowdown clears the second time,
-   or lasts until you restart.
+2. **Walk through the same spot twice.** Note whether the slowdown clears the second time, or lasts until you restart.
 3. **Compare fairly.** Turn off **Frame generation**, so the FPS counts the game's own frames, and keep the resolution,
    upscaler and frame rate cap the same between runs.
 4. **Keep the log from the slow run** (and from the earlier version, after an update), and say where the FPS dropped.
@@ -199,8 +196,9 @@ the game folder: it turns off the culling pass that runs for seconds there, and 
 ### The menu won't open
 
 Press <kbd>F1</kbd>: it always works. <kbd>Insert</kbd> and <kbd>Esc</kbd> do too, unless **Controls → Menu shortcut**
-was changed. On a controller, press Home, or Select and Start together; on a DualShock 4 or DualSense, click the
-touchpad.
+was changed. On a controller, press Select and Start together, or Home (the default **Controls → Controller menu
+button**). To open it with a DualShock 4's or DualSense's touchpad click, set that row to Touchpad and turn off
+**Touchpad opens Map and Pause**.
 
 [Search menu reports](https://github.com/pixl27/ProjectReLink/issues?q=menu)
 
@@ -221,13 +219,10 @@ The [controls](graphics-and-controls.md#controls) cover the keyboard, the mouse 
 
 Controller software can turn a pad's buttons into keys. Steam Input's **Desktop Layout** does this for a game started
 outside Steam (as a Steam Deck in Desktop Mode does): the pad's A becomes <kbd>Enter</kbd>, B and Menu become
-<kbd>Esc</kbd> and View becomes <kbd>Tab</kbd>, and the game sees them as keys beside the pad. Plus (the game's pause)
-was <kbd>Tab</kbd> and <kbd>Enter</kbd> until options_version 8, so A opened the pause menu; Plus is <kbd>Tab</kbd> alone
-now, so on the old default <kbd>Enter</kbd> no longer pauses. That is the one deliberate change: <kbd>Tab</kbd> and the
-pad's Start always pause, and a file that chose <kbd>Enter</kbd> for Plus itself keeps it. On an older build, or if you
-rebound Plus to <kbd>Enter</kbd> yourself, choose Controls → Controls → Plus and clear its <kbd>Enter</kbd> binding, or
-turn Steam's non-game controller layout off: **Steam → Settings → Controller → Desktop Layout → Edit → Disable Steam
-Input**.
+<kbd>Esc</kbd> and View becomes <kbd>Tab</kbd>, and the game sees them as keys beside the pad. The game's pause (Plus)
+is <kbd>Tab</kbd> and the pad's Start. If you bound Plus to <kbd>Enter</kbd> yourself, choose **Controls → Controls →
+Plus** and clear its <kbd>Enter</kbd> binding, or turn Steam's non-game controller layout off: **Steam → Settings →
+Controller → Desktop Layout → Edit → Disable Steam Input**.
 
 [Search pause menu reports](https://github.com/pixl27/ProjectReLink/issues?q=pause+menu)
 

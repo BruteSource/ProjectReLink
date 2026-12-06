@@ -91,6 +91,7 @@ struct {
 } dev;
 void logf(const char*, ...) {}
 void pin_subgroup(VkPipelineShaderStageCreateInfo&) {}
+thread_local VkShaderModule rt_xfb_vertex = VK_NULL_HANDLE;   // (the ray tracing's transform feedback capture: unset here)
 VkFormat vertex_format(int fmt) { return fmt == 1 ? VK_FORMAT_R32_SFLOAT : VK_FORMAT_UNDEFINED; }
 VkFormat supported_vertex_format(VkFormat fmt) { return fmt; }
 VkBlendFactor blend_factor(int) { return VK_BLEND_FACTOR_ONE; }
@@ -181,6 +182,7 @@ unsigned vertex_binds = 0, pipeline_binds = 0, buffer_lookups = 0, binding_error
 bool model_stride_valid = false;
 VkBuffer zero_buffer = reinterpret_cast<VkBuffer>(uintptr_t{1});
 uint64_t gpu_bind_stamp() { return 1; }
+uint64_t lean_bind_stamp() { return gpu_bind_stamp(); }   // (RX_VK_DRAW_OVERHEAD_LEAN: =0's, the stamp itself)
 BufferRef gpu_buffer_bind(uint64_t addr, uint64_t, bool) {
     ++buffer_lookups;
     return {reinterpret_cast<VkBuffer>(static_cast<uintptr_t>(addr)), 16};

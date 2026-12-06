@@ -1,7 +1,7 @@
 // A page's rows, each drawn as the game declares it (relink/settings-host), from the store's rows
 // (relink/settings-host/store): a line reads its own row (useRow) and is drawn again only when that row changes.
 
-import { Text, memo, useMemo } from "relink/ui";
+import { Text, memo, styles, useMemo } from "relink/ui";
 import type { StyleRef, UiNode } from "relink/ui";
 import { Button, Checkbox, Checklist, Choice, Column, Field, Keybind, Link, Note, PickList, Progress, Row, Section, Slider,
   TextInput } from "relink/ui/kit";
@@ -10,8 +10,8 @@ import * as host from "relink/settings-host";
 import type { SettingsHostDecl, SettingsHostRow } from "relink/settings-host";
 import { keptRow, useDecls, useRow, useRows, useStatus, useStatusOf } from "relink/settings-host/store";
 import { t } from "relink/i18n";
-import { BIND, CHOICES, FIXED_RESOLUTION_DEFAULT, RECORDING_ROWS, UPSCALER, askingOf, bindValue, countPageOf, helpOf,
-  isFullScaleUpscaler, micTexts, nativeUpscalerOf, ownedOf, pageKeys, pageLines, pickPage, resolutionChoices,
+import { BIND, CHOICES, FIXED_RESOLUTION_DEFAULT, RECORDING_ROWS, UPSCALER, askingOf, bindValue, countPageOf, fitHelp,
+  helpOf, isFullScaleUpscaler, micTexts, nativeUpscalerOf, ownedOf, pageKeys, pageLines, pickPage, resolutionChoices,
   resolutionStopValues, rowState, shownOrder, snapRenderResolution, swapOf, upscalerEngine, upscalerEngines,
   upscalerLabels, valueKeyOf, valuesOf } from "./view.ts";
 import { lay, set, settle, st, textsOf, withNote } from "./shared.ts";
@@ -248,7 +248,7 @@ function SettingLineOf(props: RowProps): UiNode {
         }} />;
     case "choice": {
       const RowComp = props.hasDlss && d.key === "resolution" && d.lo === 0 && d.hi === 9 ? ResolutionRow
-        : d.key === "dlss" && d.lo === 0 && d.hi === 8 ? UpscalerRow : ChoiceRow;
+        : d.key === "dlss" && d.lo === 0 ? UpscalerRow : ChoiceRow;
       if (d.verb) {
         // (a choice a press acts on: its verb a row of its own under it)
         return (
@@ -267,14 +267,33 @@ function SettingLineOf(props: RowProps): UiNode {
       const values = unit === null ? valuesOf(d, CHOICES) : null;
       if (unit === null && !values)
         return <ChoiceRow {...props} />;
+      const fog = d.page === "fog_settings";
+      const step = Math.max(d.step, 1);
+      const gamesValue = fog && s.value === d.default;
+      // Game's sits one step below zero, even when the saved sentinel is further away.
+      const slider = (
+        <Slider label={d.label} focusKey={d.key} autoFocus={focus} help={help} disabled={disabled}
+          value={gamesValue ? -step : s.value}
+          style={fog ? st.fogSlider : undefined}
+          min={fog ? -step : d.lo} max={d.hi} step={step} unit={fog ? undefined : (unit || undefined)}
+          displayScale={fog ? undefined : (d.displayScale ?? undefined)} options={values ? textsOf(d, values) : undefined}
+          commitOnRelease={d.flags.commitOnRelease || undefined}
+          onReset={() => set(d, d.default)}
+          onChange={(v) => set(d, fog && v < 0 ? d.default : Math.round(v))} />
+      );
+      if (fog) {
+        const number = (s.value * (d.displayScale ?? 1)).toFixed(1);
+        // (a row whose values have texts of their own, a textWhen's (unit null): its value's text, unit and all, as
+        // its options show it; the fog rows' percentage rows showed "0.0", their "%" lost)
+        const value = gamesValue ? (s.text || t("Game's")) : unit === null ? textsOf(d, [s.value])[0]!
+          : unit === "x" ? `x${number}` : `${number}${unit}`;
+        return <Field label={d.label}>
+          <Row gap="$space.2" align="center">{slider}<Text style={st.fogValue}>{value}</Text></Row>
+        </Field>;
+      }
       return (
         <Field label={d.label}>
-          <Slider label={d.label} focusKey={d.key} autoFocus={focus} help={help} disabled={disabled} value={s.value}
-            min={d.lo} max={d.hi} step={Math.max(d.step, 1)} unit={unit ? unit : undefined}
-            displayScale={d.displayScale ?? undefined} options={values ? textsOf(d, values) : undefined}
-            commitOnRelease={d.flags.commitOnRelease || undefined}
-            onReset={() => set(d, d.default)}
-            onChange={(v) => set(d, Math.round(v))} />
+          {slider}
         </Field>
       );
     }
@@ -418,7 +437,7 @@ function MicLine({ d }: { d: SettingsHostDecl }) {
 /** The empty Play recording page's line: none yet, and a press records one (Record input's press). */
 function NoRecordings({ d }: { d: SettingsHostDecl }) {
   return (
-    <Button variant="secondary" label={d.label} focusKey={d.key} help={d.help || undefined}
+    <Button variant="secondary" label={d.label} focusKey={d.key} help={fitHelp(d.help, []) || undefined}
       onPress={() => settle("record_input", host.press("record_input"))}>
       <Text>{d.label}</Text>
       <Text style={st.muted}>{t("Record one")}</Text>
@@ -434,6 +453,9 @@ function RowLineOf({ d, go, bind, hasDlss, focus }: { d: SettingsHostDecl; go: G
 }
 const RowLine = memo(RowLineOf);
 
+// (a heading's own room over it parts it from the rows before: a page that starts with one has none to part)
+const own = styles({ firstSection: { margin: { top: "$space.1" } } });
+
 /** A page's rows, its headings made sections; a section with no row shown is left out. Laid out again only when
  *  `layout` (what of the rows is shown: the menu's useRows) or the microphone test changed; each line reads its own
  *  row. */
@@ -446,7 +468,8 @@ function PageRowsOf({ decls, page, go, bind, target }: { decls: readonly Setting
   const flush = () => {
     if (section?.length) {
       out.push(
-        <Section key={`@section:${title}`} id={`${page}:${title}`} title={title} reveal={wanted}>{section}</Section>);
+        <Section key={`@section:${title}`} id={`${page}:${title}`} title={title} reveal={wanted}
+          style={out.length === 0 ? own.firstSection : undefined}>{section}</Section>);
     }
     section = null;
     wanted = false;

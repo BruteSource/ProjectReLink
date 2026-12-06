@@ -25,7 +25,7 @@ use crate::system_mods;
 pub const ID_BYTES: usize = 512;
 
 /// The area mods: the folders of `game/mods/` that declare the engine's own settings, their fields first.
-pub const AREAS: [&str; 6] = ["audio", "controls", "developer", "gameplay", "graphics", "interface"];
+pub const AREAS: [&str; 7] = ["audio", "controls", "developer", "fog", "gameplay", "graphics", "interface"];
 
 /// One setting read natively.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -226,7 +226,7 @@ pub fn rust(fields: &[Field]) -> String {
     }
     o.push_str("}\n\n");
     o.push_str("/// Each setting the snapshot holds: (its key, its codec, its readers, restart).\n");
-    let _ = writeln!(o, "pub const SETTINGS: [(&str, &str, &[&str], bool); {}] = [", fields.len());
+    let _ = writeln!(o, "pub static SETTINGS: [(&str, &str, &[&str], bool); {}] = [", fields.len());
     for f in fields {
         let readers: Vec<String> = f.readers.iter().map(|r| format!("{r:?}")).collect();
         let _ = writeln!(o, "    ({:?}, {:?}, &[{}], {}),", f.key, f.codec, readers.join(", "), f.restart);

@@ -41,6 +41,13 @@ pub fn is_engine(id: &ModId) -> bool {
     id.as_str().starts_with(ENGINE_PREFIX)
 }
 
+/// `relink/ui`'s `screen()`: the picture UI last laid out, `[width, height]` in pixels, and its pixels a virtual px
+/// (`game_ui::core::screen_for`); `None` before the first present.
+#[must_use]
+pub fn screen_now() -> Option<([u32; 2], f32)> {
+    game_ui::core::picture().map(|[w, h]| ([w, h], game_ui::core::screen_for(w, h).0))
+}
+
 /// Where UI goes (`relink-game::ui`: the UI thread; `mod test`: a [`game_ui::core::Core`] of its own).
 pub trait UiSink: Send + Sync {
     /// A message for the UI thread.
@@ -170,6 +177,9 @@ fn payload(p: &Payload) -> Value {
         Payload::Range(f, l) => {
             Value::Record(vec![("first".into(), Value::Int(i64::from(*f))), ("last".into(), Value::Int(i64::from(*l)))])
         }
+        Payload::Places(f, t) => {
+            Value::Record(vec![("from".into(), Value::Int(i64::from(*f))), ("to".into(), Value::Int(i64::from(*t)))])
+        }
     }
 }
 
@@ -214,7 +224,7 @@ impl Services {
         }
     }
 
-    fn ui_made(&self, main: &MainThread, id: &ModId) -> ApiResult<()> {
+    pub(crate) fn ui_made(&self, main: &MainThread, id: &ModId) -> ApiResult<()> {
         if self.ui_sink().is_none() {
             return Err(ApiError::not_available("relink/ui (this game build has no UI thread)"));
         }
@@ -273,7 +283,7 @@ impl Services {
 
     /// A batch checked whole for `id` (its UI made) and sent to the UI thread; `action` says whether a `closeOn`
     /// names one of its actions.
-    fn ui_commit_text(
+    pub(crate) fn ui_commit_text(
         &self,
         id: &ModId,
         grants: Grants,
@@ -462,6 +472,8 @@ impl Services {
             _ => None,
         };
         let m = g.measurer.get_or_insert_with(game_ui::text::Measurer::new);
+        // (in the menu's language, as the UI thread draws it: which font a Han letter takes)
+        m.fonts().set_language(&crate::services::i18n::menu_lang());
         let (w, h) = m.measure(text, &ts, width);
         Ok((f64::from(w), f64::from(h)))
     }

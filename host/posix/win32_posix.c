@@ -288,6 +288,11 @@ static void *thread_entry(void *p) {
     pthread_mutex_lock(&t->mu);
     if (!t->pinned) apply_process_affinity(t->th);
     pthread_mutex_unlock(&t->mu);
+#if defined(__x86_64__)
+    /* (the default MXCSR, as a Windows thread starts: pthread_create passes its maker's on, and a game thread's may
+       flush (FTZ and DAZ) by its FPCR.FZ: hos_thread.c's a64_fpn_mxcsr) */
+    __builtin_ia32_ldmxcsr(0x1F80);
+#endif
     thread_finish(t->fn(t->arg));
     return NULL;
 }
@@ -1395,16 +1400,18 @@ LPTOP_LEVEL_EXCEPTION_FILTER SetUnhandledExceptionFilter(LPTOP_LEVEL_EXCEPTION_F
 static volatile uint8_t no_keys[256];
 static volatile uint8_t *keys_table(void) {
     static volatile uint8_t *keys;
-    if (!keys) {
+    volatile uint8_t *table = __atomic_load_n(&keys, __ATOMIC_ACQUIRE);
+    if (!table) {
         volatile uint8_t *k = (volatile uint8_t *)dlsym(RTLD_DEFAULT, "hos_posix_keys");
-        keys = k ? k : no_keys;
+        table = k ? k : no_keys;
+        __atomic_store_n(&keys, table, __ATOMIC_RELEASE);
     }
-    return keys;
+    return table;
 }
-SHORT GetAsyncKeyState(int vk) { return keys_table()[vk & 255] ? (SHORT)0x8000 : 0; }
+SHORT GetAsyncKeyState(int vk) { return __atomic_load_n(&keys_table()[vk & 255], __ATOMIC_RELAXED) ? (SHORT)0x8000 : 0; }
 SHORT GetKeyState(int vk) { return GetAsyncKeyState(vk); }
-static volatile int *window_state(void) {   /* [0] focused, [1] screen width, [2] screen height, [3] fullscreen */
-    static volatile int none[4];
+static volatile int *window_state(void) {   /* [0] focused, [1] screen width, [2] screen height, [3] fullscreen, [4] a pop-out focused */
+    static volatile int none[5];
     static volatile int *s;
     if (!s) {
         volatile int *k = (volatile int *)dlsym(RTLD_DEFAULT, "hos_posix_window");
@@ -1417,8 +1424,12 @@ int GetSystemMetrics(int index) {
     if (index == SM_CYSCREEN) return window_state()[2];
     return 0;
 }
-/* (the focus, set on the window's thread, display_sdl.c, read on the game's: an atomic load) */
-HWND GetForegroundWindow(void) { return __atomic_load_n(&window_state()[0], __ATOMIC_ACQUIRE) ? (HWND)(uintptr_t)1 : NULL; }
+/* (the focus, set on the window's thread, display_sdl.c, read on the game's: an atomic load; the game window's or one of
+   its pop-out windows', both the process's own as on Windows) */
+HWND GetForegroundWindow(void) {
+    return __atomic_load_n(&window_state()[0], __ATOMIC_ACQUIRE) || __atomic_load_n(&window_state()[4], __ATOMIC_ACQUIRE)
+               ? (HWND)(uintptr_t)1 : NULL;
+}
 /* (relink) whether a key the control bridge pushed is held now (display_sdl.c's hos_posix_bridge_held): game_host.c's
    hos_input_taken counts the game's window as in front then, so a scripted run's keys reach what reads held keys */
 int hos_bridge_key_held(void) {

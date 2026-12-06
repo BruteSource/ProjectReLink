@@ -17,15 +17,14 @@
 #include <windows.h>
 
 #include "../gpu/vk/vk_api.h"
-#include "../gpu/vk/oot_wheel_state.h"   /* (relink: the item wheel's state, MKWVK_WHEEL_QUERY) */
+#include "../gpu/vk/oot_wheel_state.h"   /* (relink: the item wheel's state, MkwVkHost.wheel_state) */
+#include "game_settings.h"   /* (HOS_SETTING_START) */
+#include "game_host.h"   /* (hos_output_size) */
+#include "hos_wide_size.h"
 #include "../gpu/vk/dlss_math.h"
 #include "control.h"
 #include "../gpu/vk/compat/relink_env.h"   /* (env_value_off: the switches' one rule) */
-#include "audio_output_devices.h"
 #include "../game/game.h"   /* (the game's hooks this file calls) */
-int hos_monitor_count(void);
-int hos_monitor_info(int index, MkwVkMonitor *out);
-void hos_monitor_select(const char *id);
 
 /* the stand-ins when there is no Vulkan back end (host/rx_nowgpu.c, host/posix/linux_stubs.c) */
 int wgr_start(void *hwnd);
@@ -68,22 +67,9 @@ uint32_t nvn_vmap_generation(void);
 uint64_t hos_reserved_cpus(void);   /* hos_thread.c */
 extern float hos_aspect_ratio;      /* hos_main.c: the guest camera aspect applied at startup, or 0 */
 uint32_t hos_pad_raw(void);         /* nn_hid.c: the gamepads and the controls, for the Insert menu */
-int hos_mic_count(void);            /* nn_audio_in.c: the microphones, for the Insert menu */
-const char *hos_mic_name(int index);
-void hos_mic_select(int mode, const char *name, int index);
-int hos_mic_test(int enabled, int gain, int *levels);
-void hos_sdl_rumble_test(void);   /* pad_sdl.c */
-int hos_nfc_count(void);            /* nn_nfp.c: the player's NFC tags, for the Insert menu's NFC tab */
-const char *hos_nfc_name(int index);
-int hos_nfc_tap(int index);
-int hos_nfc_state(void);
 int game_builder_perf_send(const char *path);   /* (game/game.h: the builder's ops, over the game's channel) */
-int game_builder_save_download(const char *name, const void *data, size_t size, int show, char *dir, size_t cap, int *where);
-int game_builder_open(const char *what);
 int game_builder_bug_report(const char *version, const char *gpu, const char *options, const void *picture, size_t size,
                             char *dir, size_t cap);
-int hos_nfc_scan(int start);
-const char *hos_nfc_scan_name(void);
 int hos_prompts_face(void);         /* prompts.c */
 int hos_prompts_live_parts(void);   /* prompts.c */
 #if defined(A64_WRITE_TRACK) && !defined(__EMSCRIPTEN__)
@@ -337,6 +323,11 @@ static int64_t host_collect(uint32_t **pages) {
 /* (only within the given guest ranges: the submit-time capture of the mirrored pools, a small part of the 20 ms the
    whole collection takes) */
 static int64_t host_collect_in(const uint64_t (*ranges)[2], int n, uint32_t **pages) { return collect_in(ranges, n, pages); }
+/* (version 97) one page's mark, read and left as it is (the collection reads and clears them: collect_in) */
+static int host_page_written(uint64_t page) {
+    if (page >= A64_DIRTY_PAGES || page >= (hos_guest_size() + 4095) >> 12) return -1;
+    return __atomic_load_n(&A64_DIRTY[page], __ATOMIC_ACQUIRE) ? 1 : 0;
+}
 #else
 static int64_t host_collect(uint32_t **pages) {
     int64_t n = -1;
@@ -344,6 +335,7 @@ static int64_t host_collect(uint32_t **pages) {
     return n;
 }
 static int64_t host_collect_in(const uint64_t (*ranges)[2], int n, uint32_t **pages) { (void)ranges, (void)n; *pages = 0; return 0; }
+static int host_page_written(uint64_t page) { (void)page; return -1; }   /* (no watch of its own: not known) */
 #endif
 static void host_free_pages(uint32_t *pages) { free(pages); }
 static void host_mark_written(const void *p, uint64_t n) {
@@ -360,7 +352,7 @@ static float host_aspect_ratio(void) { return hos_aspect_ratio; }
 #ifndef _WIN32
 int hos_sdl_desktop_size(int *width, int *height);   /* hos_sdl.c */
 #endif
-/* (relink) the main screen's size, as host/hos_main.c takes its shape (MkwVkHost.screen_size) */
+/* (relink) the main screen's size, as host/hos_main.c takes its shape */
 static int host_screen_size(int *width, int *height) {
     int hos_monitor_screen_size(int *, int *);
     if (hos_monitor_screen_size(width, height)) return 1;
@@ -373,6 +365,29 @@ static int host_screen_size(int *width, int *height) {
     return hos_sdl_desktop_size(width, height);
 #endif
 }
+/* (MkwVkHost.output_picture) the picture the run started with: the Handheld profile's 1536 x 864; else the widescreen
+   picture hos_main.c made, or the Output resolution's size (the game's own, none chosen, 2048 x 1152) widened here where
+   it made none: not run yet (--prepare-shaders), or the picture is 16:9 and this leaves it so. */
+static void host_output_picture(uint32_t *width, uint32_t *height) {
+    extern volatile uint64_t hos_wide_out;
+    int hos_output_chosen(void);   /* nn_applet.c */
+    const uint64_t wide = hos_wide_out;
+    if (HOS_SETTING_START(handheld_profile, 0) != 0) {
+        *width = 1536, *height = 864;
+        return;
+    }
+    const int chosen = hos_output_chosen();
+    if (chosen && wide) {
+        *width = (uint32_t)wide, *height = (uint32_t)(wide >> 32);
+        return;
+    }
+    const uint32_t ow = chosen ? hos_output_size(0) : 2048, oh = chosen ? hos_output_size(1) : 1152;
+    int sw = 0, sh = 0;
+    if (!host_screen_size(&sw, &sh)) sw = sh = 0;
+    unsigned w = 0, h = 0;
+    hos_wide_shown(ow, oh, HOS_SETTING_START(ultrawide, 1) != 0, sw, sh, hos_wide_max_px(), &w, &h);
+    *width = w, *height = h;
+}
 static void host_wide_sides(MkwVkWideSides *out) {   /* (MkwVkHost.wide_sides: the widescreen system mod's) */
     GameWideSides g = {0.0f, 0, 0, 1};
     hos_wide_ui_tick(&g);
@@ -382,14 +397,8 @@ int hos_mouse_pointer(MkwVkPointer *out);   /* display.c, posix/display_sdl.c */
 int hos_sdl_gyro_status(void);   /* pad_sdl.c */
 int hos_key_state(int vk);                  /* display.c, posix/display_sdl.c (relink) */
 const MkwVkWheel *hos_wheel_state(void);   /* oot_wheel.c (relink): the item wheel */
-/* (relink) With MKWVK_WHEEL_QUERY for the index, the microphones' name call answers another question: the item wheel's state,
-   a pointer as a name is one. A call of its own in the host's table would change vk_api.h, the program cache's stamp
-   (MKWVK_KEY_HELD below says the same of take_key_press) */
-static const char *host_mic_name(int index) {
-    if (index == MKWVK_WHEEL_QUERY) return (const char *)hos_wheel_state();
-    return hos_mic_name(index);
-}
-int hos_keyboard_counts(int key);   /* nn_hid.c: shared menu/gameplay keyboard policy */
+static const void *host_wheel_state(void) { return hos_wheel_state(); }
+int hos_keyboard_counts(int key);   /* nn_hid.c: the keyboard acceptance policy */
 static uint8_t *host_romfs_read(const char *rel, size_t *n, size_t limit) { return hos_romfs_read(rel, n, limit); }
 static void host_romfs_free(void *p) { free(p); }
 const char *hos_options_file(void);   /* options_path.c */
@@ -460,6 +469,10 @@ void hos_display_paste(void);   /* display.c, posix/display_sdl.c: the clipboard
 void hos_display_text_area(void);   /* (version 66, the same files: the input method's windows placed again, hos_text_area) */
 void hos_display_clipboard(void);   /* (version 66: the clipboard written, hos_clipboard_take) */
 void hos_display_cursor(uint32_t shape);   /* (version 88, the same files: the cursor's shape, MKW_UI_CURSOR_*) */
+/* (version 94, the same files: the pop-out system windows, MkwVkHost.popouts_able, popouts, popout_show) */
+int hos_display_popouts_able(void);
+int hos_display_popouts(const struct MkwUiPopoutAsk *want, uint32_t nwant, MkwVkPopout *got, uint32_t max);
+void hos_display_popout_show(uint64_t key, const void *bgra, uint32_t w, uint32_t h, uint32_t stride);
 enum { TEXT_QUEUE = 256 };
 /* Private queue tag, stripped before take_text returns. Clipboard delivery is
    asynchronous: a controller's explicit paste must survive Keyboard Auto/Off. */
@@ -595,34 +608,6 @@ char *hos_clipboard_take(void) {
 }
 
 int nvn_output_preview_request(uint32_t width, uint32_t height);
-/* (relink) MkwVkHost's input recordings (version 42): host/input_movie.c's start, stop and status, for the
-   Insert menu's Debug tab */
-#include "input_movie.h"
-int hos_input_record_start(const char *path, int route);
-void hos_input_record_stop(void);
-int hos_input_play_start(const char *path, int sync, float sync_max);
-void hos_input_play_stop(void);
-void hos_input_movie_status(HosInputMovieStatus *out);
-static int host_input_record(int start) {
-    if (start) return hos_input_record_start(NULL, 0);
-    hos_input_record_stop();
-    return 1;
-}
-int hos_input_recording_at(int i, char *out, size_t cap);
-static int host_input_play(int start, int sync, const char *path) {
-    if (start) return hos_input_play_start(path, sync, 1.0f);
-    hos_input_play_stop();
-    return 1;
-}
-static void host_input_status(MkwVkInputStatus *out) {
-    HosInputMovieStatus s;
-    hos_input_movie_status(&s);
-    memset(out, 0, sizeof *out);
-    out->mode = s.mode, out->started = s.started, out->held = s.held, out->diverged = s.diverged;
-    out->frame = s.frame, out->end = s.end, out->link_apart = s.link_apart, out->syncs = s.syncs, out->largest = s.largest;
-    snprintf(out->path, sizeof out->path, "%s", s.path);
-    snprintf(out->why, sizeof out->why, "%s", s.why);
-}
 #ifdef _WIN32
 static uintptr_t host_vulkan_loader_proc(void) {
     HMODULE loader = LoadLibraryExA("vulkan-1.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -664,47 +649,23 @@ static const MkwVkHost vk_host = {
     .aspect_ratio = host_aspect_ratio,
     .take_key_press = host_take_key_press,
     .pointer = hos_mouse_pointer,
-    .mic_count = hos_mic_count,
-    .mic_name = host_mic_name,   /* (relink: the item wheel's query too) */
-    .mic_select = hos_mic_select,
     .log_flush = hos_log_flush,
     .prompt_face = hos_prompts_face,
     .wide_sides = host_wide_sides,
     .slept_ns = host_slept_ns,
     .fps_timing = host_fps_timing,
     .prompts_live = hos_prompts_live_parts,
-    .screen_size = host_screen_size,
     .take_text = host_take_text,
     .options_path = hos_options_file,
-    .audio_output_count = hos_audio_output_count,
-    .audio_output_info = hos_audio_output_info,
-    .audio_output_select = hos_audio_output_select,
-    .audio_output_state = hos_audio_output_state,
-    .mic_test = hos_mic_test,
     .perf_info = hos_perf_info,
     .main_thread_times = host_main_thread_times,
     .out_of_memory = host_out_of_memory,
-    .monitor_count = hos_monitor_count,
-    .monitor_info = hos_monitor_info,
-    .monitor_select = hos_monitor_select,
     .perf_tracking = hos_perf_tracking,
-    .rumble_test = hos_sdl_rumble_test,
-    .nfc_count = hos_nfc_count,
-    .nfc_name = hos_nfc_name,
-    .nfc_tap = hos_nfc_tap,
-    .nfc_state = hos_nfc_state,
-    .nfc_scan = hos_nfc_scan,
-    .nfc_scan_name = hos_nfc_scan_name,
     .ab_frame = hos_ab_frame,   /* (version 34, relink: the frame trace's ab_side, host/hos_ab.c) */
-    .mod_keys = game_mod_keys,
-    .mods_state = game_mods_state,   /* (version 63: the mods' keys and the permission prompt, game/game.h) */
     .ab_value = host_ab_value,   /* (version 36, relink: a renderer switch's A/B value, host/hos_ab.c) */
     .output_preview_request = nvn_output_preview_request,
-    .input_record = host_input_record,
-    .input_play = host_input_play,
-    .input_status = host_input_status,   /* (version 42, relink: input recordings, host/input_movie.c) */
-    .input_recording = hos_input_recording_at,
     .region_release_gaps = host_region_release_gaps,   /* (relink) */
+    .wheel_state = host_wheel_state,   /* (relink: the item wheel) */
 #ifdef _WIN32
     .vulkan_loader_proc = host_vulkan_loader_proc,
 #else
@@ -720,8 +681,6 @@ static const MkwVkHost vk_host = {
     .game_setting_set = game_setting_set,
     .game_post_passes = game_post_passes,
     .builder_perf_send = game_builder_perf_send,
-    .builder_save_download = game_builder_save_download,
-    .builder_open = game_builder_open,   /* (version 51, relink: the builder's ops, game/game.h) */
     .game_texture_replacement = game_texture_replacement,
     .game_texture_replacement_image = game_texture_replacement_image,
     .game_texture_replacement_free = game_texture_replacement_free,   /* (version 54, relink: texture packs, game/game.h) */
@@ -730,6 +689,7 @@ static const MkwVkHost vk_host = {
     .game_world_models = game_world_models,   /* (version 56, relink: the world layer's models) */
     .ui_present = game_ui_present,
     .ui_theme = game_ui_theme,
+    .ui_begin = game_ui_begin,
     .ui_font = game_ui_font,   /* (version 64, relink: UI, game/game.h over game/crates/ui) */
     .engine_text = game_engine_text,   /* (version 65, relink: the engine's own texts, game/game.h) */
     .text_compose = host_text_compose,
@@ -739,7 +699,6 @@ static const MkwVkHost vk_host = {
     .game_programs_seen = game_programs_seen,   /* (version 72, relink: the mods' program hooks, game/game.h) */
     .scene_rgba16f = host_scene_rgba16f,   /* (version 73, relink: the scene buffer RGBA16F, host/nn_vi.c) */
     .game_settings_changed = game_settings_changed,   /* (version 77: the bug report's changed settings, game/game.h) */
-    .keyboard_counts = hos_keyboard_counts,   /* (version 81, relink: the Keyboard Auto/On/Off policy, host/nn_hid.c) */
     .turf_actor_position = game_turf_actor_position,   /* (version 81, relink: Link's place for the simulated turf, game/game.h) */
     .game_language = hos_game_language_chosen,   /* (version 83: the language the game plays in, host/nn_applet.c) */
     .builder_bug_report = game_builder_bug_report,   /* (version 85, relink: the Bug report, the builder's, game/game.h) */
@@ -749,6 +708,13 @@ static const MkwVkHost vk_host = {
     .game_reshade_presets = game_reshade_presets,   /* (version 90, relink: the ReShade presets installed, game/game.h) */
     .game_reshade_release = game_reshade_release,
     .game_reshade_generation = game_reshade_generation,
+    .game_texture_replacements_generation = game_texture_replacements_generation,   /* (version 93, relink: texture packs while the game runs) */
+    .popouts_able = hos_display_popouts_able,
+    .popouts = hos_display_popouts,
+    .popout_show = hos_display_popout_show,   /* (version 94, relink: the pop-out windows, the same files) */
+    .game_fog_palette_next = game_fog_palette_next,   /* (version 95: fog palette load notifications, game/game.h) */
+    .output_picture = host_output_picture,   /* (version 96, relink) */
+    .page_written = host_page_written,   /* (version 97, relink: one page's write mark, for a read of a page under repair) */
 };
 
 static const MkwVkRenderer *vk;   /* the Vulkan back end, when it was chosen and started */
@@ -1005,12 +971,21 @@ int rx_renderer_effects(const char *mod_id, LsEffectStatus *out, int cap) {
 int rx_output_preview(int op, uint32_t width, uint32_t height) {
     return vk && vk->version >= 76 && vk->output_preview ? vk->output_preview(op, width, height) : 0;
 }
+int rx_pipeline_list(LsPipelineList *out) {
+    return vk && vk->pipeline_list ? vk->pipeline_list(out) : 0;
+}
+void rx_clipboard_put(const char *utf8, size_t len) {
+    host_clipboard_put(utf8, len);
+}
 int rx_startup_view(LsStartupView *out) {
     const MkwVkRenderer *const r = (const MkwVkRenderer *)InterlockedCompareExchangePointer(&startup_renderer, NULL, NULL);
     return r && r->version >= 78 && r->startup_view ? r->startup_view(out) : 0;
 }
 int rx_frame_stats(LsFrameStats *out, int detail) {
     return vk && vk->version >= 79 && vk->frame_stats ? vk->frame_stats(out, detail) : 0;
+}
+int rx_display_refresh_mhz(void) {
+    return vk && vk->version >= 98 && vk->display_refresh_mhz ? vk->display_refresh_mhz() : 0;
 }
 int rx_frame_samples(LsStatsColumn *out, int cap, int64_t since_ns) {
     return vk && vk->version >= 87 && vk->frame_samples ? vk->frame_samples(out, cap, since_ns) : 0;
@@ -1029,10 +1004,14 @@ const LsRendererStatus *rx_status(void) {
     return have ? &kept : NULL;
 }
 
-/* (version 69) what is up in the renderer, a JSON object for the control bridge's status; 0 none */
+int rx_menu_open(void) {
+    return game_insert_menu_open();
+}
+
+/* what is up (the game's menu and UI), a JSON object for the control bridge's status; 0 with no renderer */
 int rx_control_state(char *out, size_t cap) {
     if (cap) out[0] = 0;
-    return vk && vk->control_state ? vk->control_state(out, cap) : 0;
+    return vk ? game_menu_control_state(out, (int)cap) : 0;
 }
 
 int rx_control_picture(HosControlPicture *out) {

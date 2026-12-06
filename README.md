@@ -40,8 +40,8 @@ Other versions do not work: the launcher checks your copy and says so before it 
 
 **With RecompLauncher.** Each release also has `ProjectReLink-<version>-Windows-x64.zip`, the same tools in one file, with a
 `recomplauncher.json` that lets [RecompLauncher](https://recomplauncher.com) install ReLink, ask for your copy (the same
-version as above), build the game in the same way and start it. Its settings page writes the game's own
-`relink_options.ini`; the frame rate goes in `relink_env.txt` beside it.
+version as above), build the game in the same way and start it. Its settings page writes
+`launcher.ini` in the game folder, set over the game's settings at the next start; the frame rate goes in `relink_env.txt`.
 
 The first start is long, once (about 16 minutes on our PC): the game prepares its shaders, builds its graphics pipelines
 for your driver's cache and makes the compute pipelines play is known to use, with a progress screen. It does that part
@@ -100,12 +100,12 @@ the game. We have none of them here, so that part is not tested by us.
 The mouse turns the camera after a click in the game's window (Escape frees it). The Insert menu's **Mouse camera** row
 chooses how: as the right stick, or "Native", one to one as in a PC game. If the game has no sound, the same menu's
 **Audio output** row (Gameplay) can be set to Stereo; it applies after a restart. The **Volume** row just above it sets the
-game's whole sound, music, effects and voices, from 0% (muted) to 100%, heard at once and kept in relink_options.ini.
+game's whole sound, music, effects and voices, from 0% (muted) to 100%, heard at once and kept with the other settings (`settings/settings.toml`).
 
 **Item wheel** (Gameplay, off by default): holding R or L shows the item row as a wheel, Twilight Princess style. Point at an
 item with either stick (or the mouse) and let go: it is on ZR at once. The items are on pages of 8 slots, one set for child
 Link and one for adult Link; Left and Right (or the mouse wheel) turn the page, Y takes an item up to put it in another slot,
-B puts it back. The pages are kept in `wheel_layout.txt` beside `relink_options.ini`. The wheel shows the game's own icons,
+B puts it back. The pages are kept in `wheel_layout.txt` in the game folder. The wheel shows the game's own icons,
 names (in the game's language) and sounds, which every build takes from your game files into the `wheel` folder.
 **Cycle items** (Gameplay, off by default): a tap of R or L changes the item on ZR without opening the row: Last used
 swaps with the item that was on ZR before, whatever it is; Basic puts the next or the previous arrow, bottle or spell on
@@ -136,7 +136,7 @@ ReShade from drawing.
 **HDR** (Insert menu, Graphics, applies after a restart): the game draws its own HDR picture, as it does on an HDR TV,
 and ReLink shows it in HDR10. It needs Windows' HDR on for that display (Settings, System, Display, Use HDR); otherwise the
 picture stays SDR. The game is told the display's peak brightness as Windows reports it; the interface and menus are at the
-paper white, 203 nits by default (`hdr_paper_white=<80 to 500>` in `relink_options.ini`). Leave this row off when a RenoDX
+paper white, 203 nits by default (`hdr_paper_white`, 80 to 500, in `settings/settings.toml`). Leave this row off when a RenoDX
 mod does the HDR.
 
 **Travel** (on the Cheats page: the Gameplay tab's **Cheats** row, shown unless `HOS_OOT_CHEATS=0` in `relink_env.txt` hides it, and
@@ -376,7 +376,7 @@ appliqués quand le lanceur reconstruit le jeu (**Build again**).
 
 **Depuis la 0.7.9.1** : **HDR** (menu Insert, Graphics, après un redémarrage) affiche en HDR10 l'image HDR que le jeu dessine
 lui-même, comme sur une TV HDR ; il faut le HDR de Windows activé pour cet écran (sinon l'image reste SDR). Le blanc de
-l'interface est à 203 nits par défaut (`hdr_paper_white` dans `relink_options.ini`). Laissez-le éteint si un mod RenoDX fait
+l'interface est à 203 nits par défaut (`hdr_paper_white`, de 80 à 500, dans `settings/settings.toml`). Laissez-le éteint si un mod RenoDX fait
 le HDR.
 
 Il faut Windows 10 ou 11 en 64 bits, un processeur avec AVX2, une carte graphique avec Vulkan 1.3 et les mesh shaders
@@ -436,7 +436,7 @@ changes to their code were made in November 2026.
 Through them it also includes code from other projects under the GPL (Eden, suyu, TOTKPort's renderer) and parts under
 licenses that work with the GPL (Sirit, the Vulkan Memory Allocator, SDL, Opus, stb, zstd, zbic, the a64-kit tools, shaderc
 with glslang and SPIRV-Tools, the Atkinson Hyperlegible Next and Libertinus fonts, and AMD FidelityFX's FSR library shipped
-with its license); each keeps its copyright notices and license in its files and folders (TOTKPort's notice for host/ and
+with its license), and the MAKO Scaler (GPL-3.0-or-later, third_party/mako); each keeps its copyright notices and license in its files and folders (TOTKPort's notice for host/ and
 builder/rt is host/NOTICE.TOTKPort.md). The same notices are in [NOTICE.md](NOTICE.md), which
 every release ships.
 
@@ -458,7 +458,7 @@ modifications de ReLink à leur code datent de novembre et décembre 2026.
 Par eux, il contient aussi du code d'autres projets sous GPL (Eden, suyu, le moteur de rendu de TOTKPort) et des parties
 sous des licences compatibles avec la GPL (Sirit, Vulkan Memory Allocator, SDL, Opus, stb, zstd, zbic, les outils a64-kit,
 shaderc avec glslang et SPIRV-Tools, les polices Atkinson Hyperlegible Next et Libertinus, et la bibliothèque FSR d'AMD
-FidelityFX livrée avec sa licence) ;
+FidelityFX livrée avec sa licence), ainsi que le MAKO Scaler (GPL-3.0-or-later, third_party/mako) ;
 chacune garde ses mentions de droits d'auteur et sa licence dans ses fichiers et dossiers (celle de TOTKPort pour host/ et
 builder/rt est host/NOTICE.TOTKPort.md). Les mêmes mentions sont dans
 [NOTICE.md](NOTICE.md), livré avec chaque version.

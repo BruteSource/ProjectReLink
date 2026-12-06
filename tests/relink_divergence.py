@@ -54,6 +54,9 @@ DIVERGES = {
     "tests/test_mesh_fallback_shared_warp.py": MESH,
     "tests/test_mesh_stage_buffer_zero.py": MESH,
     "tests/test_pass_timing_fallback.py": MESH,
+    "tests/test_rt_capture_in_fallback.py": MESH + " (the ray-traced scene's capture of a mesh draw; ReLink drops it: test_relink_rt_mesh_capture.py)",
+    "tests/test_rt_mesh_fit.py": MESH + " (the records' fit the ray-traced scene reads)",
+    "tests/test_rt_mesh_records_layout.py": MESH + " (the records' layout the ray-traced scene reads)",
     "tests/test_translator_stamp_inputs.py": MESH + " (the compute mesh path's record layout in the stamp)",
     # (the infrastructure)
     "tests/test_bug_report.py": FORGE + " (the builder's report link fills a Forgejo issue form)",

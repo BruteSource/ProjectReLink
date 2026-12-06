@@ -1,8 +1,7 @@
 /* (relink) The item wheel's state, shared by the game side (host/oot_wheel.c fills it) and the Vulkan back end
    (gpu/vk/vk_wheel.cpp draws it), and the Gameplay tab's two rows for it. Kept out of vk_api.h, which is part of the
-   program cache's stamp (nx2/build.py): a change there makes every player prepare their shaders again. The back end asks
-   for the state through the host table's mic_name, with MKWVK_WHEEL_QUERY for the index (host/rx_backend.c), as the
-   Insert menu asks whether a key is down through take_key_press. */
+   program cache's stamp (nx2/build.py): vk_api.h only has the host table's wheel_state, which answers a pointer to it
+   (host/rx_backend.c). */
 #pragma once
 
 #include <stdint.h>
@@ -11,10 +10,6 @@
    (a tap of R or L puts back the item on ZR before this one), 2 the arrows, bottles and spells, 3 and the bombs, 4 and the
    hookshot and hammer (a tap changes the ZR item within its group) */
 enum { HOS_OPT_ITEM_WHEEL = 110, HOS_OPT_CYCLE_ITEMS };   /* (relink_option_ids.h: ReLink's block from 110) */
-
-/* the index of mic_name (MkwVkHost) that asks for the item wheel's state instead of a microphone's name: the answer is a
-   const MkwVkWheel *, never null with the host of this build */
-#define MKWVK_WHEEL_QUERY 0x57484c00
 
 /* The R button's item row shown as a wheel: one page of MKWVK_WHEEL_SLOTS fixed slots (slot 0 at the top, the rest
    clockwise, 45 degrees apart; an empty name is an empty slot), the equipped item's slot and the stick's pick. seq changes

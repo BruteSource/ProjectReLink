@@ -84,6 +84,7 @@ error codes ([builder events](build-events.md)), the `RX_` and `HOS_` switches, 
 | `relink_log.txt`'s first line and the Insert menu | the compile (`builder/crates/build-compile/src/generated/version.rs`): `RELINK_VERSION`, then a `VERSION` or `version.txt` file, then `git describe --tags --always --dirty --match "v[0-9]*"`, else `unknown` |
 | `relink-builder` and its files | the release workflow's version name (`VERSION` in the pack it carries, and the files' names) |
 | `relink_version.txt` in a game folder | the same release name, written by the build's finish |
+| The properties of a Windows `relink-builder.exe` | `RELINK_VERSION` when the builder itself is compiled (`relink-builder`'s `build.rs`); unset, the file names the product and the publisher, no version |
 
 The compile also appends a fingerprint of the sources (`host/`, `gpu/`, `builder/crates/`), `(source 1a2b3c4d)`, which
 tells two builds of one version apart.
@@ -111,7 +112,11 @@ run there by hand with its tag and **publish** on:
   ([ci](ci.md#not-set-up-for-relink)).
 - **Every job runs on Linux.** The Windows files are cross-built; what only Windows can check is a
   [Windows tester's](#windows-tester).
-- **The third-party objects come from the last release where they can.** Before compiling them, each build job runs
+- **A stable is built from no compiled cache.** It restores no compiled file
+  from the runner's cache and takes no third-party object or pack member from an earlier release; downloads are still
+  kept, each checked by its SHA-256 where used. The two reuses below are a nightly's. A run by hand with **clean** on
+  builds a nightly as a stable is built.
+- **A nightly's third-party objects come from the last release where they can.** Before compiling them, each build job runs
   `relink-packager release last-objects`: the channel's newest release with the platform's file (up to 3 tried,
   newest first) has its `SHA256SUMS` checked against `SHA256SUMS.sig` with the keys the builder trusts, as a player's
   update checks it, then its full file by the SHA-256 the signed sums give, and only then is its pack read (appended,
@@ -124,7 +129,7 @@ run there by hand with its tag and **publish** on:
   This keeps the rule that nothing a release ships comes from a cache: the objects taken are a published release's own,
   signed with the release key and checked before a byte of them is used, never a runner's cache that anyone could
   have written.
-- **The pack's members that did not change come from the last release too.** `last-objects` keeps that release's whole
+- **A nightly's unchanged pack members come from the last release too.** `last-objects` keeps that release's whole
   pack (`<out>/sources.pack`), read from the file its signed sums named, and `release sources --reuse` takes from it
   each member whose key is this build's: every member of a release's pack ends with a zstd skippable frame holding the
   SHA-256 of its raw bytes and of what compressed them (the zstd program's `-V` and the member's arguments,
@@ -409,10 +414,9 @@ its program first, which needs none of the tools to be built. In an emergency an
 uploaded by hand: `dev tools add` without `--no-upload`, with `RELEASE_TOKEN` (`write:package`) and, past 100 MB,
 `FORGEJO_UPLOAD_API`. Play profiles are not tools: they are committed in `assets/profiles/`.
 
-RenHDrum isn't a tool either. The release builds `renhdrum.dll` and `renhdrum.so` from `third_party/renhdrum`
-(`scripts/renhdrum.py build` in Release's `relink.yml`, with a pinned Rust, its build crate by its
-`Cargo.lock` SHA-256 and libopus from `third_party/opus`) and packs them into `relink-builder`'s tree
-(`relink-packager release sources --add`), where a player's build finds them. A newer RenHDrum: its `PROVENANCE.md` says how. **A newer Rust, or glslang:**
+RenHDrum isn't a tool either: it is part of the game's Rust, built into `librelink_rs.a` from
+`third_party/renhdrum` by [`game/crates/renhdrum`](../../../game/crates/renhdrum/Cargo.toml). A newer RenHDrum: its
+`PROVENANCE.md` says how. **A newer Rust, or glslang:**
 their lines in `tools.lock` (no archive to make), and `mise.toml`'s Rust, the same version. **A newer shaderc:** the crate
 in `Cargo.toml` and `Cargo.lock`, `SHADERC_SYS_VER` and its SHA-256 in `pins.sh` (`tests/test_tools_pins.py` holds them
 to Cargo.lock's), then the two archives as any other. cargo does not notice another archive of the same crate version: `cargo clean -p

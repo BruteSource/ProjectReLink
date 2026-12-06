@@ -170,6 +170,13 @@ impl Ui {
         if !self.shape.on {
             return; // (off: the transforms are the game's)
         }
+        let squeeze = self.shape.whole_squeeze;
+        if squeeze < 1.0 && self.squeezed.iter().any(|&(p, l)| p == pane && mem.alive(p, l)) {
+            // (the system overlay's header or prompt bar, its layout drawn over the whole picture: at its own shape in
+            // the middle 16:9, across axis and place across times the middle's share; its panes are made from it)
+            mem.scale_transform(pane, 3, squeeze);
+            mem.set_x(pane, mem.x(pane) * squeeze);
+        }
         let pn = self.find(parent).map(|p| self.nodes[p]);
         if parent != 0 && !pn.is_some_and(|p| p.layout != 0 && !p.dead && p.tree) {
             // (a menu's pane, or a HUD part in one: not noted. A pane noted before at its address no longer counts)
@@ -200,6 +207,11 @@ impl Ui {
         let (ax, ay) = (origin % 3, origin / 3 % 3);
         let layout = mem.layout_of(pane);
         let layout_changed = self.nodes[i].layout != layout;
+        if parent == 0 && layout_changed {
+            // (a layout's root first seen: its squeezed panes noted, before the panes made from it are placed. A layout
+            // built before the mod started, as after the mod is switched off and on, gets no ui.layoutBuilt)
+            self.note_squeezed(mem, layout);
+        }
         if layout_changed || self.nodes[i].reclassify {
             let (class, lname) = mem.classify(pane, layout);
             let n = &mut self.nodes[i];
@@ -347,6 +359,22 @@ impl Ui {
         (wide, tall)
     }
 
+    /// A layout's panes just built (the site `ui.layoutBuilt`), or its root first placed ([`Ui::placed`]): its
+    /// [`Rule::Squeeze`] panes noted (the system overlay's header and prompt bar), the ones of layouts let go forgotten.
+    pub fn note_squeezed(&mut self, mem: &impl PaneMem, layout: u64) {
+        self.squeezed.retain(|&(p, l)| l != layout && mem.alive(p, l));
+        let panes = mem.layout_panes(layout);
+        let Some(&root) = panes.first() else { return };
+        if !mem.classify(root, layout).0.overlay {
+            return;
+        }
+        for pane in panes {
+            if mem.classify(pane, layout).0.rule == Rule::Squeeze {
+                self.squeezed.push((pane, layout));
+            }
+        }
+    }
+
     /// A layout's panes just built (`hos_wide_ui_built`, the site `ui.layoutBuilt`): a list kept at the screen's
     /// width is widened now. It lays out its items by its width as it opens, before it is first placed: widened only
     /// then, its items stayed where the 16:9 width put them, one item off the selection, until the selection moved.
@@ -401,8 +429,8 @@ impl Ui {
 
 impl Ui {
     /// The mod stops: every pane still noted is put back as the game makes it (a list's width as it was, its
-    /// transform made again by the game at its next calculate pass), and nothing is noted any more. From the main
-    /// thread, between the game's frames.
+    /// transform made again by the game at its next calculate pass), so is every pane of a layout with squeezed panes,
+    /// and nothing is noted any more. From the main thread, between the game's frames.
     pub fn release(&mut self, mem: &mut impl PaneMem) {
         for i in 0..self.nodes.len() {
             let n = self.nodes[i];
@@ -411,6 +439,16 @@ impl Ui {
             }
             self.restore_width(mem, i, n.key);
             mem.mark_transform(n.key);
+        }
+        // (the layouts with squeezed panes: every pane of each made again, as the start's forced pass does. The header
+        // and prompt bar are no noted panes, and the game did not remake them from their marked root)
+        let mut squeezed: Vec<u64> = self.squeezed.iter().filter(|&&(p, l)| mem.alive(p, l)).map(|&(_, l)| l).collect();
+        squeezed.sort_unstable();
+        squeezed.dedup();
+        for layout in squeezed {
+            for pane in mem.layout_panes(layout) {
+                mem.mark_transform(pane);
+            }
         }
         *self = Ui::new();
     }
@@ -668,6 +706,120 @@ mod tests {
         // (a menu's pane: its parent is not noted)
         ui.placed(&mut mem, 0x7_0000, 0x6_0000, Scope::default());
         assert!(ui.node(0x7_0000).is_none());
+    }
+
+    #[test]
+    fn a_system_overlay_kept_whole_has_its_header_and_prompts_at_their_own_shape_in_the_middle() {
+        const OVERLAY: u64 = 0x4000;
+        const FOOTER: u64 = 0x6_0000;
+        const BACKGROUND: u64 = 0x6_00b0;
+        let mut mem = FakeMem::default();
+        mem.add(0x5_ff00, OVERLAY, ("SystemOverlay_00", "RootPane"), [0.0, 0.0, 3840.0, 2160.0]);
+        mem.add(FOOTER, OVERLAY, ("SystemOverlay_00", "N_Footer_00"), [0.0, 0.0, 3840.0, 200.0]);
+        mem.add(BACKGROUND, OVERLAY, ("SystemOverlay_00", "P_UpSh_00"), [0.0, 0.0, 3840.0, 200.0]);
+        let mut ui = Ui::new();
+        ui.note_squeezed(&mem, OVERLAY);
+        let mut at = |ratio: f32, keep_mask: u32, menus_extended: bool| {
+            let inp = TickIn {
+                ratio,
+                hud_layout: 0,
+                menus_extended,
+                keep_mask,
+                keep_forced: false,
+                placements: [DEFAULT_PLACEMENT; 3],
+            };
+            ui.tick(&inp, &mem);
+            for pane in [FOOTER, BACKGROUND] {
+                let p = mem.panes.get_mut(&pane).unwrap();
+                (p.x, p.xx, p.yy) = (960.0, 1.0, 1.0);
+                ui.placed(&mut mem, pane, 0x5_ff00, Scope::default());
+            }
+            let (f, b) = (mem.get(FOOTER), mem.get(BACKGROUND));
+            assert_eq!((b.x, b.xx), (960.0, 1.0), "the overlay's background stays over the whole picture");
+            assert_eq!(f.yy, 1.0);
+            (f.x, f.xx)
+        };
+        // 21:9, the menus centred: the overlay kept whole (the item wheel's background), its prompts in the middle 16:9
+        let k = (16.0 / 9.0) / (21.0 / 9.0);
+        assert_eq!(at(21.0 / 9.0, 0x15, false), (960.0 * k, k));
+        // Full width asks for the stretch, and 16:9 has none
+        assert_eq!(at(21.0 / 9.0, 0x1f, false), (960.0, 1.0));
+        assert_eq!(at(0.0, 0x15, false), (960.0, 1.0));
+    }
+
+    #[test]
+    fn a_system_overlay_built_before_the_mod_started_has_its_prompts_squeezed_from_its_root_s_first_placing() {
+        // (the mod switched off and on again while SystemOverlay_00 stays built: no ui.layoutBuilt for it, but the
+        // start's forced pass places its root, then the panes made from it)
+        const OVERLAY: u64 = 0x4000;
+        const ROOT: u64 = 0x5_ff00;
+        const FOOTER: u64 = 0x6_0000;
+        const BACKGROUND: u64 = 0x6_00b0;
+        let mut mem = FakeMem::default();
+        mem.add(ROOT, OVERLAY, ("SystemOverlay_00", "RootPane"), [0.0, 0.0, 3840.0, 2160.0]);
+        mem.add(FOOTER, OVERLAY, ("SystemOverlay_00", "N_Footer_00"), [0.0, 0.0, 3840.0, 200.0]);
+        mem.add(BACKGROUND, OVERLAY, ("SystemOverlay_00", "P_UpSh_00"), [0.0, 0.0, 3840.0, 200.0]);
+        let mut ui = Ui::new();
+        let inp = TickIn {
+            ratio: 21.0 / 9.0,
+            hud_layout: 0,
+            menus_extended: false,
+            keep_mask: 0x15,
+            keep_forced: false,
+            placements: [DEFAULT_PLACEMENT; 3],
+        };
+        ui.tick(&inp, &mem);
+        ui.placed(&mut mem, ROOT, 0, Scope::default());
+        for pane in [FOOTER, BACKGROUND] {
+            let p = mem.panes.get_mut(&pane).unwrap();
+            (p.x, p.xx, p.yy) = (960.0, 1.0, 1.0);
+            ui.placed(&mut mem, pane, ROOT, Scope::default());
+        }
+        let k = (16.0 / 9.0) / (21.0 / 9.0);
+        let (f, b) = (mem.get(FOOTER), mem.get(BACKGROUND));
+        assert_eq!((f.x, f.xx, f.yy), (960.0 * k, k, 1.0), "the prompts at their own shape in the middle 16:9");
+        assert_eq!((b.x, b.xx), (960.0, 1.0), "the overlay's background stays over the whole picture");
+        // (placed again, its root seen before: noted once, squeezed once)
+        ui.placed(&mut mem, ROOT, 0, Scope::default());
+        assert_eq!(ui.squeezed.len(), 1);
+    }
+
+    #[test]
+    fn the_mod_stopped_has_the_squeezed_overlay_s_panes_remade_at_the_game_s_shape() {
+        // (the header and prompt bar are no noted panes: marking the noted root alone left them squeezed in game)
+        const OVERLAY: u64 = 0x4000;
+        const OTHER: u64 = 0x8000;
+        const ROOT: u64 = 0x5_ff00;
+        const FOOTER: u64 = 0x6_0000;
+        const PROMPT: u64 = 0x6_0060;
+        const ELSEWHERE: u64 = 0x9_0000;
+        let mut mem = FakeMem::default();
+        mem.add(ROOT, OVERLAY, ("SystemOverlay_00", "RootPane"), [0.0, 0.0, 3840.0, 2160.0]);
+        mem.add(FOOTER, OVERLAY, ("SystemOverlay_00", "N_Footer_00"), [0.0, 0.0, 3840.0, 200.0]);
+        mem.add(PROMPT, OVERLAY, ("SystemOverlay_00", "Pa_Guide_00"), [0.0, 0.0, 200.0, 60.0]);
+        mem.add(ELSEWHERE, OTHER, ("PaShortCutSlideList_00", "N_SlideList_00"), [0.0, 0.0, 1000.0, 100.0]);
+        let mut ui = Ui::new();
+        let inp = TickIn {
+            ratio: 21.0 / 9.0,
+            hud_layout: 0,
+            menus_extended: false,
+            keep_mask: 0x15,
+            keep_forced: false,
+            placements: [DEFAULT_PLACEMENT; 3],
+        };
+        ui.tick(&inp, &mem);
+        ui.note_squeezed(&mem, OVERLAY);
+        ui.placed(&mut mem, FOOTER, ROOT, Scope::default());
+        assert!(mem.get(FOOTER).xx < 1.0, "squeezed while the mod runs");
+        for p in mem.panes.values_mut() {
+            p.dirty = false;
+        }
+        ui.release(&mut mem);
+        for pane in [ROOT, FOOTER, PROMPT] {
+            assert!(mem.get(pane).dirty, "{pane:#x}: its transform made again by the game");
+        }
+        assert!(!mem.get(ELSEWHERE).dirty, "another layout's pane, not noted: left alone");
+        assert!(ui.squeezed.is_empty());
     }
 
     #[test]

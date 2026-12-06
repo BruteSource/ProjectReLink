@@ -73,7 +73,7 @@
 #include "upscaler_rows.h"
 #include "vk_draw.h"
 #include "vk_fsr.h"
-#include "vk_menu.h"
+#include "settings/options.h"
 #include "vk_paths.h"
 #include "vk_state.h"
 #include "vk_texture.h"
@@ -343,7 +343,7 @@ struct State {
     // The frame generator runs in the present's recording; the next frame's upscale may be recorded first)
     struct FgSlot {
         Image depth, motion;
-        Image hudless;          // (relink, 0.7.9.3: the picture before the HUD, as the backbuffer holds it: RX_VK_DLSSG_HUDLESS)
+        Image hudless;          // (relink, 0.7.9.3: the picture before the HUD, as the backbuffer holds it: RX_VK_DLSS_NGX_HUDLESS)
         bool has_hudless = false;
         uint64_t frame = 0;
         uint32_t rw = 0, rh = 0;
@@ -2428,7 +2428,7 @@ bool fg_stub() {
     return on;
 }
 
-/// (relink, 0.7.9.3) RX_VK_DLSSG_HUDLESS=1: DLSS Frame Generation is given the picture before the HUD (pHudless), so the HUD
+/// (relink, 0.7.9.3) RX_VK_DLSS_NGX_HUDLESS=1: DLSS Frame Generation is given the picture before the HUD (pHudless), so the HUD
 /// is not moved with the 3D in the frames it makes. The game draws its HUD into the picture the upscale wrote (B10G11R11,
 /// linear) and one draw then copies that into the window's sRGB texture, which the backbuffer is read from (decoded, into
 /// RGBA8: vk_framegen.cpp fg_copy, which keeps the sRGB encoding). The upscale's picture sRGB-encoded into RGBA8 before the
@@ -2436,7 +2436,7 @@ bool fg_stub() {
 /// outside the HUD: 1.25 / 255 off on average sRGB-encoded, 37.5 linear): RX_VK_DLSSG_HUDLESS_SHOW=1 (with the stub)
 /// shows it as the made frame, so a shot's _made.png can be compared with the shot itself outside the HUD
 bool hudless_on() {
-    static const bool on = env_switch("RX_VK_DLSSG_HUDLESS") > 0 || env_switch("RX_VK_DLSSG_HUDLESS_SHOW") > 0;
+    static const bool on = env_switch("RX_VK_DLSS_NGX_HUDLESS") > 0 || env_switch("RX_VK_DLSSG_HUDLESS_SHOW") > 0;
     return on;
 }
 /// shaders/fg_copy.comp's pipeline, once: a sampled picture into an RGBA8 storage image (offset, size)
@@ -2624,7 +2624,7 @@ int dlssg_generate(VkCommandBuffer cmd, VkImage back, VkImageView back_view, con
     };
     NVSDK_NGX_Resource_VK color = view_res(back_view, back, VK_FORMAT_R8G8B8A8_UNORM, w, h, false);
     NVSDK_NGX_Resource_VK depth = resource(f->depth, false), mv = resource(f->motion, false);
-    // (RX_VK_DLSSG_HUDLESS=1: the picture before the HUD, when it is the backbuffer's size: fg_capture)
+    // (RX_VK_DLSS_NGX_HUDLESS=1: the picture before the HUD, when it is the backbuffer's size: fg_capture)
     const bool hudless = hudless_on() && f->has_hudless && f->hudless.width == w && f->hudless.height == h;
     NVSDK_NGX_Resource_VK hud = hudless ? resource(f->hudless, false) : NVSDK_NGX_Resource_VK{};
     static const bool norm = getenv("RX_VK_DLSSG_MVSCALE") && !strcmp(getenv("RX_VK_DLSSG_MVSCALE"), "norm");
@@ -2735,7 +2735,7 @@ void dlss_fg_device_extensions(std::vector<const char*>&, const std::vector<VkEx
 void dlss_fg_inputs(VkCommandBuffer, const TemporalFrame&, const float*, const float*, const float*, bool) {}
 int dlss_fg_frames(VkCommandBuffer cmd, VkImage color, VkImageView color_view, VkFormat, uint32_t w, uint32_t h, int count,
                    const VkImage* out, const VkImageView* out_views, bool blend, uint64_t sequence, const DlssFgHud*) {
-    // (the HUD-less picture is this file's own, out_pass's (RX_VK_DLSSG_HUDLESS): the frame generation's copies are not asked
+    // (the HUD-less picture is this file's own, out_pass's (RX_VK_DLSS_NGX_HUDLESS): the frame generation's copies are not asked
     // for, dlss_fg_hudless_wanted)
     static uint64_t last_sequence = 0;
     const bool cut = !blend || (last_sequence && sequence != last_sequence + 1);
@@ -2745,7 +2745,7 @@ int dlss_fg_frames(VkCommandBuffer cmd, VkImage color, VkImageView color_view, V
 void dlss_fg_idle() {}
 void dlss_fg_close() {}
 void dlss_fg_let_go() {}
-bool dlss_fg_hudless_wanted() { return false; }   // (out_pass keeps DLSS FG's own HUD-less picture: RX_VK_DLSSG_HUDLESS)
+bool dlss_fg_hudless_wanted() { return false; }   // (out_pass keeps DLSS FG's own HUD-less picture: RX_VK_DLSS_NGX_HUDLESS)
 bool dlss_fg_uir() { return false; }
 bool dlss_fg_runtime_found() { return dlssg_why() == DLSSG_OK; }
 

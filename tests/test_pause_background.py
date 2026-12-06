@@ -34,6 +34,9 @@ import re
 import subprocess
 import tempfile
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from menu_model_fixture import renderer_text   # noqa: E402
 
 RUN_ALL_ARGS = ["--cc", "{cc}"]
 
@@ -268,8 +271,8 @@ def source_checks():
     if "!HOS_SETTING(pause_in_background, 0)" not in point:
         raise SystemExit("background_pause.c: the row off does not leave the frame alone")
 
-    menu = read("gpu", "vk", "vk_menu.cpp")
-    option_set = block(menu, menu.index("void menu_option_set(int id, int value) {"))
+    menu = renderer_text()
+    option_set = block(menu, menu.index("void renderer_option_set(int id, int value) {"))
     if not re.search(r"if \(id == HOS_OPT_BACKGROUND_PAUSED\) \{\s*(?://[^\n]*)?\s*fps_hold_gap\(\);\s*return;", option_set):
         raise SystemExit("vk_menu.cpp: the host's HOS_OPT_BACKGROUND_PAUSED does not reach fps_hold_gap")
     fps = read("gpu", "vk", "vk_fps.cpp")
@@ -293,7 +296,8 @@ def source_checks():
     if "IsIconic(w)" not in block(win, win.index("int hos_window_minimized(void) {")):
         raise SystemExit("display.c: a minimised window is not told to Pause in background")
     for event in ("HOS_SDL_EV_FOCUS_GAINED", "HOS_SDL_EV_FOCUS_LOST"):
-        case = sdl[sdl.index("case %s:" % event):]
+        loop = sdl[sdl.index("void hos_display_loop(void) {"):]   # (the game window's, not a pop-out window's)
+        case = loop[loop.index("case %s:" % event):]
         if "hos_background_focus_changed();" not in case[:case.index("break;")]:
             raise SystemExit("display_sdl.c: %s does not wake a held game" % event)
 

@@ -3,10 +3,10 @@ docs/dev/reference/ui-draw-list.md), game-free:
 
   - the C twins of the draw list and the input (gpu/vk/ui_draw.h) compiled as C and as C++, their static_asserts holding
     the sizes and offsets the Rust twins (game/crates/ui/src/draw.rs, input.rs) test too;
-  - the wiring, in the source: nothing with a host that has no UI; the Insert menu's page asked for at UI's first tick
+  - the wiring, in the source: nothing with a host that has no UI; the game's page drawn last
     with the menu open, not only by a draw of it (headless, the menu is drawn only into a shot); MkwVkHost's three members of
     version 64 after 56's, and host/rx_backend.c's table filling them; UI drawn inside the painter's frame under the menu, its
-    tick first in menu_tick; only changed pages and fresh images uploaded, no pipeline of its own; the
+    tick first in renderer_tick; only changed pages and fresh images uploaded, no pipeline of its own; the
     switch's row.
 
 python -I -B tests/test_ui_renderer.py [--cxx g++]
@@ -19,6 +19,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # (tests/srccut.py: python -I leaves this folder off the path)
+from menu_model_fixture import renderer_text   # noqa: E402
 from srccut import block   # noqa: E402
 from vk_host_members import api_version, host_members, host_sets, host_table, in_order  # noqa: E402
 
@@ -43,14 +44,14 @@ class Checks:
 def check_header_compiles(cxx, tmp, c):
     """ui_draw.h as C (game.h's way) and as C++, its static_asserts held; and the numbers the Rust twins test"""
     src = tmp / "ui_draw_check.c"
-    src.write_text('#include "ui_draw.h"\nint main(void) { return MKW_UI_VERSION == 11u ? 0 : 1; }\n', encoding="utf-8")
+    src.write_text('#include "ui_draw.h"\nint main(void) { return MKW_UI_VERSION == 13u ? 0 : 1; }\n', encoding="utf-8")
     for lang, std in (("c", "c11"), ("c++", "c++17")):
         r = subprocess.run([cxx, "-x", lang, "-std=" + std, "-fsyntax-only", "-Wall", "-Wextra", "-Werror", "-I", str(VK), str(src)],
                            capture_output=True, text=True, timeout=120)
         c.true("ui_draw.h compiles as %s, its sizes held" % lang, r.returncode == 0, r.stdout + r.stderr)
     draw = (ROOT / "game/crates/ui/src/draw.rs").read_text(encoding="utf-8")
     for line in ("size_of::<Quad>(), 112", "size_of::<Vertex>(), 24", "size_of::<Clip>(), 48", "size_of::<Batch>(), 20",
-                 "size_of::<Page>(), 48", "size_of::<Image>(), 24", "pub const VERSION: u32 = 11;"):
+                 "size_of::<Page>(), 48", "size_of::<Image>(), 24", "pub const VERSION: u32 = 13;"):
         c.true("draw.rs: its twins hold %s, as ui_draw.h" % line, line in draw)
     header = (VK / "ui_draw.h").read_text(encoding="utf-8")
     c.true("ui_draw.h: the frame is 144 bytes, as draw.rs's FrameC (24 + 9 pointers + 10 counts + the roots' pointer)",
@@ -77,26 +78,21 @@ def check_wiring(c):
            "&& (!closed || !debug)))" in draw and "debug_hosted.load(" in draw and "stray_hosted > 2 && !stray_logged" in draw,
            draw[:600])
     tick = block(ui, "void ui_tick() {")
-    c.true("vk_ui.cpp: ui_tick says whether this tick hosts the debug page in play (ui_draw's one hosted root with the "
-           "menu closed)", "debug_hosted.store(asked_host && !debug_now.empty()" in tick)
-    c.true("vk_ui.cpp: ui_tick reads whether the menu is open once (a close on another thread mid-tick left its page "
-           "asked for with the ask cleared under it)", tick.count("menu_is_open()") == 1, tick[:300])
+    c.true("vk_ui.cpp: the present's start with the game says whether a debug page is hosted in play (ui_draw's one hosted "
+           "root with no page of the game's over the input)", "debug_hosted.store((shell & MKW_UI_SHELL_DEBUG) != 0" in ui)
     c.true("vk_ui.cpp: ui_draw paints nothing of its own (no fill of a bar beside a picture not the window's shape: "
            "nothing outside the menu's cards and banner)",
            "AddRect" not in draw and "PathFill" not in draw, draw[:400])
     c.true("vk_ui.cpp: no pipeline of its own (the painter's lists, vk_paint.cpp)",
            "vkCmd" not in ui and "VkPipeline" not in ui)
-    menu = (VK / "vk_menu.cpp").read_text(encoding="utf-8")
-    record = block(menu, "void menu_record(")
-    overlays = block(menu, "void draw_overlays(")
-    c.true("vk_menu.cpp: UI drawn in the overlays' frame, before the menu (under it)",
-           "draw_overlays(c, ui, open);" in record
-           and 0 <= overlays.index("ui_draw(c.d);") < overlays.index("if (open) draw_menu(c);"), overlays[:400])
-    c.true("vk_menu.cpp: a frame of UI's begins a painter's frame (its textures are taken each present)",
-           "!open && !ui) {" in record)
-    tick = block(menu, "void menu_tick() {")
-    c.true("vk_menu.cpp: UI's tick first (its window's keys before the menu reads its own)",
-           tick[tick.index("{") + 1:].lstrip().startswith("ui_tick();"))
+    c.true("vk_ui.cpp: UI's frame draws the game's page last, over the rest",
+           draw.rstrip().rstrip("}").rstrip().endswith("if (ui_modal() && ui_hosted()) draw_hosted(dl, f);"), draw[-300:])
+    menu = renderer_text()
+    record = block(menu, "void record_overlays(")
+    c.true("tick.cpp: a frame of UI's begins a painter's frame (its textures are taken each present)",
+           "!start && !ui_has) {" in record and "ui_draw(ui::frame_list());" in record, record[:400])
+    tick = block(menu, "void renderer_tick() {")
+    c.true("tick.cpp: UI's tick first", tick[tick.index("{") + 1:].lstrip().startswith("ui_tick();"), tick[:300])
     api = (VK / "vk_api.h").read_text(encoding="utf-8")
     # (version 64's after version 56's, the last before them; later versions' after them: tests/vk_host_members.py)
     c.true("vk_api.h: version 64's three members together in MkwVkHost, after version 56's",
@@ -170,29 +166,75 @@ def check_cursor(c):
            0 <= setc.index("SetCursor(NULL);") < setc.index("SetCursor(cursor_of(cursor_shape));"), setc)
 
 
-def check_menu_page_asked_at_once(c):
-    """The Insert menu's page is asked for at UI's first tick with the menu open, not only by a draw of the menu: headless,
-    the menu is drawn only into a shot (RX_VK_SHOT_MENU), so a page asked for by the draw alone was laid out after the
-    first shot, which said "The menu is starting." however long after Insert it was taken"""
+def check_popouts(c):
+    """The pop-out windows (MkwVkHost version 94): the host's three members after version 93's texture packs, set to each
+    system's display file's; the renderer offering the pop-out box only with a host of version 94 that says it can, routing
+    a popped-out window's pointer and keys to UI as that window's, and drawing its root into its own picture (never over
+    the game's); each host routing a pop-out window's events to it, never to the game window (closing one never ends the
+    game), and none under gamescope"""
+    api = (VK / "vk_api.h").read_text(encoding="utf-8")
+    c.true("vk_api.h: version 94's popouts_able, popouts and popout_show after version 93's texture packs",
+           in_order(host_members(api), ["game_texture_replacements_generation", "popouts_able", "popouts", "popout_show"])
+           and api_version(api) >= 94)
+    backend = (ROOT / "host/rx_backend.c").read_text(encoding="utf-8")
+    for windows in (True, False):
+        t = host_table(backend, windows)
+        c.true("host/rx_backend.c: vk_host's pop-out members are hos_display_* (%s)" % ("Windows" if windows else "Linux"),
+               t.get("popouts_able") == "hos_display_popouts_able" and t.get("popouts") == "hos_display_popouts"
+               and t.get("popout_show") == "hos_display_popout_show")
     ui = (VK / "vk_ui.cpp").read_text(encoding="utf-8")
-    menu = (VK / "vk_menu.cpp").read_text(encoding="utf-8")
     tick = block(ui, "void ui_tick() {")
-    asks, reads = tick.find("menu_host_ask("), tick.find("const bool asked_host")
-    c.true("vk_ui.cpp: ui_tick asks for the menu's page itself (menu_host_ask) while the menu is open, before it reads the ask",
-           0 <= asks < reads, tick[:600])
-    # (the compact key: the one the Compact menu key row binds, none when that is a key the menu itself uses)
-    keys = tick[tick.find("const int bound = settings_now().compact_menu_key;"):tick.find("in.nav |= MKW_UI_NAV_COMPACT;\n        if (text_on")]
-    c.true("vk_ui.cpp: the compact menu's key is the bound one alone, let go with nothing else pressed (HeldAlone)",
-           "const int compact_vk = bound > 0 && bound < 0xFF && !menu_keys::menu_uses(bound) ? bound : 0;" in keys
-           and "!keys.empty()" in keys and "other |= !menu_keys::same_key(vk, compact_vk) && down(vk);" in keys
-           and "compact_key.tick(compact_vk && down(compact_vk), can, other)" in keys, keys)
-    has = "void menu_host_ask(" in menu
-    c.true("vk_menu.cpp: menu_host_ask, the hosted page asked for without a draw", has)
-    if has:
-        # (the page's rects are the game side's, menu_layout.rs, for both asks: the early one is not laid out again)
-        ask = "ui_host(kNoRect, kNoRect, kHostedMod, 1)"
-        c.true("vk_menu.cpp: menu_host_ask asks for system/menu's page", ask in block(menu, "void menu_host_ask("))
-        c.true("vk_menu.cpp: the draw asks for it as menu_host_ask does", ask in block(menu, "void draw_options("))
+    c.true("vk_ui.cpp: the pop-out box offered only by a host of version 94 that can, never headless",
+           "!dev.offscreen && host->version >= 94 && host->popouts" in tick
+           and "if (pop_host && host->popouts_able()) in.flags |= MKW_UI_IN_POPOUTS;" in tick)
+    c.true("vk_ui.cpp: a popped-out window's pointer and keys are its own (pointer_in, focus_in)",
+           "in.pointer_in = pop_ptr->key;" in tick and "in.focus_in = pop_focus ? pop_focus->key : 0;" in tick)
+    draw = block(ui, "void ui_draw(paint::List* dl) {")
+    pop = draw.find("if (g.kind == MKW_UI_ROOT_POPOUT) {")
+    c.true("vk_ui.cpp: a popped-out root drawn into its own picture, before anything draws it over the game's",
+           0 <= pop < draw.find("draw_batches(dl, f, g.first, g.count);") and "draw_popout(f, g);" in draw[pop:pop + 120])
+    paint = (VK / "vk_paint.cpp").read_text(encoding="utf-8")
+    collect = block(paint, "void popouts_collect(void (*show)(uint64_t, const void*, uint32_t, uint32_t, uint32_t)) {")
+    c.true("vk_paint.cpp: a pop-out's picture read once its present's fence has signaled, the newest done one alone, with "
+           "buffers for one at every present slot and a done one not collected yet",
+           "constexpr int kPopReads = kPresentSlotsMax + 1;" in paint and "reads[kPopReads];" in paint
+           and "r->at = presents, r->w = p.w, r->h = p.h, r->fence = pop_fence;" in paint
+           and "if (r.fence && vkWaitForFences(dev.device, 1, &r.fence, VK_TRUE, 0) == VK_SUCCESS) r.fence = VK_NULL_HANDLE;"
+           in collect and "if (!r.fence && (!newest || r.at > newest->at)) newest = &r;" in collect
+           and "if (r.at >= 0 && r.fence == fence) r.fence = VK_NULL_HANDLE;" in block(paint, "void popouts_fence_done(VkFence fence) {"))
+    present = (VK / "vk_replay.cpp").read_text(encoding="utf-8")
+    done, reset = present.find("    ui::popouts_fence_done(f.done);"), present.find("vkResetFences(dev.device, 1, &f.done)")
+    c.true("vk_replay.cpp: the present marks the pop-outs' reads of a frame slot's fence done before it resets that fence, "
+           "and gives them its fence", 0 <= done < reset and "    ui::popouts_fence(f.done);" in present)
+    sdl = (ROOT / "host/posix/display_sdl.c").read_text(encoding="utf-8")
+    loop =block(sdl, "void hos_display_loop(void) {")
+    route, close = loop.find("if (popout_event(&e)) continue;"), loop.find("case HOS_SDL_EV_CLOSE:")
+    c.true("host/posix/display_sdl.c: a pop-out window's events are its own, before the game window's (its close is not the game's)",
+           0 <= route < close)
+    c.true("host/posix/display_sdl.c: none under gamescope",
+           "GAMESCOPE_WAYLAND_DISPLAY" in block(sdl, "int hos_display_popouts_able(void) {"))
+    # (Pause in background: a focused pop-out keeps the game in front, as the process's own windows do on Windows)
+    ev = block(sdl, "static int popout_event(const HosSdlEvent *e) {")
+    w32 = block((ROOT / "host/posix/win32_posix.c").read_text(encoding="utf-8"), "HWND GetForegroundWindow(void) {")
+    c.true("host/posix/display_sdl.c: a pop-out's focus gained, lost or closed published ([4]) before the pause logic wakes",
+           0 <= ev.find("if (focus_moved) pop_focus_publish();") < ev.find("if (focus_moved) hos_background_focus_changed();")
+           and "hos_posix_window[4]" in block(sdl, "static void pop_focus_publish(void) {")
+           and "window_state()[0]" in w32 and "window_state()[4]" in w32)
+    turn = block(sdl, "static void popouts_turn(void) {")
+    shown = turn[turn.find("if (p->fresh && p->pix) {"):turn.find("ReleaseSRWLockExclusive(&pop_lock);", turn.find("if (p->fresh && p->pix) {"))]
+    c.true("host/posix/display_sdl.c: a picture is marked shown only once its copy was made (no copy: still fresh)",
+           0 <= shown.find("if (pix) {") < shown.find("p->fresh = 0;") and shown.find("if (pix) {") < shown.find("p->shown = 1;"))
+    win =(ROOT / "host/display.c").read_text(encoding="utf-8")
+    proc = block(win, "static LRESULT CALLBACK pop_wndproc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {")
+    c.true("host/display.c: a pop-out window's close hides it and tells UI, never ends the game",
+           "p->close = 1" in proc and "hos_window_closed_exit" not in proc)
+    # (a text field in a pop-out takes Ctrl+V and Shift+Insert as the game window's does: the clipboard's first line)
+    c.true("host/display.c: a pop-out window's paste puts the clipboard's first line in its text, read before the lock",
+           0 <= proc.find("clipboard_line(w, paste, MKW_VK_POPOUT_TEXT)") < proc.find("p->text[p->ntext++] = paste[i];"))
+    c.true("host/posix/display_sdl.c: a pop-out window's paste puts the clipboard's first line in its text",
+           "(e->key == 'v' && (e->mod & 0xC0)) || (e->scancode == 73 && (e->mod & 3))" in ev
+           and "pop_text_utf8(&pops[i], t, 1);" in ev
+           and "if (first_line && (c == '\\n' || c == '\\r')) break;" in block(sdl, "static void pop_text_utf8("))
 
 
 def main():
@@ -207,7 +249,7 @@ def main():
         check_header_compiles(cxx, Path(tmp), c)
     check_wiring(c)
     check_cursor(c)
-    check_menu_page_asked_at_once(c)
+    check_popouts(c)
     if c.failures:
         print("FAIL: " + "\n".join(c.failures))
         sys.exit(1)

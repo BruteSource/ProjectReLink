@@ -116,7 +116,7 @@ fn sites_of(name: &str) -> &'static [&'static str] {
         _ if member("rules.prices") => &["rules.price", "rules.priceOther"],
         _ if member("rules.bottles") => &["rules.bottle"],
         "actors.setLife" | "actors.damage" | "actors.setPosition" | "actors.setRotation" | "actors.setVelocity"
-        | "actors.setVisible" => &["actors.write"],
+        | "actors.setVisible" | "player.kill" => &["actors.write"],
         "actors.attach" | "actors.detach" | "actors.attached" => &["actors.bind"],
         "actors.answer" => &["actors.answers.isDead", "actors.answers.isThrown", "actors.answers.isPutAway"],
         "actors.light" => &["actors.lights"],
@@ -129,6 +129,8 @@ fn sites_of(name: &str) -> &'static [&'static str] {
         "actors.setAnimationRules" | "actors.clearAnimationRules" | "actors.animated" => &["actors.animPlay"],
         // (the spawner works from Link's update, player.update: not the actors' own site)
         "actors.spawn" | "actors.remove" | "actors.despawn" => &[],
+        // (a blocked hit: the game's guard function, noted by the core's own site)
+        "actors.guarded" => &["actors.guard"],
         _ if member("actors") => &["actors.update"],
         "items.checked" | "items.grant" | "items.pending" | "items.remove" => &["items.pouchAdd"],
         "items.granted" => &["items.pouchAdded"],
@@ -168,10 +170,15 @@ fn named_with(name: &str, kind: FeatureKind, audio_groups: bool, drawn: Drawn, p
     let items = game_core::items::features();
     let rules = game_core::rules::features();
     match name {
+        // (all of its sites, not any of them)
+        "game.pauseMenu" | "game.pauseMenu.addButton" => game_core::pause_buttons::available(),
         "game.flags"
         | "game.flags.get"
         | "game.flags.has"
         | "game.flags.placement"
+        | "game.flags.evaluate"
+        | "game.flags.enumValue"
+        | "game.flags.enumValues"
         | "game.flagChanged"
         | "game.paused"
         | "game.songPlayed" => true,
@@ -184,6 +191,8 @@ fn named_with(name: &str, kind: FeatureKind, audio_groups: bool, drawn: Drawn, p
         "player.state.position" => player_has(game_core::player::field::POS),
         "player.state.velocity" => player_has(game_core::player::field::VEL),
         "player.state.life" => player_has(game_core::player::field::LIFE),
+        // (Link's defeat is the hit actors.damage makes, on his own actor)
+        "player.kill" => actors_have(Actors::DAMAGE | Actors::LIFE),
         "player.state.maxLife" => player_has(game_core::player::field::MAX_LIFE),
         "player.state.rupees" => player_has(game_core::player::field::RUPEES),
         "player.state.maxRupees" => player_has(game_core::player::field::WALLET),
@@ -266,6 +275,7 @@ fn named_with(name: &str, kind: FeatureKind, audio_groups: bool, drawn: Drawn, p
             game_core::anim::features().hook && actors_have(Actors::LIST)
         }
         "actors.damaged" => actors_have(Actors::LIFE) && rules.damage,
+        "actors.guarded" => actors_have(Actors::LIFE),
         "actors.spawn" | "actors.remove" => game_core::spawn::features().spawn && actors_have(Actors::LIST),
         "actors.despawn" => game_core::spawn::features().despawn && actors_have(Actors::LIST),
         "camera" | "camera.state" | "camera.state.fov" | "camera.override" => state_has(st::MODE),
@@ -392,10 +402,17 @@ mod tests {
         host_sys::fake::set_build("t", "00112233445566778899aabbccddeeff00112233");
         assert_eq!(sites_of("rules.heals.add"), ["rules.heal"]);
         assert_eq!(sites_of("actors.setLife"), ["actors.write"]);
+        // (Link's defeat is made at the actors' write site, as actors.damage is)
+        assert_eq!(sites_of("player.kill"), ["actors.write"]);
         assert!(sites_of("actors.spawn").is_empty() && sites_of("log.info").is_empty());
-        for name in ["rules.heals", "rules.damageTaken.add", "actors.setLife", "actors.list", "items.grant"] {
+        // (a blocked hit is told from the game's guard function alone, not the actors' update)
+        assert_eq!(sites_of("actors.guarded"), ["actors.guard"]);
+        for name in
+            ["rules.heals", "rules.damageTaken.add", "actors.setLife", "actors.list", "items.grant", "player.kill"]
+        {
             assert!(!named(name, FeatureKind::Function, false, Drawn::default()), "{name}");
         }
+        assert!(!named("actors.guarded", FeatureKind::Event, false, Drawn::default()), "no guard site placed");
     }
 
     #[test]

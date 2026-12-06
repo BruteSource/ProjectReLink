@@ -32,8 +32,8 @@ use crate::budget::{
 use crate::engine::{HeapCounter, HeapStats, RuntimeHost};
 use crate::error::{EngineError, Fault, FaultKind};
 use crate::limits::{
-    DESCRIBE_NS, ENTRY_NS, HEAP_LIMIT, MOD_FRAME_FAULT_NS, MOD_FRAME_WARN_NS, OVERRUN_STOP_NS, REJECTIONS_KEPT,
-    STRAY_POLLS, WALL_FACTOR, WALL_MIN_NS, WARN_EVERY_NS, wall_cap,
+    CALLBACK_NS as PLAYER_CALLBACK_NS, DESCRIBE_NS, ENTRY_NS, HEAP_LIMIT, MOD_FRAME_FAULT_NS, MOD_FRAME_WARN_NS,
+    OVERRUN_STOP_NS, REJECTIONS_KEPT, STRAY_POLLS, SYSTEM_CALLBACK_NS, WALL_FACTOR, WALL_MIN_NS, WARN_EVERY_NS, wall_cap,
 };
 use crate::qjs::lend::LentRef;
 use crate::qjs::{Context, Hooks, Job, JsResult, ModuleDef, PromiseState, Thrown, Val};
@@ -623,6 +623,10 @@ impl ModState {
     pub fn call_ex(&self, f: &Val, this: &Val, args: &[Val], at: &str, mut budget_ns: i64, keep_throw: bool) -> Called {
         if self.stopped.get() {
             return Called::Faulted;
+        }
+        // (relink) a built-in mod's callback has its mod's whole frame (limits.rs SYSTEM_CALLBACK_NS)
+        if self.system && budget_ns == PLAYER_CALLBACK_NS {
+            budget_ns = SYSTEM_CALLBACK_NS;
         }
         // (the frame's budget, kept during the frame: a mod's outermost call gets no more than what is left of its
         // 8 ms, so the interrupt cuts the call that crosses it; once it is spent, the mod's callbacks are not run until
@@ -1447,6 +1451,31 @@ mod tests {
         assert!(!call_with(&m, "(function (f) { for (;;) f(); })", f));
         let e = m.last_error.borrow().clone();
         assert!(e.contains("past the 5 ms of CPU it may"), "{e}");
+        m.destroy();
+    }
+
+    #[test]
+    fn a_built_in_mods_callback_has_its_frame_and_no_more() {
+        // (relink: the menu's first open, ~5 ms of CPU in one frame listener, is no fault for a system mod; its
+        // callback is still cut at the mod's 8 ms a frame)
+        let dir = std::path::PathBuf::from("/nonexistent/relink-script-test");
+        let shared = Shared::new(
+            crate::bind::tables::fake::tables(Vec::new(), Vec::new()),
+            &[],
+            Box::new(ServiceHooks),
+            Arc::new(Settlements::default()),
+        );
+        let m = make(RuntimeHost::for_mod(ModId::new("system/test"), dir, true), &Limits::default(), &shared)
+            .expect("a runtime");
+        m.made.borrow_mut().push(MadeSource { name: "/main.js".into(), src: String::new() });
+        assert_eq!(m.run_entry("main.js", ENTRY_NS), Ok(()));
+        let f = clock_fn(&m, || host_sys::fake::spend_user(1_000_000));
+        assert!(call_with(&m, "(function (f) { for (let i = 0; i < 6; i++) f(); })", f.clone()));
+        assert_eq!(m.faults_total.get(), 0, "{}", m.last_error.borrow());
+        m.frame_begin(); // (the next frame)
+        assert!(!call_with(&m, "(function (f) { for (;;) f(); })", f));
+        let e = m.last_error.borrow().clone();
+        assert!(e.contains("past the 8 ms of CPU it may"), "{e}");
         m.destroy();
     }
 

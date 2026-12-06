@@ -156,7 +156,12 @@ game/DESIGN.md, "Styles"; the types say each):
   `gridTemplateRows`, `gridTemplateColumns`, `gridAutoFlow`, `gridRow`, `gridColumn`. A `Box` runs its children
   across (taffy's and CSS's `row`); a `Window`'s and a `Scroll`'s run down unless their style gives `flexDirection`;
 - **parley's text** (inherited): `color`, `fontSize`, `fontWeight`, `fontStyle`, `lineHeight`, `letterSpacing`,
-  `wordSpacing`, `textAlign`, `textWrapMode`;
+  `wordSpacing`, `font`, `textAlign`, `textWrapMode`. `font` is which fonts come first: `"ui"`, the UI's own (Atkinson
+  Hyperlegible Next, the default), or `"game"`, the game's menu fonts, read from the player's own files (the one
+  nearest the text's weight first: its DemiBold for a bold text); where those files have none, the UI's. A letter the
+  first lacks comes from the rest, as any text's. A mod never gets the fonts themselves, only the choice.
+  `fontVariantNumeric: "tabular"` makes every digit as wide as the others (the font's tabular figures, where it has
+  them), so a number that changes does not shift;
 - **the visual**: `background`, `borderColor`, `borderRadius` (one length, or `{ topLeft, topRight, bottomRight,
   bottomLeft }`), `boxShadow` (`{ x, y, blur, spread, color }`: the box's shape blurred by a true Gaussian, worked out per pixel in
   closed form and dithered, so even a wide, faint one shows no bands, and any blur costs the same: cheap), `radialGradient` (`{ x, y, radius, color }`: a soft
@@ -259,6 +264,30 @@ columns of the last 4 s, each with its slowest frame; with `raw` every frame pre
 read only while a mod asks. `relink/time`'s `now()` is the present clock both are stamped on. The example
 [sparkline](examples/sparkline) draws one.
 
+## Notices
+
+`notify(text, { key, seconds })` says something in a short message at the top of the screen. The game draws it, so every
+mod's looks the same, follows the player's theme and stacks with the others, newest first. It needs `ui.hud`.
+
+```ts
+import { notify } from "relink/ui";
+
+notify("Rupee bag full");
+notify("Night falls", { seconds: 6 });
+notify(`Combo x${count}`, { key: "combo", seconds: 2 });   // the next one replaces it
+```
+
+- **Time**: 3 seconds by default, 1 to 10; a finite number outside is held to that.
+- **How many**: three of a mod's at once and five in all. The oldest makes way.
+- **`key`**: a notice with the key of one of yours that still shows replaces its text and starts its time again. Use it
+  for a value that changes often. It is then the newest again. A key is at most 64 bytes.
+- **Text**: shown as given (translate it with `relink/i18n`'s `t`), cut at 200 characters and three lines; a line
+  break shows as a space. An empty text is refused.
+- It is hidden with the game's HUD, never takes input, and a mod's notices go when it stops.
+
+A built-in Rust mod posts one with `cx.api.notify(text, key, seconds)`, under the same bounds. For a message of your own
+design, or one that stays, `mount()` a HUD root instead.
+
 ## The kit
 
 `relink/ui/kit` is the one place a mod takes its controls from. It is TypeScript ReLink ships, each control a
@@ -266,7 +295,7 @@ composition of the primitives and `styles()` a mod could write itself, its look 
 of a control is its behaviour alone. [ui-gallery](examples/ui-gallery) shows every one of them, to try with the mouse,
 the keys and the controller in each theme: `BuiltinTheme` ([above](#the-built-in-theme)), `Row`, `Column`, `Stack` (its first child in the flow, the rest over it), `Grid` (`columns`),
 `Spacer`, `Divider`, `Section` (`title`: a heading's rows, its title small in the accent; `rule`: a line under it; its title a row that shuts and opens it, a chevron at its end, that turns, its rows eased by their height and not there while it is shut (they cost nothing; they are drawn whole before they are eased in), shut for the session by `id` or title; `shut`: shut until the player opens it; `value`: a muted text on its title row, seen while it is shut; a click on the title leaves the focus where it was; `collapsible={false}` for a fixed one; a page's focus starts at its first row, the title over it reached by Up),
-`Card` (`over`: the Insert menu's card over the live game, `compact` for its clearer one), `Badge` (`tone`), `Progress`, `Button` (`variant`: `"secondary"`, a settings row's action drawn as the inputs' well across its room; `"primary"`, an important action in the accent), `Checkbox` (on or off, the launcher's checkbox, with a `label` a whole row that a click anywhere checks; `labelled={false}`: the box alone, as in a `compact` Field), `Choice` (one of `options` by its index: Left and Right step through them with the keys and the pad, A or a click opens them as a dropdown), `Slider` (a number along a track, its value at its end), `Keybind` (a key, or with `pad` a controller button, the player binds), `TextInput` (typed in the engine, the IME's too; `onSubmit` on Enter), `Tabs` (`titles` and a panel each), `Field` (a label and a control in the menu's row: every
+`Card` (`over`: the Insert menu's card over the live game, `compact` for its clearer one), `Badge` (`tone`), `Progress`, `Button` (`variant`: `"secondary"`, a settings row's action drawn as the inputs' well across its room; `"primary"`, an important action in the accent; `"ghost"`, no cell until the focus or the pointer is on it), `Checkbox` (on or off, the launcher's checkbox, with a `label` a whole row that a click anywhere checks; `labelled={false}`: the box alone, as in a `compact` Field), `Choice` (one of `options` by its index: Left and Right step through them with the keys and the pad, A or a click opens them as a dropdown), `Slider` (a number along a track, its value at its end), `Keybind` (a key, or with `pad` a controller button, the player binds), `TextInput` (typed in the engine, the IME's too; `onSubmit` on Enter), `Tabs` (`titles` and a panel each), `Field` (a label and a control in the menu's row: every
 Field's control one width, 55% of the row and at least 280, its label the rest on one line; `compact`: the control as wide as it is, the label taking all the rest (a labelled `Checkbox` is such a row); with no label, the control
 across the row, from the labels' start to the controls' end), `Link` (a link to another page or a row's own action: a
 well across the row, its label, an optional muted `value` and a chevron; `inline` for a row
@@ -274,6 +303,7 @@ the mod lays out itself), `Page` and `PageBody` (a page whole, and its rows scro
 `PickList` (one value of a few, each a button of its own under headings, the current one checked and focused:
 a picker page), `SearchField`, `ScreenKeyboard` and `searchItems` ([a search](#a-search)), `Checklist` (what a player has, a row each under headings: a checkbox, a count's slider or a level's
 `Choice`; [below](#picker-pages-and-checklists)),
+`ReorderList` (a list the player puts in order, [below](#a-list-the-player-puts-in-order)),
 `SettingRow` (one of the mod's [declared settings](settings.md) as its standard row, bound to its value) and
 `HelpLine` (the `label` and `help` of the control the player is at in its window, as the Insert menu's help card shows
 them for a hosted page: a Box's `onHelp` hears them as they change). The Insert
@@ -285,6 +315,44 @@ Each control is one focus stop the keys and the pad reach with Up and Down. A se
 under the control (a choice's verb in the Insert menu is a link row: a well across the row, a chevron at its
 end), never beside a `Slider` or a `Choice`: there Left and Right change the value, so a button beside one is reached
 only by the pointer. `game.ui.reachable()` (Testing it, below) checks a page for such a control.
+
+## A list the player puts in order
+
+`ReorderList` draws a row an item, each with a drag handle before it. The player drags a row by its handle, or, with the
+focus in a row, grabs it with Ctrl+Space or the controller's Y, moves it with Up and Down, drops it with Enter, Space or
+Y, and puts it back with Esc or B. `onReorder(from, to)` says where a row was dropped: give `items` in that order then.
+The rows stay where they were dropped for up to 1.5 s while you do, and go back if you do not (a move you refuse).
+`words` are what the controller bar says, in your mod's language; `disabled`, or one item alone, shows no handles. Give
+`keyOf` a key that stays with its item. `split` makes two groups of the one list: the items before that index and
+those from it on are each ordered among themselves, and a drag stops at the line between them.
+
+```tsx
+import { useState } from "relink/ui";
+import { Link, ReorderList } from "relink/ui/kit";
+
+function Playlist({ songs }: { songs: readonly string[] }) {
+  const [order, setOrder] = useState(songs);
+  const move = (from: number, to: number) => {
+    const next = [...order];
+    next.splice(to, 0, ...next.splice(from, 1));
+    setOrder(next);
+  };
+  return (
+    <ReorderList items={order} keyOf={(song) => song} onReorder={move}
+      render={(song) => <Link label={song} />}
+      words={{ grab: "Move", move: "Move", drop: "Drop", cancel: "Cancel" }} />
+  );
+}
+```
+
+For a look of your own, build it from the engine's part: a `Box` with `onReorder` is such a list, its children the items
+(down, with one gap between them), and a `Box` with `part="handle"` inside an item is its handle. `onReorder` is called
+with `{ from, to }`, and `onGrab` with the index of the item held (-1: none), to draw it raised. `reorderSplit` is the kit's `split`: the index among the children that no item moves
+across. The engine draws the
+held item over the others, which make way, follows the pointer, scrolls the list's `Scroll` at its edges and keeps a row
+moved by the keys in view. A `"grab"` hint (`hints`) names the key by the player's input: Ctrl+Space, or Y with a
+controller. A controller's Y reaches only a page the Insert menu hosts; a `Window` of your own has the keys and the
+pointer.
 
 ## Picker pages and checklists
 
@@ -328,8 +396,8 @@ function Camp({ open, setOpen }: { open: boolean; setOpen: (open: boolean) => vo
 
 A long menu wants a search. `SearchField` is its text field, with a button (**ABC**) that shows a `ScreenKeyboard`
 under it, so a controller types too; `searchItems(query, items)` gives the items it finds, the best first: by `label`,
-then with `keywords` (put English names there, so they are found in any language), then with `help`, case and accents
-aside. A field whose `focusKey` starts `@search` (the default) is not where a page's focus starts, and Down from a tab
+then with `keywords` (put English names there, so they are found in any language), then with `help`, case, accents and
+hyphens aside. A field whose `focusKey` starts `@search` (the default) is not where a page's focus starts, and Down from a tab
 bar passes it: Up from the first row reaches it. Put it first in the page's `PageBody`, so it scrolls away with the
 rows, and draw the results under it in the same `PageBody` (hide the rows, `display: "none"`): the field stays the same
 control, so it keeps the focus and the typing as the results come. Show the results as rows, and give the one the player
@@ -518,6 +586,12 @@ shaping (a ligature, an Arabic word's joined letters), its line height, one line
 node gives its laid-out size, from the game's own layout, when it changes. A `Canvas`'s `d.measure` is the same
 measure.
 
+`screen()` is the game's picture as the UI last laid it out: `{ width, height }` in pixels and `scale`, its pixels a
+virtual px (the height over 1080, or the width over 1920 on a picture narrower than 16:9); null before the first frame.
+Virtual px grow with the window; `screen()` is for what keeps one size in pixels whatever the window (the FPS
+counter's Small, Medium and Large): `size / scale` virtual px is `size` pixels. No event says the window changed: read it
+again when you draw.
+
 ## The focus: the controller's navigation
 
 There is one focus model, the Insert menu's: the arrows and the D-pad move the focus to the nearest control that way on
@@ -561,9 +635,11 @@ break the order, which is the layout's.
 | `tree()` | the mod's mounted roots as the game has them: each `{ mod, root, surface, closed, node }`, a node `{ id, kind, text, value, children }` (`text` a Text's, `value` an input's) |
 | `layout(target)` | a node's laid-out box (`{ x, y, width, height }`, virtual px): what its `onLayout` hears |
 | `press(target)` | the player presses a `Pressable` (or a kit control) by its text or a query |
-| `nav(dir)` | the player's arrow or D-pad (`"up"`, `"down"`, `"left"`, `"right"`): the focus moves as in the game |
+| `nav(dir)` | the player's arrow or D-pad (`"up"`, `"down"`, `"left"`, `"right"`): the focus moves as in the game; `"confirm"`, `"back"` and `"compact"` its A, B and Y |
+| `reorder(target, to)` | the player moves the list item `target` is in to place `to` (from 0), drawn or not |
+| `drag(target, onto)` | the player presses the left button on `target` (a list's handle), drags to `onto` and lets go |
 | `nodes(surface?)`, `find(query)`, `findAll(query)`, `query(query)`, `text(node?)` | every node shown (each with its `mod`, `root`, `surface` and `parent`), those a query matches (a text, a RegExp, or `{ kind, text, focusKey, label, title, name, of, props }`; `within` a node), and the text under a node or of every root |
-| `click(target)`, `change(target, value)`, `activate(target)`, `submit(target, text)`, `reset(target)`, `type(text)`, `key(vk)` | the player clicks a node, gives a control a value at once (a Slider's number, a Tabs' tab, a List's row, a TextInput's text), presses it (wherever it is scrolled), submits a field, asks for its default (Delete), types, presses a key |
+| `click(target)`, `change(target, value)`, `activate(target)`, `submit(target, text)`, `reset(target)`, `type(text)`, `key(vk)` | the player clicks a node, gives a control a value at once (a Slider's number, a Tabs' tab, a List's row, a TextInput's text), presses it (wherever it is scrolled), submits a field, asks for its default (Delete), types, presses a key (`key(vk, { ctrl: true })` with Ctrl held) |
 | `focused()` | `{ window, control, pointer }`: the window with the input (its root's id, null: the game has it), the focused control, and whether the last input was the pointer's |
 | `reachable(options?)` | `{ reached, missed }`: the enabled controls the focus reaches from where it is by Up, Down, Left and Right as the player's keys and pad move it (Left and Right not tried on a Slider, Choice, Compare or Tabs, which they change; nothing pressed, no frame passed); `surface` to keep to one surface, `focusKeyOnly` for the controls with a `focusKey`. A test that `missed` is empty on each page is a test that a pad player can get to every control |
 | `hover(target)`, `hovered()` | the pointer moved onto a node (null: off every window), and the control it hovers (its `hover` state), or null |
@@ -610,7 +686,11 @@ from its top-left (what passes its box is cut): `d.rect`, `d.line`, `d.circle`, 
 and `d.measure`, colours `"#rrggbb"`, `"#rrggbbaa"` or tokens (`"$accent"`). The game makes its paths triangles
 (lyon), anti-aliased; a `d.path`'s `fillTo` fades its fill from `fill` at its top to `fillTo` at its bottom (a graph's
 area under its line: the same colour, less opaque; the colours are blended as they are, so a fade to another
-colour's transparent passes through a darker one); `d.text`'s `shadow` outlines a text in a colour, for a HUD's text over any ground. `onDraw`
+colour's transparent passes through a darker one); `d.text`'s `shadow` outlines a text in a colour, for a HUD's text over any ground: four copies of it a step
+off on the diagonals, the step a 28th of its size unless `shadowWidth` gives it (virtual px), eight round it with
+`shadowRing`, and `dropShadow: { color, y }` adds a copy straight down, over the outline. Its `font` (and
+`d.measure`'s) is a style's `font`, `"ui"` or `"game"`, and `tabular: true` its `fontVariantNumeric: "tabular"`; its
+size is 2 to 96 virtual px (a text kept 12 pixels high whatever the window is 3 virtual px on an 8K screen). `onDraw`
 runs when the Canvas renders, and its list is sent only when it changed, so a still canvas costs nothing a frame. An
 element kept and given again (`const plot = <Canvas .../>` made once, then `{plot}` in each render) is not looked at
 again, nor anything under it: the cheap way to redraw one part of a HUD every frame and leave the rest. Change a kept
@@ -736,7 +816,9 @@ cut by a pillar in front (`"depth"`), at 16:9 and on an ultrawide.
 A `Slot` is a place other mods (and this one) fill: `<Slot name="sidebar" />` in the owner's tree, and
 `mount(el, { surface: "slot", mod: "owner/mod", name: "sidebar" })` in theirs. The slot is as wide as its parent gives
 it and as tall as what fills it; each filler is laid out in its width and drawn in its place, its controls in the
-owner's window's focus, its events the filler's own. `<ModPage of="some/mod" />` is a slot that mod's settings page fills
+owner's window's focus, its events the filler's own. A control that newly asks for the focus (`autoFocus`) in a system
+mod's filler of a slot in the window's own tree takes it from the window's controls too (the Mods tab, where the menu's
+search leads; not while a text is typed, and not from a filler of a filler's slot). Another mod's filler takes none. `<ModPage of="some/mod" />` is a slot that mod's settings page fills
 (the Mods tab's page of a mod that draws its own).
 
 ## Hooks

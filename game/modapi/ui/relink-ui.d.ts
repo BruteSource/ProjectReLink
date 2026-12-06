@@ -53,14 +53,25 @@ declare module "relink/ui" {
     text(text: string | number, o: { x: number; y: number; color?: DrawColor; size?: TextSize; weight?: Weight;
       align?: "start" | "center" | "end";
       /** An outline in this colour round the text, drawn by the game: legible over any ground. */
-      shadow?: DrawColor }): void;
+      shadow?: DrawColor;
+      /** The fonts tried first, as a style's `font`: "ui" (the default) or "game", the game's menu fonts. */
+      font?: "ui" | "game";
+      /** The outline's step, virtual px from the text to each copy of it in `shadow`'s colour (0 to 16; left out: a
+       *  28th of the size, a pixel at least). */
+      shadowWidth?: number;
+      /** The outline all round the text, eight copies (the sides too), not the four diagonal ones. */
+      shadowRing?: boolean;
+      /** A copy `y` virtual px straight down in this colour, over the outline and under the text: a drop shadow. */
+      dropShadow?: { color: DrawColor; y: number };
+      /** Its digits all one width, as a style's `fontVariantNumeric: "tabular"`. */
+      tabular?: boolean }): void;
     /** A PNG of the mod's folder: in the box x, y, w, h, or of `size` with (x, y) its middle (a marker's). */
     image(src: string, o: { x: number; y: number; w?: number; h?: number; size?: number; fit?: Fit; tint?: DrawColor }): void;
     /** What fn draws cut to the rectangle (16 deep at most). */
     clip(o: { x: number; y: number; w: number; h: number }, fn: (d: Draw) => void): void;
     /** An estimate of a text's size (the game's font is not the mod's to read): to place things beside a text, or use
      *  text's align to centre it exactly. */
-    measure(text: string | number, o?: { size?: TextSize; weight?: Weight }): Size;
+    measure(text: string | number, o?: { size?: TextSize; weight?: Weight; font?: "ui" | "game"; tabular?: boolean }): Size;
   }
   export interface PointerEvent {
     readonly x: number;
@@ -178,6 +189,13 @@ declare module "relink/ui" {
     lineHeight?: number | { px: number };
     letterSpacing?: number;
     wordSpacing?: number;
+    /** The fonts tried first: "ui", the UI's own (Atkinson Hyperlegible Next, the default), or "game", the game's
+     *  menu fonts from the player's own files (the one nearest the text's weight first; the UI's where the files have
+     *  none). A letter the first lacks comes from the rest, as any text's. Inherited, as the other text properties. */
+    font?: "ui" | "game";
+    /** "tabular": every digit as wide as the others, the font's tabular figures (where it has them): a number that
+     *  changes does not shift. Inherited. */
+    fontVariantNumeric?: "normal" | "tabular";
     textAlign?: "start" | "end" | "left" | "right" | "center" | "justify";
     textWrapMode?: "wrap" | "noWrap";
     // (UI's visual)
@@ -255,9 +273,10 @@ declare module "relink/ui" {
 
   /** What every primitive takes. */
   /** A hint for the host's controller bar: what the player presses (its glyph or key cap by the input's mode) and
-   *  what it does; "key" names its key (keyName: "F", "Space"). */
+   *  what it does; "key" names its key (keyName: "F", "Space"); "grab" is a reorderable list's, shown as Ctrl+Space,
+   *  or with the controller as its Y. */
   export interface Hint {
-    action: "confirm" | "back" | "updown" | "leftright" | "tabs" | "key" | "compact";
+    action: "confirm" | "back" | "updown" | "leftright" | "tabs" | "key" | "compact" | "grab";
     label: string;
     keyName?: string;
   }
@@ -305,12 +324,21 @@ declare module "relink/ui" {
    *  are drawn, and take no focus and no pointer (a Section's shut rows). page: its name (128 bytes) as a page: the Scroll
    *  it is in keeps where it was scrolled on it, and it the control focused last in it (by its focusKey), while the game
    *  runs; another page in the same Scroll starts at its own place. */
-  /** part: what it is of the SliderBase it is in, "track" or "fill". */
+  /** part: what it is of the SliderBase it is in, "track" or "fill"; or "handle", the drag handle of the item it is in,
+   *  in a list with onReorder. */
+  /** onReorder: the box is a list the player puts in order, its children the items. The pointer drags an item by its
+   *  handle (part "handle"); with the focus in an item, Ctrl+Space or the controller's Y grabs it, Up and Down move it,
+   *  Enter, Space or Y drop it, Esc or B put it back. Told once an item is dropped at another place; give the children
+   *  in the new order then (they are shown there meanwhile, for 1.5 s at most). onGrab: the index of the item held, -1
+   *  when none: for its look. reorderSplit: the children before this index and those from it on are ordered apart, no
+   *  item moved across. The kit's ReorderList does all of it. */
   /** builtinTheme: it and everything in it is drawn in the built-in theme (Modern dark as ReLink ships it), whatever
    *  Menu theme the player chose: for a warning or a question no mod's theme may hide. Give it a background of its own
    *  (the kit's BuiltinTheme does). */
   export function Box(props: NodeProps & ChildrenProps & {
-    focusRow?: boolean; onOpen?: () => void; density?: number; inert?: boolean; page?: string; part?: "track" | "fill"; builtinTheme?: boolean;
+    focusRow?: boolean; onOpen?: () => void; density?: number; inert?: boolean; page?: string;
+    part?: "track" | "fill" | "handle"; builtinTheme?: boolean;
+    onReorder?: (move: { from: number; to: number }) => void; onGrab?: (item: number) => void; reorderSplit?: number;
     /** The label and help of the control the player is at in this root (the focused one, or with the pointer the one
      *  under it), as they change; both "" for none. The kit's HelpLine shows them. */
     onHelp?: (help: { label: string; help: string }) => void;
@@ -471,8 +499,22 @@ declare module "relink/ui" {
     [Symbol.dispose](): void;
   }
   export function mount(element: UiElement, options?: MountOptions): Mounted;
+  export interface NotifyOptions {
+    /** Replaces this mod's notice of the same key that still shows, and starts its time again (at most 64 bytes). */
+    key?: string;
+    /** How long it shows: 1 to 10 seconds, 3 by default; a finite number outside is held to that. */
+    seconds?: number;
+  }
+  /** A short message at the top of the screen, drawn by the game in the player's theme (`ui.hud`): at most 200
+   *  characters, three of a mod's at once and five in all, the oldest making way. A mod's go when it stops. */
+  export function notify(text: string, options?: NotifyOptions): void;
   export function hideGameHud(): Handle;
   export function project(position: WorldPoint): Projected | null;
+  /** The game's picture as the UI last laid it out: its width and height in pixels, and `scale`, its pixels a virtual
+   *  px (height / 1080, or width / 1920 on a picture narrower than 16:9); null before the first present. For what is
+   *  drawn at a size of pixels rather than of the virtual screen (the FPS counter's fixed sizes). Read it again when
+   *  drawing: the player may resize the window. */
+  export function screen(): { readonly width: number; readonly height: number; readonly scale: number } | null;
   /** A declared setting as its row takes it (null: its manifest declares none of that id): the kit's SettingRow's. */
   export function settingSpec(id: string): {
     readonly id: string; readonly type: "toggle" | "choice" | "slider" | "number" | "text" | "keybind" | "color";
@@ -601,8 +643,8 @@ declare module "relink/ui/kit" {
     onPress?: () => void; disabled?: boolean; label?: string; help?: string; focusKey?: string; autoFocus?: boolean;
     onFocus?: () => void; onBlur?: () => void; onReset?: () => void; style?: StyleRef; children?: UiNode;
     /** "secondary": the inputs' well across its room (a settings row's action, as a Choice looks); "primary": an
-     *  important action, the accent's fill. */
-    variant?: "default" | "secondary" | "primary";
+     *  important action, the accent's fill; "ghost": no cell until the focus or the pointer is on it. */
+    variant?: "default" | "secondary" | "primary" | "ghost";
   }): UiNode;
   /** On or off as a checkbox; with a label, a settings row that is the control whole: a click anywhere on it (its
    *  label, the room between, the box) checks it once, and the pointer lights the row. labelled false: the box alone,
@@ -637,8 +679,8 @@ declare module "relink/ui/kit" {
     onSubmit?: (value: string) => void; label: string; placeholder?: string; help?: string; keyboardLabel: string;
     spaceLabel: string; deleteLabel: string; layouts?: readonly (readonly string[])[]; focusKey?: string;
     style?: StyleRef }): UiNode;
-  /** The items `query` finds, the best first: by the label, then with `keywords`, then with `help`; case and accents
-   *  aside, every word of the query. An empty query finds nothing. */
+  /** The items `query` finds, the best first: by the label, then with `keywords`, then with `help`; case, accents and
+   *  hyphens aside, every word of the query. An empty query finds nothing. */
   export function searchItems<T extends { readonly label: string; readonly keywords?: string; readonly help?: string }>(
     query: string, items: readonly T[]): T[];
   /** One value of a few, each a button of its own across the page, under headings (each before the option whose value is
@@ -662,6 +704,15 @@ declare module "relink/ui/kit" {
   export function Checklist(props: {
     sections: readonly { readonly title?: string; readonly id?: string; readonly items: readonly ChecklistItem[] }[];
     onChange?: (key: string, value: number) => void }): UiNode;
+  /** A list the player puts in order, a drag handle before each row: dragged by its handle, or, with the focus in a
+   *  row, grabbed by Ctrl+Space or the controller's Y, moved by Up and Down, dropped by Enter, Space or Y, put back by
+   *  Esc or B. onReorder(from, to): give `items` in that order then. words: the controller bar's, in the mod's language.
+   *  disabled (or one item alone): no handles. split: the items before this index and those from it on are ordered
+   *  apart, none moved across. */
+  export function ReorderList<T>(props: { items: readonly T[]; keyOf: (item: T) => string;
+    render: (item: T, index: number) => UiNode; onReorder: (from: number, to: number) => void;
+    words: { readonly grab: string; readonly move: string; readonly drop: string; readonly cancel: string };
+    split?: number; disabled?: boolean; style?: StyleRef }): UiNode;
   /** The help of the control the player is at in its window (the focused one, or the one under the pointer): its
    *  label and its help, muted, as the Insert menu's help card shows them for a hosted page; `placeholder` while none
    *  has help. */

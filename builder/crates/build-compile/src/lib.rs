@@ -1225,7 +1225,6 @@ fn links(
             if let Some(sdl) = s.sdl2.as_ref().filter(|p| p.exists()) {
                 std::fs::copy(sdl, l.out.join("libSDL2-2.0.so.0")).at(sdl)?; // (tools.lock's sdl)
             }
-            beside(&o.root.join("third_party/renhdrum/renhdrum.so"), &l.out.join("renhdrum.so"))?;
         } else {
             // (a shared FFmpeg's DLLs beside it; the static one needs none)
             if let Some(bin) = p.ffmpeg_windows.as_ref().map(|f| f.join("bin")).filter(|b| b.is_dir()) {
@@ -1243,7 +1242,6 @@ fn links(
             for f in ["SDL2.dll", "SDL3.dll"] {
                 beside(&sdl.join(f), &l.out.join(f))?;
             }
-            beside(&o.root.join("third_party/renhdrum/renhdrum.dll"), &l.out.join("renhdrum.dll"))?;
         }
         game = Some(exe);
     }
@@ -1395,6 +1393,9 @@ fn link_renderer(
         cmd.extend(["-fuse-ld=lld".into(), "-shared".into(), "-o".into(), vdll.display().to_string()]);
         cmd.extend(tc.linker(&[format!("-Map={}.map", vdll.display())]));
         cmd.extend(["-Wl,-Bsymbolic", "-Wl,--gc-sections", "-static-libstdc++", "-static-libgcc"].map(String::from));
+        if plan::vk_lto() {
+            cmd.extend(["-flto=thin".to_string(), "-O2".to_string(), format!("-Wl,--thinlto-jobs={jobs}")]);
+        }
         cmd.extend(linux_file_wraps());
         cmd.push(format!("@{}", vrsp.display()));
         if let Some(sdk) = &p.ngx {

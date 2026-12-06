@@ -306,6 +306,10 @@ pub fn profile_for(dir: &Path, set: &Settings, pick: &dyn Fn() -> Option<PathBuf
             )
         })?),
     };
+    // (the edit lock for the change, taken after the picker, which can stay open for minutes: the profile is read again
+    // under it, so what the launcher or a mod tool wrote meanwhile is kept; launcher-profile's edit.rs)
+    let _lock = launcher_profile::edit_lock(dir).map_err(|e| (FAILED, e.to_string()))?;
+    let had = Profile::read(dir).map_err(failed)?;
     let mut p = had.clone().unwrap_or_default();
     if let Some(copy) = copy {
         // (checked before it is written: a launcher's or the player's path said plainly)
@@ -611,24 +615,6 @@ pub(crate) fn redacting_tee(
     build_core::game_log::StderrTee::new(file, tails, nowhere, Box::new(move |l| who.redact_bytes(l)))
 }
 
-/// The one mod format: the mods left in an emulator's layout in profile `profile`'s `mods/`, said at each start until
-/// they are imported (`ReLink.exe mod import`): a `mod_needs_import` warning event (`--output json`,
-/// `recomplauncher`), stderr, and a message box that does not wait with `--output user`. The game and its build leave
-/// them out.
-fn mods_need_import(profile: &Path) {
-    let mods = play::mods(profile);
-    let old = game_files::mod_layout::needing_import(&mods);
-    if old.is_empty() {
-        return;
-    }
-    let text = game_files::mod_layout::import_text(&mods, &old);
-    let format = crate::output::chosen().format();
-    if format != Format::Text {
-        build_core::report::Reporter::stdout(format).warn("mod_needs_import", text.clone());
-    }
-    say(&text, false, false);
-}
-
 /// The command line and the game's extra environment of `req` ([`PlayRequest`]): the profile, the game's arguments after
 /// a `--` (the builder reads none of them), and [`play::DEV_MODS_VAR`] for the extra mod folders. The reason when a
 /// folder or an argument can't be said.
@@ -885,7 +871,6 @@ pub fn run_with(
     if let Some(modules) = upscalers {
         p.upscalers = modules;
     }
-    mods_need_import(&profile);
     // (a crash record of an earlier run nobody showed: shown first)
     for folder in crate::after::game_folders(&version) {
         crate::after::at_start(&crate::after::paths(&folder, &profile));
@@ -918,6 +903,14 @@ pub fn run_with(
             if crate::output::chosen().format() != build_core::report::Format::Text {
                 build_core::report::Reporter::stdout(crate::output::chosen().format())
                     .error(&build_core::Error::player("profile_unwritable", text.clone()));
+            }
+            FAILED
+        }
+        Played::SavesBusy(text) => {
+            say(&text, true, true);
+            if crate::output::chosen().format() != build_core::report::Format::Text {
+                build_core::report::Reporter::stdout(crate::output::chosen().format())
+                    .error(&build_core::Error::player("saves_busy", text.clone()));
             }
             FAILED
         }
@@ -1058,6 +1051,31 @@ mod tests {
         assert_eq!(env, vec![("A".into(), "1".into()), (play::DEV_MODS_VAR.into(), joined)]);
         let none = request(PlayRequest { profile: "/p".into(), ..PlayRequest::default() }).unwrap();
         assert_eq!(none, (words("--profile /p --"), vec![]), "no extras: no variable");
+    }
+
+    #[test]
+    fn a_change_made_while_the_picker_is_open_is_kept() {
+        // (the picker can stay open for minutes, and the launcher or a mod tool edits profile.json meanwhile under the
+        // edit lock: what profile_for writes comes from the profile read again under that lock, not before the pick)
+        let d = scratch("picker-meanwhile");
+        let prof = d.join("profile");
+        let nup = d.join("Game.nup");
+        std::fs::write(&nup, b"nup").unwrap();
+        std::fs::create_dir_all(&prof).unwrap();
+        std::fs::write(prof.join(play::PROFILE_FILE), r#"{"v":1,"name":"Bo","mods":[]}"#).unwrap();
+        let nvidia = build_driver::runtimes::Vendor::Nvidia;
+        let meanwhile = || {
+            let _lock = launcher_profile::edit_lock(&prof).unwrap();
+            let mut p = Profile::read(&prof).unwrap().unwrap();
+            p.accept(&[nvidia]);
+            p.write(&prof).unwrap();
+            Some(nup.clone())
+        };
+        let p = profile_for(&prof, &Settings::default(), &meanwhile).unwrap();
+        assert_eq!(p.game.as_deref(), Some(nup.as_path()));
+        assert_eq!(p.licenses(), [nvidia], "the licence accepted while the picker was open");
+        assert_eq!(Profile::read(&prof).unwrap().unwrap().licenses(), [nvidia]);
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

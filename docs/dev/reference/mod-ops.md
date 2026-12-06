@@ -103,7 +103,7 @@ local paths. The game draws them as opaque images and never fetches anything its
 | `set_mods` | `mods`: `[{id, on}]`, the profile's mods in their new order | the profile's mods | yes |
 | `request_trust` | `id`, *`permissions`* (names to grant), *`confirmed`* (bool: the asker's own prompt was accepted; never the game's), *`sha256`* (the content hash shown; needed with `confirmed`) | `{accepted}`; `content_changed` when the files are not `sha256` | yes |
 | `add_file` | `path`: a local `.lsmod`, `.zip` or mod folder, *`plan`*, *`replace`* (bool) | `{id, version, sha256, replaced, grants_dropped, code, restart}`: copied into the profile's `mods/`; over a mod of the same id `refused` without `replace`, and a replace with other content drops its grants (`profile.json`'s `granted`, `trust.json`'s entry). With `plan`, only `{id, version, sha256, replaces, same_content, code, permissions}` | no |
-| `import` | `path`: a folder (emulator mods up to four folders deep) or a `.zip`, *`name`* (the one mod's name) | `[{id, sha256, left_out, code, restart}]`: each converted once into a manifest mod `local/<name>` in the profile's `mods/` | no |
+| `import` | `path`: a folder (emulator mods up to four folders deep) or a `.zip`, *`name`* (the one mod's name) | `[{id, sha256, left_out, code, restart, replaced}]`: each converted once into a manifest mod `local/<name>` in the profile's `mods/`. Two of one id are `refused` before anything is written; over the profile's mod of the same id it takes its place (`replaced`), and one with other content drops its grants | no |
 | `store_gc` | *`dry_run`* (bool) | `{removed: [{id, version, hash}], in_grace: [{id, version, hash}], blobs: [sha256], freed}`: versions no profile pins and the blobs only they named ([the collection's rules](mod-store.md#the-collection-store_gc)); `freed` in bytes | no |
 
 `mod show <id>[@version]` (the command line) lists a stored version's files, its source, hash and dates: the store's
@@ -128,8 +128,8 @@ blobs have no names.
 - **`store_gc`** sweeps the cache alone: it keeps every version some profile pins, and each mod's previous version for
   14 days after it was last pinned, then the blobs no kept record uses. It runs after updates.
 
-There is one mod format: an emulator mod is converted once by `import`; the loader, the stamp and the builder read
-manifest mods only.
+An emulator mod needs no conversion ([mods](mods.md#two-mod-formats)): the loader serves its files, and the loader,
+the stamp and the builder take its `exefs/` code once accepted. `import` makes it a manifest mod for who wants one.
 
 A mod's content hash is SHA-256 over `"<path>\n<the file's SHA-256>\n"` for each shipped file in the order of the
 paths' bytes (the system mods' tree hash). A release's `sha256` is that hash, so the bytes may come from git or a

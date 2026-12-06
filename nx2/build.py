@@ -702,6 +702,8 @@ def vk_sources():
     out += [os.path.join(vk, f) for f in os.listdir(vk) if f.endswith(".cpp") and f != NGX_MSVC_RT]
     menu = os.path.join(vk, "menu")   # (the Insert menu's feature modules, gpu/vk/menu_module.h)
     out += [os.path.join(menu, f) for f in os.listdir(menu) if f.endswith(".cpp")] if os.path.isdir(menu) else []
+    settings = os.path.join(vk, "settings")   # (the renderer's side of the game's settings: options.h, the menu's actions)
+    out += [os.path.join(settings, f) for f in os.listdir(settings) if f.endswith(".cpp")] if os.path.isdir(settings) else []
     td = os.path.join(vk, "texdecode")   # (the CPU texture decoders, texdecode/texdecode.h)
     out += [os.path.join(td, f) for f in os.listdir(td) if f.endswith(".cpp")] if os.path.isdir(td) else []
     out += astcenc_sources()   # (relink: ARM's ASTC decoder, vk_texture.cpp)
@@ -1885,18 +1887,6 @@ def compile_one(job):
     return src, time.time() - t, None
 
 
-def copy_renhdrum(out, name):
-    """(relink) RenHDrum beside the game (renhdrum.dll, renhdrum.so on Linux): host/rumble_renhdrum.c loads it by full
-    path from the game's own folder, for the controllers it plays (host/vibration.h). scripts/renhdrum.py build makes it,
-    the Builder and the AppImage carry it in third_party/renhdrum/. Optional: without it every controller keeps its motors
-    or its own HD rumble"""
-    rh = os.path.join(kit.HERE, "..", "third_party", "renhdrum", name)
-    dst = os.path.join(out, name)
-    if os.path.exists(rh) and (not os.path.exists(dst) or os.path.getsize(dst) != os.path.getsize(rh)):
-        import shutil
-        shutil.copyfile(rh, dst)
-
-
 def main():
     kit.wait_for_quiet('the compile')
     p = argparse.ArgumentParser()
@@ -2549,7 +2539,6 @@ def main():
         if sdl and os.path.exists(sdl):
             import shutil
             shutil.copyfile(sdl, os.path.join(out, "libSDL2-2.0.so.0"))
-        copy_renhdrum(out, "renhdrum.so")
     elif a.standalone and not vk_only:
         exe = os.path.join(out, "relink-game.exe")   # (+ relink.map: crash offsets -> f_<guest address>)
         t = time.time()
@@ -2597,7 +2586,6 @@ def main():
         if os.path.exists(sdl3) and (not os.path.exists(sdl3_dst) or os.path.getsize(sdl3_dst) != os.path.getsize(sdl3)):
             import shutil
             shutil.copyfile(sdl3, sdl3_dst)
-        copy_renhdrum(out, "renhdrum.dll")
         # (relink, 0.7; FSR 4 in 0.8) AMD's FSR DLLs and their license beside it: gpu/vk's FSR choice loads them from there
         # (scripts/release_parts.py takes them from AMD's FSR SDK into third_party/ffx)
         for name in ("amd_fidelityfx_loader_vk.dll", "amd_fidelityfx_upscaler_vk.dll", "amd_fidelityfx_vk.dll", "LICENSE-FidelityFX.txt", "vcrt/msvcp140.dll", "vcrt/vcruntime140.dll", "vcrt/vcruntime140_1.dll"):

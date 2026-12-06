@@ -23,7 +23,10 @@ export type Entry =
       /** A row's key: the link shows that row's value (while it is not locked). */
       readonly value?: string;
       /** A page of the layout: the link shows how many of its rows are on, of how many ("3 / 11"). */
-      readonly count?: string }
+      readonly count?: string;
+      /** With shownWith: the link shows while that row is shown, whatever its value (Ray tracing settings, while the
+       *  Ray tracing row is: the GPU can trace rays) */
+      readonly whateverValue?: boolean }
   | Placed & { readonly own: "microphone_level" | "no_recordings" };
 
 /** A tab of the strip, or a page a link opens: its id, its title (a key in English), its own lines. */
@@ -62,7 +65,7 @@ export const TABS: readonly Panel[] = [
   ] },
   { key: "audio", label: "Audio", entries: [
     { link: "controller_speaker", opens: "controller_speaker", label: "Controller speaker", after: "audio_output",
-      help: "Plays Navi and other game sounds on a DualSense's own speaker, or on headphones in its jack: which sounds, and how loud. The controller must be on a USB cable. Wireless: works with a Pico 2 W dongle running DS5Dongle (awalol)." },
+      help: "Plays Navi and other game sounds on a DualSense's own speaker, or on headphones in its jack: which sounds, and how loud. The controller must be on a USB cable, or on Bluetooth with DualSense HD Haptics on. It also works through a Pico 2 W dongle running DS5Dongle (awalol)." },
     { own: "microphone_level", after: "test_microphone" },
   ] },
   { key: "gameplay", label: "Gameplay", entries: [
@@ -114,11 +117,21 @@ export const PAGES: readonly Panel[] = [
     { link: "sim_turf_settings", opens: "sim_turf_settings", label: "Simulated turf", order: 1000,
       value: "sim_turf_actor_preset",
       help: "Opens the Simulated turf page: the grass drawn around Link, its renderer, preset, density, reach and where it fades." },
+    { link: "fog_settings", opens: "fog_settings", label: "Volumetric Fog", after: "sim_turf_settings",
+      help: "Opens the Volumetric Fog settings." },
+    { link: "ray_tracing_settings", opens: "ray_tracing_settings", label: "Ray tracing settings", after: "ray_tracing_preset", order: 1001,
+      shownWith: "ray_tracing_preset", whateverValue: true,
+      help: "[EXPERIMENTAL] Opens the Ray tracing settings page: ambient occlusion, sun and lamp shadows, global illumination, lantern lights and reflections, each set on its own." },
   ] },
   { key: "graphics_accessibility", label: "Accessibility", from: { tab: "graphics", section: "accessibility" },
     entries: [] },
   { key: "graphics_gpu", label: "GPU and memory", from: { tab: "graphics", section: "gpu" }, entries: [] },
   { key: "developer", label: "Developer", from: { tab: "debug", section: "developer" }, entries: [] },
+  { key: "fog_settings", label: "Volumetric Fog", entries: [
+    { heading: "fog_ground", label: "Ground fog" },
+    { heading: "fog_sky", label: "Sky fog" },
+  ] },
+  { key: "ray_tracing_settings", label: "Ray tracing settings", entries: [] },
   { key: "discord_settings", label: "Discord status", entries: [] },
   // (the bindings on two pages of their own, the keyboard's and the controller's (the grid of every input on one line
   //  did not fit); the Controls page keeps the general rows, and Reset to defaults and the toggles at its end)

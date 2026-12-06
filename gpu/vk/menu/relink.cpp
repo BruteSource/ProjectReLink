@@ -4,7 +4,7 @@
 // counts and Link's age for the item wheel (menu_option_set's first look), and the Travel pictures' side of the menu
 // (vk_replay.cpp teleport_capture), none taken until that page is back.
 #include "vk_internal.h"
-#include "vk_menu.h"
+#include "settings/options.h"
 #include "vk_paths.h"
 #include "vk_screenshot.h"
 #include "oot_cheat_items.h"

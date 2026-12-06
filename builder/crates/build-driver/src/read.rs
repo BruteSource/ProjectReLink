@@ -5,7 +5,7 @@ use crate::stages::{Check, Disk, GameFiles, GameRead, Patches, RomfsDir, RomfsPl
 use build_core::report::Reporter;
 use build_core::{Error, IoContext, Result, fsx};
 use game_files::nup::{self, Nup, Part};
-use game_files::{checks, disk, mod_layout, nso, patches, romfs, title};
+use game_files::{checks, disk, nso, patches, romfs, title};
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -18,14 +18,16 @@ pub struct ReadStage;
 /// `trust.json` as it is now, else the mod is off (`game_files::code_mods::exefs_mods`). Each mod left out goes to
 /// `log`, with why. None without a profile.
 pub fn manifest_mods(profile: Option<&Path>, log: &mut dyn FnMut(String)) -> Result<Vec<patches::Mod>> {
-    let mut mods = game_files::code_mods::exefs_mods(profile, log);
+    let cache = crate::layout::cache_root(crate::env_os);
+    let store = mod_store::Store::in_cache(&cache);
+    let mut mods = game_files::code_mods::exefs_mods(profile, Some(store.root()), log);
     // (the profile's source mods, read through the mod store's records in the builder's cache: `--cache`'s)
     if let Some(p) = profile {
         crate::modhook::note_profile(p);
-        let cache = crate::layout::cache_root(crate::env_os);
         source_mods_whole(&cache, p, log)?;
         mods.extend(modtool::profile::store_code_mods(&cache, p, log));
     }
+    game_files::code_mods::in_load_order(&mut mods, profile);
     Ok(mods)
 }
 
@@ -95,22 +97,14 @@ impl GameFiles for ReadStage {
 
     fn patches(&self, exefs: &Path, profile: Option<&Path>, tables: &Path, r: &Reporter) -> Result<Patches> {
         let main = nso::Nso::load(&exefs.join("main"))?;
-        // (the one mod format: a mod left in the emulators' layout in the profile's mods/ is said, never read)
-        if let Some(mods) = profile.map(crate::play::mods) {
-            let old = mod_layout::needing_import(&mods);
-            if !old.is_empty() {
-                r.warn("mod_needs_import", mod_layout::import_text(&mods, &old));
-            }
-        }
         let mods = manifest_mods(profile, &mut |l| r.log(l))?;
-        let mut files = patches::collect(&main, &mods, &mut |l| r.log(l))?;
-        if !files.is_empty() {
-            crate::clashes::refuse(&main, &sites::Tables::new(tables), &mut files)?;
-        }
-        // (the mods, on or off, behind switches the game sets at its start: a switch flipped needs no build; the
-        // others as before)
-        let with_modules = game_files::modules::mods_with_modules(&mods);
-        let switched = game_files::switches::plan(&main, &mut files, &with_modules);
+        let mut files = patches::collect(
+            &main,
+            &mods,
+            |files| crate::clashes::refuse(&main, &sites::Tables::new(tables), files).map(|_| ()),
+            &mut |l| r.log(l),
+        )?;
+        let switched = files.iter().filter_map(|f| f.switch).collect::<BTreeSet<_>>().len();
         if switched > 0 {
             let code: BTreeSet<&str> = files
                 .iter()
@@ -123,20 +117,20 @@ impl GameFiles for ReadStage {
                 code.len()
             ));
         }
-        let applied = files.iter().filter(|f| f.takes()).count();
-        let list = if files.is_empty() { String::new() } else { patches::list_text(&files) };
-        let switches = game_files::switches::table_text(&main, &files).unwrap_or_default();
-        // (the mods' code modules, placed after the game's last module)
-        let modules = game_files::modules::collect(&mods, &mut |l| r.log(l));
-        Ok(Patches { files: patches::to_json(&files), list, applied, switches, modules })
+        // (the mods' code modules, placed where the console's loader puts them: image::build::layout)
+        let mut modules = game_files::modules::collect(&mods, &mut |l| r.log(l));
+        // (one module of a name, the later mod's: the earlier one's code patches would branch into the other's)
+        game_files::modules::one_of_a_name(&mut modules, &mut files, &mut |l| r.log(l));
+        let mut result = Patches { files, modules, ..Patches::default() };
+        result.update_lists(&main);
+        Ok(result)
     }
 
-    fn image(&self, exefs: &Path, p: &Patches, hle: &BTreeSet<String>, image: &Path, r: &Reporter) -> Result<()> {
-        let files = if p.files.is_empty() { Vec::new() } else { patches::from_json(&p.files)? };
+    fn image(&self, exefs: &Path, p: &mut Patches, hle: &BTreeSet<String>, image: &Path, r: &Reporter) -> Result<()> {
         let opts = image::build::Options { hle: hle.clone(), ..Default::default() };
-        let mut modules = nso::load_exefs(exefs)?;
-        modules.extend(game_files::modules::load(&p.modules)?);
-        let built = image::build::Image::build(modules, &files, &opts)?;
+        let game = nso::load_exefs(exefs)?;
+        let modules = image::build::layout(game, &mut p.modules, &opts, &mut |line| r.log(line))?;
+        let built = image::build::Image::build(modules, &p.files, &opts)?;
         built.write(image)?;
         r.log(format!(
             "image: {} modules, {} MB, {} hooks, {} unresolved imports",
@@ -236,6 +230,15 @@ impl GameFiles for ReadStage {
                 Ok(RomfsPlaced { files, remove: own.iter().map(|f| f.to_string()).collect(), ..RomfsPlaced::default() })
             }
         }
+    }
+}
+
+impl Patches {
+    /// Describe the same selection to the image stage, the Mods tab and the game's switch loader.
+    pub(crate) fn update_lists(&mut self, main: &nso::Nso) {
+        self.applied = self.files.iter().filter(|f| f.takes()).count();
+        self.list = if self.files.is_empty() { String::new() } else { patches::list_text(&self.files) };
+        self.switches = game_files::switches::table_text(main, &self.files).unwrap_or_default();
     }
 }
 
