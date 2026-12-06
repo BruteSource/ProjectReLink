@@ -224,10 +224,11 @@ uint64_t present_gate_arm() {
     present_gate_pending.store(v);
     return v;
 }
-/// Whether this present goes through the gate: the policy's, and the presents on a queue of the replay's own family, which
-/// vk_main.cpp makes for it (a compute family's queue, the Present queue row's, is not gated)
+/// Whether this present goes through the gate: the policy's, and the presents on the queue vk_main.cpp made for it
+/// (dev.present_gate_queue: the replay family's second, or a compute family's where the replay's family has one queue; the
+/// Present queue row's compute queue alone is not gated)
 bool present_gate_wanted() {
-    return dev.policy.present_gate && dev.present_queue && dev.present_queue_supported && dev.present_family == dev.queue_family;
+    return dev.policy.present_gate && dev.present_queue && dev.present_queue_supported && dev.present_gate_queue;
 }
 /// vkQueueSubmit2 of one submit (dev.present_mu held), made again after submit_give_back while the driver refuses it for want
 /// of memory (submit_retry.h) (the present gate's wait added to the first after a hand-over)
@@ -5465,7 +5466,7 @@ uint64_t vk_retirement_value() {
                       : "the GPU device was lost (VK_ERROR_DEVICE_LOST): the driver stopped or reset the GPU, and nothing sent "
                         "to it runs any more (on Linux, dmesg or journalctl -k around this time names the reset)",
                   !dev.present_queue_supported ? ""
-                  : dev.present_family == dev.queue_family
+                  : dev.present_gate_queue
                       ? ". The presents were on a queue of their own, the present gate's: RX_VK_PRESENT_GATE=0 turns it off; please "
                         "report your GPU and driver"
                       : ". The presents were on a queue of their own: the Debug tab's Present queue row Off turns that off; please "
@@ -7516,7 +7517,7 @@ void probe_main() {
     std::fclose(probe.file);   // (flushed first)
 }
 /// The queue family of present_out's presents: the presents' own queue's, else the replay's
-uint32_t probe_family() { return dev.present_queue_supported && dev.present_family != dev.queue_family ? dev.present_family : dev.queue_family; }
+uint32_t probe_family() { return dev.present_queue_supported && !dev.present_gate_queue ? dev.present_family : dev.queue_family; }
 /// Whether present_out's present on a queue of `family` is probed: the probe made at the first ask, the first copy presented
 /// ahead's (present_image_mu held). None once closed
 bool probe_ready(uint32_t family) {
@@ -8512,9 +8513,9 @@ static bool present_out(uint32_t index, std::unique_lock<decltype(dev.present_mu
     // (RX_VK_PRESENT_PROBE: with the probe's two timestamps around it)
     const bool probed = probe_ready(probe_family());
     probe_note(probed);
-    // (frame generation's presents on the Present queue row's compute queue only: the present gate's queue, the replay family's
-    // second, is for the presenter's game frames; a second graphics queue made frame generation's presents later, above)
-    if (dev.present_queue_supported && dev.present_family != dev.queue_family) {
+    // (frame generation's presents on the Present queue row's compute queue only: the present gate's queue is for the presenter's
+    // game frames, and frame generation's presents stay on the replay's queue with it, as they were measured)
+    if (dev.present_queue_supported && !dev.present_gate_queue) {
         qk.unlock();
         std::lock_guard pq(dev.present_queue_mu);
         res = probed ? probe_present(dev.present_queue, pi, index, reflex_present_frame) : vkQueuePresentKHR(dev.present_queue, &pi);

@@ -1152,9 +1152,11 @@ bool create_device() {
              dev.driver.driverName, dev.driver.driverInfo, (int)dev.policy.fetch_bounds, (int)dev.policy.nan_bits,
              (int)dev.policy.gather_offset);
     }
-    // (relink) The present gate (device_policy.h present_gate, vk_replay.cpp present_gate_wanted): the presents on a second
-    // queue of the replay's own family, which presents wherever the replay's queue does. It takes the place of the Present
-    // queue row's compute queue, which could not present to a Wayland window with NVIDIA's driver: one queue of the presents' own
+    // (relink) The present gate (device_policy.h present_gate, vk_replay.cpp present_gate_wanted): the presents on a queue of
+    // their own. A second queue of the replay's own family where it has one, which presents wherever the replay's queue does
+    // (NVIDIA's: the Present queue row's compute queue could not present to a Wayland window with its driver); else a compute
+    // family's queue (RADV has one graphics queue), kept only where it can present to the window (choose_present_queue)
+    bool gate_compute = false;
     if (dev.policy.present_gate) {
         if (families[dev.queue_family].queueCount >= 2) {
             gate_queue = true;
@@ -1164,8 +1166,16 @@ bool create_device() {
             qs.clear();
             queues(dev.queue_family, 2);
         } else {
-            dev.policy.present_gate = false;
-            logf("vk: the present gate: off, the replay's queue family has one queue");
+            for (uint32_t i = 0; i < n && compute_family == UINT32_MAX; i++)
+                if ((families[i].queueFlags & VK_QUEUE_COMPUTE_BIT) && !(families[i].queueFlags & VK_QUEUE_GRAPHICS_BIT))
+                    compute_family = i;
+            if (compute_family != UINT32_MAX) {
+                gate_compute = true;
+                queues(compute_family, 1);
+            } else {
+                dev.policy.present_gate = false;
+                logf("vk: the present gate: off, the replay's queue family has one queue and there is no compute family");
+            }
         }
     }
     // (relink) The queues' global priority (VK_KHR_global_priority, else VK_EXT_global_priority): the replay's queue's is
@@ -1379,6 +1389,7 @@ bool create_device() {
     dev.present_family = dev.queue_family;
     if (compute_family != UINT32_MAX) vkGetDeviceQueue(dev.device, compute_family, 0, &dev.present_queue), dev.present_family = compute_family;
     if (gate_queue) vkGetDeviceQueue(dev.device, dev.queue_family, 1, &dev.present_queue), dev.present_family = dev.queue_family;
+    dev.present_gate_queue = gate_queue || gate_compute;
     {
         const VkPhysicalDevicePresentIdFeaturesKHR* pid = reflex_present_id_features();
         dev.present_wait = want_present_wait && (pid ? pid->presentId : present_id.presentId) && present_wait.presentWait;
@@ -2430,8 +2441,9 @@ static void choose_present_queue() {
         return;
     }
     dev.present_queue_supported = true;
-    if (dev.present_family == dev.queue_family)
-        logf("vk: presents on a queue of their own, the second of the replay's family %u (the present gate)", dev.present_family);
+    if (dev.present_gate_queue)
+        logf("vk: presents on a queue of their own, %s %u (the present gate)",
+             dev.present_family == dev.queue_family ? "the second of the replay's family" : "of compute family", dev.present_family);
     else
         logf("vk: presents on a queue of their own, of compute family %u (the Debug tab's Present queue row)",
              dev.present_family);

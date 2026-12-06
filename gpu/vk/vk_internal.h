@@ -188,6 +188,7 @@ struct Device {
     bool present_queue_supported = false;
     QueueMutex present_queue_mu{false};
     uint32_t present_family = 0;   // (present_queue's family, the swapchain's images shared with it)
+    bool present_gate_queue = false;   // (present_queue is the present gate's: vk_replay.cpp present_gate_wanted)
     // (relink) the presenter thread's use of the swapchain (vk_replay.cpp presenter_loop): held over its present call, which it
     // makes on the presents' own queue under that queue's lock (present_mu or present_queue_mu), so taken after both, never before
     QueueMutex presenter_queue_mu{false};

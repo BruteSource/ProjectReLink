@@ -194,7 +194,8 @@ the replay's queue under `dev.present_mu`, or a queue of their own under its own
 Elsewhere the call returns at once and the thread costs a hand-off.
 
 - **The present gate** (on with NVIDIA's driver on Linux, `RX_VK_PRESENT_GATE=0` turns it off, `=1` on elsewhere;
-  `device_policy.h` `present_gate`): the game frames' presents go on a second queue of the replay's family, and the first
+  `device_policy.h` `present_gate`): the game frames' presents go on a second queue of the replay's family (a compute
+  family's queue where the replay's family has one queue, as RADV's has, and only where it can present to the window), and the first
   replay submit after each hand-over waits on the GPU (a timeline semaphore, `present_gate`) until the presenter has made
   that present, which it signals on its queue right after `vkQueuePresentKHR` returns (before any wait for the frame to be
   shown). NVIDIA's Linux driver does a present's own GPU work on the queue it is given and waits for it on the CPU: on the
