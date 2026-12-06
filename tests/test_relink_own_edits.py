@@ -5,7 +5,8 @@ which no site has, went with them. The item wheel's menu hook (host/oot_wheel.c 
 wheel never opened, and the zstd sequence loop (host/zstd_native.c) and the name searches (host/names_native.c) ran lifted.
 This checks oot_patches.patch_file_relink makes each once on a lift's text (and finds them made on a second pass), that
 patch_file still makes them, and that edit_c's branch without nx2's edits runs them and stops a supported build without
-them."""
+them; and that the texture heap compaction's moves are told to the renderer again (the ground's stripes, issues
+47 and 72), the host side T7 removed with nx2's edits restored."""
 from pathlib import Path
 import collections
 import re
@@ -55,13 +56,24 @@ def main():
     off = off[:off.find("found = [0] * len(oot_patches.OUT_EDITS)")]
     if "_each(_edit_relink" not in off:
         bad.append("edit_c's branch without nx2's edits does not make ReLink's own")
-    if not re.search(r"if supported:.*raise SystemExit", off, re.S):
+    if not re.search(r"if supported and whole:.*raise SystemExit", off, re.S):
         bad.append("a supported build without ReLink's own edits is not stopped")
+    # (the ground's stripes, issues 47 and 72: the compaction's moves told to the renderer, its host side with it)
+    lift = (ROOT / "nx2" / "lift.py").read_text(encoding="utf-8")
+    if not re.search(r"if a\.standalone and not NX2_EDITS:[^\n]*\n\s+import oot_tex_move\n\s+oot_tex_move\.install\(L, img\)", lift):
+        bad.append("nx2/lift.py does not install oot_tex_move with nx2's edits off")
+    host = (ROOT / "host" / "oot_tex_move.c")
+    if not host.is_file() or "void hos_tex_moving(uint64_t from, uint64_t size, uint64_t to) {" not in host.read_text(encoding="utf-8"):
+        bad.append("host/oot_tex_move.c does not define hos_tex_moving, which the lifted compaction calls")
+    elif "rx_nvn_vmap_changing(from, size)" not in host.read_text(encoding="utf-8"):
+        bad.append("hos_tex_moving does not have the renderer write the texture back")
+    if "SW(HOS_TEX_MOVE_FLUSH," not in (ROOT / "gpu" / "vk" / "switches.def").read_text(encoding="utf-8"):
+        bad.append("HOS_TEX_MOVE_FLUSH has no row in gpu/vk/switches.def")
     for line in bad:
         print("FAIL: " + line)
     if bad:
         sys.exit(1)
-    print("PASS: ReLink's own edits (item wheel hook, native zstd sequence loop, native name searches) made with nx2's off")
+    print("PASS: ReLink's own edits (item wheel hook, native zstd sequence loop, native name searches, the compaction's moves) made with nx2's off")
 
 
 if __name__ == "__main__":

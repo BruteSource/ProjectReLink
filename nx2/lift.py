@@ -225,6 +225,9 @@ def main():
         oot_occlusion.install(L, img)
         import oot_tex_move   # (relink, issues 47 and 72) the renderer told before the compaction moves a texture: the striped ground
         oot_tex_move.install(L, img)
+    if a.standalone and not NX2_EDITS:   # (relink) ReLink's own, which no site has: the ground's stripes (issues 47 and 72)
+        import oot_tex_move
+        oot_tex_move.install(L, img)
     discover.discover(L, img_dir, chunks.file_jobs(), max_insns=a.max_func)
     if site_job:   # (each hook recorded for the emit before the locals are decided: a hook keeps its function in the context)
         sites.apply(L, sites.wait(site_job))

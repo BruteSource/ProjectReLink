@@ -782,7 +782,7 @@ def edit_c(gen, stats, supported, whole=True, took=None, jobs=None, patches=True
             total.update(counts)
             if lines:
                 print("\n".join(lines))
-        if supported:
+        if supported and whole:   # (a lift cut short, --max-func, may not have their functions)
             missing = [k for k in ("item wheel menu hook", "zstd sequence loop", "name searches") if total[k] != 1]
             if missing:
                 raise SystemExit("oot_patches: ReLink's own edits not made once each in the supported build: " +
