@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The checkout's base, kept between CI runs (docs/dev/reference/ci.md, Caches). git.magicbean.dev sends through
+# The checkout's base, kept between CI runs (docs/dev/reference/ci.md, Caches). The forge this was written for sends through
 # Cloudflare at a few hundred KB/s to a runner outside the server, so actions/checkout's fetch of a commit's whole tree
 # (26 MB at depth 1) took 2 to 4.5 minutes of a check's 3 to 7, four jobs at once sharing the server's upload. A runner
 # keeps main's tree in its cache instead: $RUNNER_TEMP/git-base, a bare repository at depth 1, saved by a push to main

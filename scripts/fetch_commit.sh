@@ -1,7 +1,7 @@
 #!/bin/bash
 # One commit of another project's git repository, by its full URL, into a folder: what the workflows had actions/checkout do
 # with `repository:`, which on Forgejo names a repository of the Forgejo instance (github.server_url), not of GitHub, so
-# KhronosGroup/Vulkan-Headers was looked for on git.magicbean.dev and not found. Pinned the same way, by the commit's hash:
+# KhronosGroup/Vulkan-Headers has no mirror of its own. Pinned the same way, by the commit's hash:
 # the folder holds that commit or the script fails. No credentials are sent (actions/checkout would send the job's Forgejo
 # token to the other host).
 #
