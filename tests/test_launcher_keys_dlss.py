@@ -1,7 +1,7 @@
 """Two launcher fixes, read from launcher/*.cs (no .NET run, no game):
 
-- issue 199: the Options pages' arrow keys turn a switch on or off as a click does. The shortcut switches act on Click
-  (Install.cs ShortcutsChanged), and the arrows only set IsChecked: the switch moved and no shortcut was made or removed.
+- issue 199: the Options pages' arrow keys set a switch's IsChecked, which raises no Click. The shortcut switches acted on Click
+  (Install.cs ShortcutsChanged): the switch moved and no shortcut was made or removed. They act on Checked and Unchecked now.
 - issue 200: turning NVIDIA DLSS off and on again built the game again although the folder was still built with it
   (make_game.py place_ngx_runtime leaves DLSS's runtime in <game>/ngx while it is). Turned on, it builds again only when
   that runtime is not there.
@@ -32,16 +32,22 @@ def main():
     settings = (ROOT / "launcher" / "Settings.cs").read_text(encoding="utf-8")
     make_game = (ROOT / "nx2" / "make_game.py").read_text(encoding="utf-8")
 
-    # 199
+    # 199: the arrows set IsChecked (no Click), so the shortcut switches listen to Checked and Unchecked
     keys = body(home, "void OptionsKey(")
     arrows = keys[keys.index("Key.Left or Key.Right"):]
     box = arrows[arrows.index("Within<CheckBox>"):arrows.index("Within<Slider>")]
-    if "ButtonBase.ClickEvent" not in box:
-        failures.append("the arrows set a switch without the click its Click handlers wait for (issue 199)")
-    if not re.search(r"if \(box\.IsChecked != dir > 0\)", box):
-        failures.append("the arrows raise a click on a switch already in that position (a shortcut made again for nothing)")
-    if "DesktopTick.Click += ShortcutsChanged" not in install:
-        failures.append("the shortcut switches no longer act on Click: check what the arrows must raise")
+    if "box.IsChecked = dir > 0" not in box:
+        failures.append("the arrows no longer set a switch's IsChecked: check what the shortcut switches listen to")
+    rows = body(install, "void BuildShortcutRows(")
+    if re.search(r"(DesktopTick|StartTick)\.Click \+=", rows):
+        failures.append("a shortcut switch acts on Click, which the arrows do not raise (issue 199)")
+    if not re.search(r"tick\.Checked \+= ShortcutsChanged; tick\.Unchecked \+= ShortcutsChanged;", rows) or \
+            "new[] { DesktopTick, StartTick }" not in rows:
+        failures.append("the shortcut switches do not act on Checked and Unchecked (issue 199)")
+    built = body(install, "void Built(")
+    changed = body(install, "void ShortcutsChanged(")
+    if "settingTicks = true" not in built or "!settingTicks" not in changed:
+        failures.append("the end of an install sets the switches without a guard: they would make the shortcuts again")
 
     # 200
     dlss = body(home, "OnSwitch(NvidiaDlss")
@@ -62,7 +68,7 @@ def main():
         print("FAIL:", f)
     if failures:
         sys.exit(1)
-    print("ok: arrows click the switches they move; DLSS turned on again builds only a game without it")
+    print("ok: the shortcut switches act on what the arrows set; DLSS turned on again builds only a game without it")
 
 
 if __name__ == "__main__":

@@ -308,15 +308,7 @@ public partial class MainWindow
         else if (e.Key is Key.Left or Key.Right)
         {
             var dir = e.Key == Key.Right ? 1 : -1;
-            if (Within<CheckBox>(row).FirstOrDefault(c => c.IsEnabled) is { } box)
-            {
-                // (relink, issue 199) as a click does: the switches that act on a click (the shortcuts) saw no change from the arrows
-                if (box.IsChecked != dir > 0)
-                {
-                    box.IsChecked = dir > 0;
-                    box.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, box));
-                }
-            }
+            if (Within<CheckBox>(row).FirstOrDefault(c => c.IsEnabled) is { } box) box.IsChecked = dir > 0;
             else if (Within<Slider>(row).FirstOrDefault() is { } slider) slider.Value = Math.Clamp(slider.Value + dir * slider.SmallChange, slider.Minimum, slider.Maximum);
             else if (Within<ComboBox>(row).FirstOrDefault() is { } list) list.SelectedIndex = Math.Clamp(list.SelectedIndex + dir, 0, list.Items.Count - 1);
             else
