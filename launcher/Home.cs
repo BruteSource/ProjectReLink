@@ -187,6 +187,7 @@ public partial class MainWindow
         });
 
         BuildShortcutRows();
+        BuildVersionRow();   // (Versions.cs)
 
         // ---- controls
         RowsControls.Children.Add(new TextBlock
