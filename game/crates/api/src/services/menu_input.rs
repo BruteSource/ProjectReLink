@@ -294,6 +294,8 @@ pub struct Begin {
     pub shortcut: i32,
     /// The Controller menu button row: 0 None, 1 Home, 2 GL, 3 GR, 4 the touchpad.
     pub menu_button: i32,
+    /// The Menu with Select+Start row is Off: Back and Start together go to the game, not to the menu.
+    pub select_start_off: bool,
     /// The mods' permission prompt waiting (0 none).
     pub prompt: u32,
     /// The pads' buttons now, by position.
@@ -543,7 +545,8 @@ impl Menu {
         let pads = if i.front { i.pad } else { 0 };
         let pressed = pads & !self.pad_begin;
         let chord = 1u32 << pad::BACK | 1 << pad::START;
-        let chord_now = pads & chord == chord && self.pad_begin & chord != chord;
+        // (relink, PR 236: the Menu with Select+Start row Off leaves the chord to the game; the host passes it on then)
+        let chord_now = !i.select_start_off && pads & chord == chord && self.pad_begin & chord != chord;
         self.pad_begin = pads;
         shell.pad_used = pressed != 0;
         let hit = |p: i32| pressed >> p & 1 != 0;

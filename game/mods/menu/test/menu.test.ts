@@ -433,7 +433,7 @@ const PLACED: Record<string, readonly string[]> = {
     "controller_in_background", "stick_dead_zone", "stick_range", "invert_camera_x", "invert_camera_y", "invert_aim_x",
     "invert_aim_y", "ocarina_controls", "vibration",
     "rumble_strength", "test_vibration", "dualsense_hd_haptics", "dualsense_hd_triggers", "dualsense_light_bar", "touchpad_map_pause", "hookshot_deep_fire", "hookshot_cancel", "> motion", "dualsense_crisp_notes", "rumble_low_boost", "xbox_rumble_direct", "xbox_rumble_detail", "xbox_rumble_accents", "xbox_trigger_mix",
-    "controller_menu_button",
+    "controller_menu_button", "menu_select_start",
     "# keyboard_mouse", "keyboard", "mouse_camera", "mouse_sensitivity", "mouse_aim_sensitivity",
     "invert_mouse_vertical",
     "invert_mouse_horizontal", "walk_mode", "walk_speed", "menu_shortcut", "compact_menu_key", "command_palette_key",

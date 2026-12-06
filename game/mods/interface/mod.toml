@@ -101,6 +101,17 @@ abi = ["renderer", "host"]
 place = { tab = "controls", section = "controller", order = 110 }
 
 [[settings]]
+id = "menu_select_start"
+type = "toggle"
+default = true
+label = "Menu with Select+Start"
+help = "Whether pressing a controller's Select and Start (Back and Start, Minus and Plus) together opens and closes this menu. Off: they go to the game together too; the Controller menu button still opens the menu."
+store = "options"
+presetExempt = true
+abi = ["renderer", "host"]
+place = { tab = "controls", section = "controller", order = 111 }
+
+[[settings]]
 id = "compact_menu_key"
 type = "keybind"
 default = "RShift"

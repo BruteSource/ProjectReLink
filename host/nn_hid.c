@@ -951,9 +951,10 @@ static void pads_read(uint64_t *buttons, int32_t stick[4], int *deck_builtin_inp
     InterlockedExchange(&pad_raw_now, (LONG)raw);
     __atomic_store_n(&pad_count_now, (LONG)controlled, __ATOMIC_RELEASE);
     /* Back and Start together open the Insert menu (gpu/vk/settings/, for pads whose Home button the system
-       keeps): they reach the game only one at a time */
+       keeps): they reach the game only one at a time. (relink, PR 236) With Menu with Select+Start Off
+       (menu_select_start=0) the menu leaves them alone and they reach the game together */
     const uint64_t chord = 1ULL << HOS_PAD_BACK | 1ULL << HOS_PAD_START;
-    if ((raw & chord) == chord) raw &= ~chord;
+    if ((raw & chord) == chord && HOS_SETTING(menu_select_start, 1)) raw &= ~chord;
     pad_raw_game = raw;
     memcpy(cached_stick, s, sizeof s);
     cached_hud_generation = generation;

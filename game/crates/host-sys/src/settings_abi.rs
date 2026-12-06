@@ -5,7 +5,7 @@
 //! hands to the renderer and the host.
 
 /// The fields' hash (`LS_SETTINGS_LAYOUT`): a snapshot of another layout is refused.
-pub const LAYOUT: u64 = 0xbf15d5326c1964d3;
+pub const LAYOUT: u64 = 0xe8f119e1be4158e2;
 /// The bytes of a device's id field, its NUL included.
 pub const ID_BYTES: usize = 512;
 
@@ -193,6 +193,7 @@ pub struct LsSettings {
     pub menu_theme: i32,
     pub menu_shortcut: i32,
     pub controller_menu_button: i32,
+    pub menu_select_start: i32,
     pub compact_menu_key: i32,
     pub command_palette_key: i32,
     pub hdr: i32,
@@ -343,7 +344,7 @@ pub struct LsSettings {
 }
 
 /// Each setting the snapshot holds: (its key, its codec, its readers, restart).
-pub static SETTINGS: [(&str, &str, &[&str], bool); 317] = [
+pub static SETTINGS: [(&str, &str, &[&str], bool); 318] = [
     ("output_device", "device", &["host"], false),
     ("audio_output", "int", &["host"], true),
     ("microphone", "mic", &["host"], false),
@@ -514,6 +515,7 @@ pub static SETTINGS: [(&str, &str, &[&str], bool); 317] = [
     ("menu_theme", "theme", &["renderer"], false),
     ("menu_shortcut", "int", &["renderer", "host"], false),
     ("controller_menu_button", "int", &["renderer", "host"], false),
+    ("menu_select_start", "int", &["renderer", "host"], false),
     ("compact_menu_key", "int", &["renderer", "host"], false),
     ("command_palette_key", "int", &["renderer", "host"], false),
     ("hdr", "int", &["renderer"], false),
@@ -847,6 +849,7 @@ impl LsSettings {
             menu_theme: 0,
             menu_shortcut: 0,
             controller_menu_button: 0,
+            menu_select_start: 0,
             compact_menu_key: 0,
             command_palette_key: 0,
             hdr: 0,
@@ -1170,6 +1173,7 @@ impl LsSettings {
             "menu_theme" => self.menu_theme = v,
             "menu_shortcut" => self.menu_shortcut = v,
             "controller_menu_button" => self.controller_menu_button = v,
+            "menu_select_start" => self.menu_select_start = v,
             "compact_menu_key" => self.compact_menu_key = v,
             "command_palette_key" => self.command_palette_key = v,
             "hdr" => self.hdr = v,
@@ -1495,6 +1499,7 @@ impl LsSettings {
             "menu_theme" => self.menu_theme,
             "menu_shortcut" => self.menu_shortcut,
             "controller_menu_button" => self.controller_menu_button,
+            "menu_select_start" => self.menu_select_start,
             "compact_menu_key" => self.compact_menu_key,
             "command_palette_key" => self.command_palette_key,
             "hdr" => self.hdr,

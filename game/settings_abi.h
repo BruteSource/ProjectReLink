@@ -3,7 +3,7 @@
 #pragma once
 #include <stdint.h>
 
-#define LS_SETTINGS_LAYOUT 0xbf15d5326c1964d3ull   /* the fields' hash: a snapshot of another is refused */
+#define LS_SETTINGS_LAYOUT 0xe8f119e1be4158e2ull   /* the fields' hash: a snapshot of another is refused */
 #define LS_SETTINGS_ID_BYTES 512
 
 /* The game's settings a native side reads, as the game holds them now: the renderer gets one at its start and at
@@ -189,6 +189,7 @@ typedef struct LsSettings {
     int32_t menu_theme;                      /* menu_theme (interface: renderer) */
     int32_t menu_shortcut;                   /* menu_shortcut (interface: renderer, host) */
     int32_t controller_menu_button;          /* controller_menu_button (interface: renderer, host) */
+    int32_t menu_select_start;               /* menu_select_start (interface: renderer, host) */
     int32_t compact_menu_key;                /* compact_menu_key (interface: renderer, host) */
     int32_t command_palette_key;             /* command_palette_key (interface: renderer, host) */
     int32_t hdr;                             /* hdr (hdr: renderer) */
@@ -489,6 +490,7 @@ typedef struct LsSettings {
     X(menu_theme, "menu_theme") \
     X(menu_shortcut, "menu_shortcut") \
     X(controller_menu_button, "controller_menu_button") \
+    X(menu_select_start, "menu_select_start") \
     X(compact_menu_key, "compact_menu_key") \
     X(command_palette_key, "command_palette_key") \
     X(hdr, "hdr") \

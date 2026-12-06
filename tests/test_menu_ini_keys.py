@@ -171,6 +171,7 @@ FROZEN = {   # (a key: the value its row saves, as players' files hold them)
     "ocarina_controls": "&opts.ocarina_controls",   # (new with the Ocarina controls row, by kingo: an area mod's)
     "layout_preset": "&opts.pad_layout",
     "menu_language": "&opts.menu_lang",
+    "menu_select_start": "&opts.menu_chord",   # (relink, PR 236: the Menu with Select+Start row, the key ReLink 0.8 saves)
     "menu_shortcut": "&opts.menu_shortcut",
     "menu_size": "&opts.menu_size",
     "menu_theme": "&opts.menu_theme",

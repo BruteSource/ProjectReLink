@@ -54,6 +54,7 @@ fn begin(flags: u32) -> Shell {
         now_ns: clock_ns(),
         shortcut: settings.as_ref().map_or(0, |s| s.menu_shortcut),
         menu_button: settings.as_ref().map_or(0, |s| s.controller_menu_button),
+        select_start_off: settings.as_ref().is_some_and(|s| s.menu_select_start == 0),
         prompt: crate::mods_host::prompt_serial(),
         pad: host::pad_raw(),
         bound: bound(),

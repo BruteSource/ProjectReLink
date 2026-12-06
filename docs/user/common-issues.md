@@ -196,8 +196,8 @@ the game folder: it turns off the culling pass that runs for seconds there, and 
 ### The menu won't open
 
 Press <kbd>F1</kbd>: it always works. <kbd>Insert</kbd> and <kbd>Esc</kbd> do too, unless **Controls → Menu shortcut**
-was changed. On a controller, press Select and Start together, or Home (the default **Controls → Controller menu
-button**). To open it with a DualShock 4's or DualSense's touchpad click, set that row to Touchpad and turn off
+was changed. On a controller, press Select and Start together (unless **Controls → Menu with Select+Start** is off), or
+Home (the default **Controls → Controller menu button**). To open it with a DualShock 4's or DualSense's touchpad click, set that row to Touchpad and turn off
 **Touchpad opens Map and Pause**.
 
 [Search menu reports](https://github.com/pixl27/ProjectReLink/issues?q=menu)

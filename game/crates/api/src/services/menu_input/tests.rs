@@ -132,6 +132,31 @@ fn the_controller_s_button_the_chord_and_the_touchpad() {
 }
 
 #[test]
+fn the_chord_is_the_game_s_with_menu_with_select_start_off() {
+    // (relink, PR 236: Select and Start together for a game that uses them; Home still opens the menu)
+    let chord = 1u32 << pad::BACK | 1 << pad::START;
+    let mut r = Rig::new();
+    r.at.select_start_off = true;
+    r.at.pad = chord;
+    assert!(!r.tick(), "Select+Start opens nothing with the row Off");
+    r.at.pad = 0;
+    assert!(!r.tick());
+    r.at.menu_button = 1;
+    r.at.pad = 1 << pad::GUIDE;
+    assert!(r.tick(), "Home still opens it");
+    // (the row On again: the chord opens it at its next press)
+    let mut r = Rig::new();
+    r.at.select_start_off = true;
+    r.at.pad = chord;
+    assert!(!r.tick());
+    r.at.select_start_off = false;
+    r.at.pad = 0;
+    assert!(!r.tick());
+    r.at.pad = chord;
+    assert!(r.tick(), "the row On: the chord opens it");
+}
+
+#[test]
 fn the_touchpad_opens_it_only_as_the_controller_s_button() {
     // (a DualShock 4's or DualSense's touchpad click opened the menu at None and Home too)
     for row in [0, 1, 2, 3, 5, -1] {
