@@ -27,10 +27,12 @@ public partial class MainWindow
     {
         NavHome.Content = L("Accueil", "Home");
         NavOptions.Content = L("Options", "Options");
+        NavStorage.Content = L("Stockage", "Storage");
         Tip(FolderLink, L("Ouvrir le dossier du jeu", "Open the game folder"));
         Tip(HelpLink, L("Aide et questions fréquentes", "Help and common questions"));
         Tip(DiscordLink, L($"Rejoindre le serveur Discord de {Texts.Name}", $"Join the {Texts.Name} Discord server"));
-        Tip(ReportLink, L("Signaler un problème sur GitHub", "Report a problem on GitHub"));
+        Tip(ReportLink, L("Signaler un problème : un rapport (journaux, réglages, versions) est créé sur le Bureau, puis GitHub s'ouvre",
+                          "Report a problem: a report (logs, settings, versions) is made on the desktop, then GitHub opens"));
         Tip(ModsBadge, L("Des patchs de code sont à reconstruire ou sans effet : voir Mods.", "Some code patches need a build or have no effect: see Mods."));
         UpdateLink.Content = L("Mettre à jour", "Update");
         VersionsLink.Content = L("Autres versions…", "Other versions…");
@@ -39,8 +41,6 @@ public partial class MainWindow
     }
 
     static void Tip(FrameworkElement e, string text) => e.ToolTip = new ToolTip { Style = St("Tip"), Content = text };
-
-    void OpenReport(object sender, RoutedEventArgs e) => Open(RepoPage + "/issues/new/choose");
 
     /// The card's head: what it is about, and its state in a coloured pill (none: no pill)
     void Card(string title, string pill = "", Pill kind = Pill.None)
@@ -101,10 +101,10 @@ public partial class MainWindow
         var home = view == View.Home;
         var hero = home && NavHome.IsChecked == true;
         NavPanel.IsEnabled = home || (view == View.Build && CanBrowse) || BackToHome;
-        if (view != View.Home) foreach (var n in new[] { NavHome, NavOptions, NavMods }) n.IsChecked = false;   // (none lit: no Home page shows)
+        if (view != View.Home) foreach (var n in new[] { NavHome, NavOptions, NavMods, NavStorage }) n.IsChecked = false;   // (none lit: no Home page shows)
         FolderLink.Visibility = s.Folder != "" && Game.Installed(s.Folder) ? Visibility.Visible : Visibility.Collapsed;
         StepList.Visibility = view is View.Install or View.Build or View.Problem || Browsing ? Visibility.Visible : Visibility.Collapsed;
-        HeroPlay.IsEnabled = runner == null && game == null && Game.Installed(s.Folder);
+        HeroPlay.IsEnabled = runner == null && game == null && !storageBusy && Game.Installed(s.Folder);
         if (view != View.Home || Browsing) VersionLinks.Visibility = Visibility.Collapsed;   // (Home's and the install page's: ShowVersion, RefreshMode)
         switch (view)
         {
@@ -142,7 +142,7 @@ public partial class MainWindow
             case View.Home:
                 MainButton.Visibility = hero ? Visibility.Collapsed : Visibility.Visible;
                 MainButtonText.Text = L("Jouer", "Play");
-                MainButton.IsEnabled = Game.Installed(s.Folder) && game == null;
+                MainButton.IsEnabled = Game.Installed(s.Folder) && game == null && !storageBusy;
                 break;
         }
     }

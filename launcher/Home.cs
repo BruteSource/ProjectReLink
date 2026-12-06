@@ -162,30 +162,6 @@ public partial class MainWindow
                 },
             },
         });
-        BuildSaveRows();
-        // (the prepared shaders deleted, prepared again at the next start: objects drawn white or wrong after a start that
-        // crashed while it prepared them)
-        var reprepare = new Button { Style = St("Link"), Content = L("Préparer de nouveau…", "Prepare again…"), HorizontalAlignment = HorizontalAlignment.Left };
-        reprepare.Click += PrepareShadersAgain;
-        RowsGame.Children.Add(new Border
-        {
-            Style = St("Row"),
-            Child = new StackPanel
-            {
-                Children =
-                {
-                    new TextBlock { Text = L("Shaders", "Shaders"), Style = St("RowLabel") },
-                    new TextBlock
-                    {
-                        Text = L("Préparés une fois pour votre carte graphique. Si des objets s'affichent mal (tout blancs, par exemple), préparez-les de nouveau : le prochain lancement prend 10 à 15 minutes de plus. Vos sauvegardes ne sont pas touchées.",
-                                 "Prepared once for your graphics card. If objects look wrong (all white, for example), prepare them again: the next start takes 10 to 15 minutes longer. Your saves are not touched."),
-                        Style = St("RowHint"),
-                    },
-                    new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0), Children = { reprepare } },
-                },
-            },
-        });
-
         BuildShortcutRows();
         BuildVersionRow();   // (Versions.cs)
 
@@ -410,7 +386,7 @@ public partial class MainWindow
             // (relink, issue 200) not when the game is still built with it: turned off and on again, it has DLSS's runtime yet
             var tools = Tools.Find();
             if (v && tools != null && game == null && Game.Installed(s.Folder) && !Game.HasDlss(s.Folder))
-                Dispatcher.BeginInvoke(() => Rebuild(tools, s.Folder));
+                Dispatcher.BeginInvoke(() => { if (EnoughSpaceForBuild(s.Folder, update: false)) Rebuild(tools, s.Folder); });
         });
         // (the install page's: the next build, the first one, is with NVIDIA's SDK; nothing is built from here)
         OnSwitch(InstallDlss, v =>
@@ -514,6 +490,11 @@ public partial class MainWindow
         var version = s.Folder == "" ? null : Game.Version(s.Folder);
         if (version != null) Card(version);   // (its state, up to date or not, once CheckLatest knows it)
         else ShowVersion(null, null, false, true);
+        if (version != null && s.SeenVersion == "" && !snapshot)   // (the first version this launcher shows: its notes are not news)
+        {
+            s.SeenVersion = version;
+            try { s.Save(); } catch (Exception) { }
+        }
         UpdateSide();
         ShowMods();
     }
@@ -543,6 +524,7 @@ public partial class MainWindow
                               "ReLink's build tools were not found: install ReLink again.");
             return;
         }
+        if (!EnoughSpaceForBuild(s.Folder, update: false)) return;
         Rebuild(tools, s.Folder, L("Reconstruction du jeu avec vos mods", "Building your game again with your mods"));
     }
 
@@ -605,10 +587,13 @@ public partial class MainWindow
         ShowVersion(version, version == null ? latestTag : updateTarget, version != null && Game.KeepsGameFiles(folder), @checked: latestTag != null || version == null);
     }
 
-    void UpdateClick(object sender, RoutedEventArgs e)
+    async void UpdateClick(object sender, RoutedEventArgs e)
     {
-        if (game != null || s.Folder == "") return;
-        Updater.UpdateFolder(this, s.Folder, updateTarget, fetched: false);
+        if (game != null || s.Folder == "" || storageBusy) return;
+        var folder = s.Folder;
+        if (!EnoughSpaceForBuild(folder, update: true) || !await ConfirmUpdate(updateTarget)) return;
+        if (game != null || folder != s.Folder) return;
+        Updater.UpdateFolder(this, folder, updateTarget, fetched: false);
     }
 
     // ---------------------------------------------------------------- play

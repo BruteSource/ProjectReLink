@@ -7,7 +7,7 @@ using static ReLink.Texts;
 
 namespace ReLink;
 
-/// Options, Game, Saves: the game's saves exported to a zip in Downloads, and saves of another port or emulator of the same
+/// Storage, Saves: the game's saves exported to a zip in Downloads, and saves of another port or emulator of the same
 /// game imported (from a zip or a folder the player picks, or one found on the PC), the game's own copied aside first.
 /// (SaveSets.cs does the work; it only reads other programs' folders)
 public partial class MainWindow
@@ -23,57 +23,27 @@ public partial class MainWindow
             $"{Set.Source} · {L($"{Set.Slots} emplacement(s)", $"{Set.Slots} slot(s)")} · {Set.Changed:g}";
     }
 
-    void BuildSaveRows()
+    /// The Storage page's Saves row: Export, Import a zip or a folder, Open; then what this PC holds of other ports' and
+    /// emulators' saves, with Import this one (the PC looked at again each time the page is made: an emulator may have saved since)
+    void SavesRow(StackPanel body, string folder)
     {
-        SavesNote = new TextBlock { FontSize = 13, Foreground = Res("BoneSoft"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
-        Button Link(string text, RoutedEventHandler click, double right = 22)
-        {
-            var b = new Button { Style = St("Link"), Content = text, Margin = new Thickness(0, 0, right, 0) };
-            b.Click += click;
-            return b;
-        }
-        SavesFound = new ComboBox { Style = St("List"), Width = 380, Margin = new Thickness(0, 0, 16, 0) };
-        var importFound = Link(L("Importer celle-ci…", "Import this one…"), (_, _) =>
+        SavesNote = new TextBlock { FontSize = 13, Foreground = Res("BoneSoft"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
+        SavesFound = new ComboBox { Style = St("List"), Width = 340, Margin = new Thickness(0, 0, 16, 0) };
+        var importFound = StorageLink(L("Importer celle-ci…", "Import this one…"), () =>
         {
             if (SavesFound.SelectedItem is FoundItem f) _ = ImportSaves(f.Set);
-        }, 0);
+        });
         importFound.VerticalAlignment = VerticalAlignment.Center;
-        SavesFoundLine = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed, Children = { SavesFound, importFound } };
-        var row = new Border
-        {
-            Style = St("Row"),
-            Child = new StackPanel
-            {
-                Children =
-                {
-                    new TextBlock { Text = L("Sauvegardes", "Saves"), Style = St("RowLabel") },
-                    new TextBlock
-                    {
-                        Text = L("Exporter met vos sauvegardes dans un .zip du dossier Téléchargements. Importer prend celles d'un autre portage ou émulateur du même jeu (Ryujinx, Eden, Lichii, Hookshot, Longshot, NX2navi…), depuis un .zip ou un dossier : elles remplacent tous vos emplacements, et les vôtres sont d'abord copiées dans user\\save_backups. Fermez le jeu d'abord.",
-                                 "Export puts your saves in a .zip in your Downloads folder. Import takes those of another port or emulator of the same game (Ryujinx, Eden, Lichii, Hookshot, Longshot, NX2navi…), from a .zip or a folder: they replace all your slots, and yours are first copied to user\\save_backups. Close the game first."),
-                        Style = St("RowHint"),
-                    },
-                    SavesNote,
-                    new StackPanel
-                    {
-                        Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0),
-                        Children =
-                        {
-                            Link(L("Exporter…", "Export…"), (_, _) => _ = ExportSaves()),
-                            Link(L("Importer un .zip…", "Import a .zip…"), (_, _) => _ = ImportPicked(zip: true)),
-                            Link(L("Importer un dossier…", "Import a folder…"), (_, _) => _ = ImportPicked(zip: false), 0),
-                        },
-                    },
-                    SavesFoundLine,
-                },
-            },
-        };
-        // (the PC looked at again each time the Game page shows: an emulator may have saved since)
-        row.IsVisibleChanged += (_, e) => { if ((bool)e.NewValue) _ = ScanSaves(); };
-        RowsGame.Children.Add(row);
+        SavesFoundLine = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0), Visibility = Visibility.Collapsed, Children = { SavesFound, importFound } };
+        Links(body,
+              StorageLink(L("Exporter…", "Export…"), () => _ = ExportSaves()),
+              StorageLink(L("Importer un .zip…", "Import a .zip…"), () => _ = ImportPicked(zip: true)),
+              StorageLink(L("Importer un dossier…", "Import a folder…"), () => _ = ImportPicked(zip: false)),
+              StorageLink(L("Ouvrir", "Open"), () => OpenSub(folder, Path.Combine("user", "save"), "user")));
+        body.Children.Add(SavesNote);
+        body.Children.Add(SavesFoundLine);
+        _ = ScanSaves();
     }
-
-    bool GameRunning() => game != null || Process.GetProcessesByName("relink-game").Length > 0;
 
     /// The game must be closed (and no install at work) for its saves to be read or replaced: null, or what to say
     string? SavesBlocked()
@@ -211,6 +181,6 @@ public partial class MainWindow
                 Texts.Name);
         }
         finally { savesBusy = false; }
-        await ScanSaves();
+        ShowStoragePage();
     }
 }
