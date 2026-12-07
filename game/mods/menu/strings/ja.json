@@ -642,7 +642,7 @@
  "This build has no NVIDIA DLSS (the builder's NVIDIA DLSS tick).": "このビルドにはNVIDIA DLSSがありません（ビルダーのNVIDIA DLSSオプション）。",
  "This microphone, by its name. A change applies at once.": "このマイクを名前で指定します。変更はすぐに反映されます。",
  "This preset requires active Native HDR": "このプリセットにはネイティブHDRが必要です",
- "Those of the first controller, from its type and name (SDL's). With none, the keyboard's (the Switch's with XInput alone).": "1台目のコントローラーの種類と名前（SDLが判別）に合わせたアイコンです。コントローラーがないときはキーボードのアイコンです（XInputのみの場合はSwitchのアイコン）。",
+ "Those of the first controller, from its type and name. XInput alone uses Xbox icons. With no controller, it shows the keyboard's.": "1台目のコントローラーの種類と名前に合わせたアイコンです。XInputのみの場合はXboxのアイコン、コントローラーがないときはキーボードのアイコンです。",
  "Through NVIDIA Streamline, the GPU's clocks kept up. With this menu closed and V-Sync On or Auto, the frames shown stay just under the display's refresh (116 FPS at 120 Hz).": "NVIDIA Streamline経由。GPUのクロックを高く保ちます。このメニューを閉じていて、V-Syncがオンまたは自動のとき、表示されるフレームはディスプレイのリフレッシュレートのすぐ下に保たれます（120 Hzで116 FPS）。",
  "Through NVIDIA Streamline. With this menu closed and V-Sync On or Auto, the frames shown stay just under the display's refresh (116 FPS at 120 Hz).": "NVIDIA Streamline経由。このメニューを閉じていて、V-Syncがオンまたは自動のとき、表示されるフレームはディスプレイのリフレッシュレートのすぐ下に保たれます（120 Hzで116 FPS）。",
  "Through NVIDIA Streamline: the driver paces the frames for less latency, and the GPU's clocks are kept up.": "NVIDIA Streamline経由。ドライバーがフレームの間隔を調整して遅延を減らし、GPUのクロックも高く保ちます。",
@@ -690,7 +690,7 @@
  "Whether a frame waits for the display's refresh before it is shown. Changes at once.": "フレームを表示する前に、ディスプレイのリフレッシュを待つかどうかです。すぐに反映されます。",
  "Whether the FPS counter's Dev level shows this line.": "FPS表示のDevレベルでこの行を表示するかどうかです。",
  "Whether the controller plays the game while another window has the focus.": "ほかのウィンドウがアクティブなときも、コントローラーでゲームを操作するかどうかです。",
- "Which face button is which. Binding one yourself on the Controls page makes it Custom.": "各ボタンの配置です。「操作設定」ページで自分で割り当てると、カスタムになります。",
+ "Which face button is which. Rebinding a face button on the Controls page chooses a fixed layout.": "各ボタンの配置です。「操作設定」ページでボタンを割り当て直すと、固定の配置になります。",
  "Which graphics card the game runs on. Applies after a restart.": "ゲームを動かすGPUです。再起動後に反映されます。",
  "Which keys open and close this menu. F1 always does; F1 only leaves Insert free for an overlay. With Esc, Esc opens it too, as a PC game's pause menu (open, Esc still goes back a page or closes it).": "このメニューを開閉するキーです。F1は常に使えます。「F1のみ」にすると、Insertをオーバーレイ用に空けておけます。「Insert、F1またはEsc」では、PCゲームのポーズメニューのようにEscでも開きます（開いている間は、Escで前のページに戻るか、メニューを閉じます）。",
  "Which lines the FPS counter's Dev level shows, and whether the version and hardware show at every level.": "FPS表示のDevレベルでどの行を表示するか、またバージョンとハードウェアをすべてのレベルで表示するかです。",
@@ -1056,5 +1056,6 @@
  "Screenshot key": "スクリーンショットキー",
  "Sharpens the 3D under the HUD while DLSS or DLAA draws it. 40% by default; too much shows halos.": "DLSSまたはDLAAで描画中、HUDの下の3Dをシャープにします。既定は40%。強すぎるとハローが出ます。",
  "Switches between the window and fullscreen. Alt+Enter does too.": "ウィンドウとフルスクリーンを切り替えます。Alt+Enterでも切り替えられます。",
- "Plays the chosen game sounds on a DualSense's speaker. Turn off to play all of them on the TV without losing your per-sound choices.": "選んだゲーム音をDualSenseのスピーカーで再生します。オフにすると、音ごとの設定を保ったまますべてテレビで再生します。"
+ "Plays the chosen game sounds on a DualSense's speaker. Turn off to play all of them on the TV without losing your per-sound choices.": "選んだゲーム音をDualSenseのスピーカーで再生します。オフにすると、音ごとの設定を保ったまますべてテレビで再生します。",
+ "Follows the first controller. Confirm is on the right on Switch controllers and on the bottom on Xbox, PlayStation, Steam and other PC controllers.": "1台目のコントローラーに合わせます。決定はSwitchのコントローラーでは右、Xbox、PlayStation、SteamなどPC用コントローラーでは下のボタンです。"
 }

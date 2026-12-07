@@ -642,7 +642,7 @@
  "This build has no NVIDIA DLSS (the builder's NVIDIA DLSS tick).": "此建置沒有NVIDIA DLSS（建置器的NVIDIA DLSS選項）。",
  "This microphone, by its name. A change applies at once.": "依名稱指定此麥克風。變更會立即生效。",
  "This preset requires active Native HDR": "此預設需要啟用原生 HDR",
- "Those of the first controller, from its type and name (SDL's). With none, the keyboard's (the Switch's with XInput alone).": "依據第一個控制器的類型和名稱（由SDL辨識）顯示其圖示。沒有控制器時顯示鍵盤圖示（僅有XInput時顯示Switch圖示）。",
+ "Those of the first controller, from its type and name. XInput alone uses Xbox icons. With no controller, it shows the keyboard's.": "依據第一個控制器的類型和名稱顯示其圖示。僅有XInput時顯示Xbox圖示，沒有控制器時顯示鍵盤圖示。",
  "Through NVIDIA Streamline, the GPU's clocks kept up. With this menu closed and V-Sync On or Auto, the frames shown stay just under the display's refresh (116 FPS at 120 Hz).": "透過NVIDIA Streamline，並讓GPU維持高時脈。關閉此選單且V-Sync為開啟或自動時，顯示的畫格率保持在略低於顯示器更新率（120 Hz時為116 FPS）。",
  "Through NVIDIA Streamline. With this menu closed and V-Sync On or Auto, the frames shown stay just under the display's refresh (116 FPS at 120 Hz).": "透過NVIDIA Streamline。關閉此選單且V-Sync為開啟或自動時，顯示的畫格率保持在略低於顯示器更新率（120 Hz時為116 FPS）。",
  "Through NVIDIA Streamline: the driver paces the frames for less latency, and the GPU's clocks are kept up.": "透過NVIDIA Streamline：由驅動程式調節畫格節奏以降低延遲，並讓GPU維持高時脈。",
@@ -690,7 +690,7 @@
  "Whether a frame waits for the display's refresh before it is shown. Changes at once.": "畫格在顯示前是否等待顯示器更新。立即生效。",
  "Whether the FPS counter's Dev level shows this line.": "FPS計數器的Dev等級是否顯示這一行。",
  "Whether the controller plays the game while another window has the focus.": "其他視窗為作用中時，控制器是否仍可操作遊戲。",
- "Which face button is which. Binding one yourself on the Controls page makes it Custom.": "各正面按鍵的對應方式。在「按鍵設定」頁面自行綁定後會變為「自訂」。",
+ "Which face button is which. Rebinding a face button on the Controls page chooses a fixed layout.": "各正面按鍵的對應方式。在「按鍵設定」頁面重新綁定正面按鍵會選擇固定配置。",
  "Which graphics card the game runs on. Applies after a restart.": "遊戲所使用的顯示卡。重新啟動後生效。",
  "Which keys open and close this menu. F1 always does; F1 only leaves Insert free for an overlay. With Esc, Esc opens it too, as a PC game's pause menu (open, Esc still goes back a page or closes it).": "開啟和關閉此選單的按鍵。F1一律可用；選擇「僅F1」可將Insert留給疊加層使用。選擇包含Esc的選項時，Esc也可像PC遊戲的暫停選單一樣開啟此選單（開啟時，Esc仍用於返回上一頁或關閉選單）。",
  "Which lines the FPS counter's Dev level shows, and whether the version and hardware show at every level.": "FPS計數器的Dev等級顯示哪些行，以及是否在每個等級都顯示版本和硬體。",
@@ -1056,5 +1056,6 @@
  "Screenshot key": "截圖鍵",
  "Sharpens the 3D under the HUD while DLSS or DLAA draws it. 40% by default; too much shows halos.": "在 DLSS 或 DLAA 繪製時銳利化 HUD 下方的 3D 畫面。預設 40%；過高會出現光暈。",
  "Switches between the window and fullscreen. Alt+Enter does too.": "在視窗和全螢幕之間切換。Alt+Enter 也可以。",
- "Plays the chosen game sounds on a DualSense's speaker. Turn off to play all of them on the TV without losing your per-sound choices.": "透過 DualSense 手把的揚聲器播放所選遊戲聲音。關閉後將全部改由電視播放，且不會遺失各項聲音的個別設定。"
+ "Plays the chosen game sounds on a DualSense's speaker. Turn off to play all of them on the TV without losing your per-sound choices.": "透過 DualSense 手把的揚聲器播放所選遊戲聲音。關閉後將全部改由電視播放，且不會遺失各項聲音的個別設定。",
+ "Follows the first controller. Confirm is on the right on Switch controllers and on the bottom on Xbox, PlayStation, Steam and other PC controllers.": "跟隨第一個控制器。Switch控制器的確認鍵在右側，Xbox、PlayStation、Steam及其他PC控制器的確認鍵在下方。"
 }

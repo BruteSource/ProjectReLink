@@ -51,7 +51,7 @@ NAMES = {
     "DLSS FG (Streamline)", "FSR 3.1 FG", "CNN (E)", "CNN (F)", "FP16", "DualSense HD Haptics", "PlayStation 4",
     "PlayStation 5", "Steam Deck", "Switch", "Switch 2 Pro", "Xbox", "Catmull-Rom", "Lanczos", "zfast CRT",
     "Hyllian Fast", "PsychoV35", "Vanilla", "ReLink", "DLAA before the bloom", "Insert", "Pause", "Scroll Lock", "Switch 2",
-    "N64 / GameCube",
+    "N64 / GameCube", "Nintendo",
 }
 # Texts some languages write the same as English (their strings file leaves them out): the languages that may.
 SAME_WORD = {
