@@ -86,6 +86,7 @@ static std::vector<BarrierRec> barriers;
 static std::vector<ClearRec> clears;
 static VkImage fake_image = reinterpret_cast<VkImage>(0x101);
 static VkCommandBuffer upload_cmd() { return reinterpret_cast<VkCommandBuffer>(0x201); }
+struct InitRedirect {};   // (the parallel replay's segments, RX_VK_PARALLEL: none here, upload_cmd() is the recording's)
 static bool is_bc(VkFormat f) { return f == VK_FORMAT_BC3_UNORM_BLOCK; }
 static bool is_astc(VkFormat f) { return f == VK_FORMAT_ASTC_4x4_UNORM_BLOCK; }
 
@@ -181,6 +182,10 @@ static inline bool is_depth_texture(const Texture* t) {
 
 static VkCommandBuffer up_cmd = reinterpret_cast<VkCommandBuffer>(0x99);
 static uint64_t up_rec_id = 1;
+// (the parallel replay's segments, RX_VK_PARALLEL: none here; a segment's depth layouts are its own, seg_layout)
+static int tl_seg_index = -1;
+constexpr VkImageLayout kSegDepthLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+static VkImageLayout& seg_layout(Texture* tex) { return tex->layout; }
 
 static std::vector<VkImageMemoryBarrier2> barriers;
 static void vkCmdPipelineBarrier2(VkCommandBuffer, const VkDependencyInfo* di) {
@@ -840,7 +845,9 @@ def check_auxiliary_depth_sites() -> list[str]:
     draw_fn = block(draw_src, "void draw(VkCommandBuffer cmd, NvnState& s, const DrawArgs& d)")
     if "gfx_depth_sampled" not in draw_fn:
         bad.append("vk_draw.cpp draw() does not keep sampled depth textures across descriptor reuse")
-    if "if (t->layout != want) end_pass(cmd);\n        texture_transition_layout(cmd, t, want);" not in draw_fn:
+    # (texture_layout_now: t->layout, or a parallel replay's segment's own layout of it, RX_VK_PARALLEL)
+    if not re.search(r"if \((?:t->layout|texture_layout_now\(t\)) != want\) end_pass\(cmd\);[^\n]*\n        "
+                     r"texture_transition_layout\(cmd, t, want\);", draw_fn):
         bad.append("vk_draw.cpp draw() must call texture_transition_layout(cmd, t, want) unconditionally so same-layout r.cmd uses stamp layout_cmd_rec")
     if "cb.desc.valid = false;" not in draw_fn:
         bad.append("vk_draw.cpp draw() does not invalidate cb.desc before SKIP_HERE() when !same_desc")

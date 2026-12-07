@@ -76,7 +76,9 @@ struct Texture {
     uint64_t gpu_gen = 0;     // (the memory generation when the GPU last wrote it: CPU writes after it are taken)
     bool released = false;    // its texture was finalized after the GPU wrote it: CPU writes count again
     uint64_t release_gen = 0;
-    uint64_t gpu_draw_value = 0;   // (last recording that wrote the image, for byte-exact storage invalidation)
+    uint64_t gpu_draw_value = 0, gpu_draw_segment = 0;   // (last recording that wrote the image, for byte-exact storage invalidation)
+    uint64_t upload_value = 0;   // (relink: the submission its last upload was recorded in, and the parallel replay's segment
+    uint64_t upload_seg = 0;     // that recorded it: one before it in the queue uploads it again)
     uint64_t gpu_wrote_seen = 0;   // (the newest finished GPU write into its storage it was uploaded after)
     uint64_t last_written = 0;     // (the frame the GPU last wrote it: a render target, each frame it is used)
     uint64_t first_written = 0;    // (the frame its GPU contents began: written in that frame alone, a table the game baked)
@@ -253,6 +255,24 @@ void texture_written(Texture* tex, const char* why = "?");   // (why: who wrote 
 void texture_gpu_wrote(uint64_t gpu, uint64_t size);
 /// The program the replay draws or dispatches with next (RX_VK_WATCH_TEX / RX_VK_WATCH_DIM logs name it)
 void texture_watch_prog(uint64_t prog);
+/// (relink) The parallel replay's segment this thread records (its order in the queue: an upload a later segment made is
+/// made again by an earlier one that reads it, as each segment's uploads precede it)
+void texture_set_segment(uint64_t seg);
+uint64_t texture_segment();
+/// A parallel replay's segments, in queue order: each one's init command buffer (begun; submitted right before its
+/// uploads). A new image's first layout change that a segment's recording makes goes to the earliest segment's still being
+/// recorded. before: the recording before the segments, where every depth texture is put in the layout the segments start
+/// from (texture_segment_layouts_end); null with n 0: the segments are done
+void texture_segments_begin(const VkCommandBuffer* init_cmds, size_t n, VkCommandBuffer before);
+/// This thread records segment `index` of them (-1: none, after it)
+void texture_segment_worker(int index);
+/// A depth texture's layout where this thread's recording is (a segment's own while it records one: tex->layout otherwise)
+VkImageLayout texture_layout_now(Texture* tex);
+/// A segment's depth textures back in the layout the next one starts from, at its end (into its command buffer)
+void texture_segment_layouts_end(VkCommandBuffer cmd);
+/// Segment `index` recorded: its init command buffer ended. 1: something went to it (submitted before the segment's
+/// uploads), 0: nothing, -1: something did and it could not be ended (the replay stops)
+int texture_segment_end(int index);
 /// A pass renders into it (first_render_frame)
 void texture_rendered(Texture* tex);
 /// The presents so far (the frame number textures are aged by)

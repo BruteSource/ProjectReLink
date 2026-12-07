@@ -459,6 +459,10 @@ struct Recording {
     part_adaptive_fast::UploadSlotState upload_state{};
     int adaptive_mode = 1;
     bool upload_eager = false;
+    // (relink, the parallel replay: a segment's init command buffer, submitted before its uploads: the new images' first
+    // layout changes, texture_segments_begin. Made at the start with RX_VK_PARALLEL only, init_pools_make)
+    VkCommandPool init_pool = VK_NULL_HANDLE;
+    VkCommandBuffer init = VK_NULL_HANDLE;
 };
 thread_local Recording* up_rec = nullptr;
 struct {
@@ -2299,7 +2303,7 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const TurfActor
         const uint32_t avail = h.size - 8;
         // (the part's end maybe_split asked for: here, right before a draw with a vertex stage that will be recorded, so that
         // the next part begins with it and not with a mesh draw or a dispatch)
-        if (serial && part_end_wanted && (h.op == NOP_DRAW || h.op == NOP_DRAW_IDX || h.op == NOP_DRAW_INDIRECT) &&
+        if (part_end_wanted && (h.op == NOP_DRAW || h.op == NOP_DRAW_IDX || h.op == NOP_DRAW_INDIRECT) &&
             s.render_enabled && !s.raster_discard)
             split_part(cmd);
         switch (h.op) {
@@ -2829,7 +2833,7 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const TurfActor
         case NOP_DISPATCH: {
             const auto d = payload<nvn_p_dispatch>(a, avail);
             if (s.render_enabled && !dry) {
-                skip_tail_before_dispatch(cmd, s);
+                if (serial) skip_tail_before_dispatch(cmd, s);   // (relink: a segment's recording is no part of rec_cur's)
                 dispatch(cmd, s, (uint32_t)d.x, (uint32_t)d.y, (uint32_t)d.z, 0, turf_actor);
             }
             break;
@@ -2837,7 +2841,7 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const TurfActor
         case NOP_DISPATCH_INDIRECT: {
             const auto d = payload<nvn_p_dispatch_indirect>(a, avail);
             if (s.render_enabled && !dry) {
-                skip_tail_before_dispatch(cmd, s);
+                if (serial) skip_tail_before_dispatch(cmd, s);
                 dispatch(cmd, s, 1, 1, 1, d.addr, turf_actor);
             }
             break;
@@ -2861,7 +2865,7 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const TurfActor
         // (RX_VK_READBACK_EARLY: this op wrote a page the CPU reads back and has waited for: its part ends here, so the read
         // waits for the GPU's work up to its writer, not for the draws a part runs on to. At least early_gap draws into
         // a part: writers in a row (four dispatches within ten draws) end one part, not four, each end a submit and barriers)
-        if (early && serial) {
+        if (early) {
             // (readback_early_gap, RX_VK_READBACK_EARLY_GAP: 0 Auto, else n + 1)
             static const int64_t early_gap = settings_start().readback_early_gap > 0 ? settings_start().readback_early_gap - 1 : 16;
             if (split_after || memory_split_wanted()) early_split_pending = true;
@@ -3146,10 +3150,247 @@ void record_segment(VkCommandBuffer& cmd, const Segment& g, const TurfActorSnaps
     full_barrier(cmd, "barrier (a segment's start)");   // (after what the command buffers before it did)
     replay(cmd, s, g.p, turf_actor, g.end);
     end_pass(cmd);
+    texture_segment_layouts_end(cmd);   // (its depth textures in the layout the next one starts from)
     full_barrier(cmd, "barrier (a segment's end)");
     rmode = Mode::Serial;
     tl_seg_state = nullptr;
     ub_limit = SIZE_MAX;
+}
+
+// ---- (relink) the parallel replay's segments, each recorded into a recording of its own and submitted in order ----
+/// A segment's submit, its command buffers ended by its worker: its init command buffer first (init: the new images' first
+/// layout changes, made in it or after it), its uploads, its draws. After what is held (batch_submits) and with no signal of
+/// its own: the timeline value and the recording's number are the recording's after the segments (it waits for them, in the
+/// queue's order), as with a submission's parts that signal nothing
+void submit_segment(Recording& r, bool uploads, VkCommandBuffer init) {
+    VkCommandBufferSubmitInfo cb[3]{{VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO}, {VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO},
+                                    {VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO}};
+    uint32_t n = 0;
+    if (init) cb[n++].commandBuffer = init;
+    if (uploads) cb[n++].commandBuffer = r.upload;
+    cb[n++].commandBuffer = r.cmd;
+    VkSubmitInfo2 si{VK_STRUCTURE_TYPE_SUBMIT_INFO_2};
+    si.commandBufferInfoCount = n;
+    si.pCommandBufferInfos = cb;
+    std::lock_guard lk(dev.present_mu);   // (one queue: submits and presents take turns)
+    if (batch_on()) flush_reason = FR_OTHER, queue_flush_locked();   // (what is held goes first: the queue's order)
+    const VkResult res = submit_or_retry(si, r.fence);
+    r.submitted = res == VK_SUCCESS;
+    static std::atomic<int> failures{0};   // (once lost, every segment fails: a few lines, not thousands)
+    if (res != VK_SUCCESS && failures++ < 8) logf("vk: segment submit %llu failed (%d)", (unsigned long long)r.value, (int)res);
+    if (res == VK_ERROR_DEVICE_LOST) device_lost();
+    if (res != VK_SUCCESS) vkQueueWaitIdle(dev.queue);   // (its uploads' buffers are reset with the slot)
+}
+/// A recording slot for a segment (its command buffer and its uploads, begun at once; its init command buffer by the caller):
+/// no part number of its own, nothing of begin_recording's that is the submission's (the occlusion results, the prefetch)
+Recording& begin_segment_recording(uint64_t value) {
+    Recording& r = recordings[recording_index];
+    recording_index = (recording_index + 1) % kRecordings;
+    if (r.value) {
+        PROF(PROF_SLOTWAIT);
+        const auto t0 = std::chrono::steady_clock::now();
+        recording_wait(r);
+        st_wait_ns += std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count();
+        gpu_time_collect(r);
+        gprof_collect(r.slot);
+    }
+    r.adaptive_mode = 1;
+    r.upload_eager = true;
+    (void)part_adaptive_fast::plan_begin_recording(r.upload_state, false);   // (begun now: a segment's uploads are eager)
+    vkResetCommandPool(dev.device, r.pool, 0);
+    vkResetCommandPool(dev.device, r.upload_pool, 0);
+    r.upload_idx = 0;
+    if (!r.upload_bufs.empty()) r.upload = r.upload_bufs[0];
+    VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+    bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    vkBeginCommandBuffer(r.cmd, &bi);
+    vkBeginCommandBuffer(r.upload, &bi);
+    checkpoint_note(r.upload, value, 'S', "a segment's uploads, VERY FIRST command");
+    checkpoint_note(r.cmd, value, 'S', "a segment's draws, VERY FIRST command");
+    gpu_time_begin(r);
+    r.value = value;
+    r.part = 0;   // (none: a segment's pages are written back by the recording after the segments, with its part)
+    return r;
+}
+
+/// The pool of threads that record segments (RX_VK_PARALLEL=2 or more: that many, the replay thread not among them)
+struct ParPool {
+    std::mutex mu;
+    std::condition_variable cv, done;
+    std::deque<std::function<void()>> jobs;
+    int pending = 0;
+    bool started = false;
+};
+ParPool par_pool;
+void par_worker_main() {
+    SetThreadDescription(GetCurrentThread(), L"mkw_vk replay worker");
+    for (;;) {
+        std::function<void()> fn;
+        {
+            std::unique_lock lk(par_pool.mu);
+            par_pool.cv.wait(lk, [] { return !par_pool.jobs.empty(); });
+            fn = std::move(par_pool.jobs.front());
+            par_pool.jobs.pop_front();
+        }
+        fn();
+        std::lock_guard lk(par_pool.mu);
+        if (--par_pool.pending == 0) par_pool.done.notify_all();
+    }
+}
+
+/// (diagnostics) RX_VK_PARALLEL_REVERSE=1: with RX_VK_PARALLEL=1, the segments recorded last first on the replay thread (their
+/// order in the queue kept): what any order of the threads may give, made every time. RX_VK_PARALLEL_COARSE=1: a thread holds
+/// the parallel replay's lock for its whole segment (the threads' setup without their concurrency)
+bool par_reverse() {
+    static const bool on = env_on("RX_VK_PARALLEL_REVERSE");
+    return on;
+}
+bool par_coarse() {
+    // (on until draw() and dispatch() take the lock only at their shared tables: off, threads would race on them)
+    static const bool on = env_on_or("RX_VK_PARALLEL_COARSE", 1);
+    return on;
+}
+
+/// A command buffer's segments, each into a recording of its own (by the threads, or here with RX_VK_PARALLEL=1), submitted in
+/// their order; cmd: the recording after them. False when nothing was done (an init command buffer could not be begun): the
+/// caller records them here into cmd, as one
+bool record_segments(VkCommandBuffer& cmd, const std::vector<Segment>& seg, const TurfActorSnapshot& turf_actor, int threads) {
+    struct SegJob {
+        Recording* r = nullptr;
+        Segment g;
+        uint64_t order = 0;
+        int index = 0;
+        bool uploads = false;
+        int inits = 0;   // (texture_segment_end's)
+        std::atomic<bool> done{false};
+    };
+    const size_t n = seg.size();
+    std::vector<std::unique_ptr<SegJob>> jobs;
+    for (size_t k = 0; k < n; k++) {
+        auto j = std::make_unique<SegJob>();
+        j->g = seg[k];
+        j->index = (int)k;
+        jobs.push_back(std::move(j));
+    }
+    Recording& r0 = *rec_cur;
+    end_pass(r0.cmd);
+    // each segment's recording and its init command buffer, begun (none recorded: what is not begun is left unsubmitted, its
+    // slot used again as an unused one)
+    std::vector<VkCommandBuffer> inits;
+    for (auto& jp : jobs) {
+        jp->r = &begin_segment_recording(rec_cur_value);
+        VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+        bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+        if (!jp->r->init || vkResetCommandPool(dev.device, jp->r->init_pool, 0) != VK_SUCCESS ||
+            vkBeginCommandBuffer(jp->r->init, &bi) != VK_SUCCESS)
+            break;
+        inits.push_back(jp->r->init);
+    }
+    if (inits.size() != n) {
+        static int told;
+        if (told++ < 8) logf("vk: parallel replay: a segment's init command buffer could not be begun: recorded on the replay thread");
+        return false;
+    }
+    // what came before, to the GPU now: every depth texture in the segments' layout, every mirrored pool synced
+    texture_segments_begin(inits.data(), n, r0.cmd);
+    full_barrier(r0.cmd, "barrier (before a parallel replay's segments)");
+    memory_sync_mirrors_before_segments();   // (in r0's uploads, ahead of every segment)
+    submit_recording(r0, false);
+    static uint64_t seq = 0;   // (the segments' order in the queue, across submissions: texture_segment)
+    seq = std::max(seq, texture_segment());
+    const uint64_t base = ++seq;
+    seq += n;
+    for (size_t k = 0; k < n; k++) jobs[k]->order = base + k;
+    memory_rb_segments_begin(base, n);
+    par_active = true;
+    const auto record = [&turf_actor](SegJob* j) {
+        Recording& r = *j->r;
+        {
+            ParLock lk;   // (the submission's tables, the draw path's slots: begun one thread at a time)
+            texture_set_segment(j->order);
+            texture_segment_worker(j->index);
+            up_rec = &r;
+            texture_begin_recording(r.upload, r.value);
+            draw_begin_recording(r.slot, r.cmd, r.value);
+        }
+        VkCommandBuffer c = r.cmd;
+        {
+            ParLock lk(par_coarse());
+            record_segment(c, j->g, turf_actor);
+        }
+        {
+            ParLock lk;
+            draw_flush_recording(r.slot);
+            j->uploads = texture_uploads_recorded();
+            j->inits = texture_segment_end(j->index);   // (after its last new image)
+        }
+        (void)part_adaptive_fast::take_upload_end(r.upload_state);
+        if (up_rec == &r) up_rec = nullptr;
+        texture_segment_worker(-1);
+        gpu_time_end(r);
+        host_read_barrier(c);
+        vkEndCommandBuffer(r.upload);
+        vkEndCommandBuffer(r.cmd);
+    };
+    std::condition_variable seg_cv;
+    std::mutex seg_mu;
+    if (threads < 2) {   // (RX_VK_PARALLEL=1: here, in order or last first)
+        for (size_t i = 0; i < n; i++) {
+            SegJob* j = jobs[par_reverse() ? n - 1 - i : i].get();
+            record(j);
+            j->done = true;
+        }
+    } else {
+        if (!par_pool.started) {
+            par_pool.started = true;
+            for (int i = 0; i < threads; i++) std::thread(par_worker_main).detach();
+        }
+        {
+            std::lock_guard lk(par_pool.mu);
+            for (auto& jp : jobs) {
+                SegJob* j = jp.get();
+                par_pool.jobs.push_back([j, &record, &seg_cv, &seg_mu] {
+                    record(j);
+                    {
+                        std::lock_guard l(seg_mu);
+                        j->done = true;
+                    }
+                    seg_cv.notify_all();
+                });
+                par_pool.pending++;
+            }
+        }
+        par_pool.cv.notify_all();
+    }
+    bool init_lost = false;
+    for (auto& jp : jobs) {   // (in order, each as soon as it is done)
+        SegJob* j = jp.get();
+        {
+            std::unique_lock l(seg_mu);
+            seg_cv.wait(l, [j] { return j->done.load(); });
+        }
+        if (j->inits < 0) init_lost = true;   // (its init command buffer could not be ended: the replay stops, below)
+        if (init_lost) continue;              // (nothing from it on is submitted)
+        submit_segment(*j->r, j->uploads, j->inits > 0 ? j->r->init : VK_NULL_HANDLE);
+    }
+    if (threads >= 2) {
+        std::unique_lock lk(par_pool.mu);
+        par_pool.done.wait(lk, [] { return par_pool.pending == 0; });
+    }
+    if (init_lost)
+        replay_fatal("a parallel replay segment's init command buffer could not be ended: new images lost their first layout "
+                     "change, and the work after it may use them");
+    par_active = false;
+    texture_segments_begin(nullptr, 0, VK_NULL_HANDLE);
+    // what follows, after them all (the uniform updates and the write-backs at the submission's end)
+    texture_set_segment(++seq);
+    Recording& nr = begin_recording(rec_cur_value);
+    full_barrier(nr.cmd, "barrier (after a parallel replay's segments)");
+    rec_cur = &nr;
+    cmd = nr.cmd;
+    rec_parts += (int)n + 1;
+    part_work = 0;
+    return true;
 }
 
 /// A command buffer of the submission from h (its start, or where it stopped at a wait): on the replay thread alone
@@ -3183,6 +3424,7 @@ const uint8_t* replay_handle(VkCommandBuffer& cmd, const uint8_t* h, const TurfA
     par_points.clear(), par_conds.clear(), dry_work = 0;
     par_points.reserve(64);
     dry_marks_begin();
+    part_end_wanted = false;   // (a part's end asked for before: none in the dry pass or the segments, each a recording of its own)
     rmode = Mode::Dry;
     suspend_ok = may_stop;
     replay(cmd, state, h, turf_actor);
@@ -3190,8 +3432,9 @@ const uint8_t* replay_handle(VkCommandBuffer& cmd, const uint8_t* h, const TurfA
     rmode = Mode::Serial;
     const uint8_t* const stop = suspend_at;   // (the segments end there)
     const int64_t total = dry_work;
-    static double dry_ms, seg_ms, segs_n;
+    static double dry_ms, seg_ms, segs_n, work_n, ones_n, stopped_n;
     static int64_t timed;
+    static uint64_t frame0 = texture_frame_no();
     dry_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_dry0).count();
     constexpr int kMaxBatch = 6;   // (more segments only took slots and submits)
     const int nseg = (int)std::clamp<int64_t>(total / per, 1, kMaxBatch);
@@ -3211,17 +3454,18 @@ const uint8_t* replay_handle(VkCommandBuffer& cmd, const uint8_t* h, const TurfA
     }
     seg.back().end = stop;
     const auto t_seg0 = std::chrono::steady_clock::now();
-    // (RX_VK_PARALLEL=1: one after another here, each segment its own part, as a worker's would be)
-    for (size_t k = 0; k < seg.size(); k++) {
-        if (k) split_part(cmd);
-        record_segment(cmd, seg[k], turf_actor);
-    }
+    if (seg.size() == 1 || rec_parts + (int)seg.size() + 2 >= kMaxParts || !record_segments(cmd, seg, turf_actor, threads))
+        for (const Segment& g : seg) record_segment(cmd, g, turf_actor);   // (here, into the recording, one after another)
     seg_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_seg0).count();
-    segs_n += (double)seg.size();
+    segs_n += (double)seg.size(), work_n += (double)total, ones_n += seg.size() == 1, stopped_n += stop != nullptr;
     if (++timed % 240 == 0) {
-        logf("vk: parallel replay, a big command buffer: dry pass %.2f ms, segments %.2f ms (%.1f of them)", dry_ms / 240,
-             seg_ms / 240, segs_n / 240);
-        dry_ms = seg_ms = segs_n = 0;
+        const uint64_t frames = std::max<uint64_t>(1, texture_frame_no() - frame0);
+        frame0 = texture_frame_no();
+        logf("vk: parallel replay, a big command buffer: dry pass %.2f ms, segments %.2f ms (%.1f of them), %.0f draws and "
+             "dispatches (%.0f of 240 in one segment, %.0f stopped at a wait); %.0f a frame in segments, %.1f such buffers a frame",
+             dry_ms / 240, seg_ms / 240, segs_n / 240, work_n / 240, ones_n, stopped_n, work_n / (double)frames,
+             240.0 / (double)frames);
+        dry_ms = seg_ms = segs_n = work_n = ones_n = stopped_n = 0;
     }
     return stop;
 }
@@ -10967,6 +11211,36 @@ bool replay_flush_upload(VkCommandBuffer& cur) {
     return true;
 }
 
+// (relink, the parallel replay) each recording's init command buffer, its own pool (reset as the segment's recording begins;
+// the other two pools are reset by begin_recording): made at the start with RX_VK_PARALLEL set, all or none
+void init_pools_destroy() {
+    for (Recording& r : recordings) {
+        if (r.init_pool) vkDestroyCommandPool(dev.device, r.init_pool, nullptr);   // (its command buffer with it)
+        r.init_pool = VK_NULL_HANDLE, r.init = VK_NULL_HANDLE;
+    }
+}
+bool init_pools_make(const VkCommandPoolCreateInfo& pi) {
+    VkCommandBufferAllocateInfo ai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+    ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    ai.commandBufferCount = 1;
+    for (Recording& r : recordings) {
+        VkCommandPool pool = VK_NULL_HANDLE;
+        VkCommandBuffer cb = VK_NULL_HANDLE;
+        if (vkCreateCommandPool(dev.device, &pi, nullptr, &pool) != VK_SUCCESS) {
+            init_pools_destroy();
+            return false;
+        }
+        r.init_pool = ai.commandPool = pool;
+        if (vkAllocateCommandBuffers(dev.device, &ai, &cb) != VK_SUCCESS) {
+            init_pools_destroy();
+            return false;
+        }
+        r.init = cb;
+    }
+    draw_reserve_slots(kRecordings);   // (the draw path's per-slot state made now: segments' threads begin theirs at once)
+    return true;
+}
+
 bool replay_start() {
     settings_init();
     if (opts.reshade) reshade::select(opts.reshade);
@@ -11019,6 +11293,7 @@ bool replay_start() {
         VkFenceCreateInfo fi{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
         if (vkCreateFence(dev.device, &fi, nullptr, &acquire_fence) != VK_SUCCESS) return false;
     }
+    if (par_threads_env() >= 1 && !init_pools_make(pi)) return false;   // (relink: RX_VK_PARALLEL)
     logf("vk: replay ready (%s; push descriptors %s (%u), extended dynamic state 3 %s, custom border colours %s)",
          dev.offscreen ? "offscreen" : "window", dev.push_descriptor ? "yes" : "no", dev.max_push_descriptors,
          dev.eds3_blend ? "yes" : "no", dev.custom_border_color ? "yes" : "no");

@@ -67,6 +67,7 @@ FIXTURE = r'''#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <atomic>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -95,6 +96,7 @@ struct Texture {   // (the fields the code cut out uses, as gpu/vk/vk_texture.h 
     uint32_t runs_maps_gen = ~0u;
     bool gpu_written = false, only_cleared = false, image_empty = false;
     uint64_t gpu_draw_value = 0;
+    uint64_t upload_value = 0, upload_seg = 0;   // (the parallel replay's: the segment that uploaded it)
     uint32_t gpu_gen = 0;
     bool released = false;
     uint32_t release_gen = 0;
@@ -112,6 +114,7 @@ struct TextureKey {
 std::map<TextureKey, std::unique_ptr<Texture>> textures;
 std::unordered_multimap<uint64_t, Texture*> by_gpu;
 uint64_t frame_no = 1, rec_value = 0, completed_value = 0;
+thread_local uint64_t tl_seg = 0;   // (the parallel replay's segment this thread records: none here)
 std::map<uint64_t, std::pair<uint64_t, uint64_t>> gpu_owned;
 mkwvk::GpuOwnedBTree gpu_owned_btree;
 // (RX_VK_TEX_BTREE_GET_FAST, the run's FAST: 0 the map, 1 the tree, 2 both, compared)

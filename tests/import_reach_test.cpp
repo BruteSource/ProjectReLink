@@ -102,6 +102,9 @@ static thread_local bool import_cooling;
 static thread_local VkResult import_result = VK_SUCCESS;
 static Pool* pool_lookup(uint64_t, uint64_t);
 static void retire_pool(std::map<uint64_t, Pool>::iterator);
+// (the parallel replay's, RX_VK_PARALLEL: off here, one thread and no segment)
+struct ParLock { explicit ParLock(bool = true) {} };
+static void rb_hazard_locked(uint64_t, uint64_t) {}
 
 /* ACTUAL */
 

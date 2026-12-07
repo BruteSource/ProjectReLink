@@ -559,6 +559,10 @@ bool memory_rb_refresh(VkCommandBuffer up);
 void memory_rb_recording_begun();   // (relink) at a recording's start, on its thread: the submission it joins (memory_rb_refresh)
 /// (relink) a range a program may write in the mirror that is not bound as written (not copied back): memory_rb_refresh
 void memory_note_gpu_write(uint64_t gpu, uint64_t size);
+/// (relink) A parallel replay's segments: every mirrored pool synced into the recording before them (vk_memory.cpp), and their
+/// order in the queue for the readback refresh (base: the first one's texture_segment, n of them)
+void memory_sync_mirrors_before_segments();
+void memory_rb_segments_begin(uint64_t base, uint64_t n);
 /// (relink, ub_snapshot's guard, vk_memory.cpp) the GPU writes this thread's recordings have noted that guest memory
 /// may not have yet: the submission being recorded's, in all its parts, and earlier submissions' until the GPU has done them.
 /// Begun at a submission's start (not at a part's); asked by uniform_range for a uniform range (0 none, 1 in the submission

@@ -155,6 +155,7 @@ WbPages wb_pages, wb_parts, wb_direct;
 void (*wb_writers_hook)(uint64_t, uint64_t, uint64_t, uint64_t) = nullptr;   // (RX_VK_LOG_RB_WRITERS: off)
 mkwvk::PageMarks<kPages, kChunkPages> wb_ever;   // (invalidate_quick's marks: wb_pages_note sets them)
 @WBNOTE@
+int par_threads_env() { return 0; }   // (the parallel replay's threads, RX_VK_PARALLEL: none here)
 @SECTION@
 @CAPTURE@;
 uint64_t completed_now = 0;

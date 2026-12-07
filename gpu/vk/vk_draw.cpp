@@ -8671,6 +8671,9 @@ static void sim_turf_prepare_readback(RecordingRes& r) {
     }
 }
 
+void draw_reserve_slots(int n) {   // (relink: the parallel replay, vk_draw.h)
+    if ((size_t)n > res.size()) res.resize((size_t)n);
+}
 void draw_begin_recording(int slot, VkCommandBuffer cmd, uint64_t value) {
     rec_cmd = cmd;
     cmd_fast_begin_recording();      // (RX_VK_CMD_FAST read for the recording; HOS_AB flips between recordings)
@@ -12776,7 +12779,7 @@ void draw(VkCommandBuffer cmd, NvnState& s, const DrawArgs& d) {
         if (!is_depth_texture(t)) continue;
         const VkImageLayout want = (depth_fb && t == at.depth) ? VK_IMAGE_LAYOUT_GENERAL
                                                                : VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
-        if (t->layout != want) end_pass(cmd);
+        if (texture_layout_now(t) != want) end_pass(cmd);   // (relink: a parallel replay's segment keeps its own layouts)
         texture_transition_layout(cmd, t, want);
     }
     BufferRef mesh_args{};

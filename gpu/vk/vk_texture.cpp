@@ -857,6 +857,9 @@ thread_local uint64_t up_rec_id = 0;
 uint64_t rec_value = 0;
 thread_local bool up_used = false;
 thread_local uint64_t up_astc_texels = 0;
+thread_local uint64_t tl_seg = 0;   // (relink: the parallel replay's segment this thread records, in queue order: texture_set_segment)
+thread_local int tl_seg_index = -1;   // (relink: its index among the segments being recorded; -1: none)
+thread_local bool tl_redirected = false;   // (relink: upload_cmd() is a segment's init command buffer, begun: InitRedirect)
 uint32_t epoch = 0;
 int64_t st_uploads, st_astc, st_bytes;
 
@@ -866,7 +869,7 @@ thread_local bool bc3_group_inside = false;   // (upload_astc_gpu is recording: 
 VkCommandBuffer upload_cmd() {
     if (!bc3_group_inside) bc3_group_flush();
     if (!up_used) {
-        replay_upload_begin();
+        if (!tl_redirected) replay_upload_begin();
         up_used = true;
         full_barrier(up_cmd);   // (after the work submitted before: it may still read what is replaced)
         checkpoint_note(up_cmd, rec_value, 'S', "its uploads (run before its draws)");
@@ -874,6 +877,53 @@ VkCommandBuffer upload_cmd() {
     return up_cmd;
 }
 
+// ---- (relink) parallel replay (RX_VK_PARALLEL): a new image's first layout change, in queue order ----
+// The segments' workers record at once, and the one that makes an image first need not be the first in the queue to use
+// it: a later segment's worker made it (its UNDEFINED -> GENERAL change in its own uploads, submitted after the earlier
+// segment), the earlier one used it, and the queue reached that use with the image UNDEFINED. The change goes to the init
+// command buffer of the earliest segment still being recorded instead: those before it were done before the image was
+// made, so never used it, and each segment's init is submitted before its uploads.
+struct SegInit {
+    VkCommandBuffer cmd = VK_NULL_HANDLE;
+    bool used = false, open = false;
+};
+std::mutex seg_init_mu;
+std::vector<SegInit> seg_inits;       // (the submission's segments, in queue order; seg_init_mu)
+/// While it lives, upload_cmd() is the earliest open segment's init command buffer (a segment's recording only)
+struct InitRedirect {
+    std::unique_lock<std::mutex> lk;
+    SegInit* to = nullptr;
+    VkCommandBuffer saved_cmd = VK_NULL_HANDLE;
+    bool saved_used = false;
+    explicit InitRedirect(bool want = true) {
+        if (!want || tl_seg_index < 0) return;
+        lk = std::unique_lock<std::mutex>(seg_init_mu);
+        for (int i = 0; i <= tl_seg_index && i < (int)seg_inits.size(); i++)
+            if (seg_inits[i].open) {
+                to = &seg_inits[i];
+                break;
+            }
+        if (!to) {   // (none open: its own is, while it records)
+            lk.unlock();
+            return;
+        }
+        saved_cmd = up_cmd, saved_used = up_used;
+        up_cmd = to->cmd, up_used = to->used;
+        tl_redirected = true;
+    }
+    void done() {
+        if (to) {
+            to->used = up_used;
+            up_cmd = saved_cmd, up_used = saved_used;
+            tl_redirected = false;
+            to = nullptr;
+        }
+        if (lk.owns_lock()) lk.unlock();
+    }
+    ~InitRedirect() { done(); }
+    InitRedirect(const InitRedirect&) = delete;
+    InitRedirect& operator=(const InitRedirect&) = delete;
+};
 // ---- staging: host-visible arenas, reused once the submission that filled them completed ----
 struct Arena {
     VkBuffer buffer = VK_NULL_HANDLE;
@@ -1800,6 +1850,9 @@ bool bc_scratch_layout(VkCommandBuffer cmd, bool resized = false) {
         bc_used_at = std::chrono::steady_clock::now();
         bc_last_value = rec_value;
     }
+    // (relink: a segment's recording: a fresh scratch's layout change in queue order, as a new image's)
+    InitRedirect redirect((bc_scratch2_fresh && bc_scratch2) || bc_scratch_fresh);
+    if (redirect.to) cmd = upload_cmd();
     if (bc_scratch2_fresh && bc_scratch2) {   // (relink-amd: the second scratch, once made)
         bc_scratch2_fresh = false;
         VkImageMemoryBarrier2 b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2};
@@ -2815,6 +2868,20 @@ void emit_layout_barrier(VkCommandBuffer cmd, Texture* tex, VkImageLayout old_l,
     vkCmdPipelineBarrier2(cmd, &di);
 }
 
+// (relink) A parallel replay's segments are recorded at once and out of order, and a depth texture's layout (tex->layout) is
+// the queue's order: a segment's transitions from the layout another thread left would be from the wrong one. So every depth
+// texture is in kSegDepthLayout before the segments (texture_segments_begin: in the recording before them), each segment's
+// recording starts from it for each it touches and goes back to it at its end (texture_segment_end), keeping its own
+// layouts meanwhile; tex->layout is not written while segments record
+constexpr VkImageLayout kSegDepthLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+thread_local std::vector<std::pair<Texture*, VkImageLayout>> tl_seg_layouts;
+VkImageLayout& seg_layout(Texture* tex) {
+    for (auto& [t, l] : tl_seg_layouts)
+        if (t == tex) return l;
+    tl_seg_layouts.push_back({tex, kSegDepthLayout});
+    return tl_seg_layouts.back().second;
+}
+
 // Brackets layout transitions recorded onto r.upload (which runs before r.cmd on the GPU): if r.cmd already recorded
 // transitions for tex in this recording, transition from layout_before_cmd and restore layout_before_cmd on exit
 // while leaving tex->layout (r.cmd's tail layout) unchanged.
@@ -2829,6 +2896,12 @@ struct UploadLayoutGuard {
     UploadLayoutGuard(VkCommandBuffer c, Texture* t, VkImageLayout want, bool discard) { begin(c, t, want, discard); }
     void begin(VkCommandBuffer c, Texture* t, VkImageLayout want, bool discard) {
         if (!is_depth_texture(t) || !t->image) return;
+        if (tl_seg_index >= 0 && !entered) {   // (relink: a segment's uploads run right after the segment before: kSegDepthLayout)
+            entered = true, active = true, cmd = c, tex = t;
+            restore = cur = kSegDepthLayout;
+            if (cur != want || discard) emit_layout_barrier(c, t, cur, want, discard), cur = want;
+            return;
+        }
         if (entered) {
             if (active && cur != want) {
                 emit_layout_barrier(cmd, tex, cur, want, false);
@@ -3913,7 +3986,10 @@ VkImageView pack_view(Texture* tex, VkImageViewType type, VkFormat f, const unsi
     if (!pf.kind || !texture_pack::view_takes(true, view_2d, level0, nlevels, tex->levels)) return VK_NULL_HANDLE;
     PackImage& img = *tex->pack;
     std::lock_guard lk(pack_mu);
-    if (img.state == PACK_DECODED && !pack_to_gpu(img, pf.kind == 2)) return VK_NULL_HANDLE;
+    // (relink: not while a parallel replay's segments record: its copy would go into one segment's uploads, after the earlier
+    // segments that would sample it; the texture's own view until then)
+    if (img.state == PACK_DECODED && (par_active.load(std::memory_order_relaxed) || !pack_to_gpu(img, pf.kind == 2)))
+        return VK_NULL_HANDLE;
     if (img.state != PACK_READY) return VK_NULL_HANDLE;
     const VkFormat vf = pf.kind == 2 ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM;
     const VkComponentMapping cm = pack_components(sw, pf.channels);
@@ -4298,6 +4374,7 @@ bool bc_remake(Texture& t) {
     if (bc1) t.bytes *= 2;   // (BC5 and BC3: 16 bytes a block both)
     t.pad = std::max(t.bytes, allocation_size(allocation)) - t.bytes;
     total_bytes += t.bytes + t.pad;
+    InitRedirect redirect;   // (relink: a segment's recording: into the earliest open segment's init command buffer)
     VkCommandBuffer cmd = upload_cmd();
     VkImageMemoryBarrier2 b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2};
     b.srcStageMask = b.dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
@@ -4311,6 +4388,7 @@ bool bc_remake(Texture& t) {
     di.imageMemoryBarrierCount = 1;
     di.pImageMemoryBarriers = &b;
     vkCmdPipelineBarrier2(cmd, &di);
+    redirect.done();
     t.layout = VK_IMAGE_LAYOUT_GENERAL;
     const int64_t n = ++st_bc1_back;
     if (n <= 16 || n % 100 == 0)
@@ -5033,6 +5111,7 @@ VkImageView stand_in_view(Texture* tex, VkFormat f, uint32_t level, uint32_t lay
         }
         n.views.assign(layers, VK_NULL_HANDLE);
         {   // (into GENERAL, as every image: in queue order, as a new texture's)
+            InitRedirect redirect;   // (relink: a segment's recording: the earliest open segment's init)
             VkCommandBuffer cmd = upload_cmd();
             VkImageMemoryBarrier2 b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2};
             b.srcStageMask = b.dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
@@ -5862,6 +5941,9 @@ Texture* create(const Key& key, const nvn_tex* t, VkFormat vf, bool astc, int bw
     // MB held, and a budget of 4035 MB took 4300)
     if (!x.sparse) x.pad = std::max(x.bytes, allocation_size(x.allocation)) - x.bytes;
     total_bytes += x.bytes + x.pad;
+    // (relink: a segment's recording: the first layout change and the clear below go into the earliest open segment's init
+    // command buffer, InitRedirect)
+    InitRedirect redirect;
     // into GENERAL (or TRANSFER_DST_OPTIMAL -> DEPTH_STENCIL_ATTACHMENT_OPTIMAL for depth), and cleared
     // (a target the game renders into before writing it all reads zeros, not garbage)
     VkCommandBuffer cmd = upload_cmd();
@@ -5905,6 +5987,7 @@ Texture* create(const Key& key, const nvn_tex* t, VkFormat vf, bool astc, int bw
     // (relink: a drawn texture evicted from this storage, its texels parked in system memory: copied back, after the clear above,
     // which a parallel replay's worker recorded into an earlier segment's init. park_restore)
     park_restore(*p, upload_cmd(), frame_no);
+    redirect.done();
     p->first_seen = frame_no;
     st_made++;
     if (storage_spans_frame != ~0ull)   // (texture_storage_overlaps, once it is in use: RX_VK_WB_LAZY)
@@ -6132,7 +6215,9 @@ void texture_begin_recording(VkCommandBuffer upload, uint64_t value) {
     }
     memory_table_begin();
     memory_rb_recording_begun();   // (which readback pages its uploads may refresh: memory_rb_refresh)
-    texture_async_install();   // (igpu-fix: the background decodes done, copied in)
+    // (igpu-fix: the background decodes done, copied in. relink: not in a parallel replay's segment: its uploads are not the
+    // first in the queue that may sample them)
+    if (tl_seg_index < 0) texture_async_install();
 }
 // (relink) Scene changes made hundreds of textures in one frame (leaving the house: 562 textures in frame 2702, the way to
 // Saria: 329, then 431 at her cutscene): the replay and the GPU's ASTC decodes took that frame to 60-110 ms. Nearly all of them
@@ -6195,6 +6280,13 @@ bool texture_uploads_recorded() {
 
 void texture_transition_layout(VkCommandBuffer cmd, Texture* tex, VkImageLayout target, bool discard) {
     if (!is_depth_texture(tex) || !tex->image) return;
+    if (tl_seg_index >= 0) {   // (relink: a segment's recording: its own layouts, seg_layout)
+        VkImageLayout& l = seg_layout(tex);
+        if (l == target && !discard) return;
+        emit_layout_barrier(cmd, tex, l, target, discard);
+        l = target;
+        return;
+    }
     if (cmd != up_cmd && tex->layout_cmd_rec != up_rec_id) {
         tex->layout_cmd_rec = up_rec_id;
         tex->layout_before_cmd = tex->layout;
@@ -6319,6 +6411,7 @@ inline bool texture_touch_quick_inline(Texture* tex, bool for_sampling) {
     tex->last_value = rec_value;
     if (!for_sampling) return true;
     if (tex->gpu_written && !tex->released && !tex->only_cleared) return true;
+    if (tex->upload_value == rec_value && tex->upload_seg > tl_seg) return false;   // (relink: see texture_touch)
     return tex->uploaded && tex->checked_epoch == epoch;
 }
 }  // namespace
@@ -6783,6 +6876,7 @@ Texture* texture_touch(Texture* tex, bool for_sampling) {
         }
         const uint64_t gen = memory_generation();
         if (!inner.empty() && upload(*tex, &inner)) {
+            tex->upload_value = rec_value, tex->upload_seg = tl_seg;
             static int logged;
             if (logged++ < 20)
                 logf("vk: texture %#llx %ux%u x%u NVN %#x: %llu KB the CPU wrote after the GPU taken", (unsigned long long)tex->gpu,
@@ -6807,6 +6901,13 @@ Texture* texture_touch(Texture* tex, bool for_sampling) {
             upload(*tex, nullptr);
             return tex;
         }
+    }
+    if (tex->uploaded && tex->upload_value == rec_value && tex->upload_seg > tl_seg) {
+        // (relink: a parallel replay: uploaded in this submission by a segment after this one, which reads it first in queue
+        // order: uploaded again, the same data, in this segment's uploads)
+        upload(*tex, nullptr);
+        tex->upload_seg = tl_seg;
+        return tex;
     }
     if (tex->uploaded && tex->checked_epoch == epoch) return tex;
     tex->checked_epoch = epoch;
@@ -6974,6 +7075,7 @@ Texture* texture_touch(Texture* tex, bool for_sampling) {
         }
     }
     if (up_ok) {
+        tex->upload_value = rec_value, tex->upload_seg = tl_seg;
         if (gpu_dirty) {
             tex->gpu_wrote_seen = gpu_dirty;
             static int logged;
@@ -7295,6 +7397,7 @@ TextureAttachment texture_attachment(Texture* tex, const nvn_tex* t, const nvn_v
         tex->pad += bytes;
         total_bytes += bytes;
 
+        InitRedirect redirect;   // (relink: a segment's recording: the earliest open segment's init)
         VkImageMemoryBarrier2 barrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2};
         barrier.dstStageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
         barrier.dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
@@ -8072,16 +8175,26 @@ int texture_flush_to_guest(uint64_t lo, uint64_t size) {
 static void note_drawn_storage(Texture* tex) {
     if (!tex->id || !tex->guest_size) return;
     const uint64_t end = tex->gpu + tex->guest_size;
-    if (tex->gpu_written && !tex->released && tex->gpu_draw_value == rec_value && !wrote_regions::any(tex->gpu, end)) return;
+    if (tex->gpu_written && !tex->released && tex->gpu_draw_value == rec_value && tex->gpu_draw_segment == tl_seg &&
+        !wrote_regions::any(tex->gpu, end)) return;
     std::lock_guard lk(gpu_wrote_mu);
     const int mode = tex_btree_fast_cur_mode();
     sync_gpu_wrote_mode_locked(mode);
-    if (mode != 1) gpu_wrote.drew(tex->id, tex->gpu, end, rec_value);
-    if (mode != 0) gpu_wrote_btree.drew(tex->id, tex->gpu, end, rec_value);
+    if (mode != 1) gpu_wrote.drew(tex->id, tex->gpu, end, rec_value, tl_seg);   // (relink: tl_seg, the parallel replay's order)
+    if (mode != 0) gpu_wrote_btree.drew(tex->id, tex->gpu, end, rec_value, tl_seg);
     tex->gpu_draw_value = rec_value;
+    tex->gpu_draw_segment = tl_seg;
 }
 void texture_written(Texture* tex, const char* why) {
     if (!tex) return;
+    if (tex->upload_value == rec_value && tex->upload_seg > tl_seg) {   // (relink: a parallel replay's order broken: dry_mark_written)
+        static std::atomic<int64_t> n{0};
+        const int64_t k = ++n;
+        if (k <= 40 || k % 500 == 0)
+            logf("vk: parallel: #%u %#llx %ux%u x%u NVN %#x written in segment %llu, uploaded by the later segment %llu (%lld so); "
+                 "written by: %s", tex->id, (unsigned long long)tex->gpu, tex->width, tex->height, tex->layers, tex->nvn_format,
+                 (unsigned long long)tl_seg, (unsigned long long)tex->upload_seg, (long long)k, why ? why : "?");
+    }
     vw_note(*tex);
     tex->only_cleared = false;
     if (tex->sparse && !tex->gpu_written) {
@@ -8140,8 +8253,8 @@ void texture_gpu_wrote(uint64_t gpu, uint64_t size) {
     std::lock_guard lk(gpu_wrote_mu);
     const int mode = tex_btree_fast_cur_mode();
     sync_gpu_wrote_mode_locked(mode);
-    if (mode != 1) gpu_wrote.record(lo, hi, rec_value);
-    if (mode != 0) gpu_wrote_btree.record(lo, hi, rec_value);
+    if (mode != 1) gpu_wrote.record(lo, hi, rec_value, tl_seg);
+    if (mode != 0) gpu_wrote_btree.record(lo, hi, rec_value, tl_seg);
 }
 /// A completed buffer write into the texture's storage since its last successful upload.
 uint64_t gpu_wrote_into(const Texture& tex) {
@@ -8178,6 +8291,46 @@ uint64_t gpu_wrote_into(const Texture& tex) {
 }
 void texture_watch_prog(uint64_t prog) {
     tl_watch_prog = prog;
+}
+// ---- (relink) the parallel replay's segments (RX_VK_PARALLEL): vk_texture.h ----
+void texture_set_segment(uint64_t seg) {
+    tl_seg = seg;
+}
+uint64_t texture_segment() {
+    return tl_seg;
+}
+void texture_segments_begin(const VkCommandBuffer* init_cmds, size_t n, VkCommandBuffer before) {
+    if (before) {   // (every depth texture into kSegDepthLayout, in the recording before the segments)
+        for (auto& kv : textures) {
+            Texture* tex = kv.second.get();
+            if (tex && tex->image && is_depth_texture(tex) && tex->layout != kSegDepthLayout)
+                texture_transition_layout(before, tex, kSegDepthLayout);
+        }
+    }
+    std::lock_guard lk(seg_init_mu);
+    seg_inits.assign(n, SegInit{});
+    for (size_t i = 0; i < n; i++) seg_inits[i].cmd = init_cmds[i], seg_inits[i].open = true;
+}
+void texture_segment_worker(int index) {
+    tl_seg_index = index;
+    tl_seg_layouts.clear();
+}
+VkImageLayout texture_layout_now(Texture* tex) {
+    return tl_seg_index >= 0 && is_depth_texture(tex) ? seg_layout(tex) : tex->layout;
+}
+void texture_segment_layouts_end(VkCommandBuffer cmd) {
+    for (auto& [tex, l] : tl_seg_layouts)
+        if (l != kSegDepthLayout) emit_layout_barrier(cmd, tex, l, kSegDepthLayout, false), l = kSegDepthLayout;
+    tl_seg_layouts.clear();
+}
+int texture_segment_end(int index) {
+    std::lock_guard lk(seg_init_mu);
+    if (index < 0 || index >= (int)seg_inits.size()) return 0;
+    SegInit& s = seg_inits[index];
+    s.open = false;   // (no new image's change goes to it from here: it is ended)
+    if (s.used) full_barrier(s.cmd, "barrier (a segment's init end)");   // (before its uploads and its commands)
+    if (vkEndCommandBuffer(s.cmd) != VK_SUCCESS) return s.used ? -1 : 0;
+    return s.used ? 1 : 0;
 }
 
 namespace {

@@ -100,7 +100,9 @@ struct TurfActorSnapshot {
 void dispatch(VkCommandBuffer cmd, NvnState& s, uint32_t x, uint32_t y, uint32_t z, uint64_t indirect,
               const TurfActorSnapshot& turf_actor);
 void dry_mark_written(NvnState& s, bool compute, bool first);   // (relink: the parallel replay's dry pass)
-void dry_marks_begin();   // (at the start of each dry pass: the last targets it skipped by are forgotten)
+void dry_marks_begin();
+/// (relink) The draw path's per-recording state made for n slots now (the parallel replay's threads begin theirs at once)
+void draw_reserve_slots(int n);   // (at the start of each dry pass: the last targets it skipped by are forgotten)
 void draw_stats(int64_t* draws, int64_t* skipped, int64_t* dispatches, int64_t* pipelines);
 int turf_stats(MkwVkTurfStats* out);
 void draw_stats2(int64_t* passes, int64_t* mesh, double* pipeline_ms);

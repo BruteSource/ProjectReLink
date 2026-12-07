@@ -109,6 +109,12 @@ std::mutex pools_mu;
 std::unordered_map<uint32_t, uint64_t> rb_pages;
 std::atomic<int64_t> st_rb_refresh{0}, st_rb_held{0};
 uint64_t rb_joined = 0, mirror_epoch = 1;
+// (the parallel replay's, RX_VK_PARALLEL: off here, no segment)
+uint64_t texture_segment() { return 0; }
+struct RbHazard { uint64_t lo, hi, seg; };
+std::vector<RbHazard> rb_hazards;
+uint64_t rb_hazards_epoch = 0;
+struct { uint64_t epoch = 0, base = 0, n = 0, made = 0; } rb_segs;
 int st_mirrors = 1, st_mirrors_freed = 0;
 VkCommandBuffer upload_command_buffer() { return 1; }   // (the recording's uploads, begun by the first that asks)
 struct GprofSpan {

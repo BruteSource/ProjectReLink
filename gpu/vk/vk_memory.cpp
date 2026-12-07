@@ -100,6 +100,7 @@ struct Pool {
     VkBuffer cached_mirror_buf = VK_NULL_HANDLE;
     uint64_t synced_gen = 0;     // every page stamped up to this generation is in the mirror
     uint64_t synced_epoch = 0;   // the submission that last brought it up to date
+    uint64_t sync_seg = 0;       // (relink: and the parallel replay's segment whose uploads did, texture_segment)
     uint64_t last_value = 0;     // (the newest submission that bound it: its mirror is in use until that one is done)
     uint64_t direct_write_epoch = 0;   // (the part that last wrote it in guest memory, before it had a mirror)
     uint64_t retired_value = 0;  // (retired: the submission that may still use it)
@@ -5650,6 +5651,7 @@ void mirror_sync(Pool& p) {
 #endif
     late_fix_emit();   // (the late pages' fix, before this copies out of a capture's buffer)
     p.synced_epoch = mirror_epoch;
+    p.sync_seg = texture_segment();
     mirror_synced.push_back(&p);
     std::vector<VkBufferCopy> runs;   // (from guest memory)
     std::map<VkBuffer, std::vector<VkBufferCopy>> cap_runs;   // (from the captures' copies)
@@ -5881,6 +5883,26 @@ std::unordered_map<uint32_t, uint64_t> rb_pages;   // (guest page -> mirror_epoc
 std::atomic<int64_t> st_rb_refresh{0}, st_rb_held{0};
 // (the open submission the recording this thread is making joined; 0: none: it opens one, or comes after one's end)
 thread_local uint64_t rb_joined = 0;
+// (relink, the parallel replay) A recording that joined an open submission refreshes a page only when every recording ahead of
+// it in the queue is made and none of them may have written the page: the copy then brings the CPU's writes and wipes nothing.
+// The segments' recordings are made at once, out of order: the GPU write hazards of submission rb_hazards_epoch, by guest
+// address, with their recording's place in the queue (texture_segment), and which of the segments are made
+struct RbHazard {
+    uint64_t lo, hi, seg;
+};
+std::vector<RbHazard> rb_hazards;
+uint64_t rb_hazards_epoch = 0;
+struct RbSegments {
+    uint64_t epoch = 0, base = 0, n = 0, made = 0;
+} rb_segs;
+void rb_hazard_locked(uint64_t lo, uint64_t hi) {   // (pools_mu held)
+    if (rb_hazards_epoch != mirror_epoch) rb_hazards.clear(), rb_hazards_epoch = mirror_epoch;
+    rb_hazards.push_back({lo, hi, texture_segment()});
+}
+}
+void memory_rb_segments_begin(uint64_t base, uint64_t n) {
+    std::lock_guard lk(pools_mu);
+    rb_segs = {mirror_epoch, base, n, 0};
 }
 void memory_note_readback(uint64_t guest, uint64_t size) {
     if (!size || size > 0x4000) return;   // (small results only: meters and counters)
@@ -5897,7 +5919,9 @@ void memory_note_gpu_write(uint64_t gpu, uint64_t size) {
     }
     memory_gpu_writes_note(guest, size);   // (ub_snapshot's guard: a uniform range among them is bound in place)
     if (mem_check_on()) mem_check_gpu_only(guest, size);   // (RX_VK_MEM_CHECK: these pages' GPU words are in the mirror alone)
+    ParLock plk;   // (relink: before pools_mu, always)
     std::lock_guard lk(pools_mu);
+    rb_hazard_locked(guest, guest + size);   // (relink: memory_rb_refresh)
     // and RX_VK_READBACK_EARLY's writers: a bare storage pointer's guessed range or a wide binding is written in
     // place where pools have no mirror, and no page record held it, so a read let go at an earlier writer's part could come
     // back before it (on the Steam
@@ -5922,6 +5946,22 @@ bool memory_rb_refresh(VkCommandBuffer up) {
     std::lock_guard lk(pools_mu);
     static const bool follow_stores = env_on("RX_VK_FOLLOW_STORES");
     const bool joined = rb_joined && rb_joined == mirror_epoch;
+    const uint64_t seg = texture_segment();
+    bool ahead_made = true;   // (relink: every recording ahead of this one in the queue made: the segments')
+    bool in_segs = false;
+    if (joined && rb_segs.epoch == mirror_epoch && seg >= rb_segs.base && seg - rb_segs.base < rb_segs.n) {
+        const uint64_t k = seg - rb_segs.base;   // (a segment's: the ones before it made, and this one now)
+        const uint64_t below = k < 64 ? (1ull << k) - 1 : ~0ull;
+        ahead_made = k < 64 && (rb_segs.made & below) == below;
+        if (k < 64) rb_segs.made |= 1ull << k;
+        in_segs = true;
+    }
+    auto written_ahead = [&](uint64_t lo, uint64_t hi) {   // (may be, by a recording ahead of this one in its submission)
+        if (!in_segs || rb_hazards_epoch != mirror_epoch) return false;
+        for (const RbHazard& h : rb_hazards)
+            if (h.seg < seg && h.lo < hi && lo < h.hi) return true;
+        return false;
+    };
     if (rb_pages.empty() || !up) return false;
     // (no pool has a mirror, as on an integrated GPU: no page has one to be copied into, and each was still looked up among the
     // pools at every recording. The pages not read for a while still go, every 64th time)
@@ -5938,7 +5978,7 @@ bool memory_rb_refresh(VkCommandBuffer up) {
         Pool& p = pit->second;
         if (g < p.lo || g >= p.hi || p.mstate != Pool::MIRROR_ON || !p.mirror) continue;
         const uint64_t a = g - p.lo, b = std::min(g + 4096, p.hi) - p.lo;
-        if (joined && follow_stores) {   // (not here: see above)
+        if (joined && (follow_stores || (in_segs && (!ahead_made || written_ahead(p.lo + a, p.lo + b))))) {   // (not here: see above)
             st_rb_held++;
             continue;
         }
@@ -6085,6 +6125,7 @@ uint64_t gpu_pool_end(uint64_t gpu) {
     // (storage-buffer tables ask this per entry, and the entries of one table sit in one pool: the locked lookup of a
     // pool was ~8% of replay time before buffer binds cached it)
     if (guest_span_cached(gpu, &lo, &hi)) return hi;
+    ParLock plk;   // (relink: before pools_mu, always)
     std::lock_guard lk(pools_mu);
     if (game_pool_of(gpu, lo, hi)) {
         guest_span_store(lo, hi);
@@ -6096,6 +6137,7 @@ uint64_t gpu_pool_end(uint64_t gpu) {
 uint64_t gpu_pool_start(uint64_t gpu) {   // (EvilOOT) where it begins
     uint64_t lo, hi;
     if (guest_span_cached(gpu, &lo, &hi)) return lo;
+    ParLock plk;   // (relink: before pools_mu, always)
     std::lock_guard lk(pools_mu);
     if (game_pool_of(gpu, lo, hi)) {
         guest_span_store(lo, hi);
@@ -6118,6 +6160,7 @@ uint64_t gpu_pool_piece(uint64_t gpu, uint64_t n, bool& in_pool) {
         guest = host->gpu_guest(gpu);
     }
     if (!n) return 0;
+    ParLock plk;   // (relink: before pools_mu, always)
     std::lock_guard lk(pools_mu);
     // (pool_lookup's pool: the last one starting at or below guest)
     const auto it = std::upper_bound(guest_pools.begin(), guest_pools.end(), guest, [](uint64_t a, const GuestPool& p) { return a < p.lo; });
@@ -6348,7 +6391,7 @@ BufferRef gpu_buffer_bind(uint64_t gpu, uint64_t size, bool written) {
             note_in_place_read(!mirror_upload);
             return remember({p->buffer, off, size, 0});
         }
-        if (p->mstate == Pool::MIRROR_ON && p->synced_epoch == mirror_epoch &&
+        if (p->mstate == Pool::MIRROR_ON && p->synced_epoch == mirror_epoch && p->sync_seg <= texture_segment() &&
             sparse_has(*p, off, size)) {   // (a sparse mirror's block with no memory: under the lock, below)
             sparse_touch(*p, off, size);
             maybe_populate_read_span(*p, gpu, off, size, p->mirror, true);
@@ -6356,10 +6399,14 @@ BufferRef gpu_buffer_bind(uint64_t gpu, uint64_t size, bool written) {
             return remember({p->mirror, off, size, 0});
         }
     }
+    // (relink: a parallel replay's segment: no mirror made, no import in the background (their copies would go into one
+    // segment's uploads, after the earlier segments that read them); ParLock before pools_mu, always)
+    const bool par = par_active.load(std::memory_order_relaxed);
+    ParLock plk;
     std::lock_guard lk(pools_mu);
     {   // (relink, smoothness: import_in_background above. Reads up to 4 MB)
         static const bool async_import = [] { const char* e = getenv("RX_VK_ASYNC_IMPORT"); return e && atoi(e) != 0; }();
-        if (async_import && !written && size <= (4u << 20) && guest < (1ull << 40) &&
+        if (async_import && !written && !par && size <= (4u << 20) && guest < (1ull << 40) &&
             !(last_pool && guest >= last_pool->lo && guest + size <= last_pool->hi) && import_in_background(guest, size)) {
             uint64_t avail = 0;
             const uint8_t* src = host->gpu_ptr(gpu, &avail);
@@ -6390,7 +6437,7 @@ BufferRef gpu_buffer_bind(uint64_t gpu, uint64_t size, bool written) {
     // submission, the GPU would read it there while the game's threads write it for their next frames, and a pass that
     // drew over the moment a write landed would come out in two (shadows dark below a line for a frame). Not when this part already wrote it in guest memory:
     // the copy at the part's start would miss that)
-    if (p->mstate == Pool::MIRROR_NONE && p->direct_write_epoch != mirror_epoch && mirror_make(*p)) {
+    if (p->mstate == Pool::MIRROR_NONE && !par && p->direct_write_epoch != mirror_epoch && mirror_make(*p)) {
         publish_cap_ranges();
         static int64_t made_now;
         if (++made_now % 200 == 1)
@@ -6434,9 +6481,10 @@ BufferRef gpu_buffer_bind(uint64_t gpu, uint64_t size, bool written) {
         return remember({p->buffer, off, size, 0});
     }
     sparse_touch(*p, off, size);   // (its mirror's blocks are in use: all with memory, or those without past every game pool)
-    if (p->synced_epoch != mirror_epoch) mirror_sync(*p);
+    if (p->synced_epoch != mirror_epoch || p->sync_seg > texture_segment()) mirror_sync(*p);
     if (written) {
         p->gpu_written = true;   // (its mirror kept: mirrors_give_back)
+        rb_hazard_locked(p->lo + off, p->lo + std::min(off + size, p->hi - p->lo));   // (relink: memory_rb_refresh)
         // (relink) a binding over RX_VK_WB_MAX_KB (1024 when unset; 0 turns it off) that the CPU has not read through its
         // probation queues no write-back: the game writes tens of MB of culling lists and per-frame buffers through the GPU that
         // the CPU never reads, and copying them back is most of a submit's memory sync (in Hyrule Field 68 -> 18 MB written
@@ -7105,7 +7153,7 @@ uint64_t st_trim_bytes = 0;
 int trims_waiting = 0;   // (retired by a trim, their mirror still wanted by a part without its own: trims_settle)
 bool mirrors_trim() {   // (pools_mu held; true when one was trimmed: its parts are in mirror_wanted)
     const uint64_t chunk = import_chunk();
-    if (!chunk || mirror_epoch % 64) return false;
+    if (!chunk || mirror_epoch % 64 || par_active.load(std::memory_order_relaxed)) return false;
     uint64_t used = 0, allowed = 0;
     const bool pressed = vram_usage(&used, &allowed) && mirror_trim::pressed(used, allowed);
     Pool* pick = nullptr;
@@ -7287,6 +7335,21 @@ void mirrors_by_heat() {   // (pools_mu held)
     }
     if (made_room && made_room % 16 == 1)
         logf("vk: mirrors by heat: room made %lld times, %lld colder mirrors given back", (long long)made_room, (long long)freed);
+}
+
+/// (relink) Before a command buffer's parallel segments: every mirrored pool synced once, into the recording before them,
+/// ahead of all of them. Segments are recorded out of order, so a pool a later segment bound first would be synced in that
+/// segment's uploads, which run after the earlier segments' work, and put the CPU's pages back over what the GPU had just
+/// written in them. A segment finds its pools synced now (synced_epoch, sync_seg 0)
+void memory_sync_mirrors_before_segments() {
+    if (!mirror_on() || !mirror_upload) return;
+    std::lock_guard lk(pools_mu);
+    for (auto& kv : imported) {
+        Pool& p = kv.second;
+        if (p.mstate != Pool::MIRROR_ON || p.synced_epoch == mirror_epoch) continue;
+        mirror_sync(p);
+        p.sync_seg = 0;
+    }
 }
 
 void memory_begin_submission() {
@@ -7576,6 +7639,7 @@ bool mirror_make(Pool& pool) {
         update_bind_stamp_fast();
         p->synced_gen = gen_now;
         p->synced_epoch = mirror_epoch;
+        p->sync_seg = texture_segment();
         mirror_synced.push_back(p);
         mirror_bytes += mirror_size(*p);
         st_mirrors++;

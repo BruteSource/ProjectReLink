@@ -70,6 +70,11 @@ static uint64_t gpu_guest(uint64_t gpu) { return gpu >= virtual_base ? pool.lo +
 struct Host { const uint8_t* (*gpu_ptr)(uint64_t, uint64_t*); uint64_t (*gpu_guest)(uint64_t); };
 static Host interface{gpu_ptr, gpu_guest};
 static Host* host = &interface;
+// (the parallel replay's, RX_VK_PARALLEL: off here, one thread and no segment)
+static uint64_t texture_segment() { return 0; }
+static std::atomic<bool> par_active{false};
+struct ParLock { explicit ParLock(bool = true) {} };
+static void rb_hazard_locked(uint64_t, uint64_t) {}
 
 uint64_t memory_writeback_value(uint64_t guest, uint64_t size, bool* ever, uint64_t* part = nullptr, uint64_t* whole = nullptr);
 #include "direct_write_actual.inc"

@@ -249,6 +249,11 @@ static Pool* span_memo_live_pool(uint64_t lo, const Pool* p) {
 }
 static bool mirror_make(Pool&) { return false; }
 static void mirror_sync(Pool& p) { p.synced_epoch = mirror_epoch; }
+// (the parallel replay's, RX_VK_PARALLEL: off here, one thread and no segment)
+static uint64_t texture_segment() { return 0; }
+static std::atomic<bool> par_active{false};
+struct ParLock { explicit ParLock(bool = true) {} };
+static void rb_hazard_locked(uint64_t, uint64_t) {}
 static void publish_cap_ranges() {}
 static void logf(const char*, ...) {}
 static bool import_in_background(uint64_t, uint64_t) { return false; }

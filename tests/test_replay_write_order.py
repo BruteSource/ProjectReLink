@@ -64,6 +64,9 @@ namespace mkwvk {
 enum { NOP_CLEAR_BUF = 1 };
 @@BUFFERREF@@;
 thread_local uint64_t ub_gen = 0;   // (relink: counts the CPU writes into uniform buffers; draws' overlays key on it)
+// (the parallel replay's, RX_VK_PARALLEL: off here, the serial replay: no dry pass, no worker)
+struct ParLock { explicit ParLock(bool = true) {} };
+constexpr bool worker = false, dry = false;
 
 // ---- guest memory, imported in place: game pools 0 and 1 adjacent, a gap, pool 2, and pool 3 whose import fails ----
 constexpr uint64_t kSize = 0x50000, kVirt = 1ull << 41;

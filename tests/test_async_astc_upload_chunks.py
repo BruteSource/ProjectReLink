@@ -93,6 +93,8 @@ struct Recording {
 
 Recording recordings[1];
 Recording* rec_cur = &recordings[0];
+enum class Mode { Serial, Dry, Worker };   // (the parallel replay's, RX_VK_PARALLEL: none here, the serial replay)
+thread_local Mode rmode = Mode::Serial;
 
 void ensure_upload_begun(Recording&);
 static void texture_upload_chunk_ending() {}   // (the texel route's BC3 group: none here)
