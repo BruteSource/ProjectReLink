@@ -3131,6 +3131,106 @@ int64_t stream_work(const uint8_t* p, int64_t most) {
     }
 }
 
+/// (RX_VK_PAR_PROFILE_INTERVAL=<n>, 1-240) the parallel replay's report every n big command buffers, not every 240
+int par_profile_interval() {
+    static const int n = getenv("RX_VK_PAR_PROFILE_INTERVAL") ? std::clamp(atoi(getenv("RX_VK_PAR_PROFILE_INTERVAL")), 1, 240)
+                                                               : 240;
+    return n;
+}
+
+// ---- (relink) RX_VK_LOG_CB_REUSE=1: every 300 frames, how much of the command streams replayed is hash-identical to the
+// stream at the same place in the frame before (buffers, bytes, draws and dispatches). A diagnostic, not a cache: it hashes
+// every stream whole. A high share would make reused Vulkan secondary command buffers worth trying; a low one leaves the
+// parallel replay as the way to spread the recording ----
+struct CbReuseEntry {
+    uint64_t frame = UINT64_MAX, hash = 0;
+    size_t bytes = 0;
+};
+struct CbReuseHistory {
+    uint64_t frame = UINT64_MAX, frames = 0;
+    size_t place = 0;   // (the next stream's place in this frame)
+    uint64_t buffers = 0, same_buffers = 0, bytes = 0, same_bytes = 0;
+    int64_t work = 0, same_work = 0;
+    std::vector<CbReuseEntry> entries;
+} cb_reuse_hist;
+std::mutex cb_reuse_mu;
+bool cb_reuse_on() {
+    static const bool on = env_on("RX_VK_LOG_CB_REUSE");
+    return on;
+}
+/// A stream's bytes and hash, from p to its NOP_END (its records are 8-byte aligned and follow each other): false for one
+/// that does not read as one (the replay says so itself), or past 256 MB or 16M records
+bool cb_stream_fingerprint(const uint8_t* p, size_t& bytes, uint64_t& hash) {
+    constexpr size_t cap = 256u << 20, max_records = 1u << 24;
+    bytes = 0;
+    hash = 0x243f6a8885a308d3ull;
+    for (size_t record = 0; record < max_records && bytes < cap; record++) {
+        nvn_op_hdr h;
+        std::memcpy(&h, p, sizeof h);
+        if (h.size < sizeof h || (h.size & 7) || h.op >= NOP_COUNT_ || h.size > cap - bytes) return false;
+        for (uint32_t at = 0; at < h.size; at += 8) {
+            uint64_t word;
+            std::memcpy(&word, p + at, sizeof word);
+            hash ^= word + 0x9e3779b97f4a7c15ull + (hash << 6) + (hash >> 2);
+            hash *= 0x9ddfea08eb382d69ull;
+            hash ^= hash >> 47;
+        }
+        bytes += h.size;
+        p += h.size;
+        if (h.op == NOP_END) {
+            hash ^= bytes;
+            return true;
+        }
+    }
+    return false;
+}
+void cb_reuse_begin_frame(uint64_t frame) {   // (cb_reuse_mu held)
+    CbReuseHistory& c = cb_reuse_hist;
+    if (c.frame == frame) return;
+    if (c.frame != UINT64_MAX && ++c.frames == 300) {
+        const auto pct = [](double a, double b) { return b ? 100.0 * a / b : 0.0; };
+        logf("vk: command stream reuse (300 frames, hash-identical to the same place in the frame before): %llu/%llu buffers "
+             "(%.1f%%), %llu/%llu MB (%.1f%%), %lld/%lld draws and dispatches (%.1f%%)",
+             (unsigned long long)c.same_buffers, (unsigned long long)c.buffers, pct((double)c.same_buffers, (double)c.buffers),
+             (unsigned long long)(c.same_bytes >> 20), (unsigned long long)(c.bytes >> 20), pct((double)c.same_bytes, (double)c.bytes),
+             (long long)c.same_work, (long long)c.work, pct((double)c.same_work, (double)c.work));
+        c.frames = c.buffers = c.same_buffers = c.bytes = c.same_bytes = 0;
+        c.work = c.same_work = 0;
+    }
+    c.frame = frame;
+    c.place = 0;
+}
+/// One replay_handle's stream, counted when the replay of it is done. Under its own lock: the deferred recorder can replay
+/// on another thread (and the probe hashes every stream whole: not for runs that measure speed). A stream replayed in
+/// pieces (a wait that stopped it, may_stop) counts each piece from where it began
+struct CbReuseScope {
+    std::unique_lock<std::mutex> lock;
+    size_t bytes = 0;
+    int64_t work = 0;
+    bool valid = false, same = false;
+    explicit CbReuseScope(const uint8_t* stream) {
+        if (!cb_reuse_on()) return;
+        lock = std::unique_lock(cb_reuse_mu);
+        const uint64_t frame = texture_frame_no();
+        cb_reuse_begin_frame(frame);
+        const size_t place = cb_reuse_hist.place++;
+        uint64_t hash;
+        if (!cb_stream_fingerprint(stream, bytes, hash)) return;
+        if (cb_reuse_hist.entries.size() <= place) cb_reuse_hist.entries.resize(place + 1);
+        CbReuseEntry& old = cb_reuse_hist.entries[place];
+        same = old.frame != UINT64_MAX && old.frame + 1 == frame && old.bytes == bytes && old.hash == hash;
+        old = {frame, hash, bytes};
+        work = stream_work(stream, INT64_MAX);
+        valid = true;
+    }
+    ~CbReuseScope() {
+        if (!valid) return;
+        CbReuseHistory& c = cb_reuse_hist;
+        c.buffers++, c.bytes += bytes, c.work += work;
+        if (same) c.same_buffers++, c.same_bytes += bytes, c.same_work += work;
+    }
+};
+
 struct Segment {
     const uint8_t *p, *end;
     const NvnState* s;
@@ -3399,6 +3499,7 @@ bool record_segments(VkCommandBuffer& cmd, const std::vector<Segment>& seg, cons
 const uint8_t* replay_handle(VkCommandBuffer& cmd, const uint8_t* h, const TurfActorSnapshot& turf_actor, bool may_stop) {
     NvnState& state = *cur_state;
     suspend_at = nullptr;
+    CbReuseScope cb_reuse_scope(h);   // (RX_VK_LOG_CB_REUSE: off, one load)
     // (relink) the occlusion queries this command buffer may take (RX_VK_OCC_QUERIES), numbered from the counter all the
     // queues share: set before a parallel replay's start state is copied, so its segments number theirs as the dry pass does;
     // the counter goes on from where the replay here (or the dry pass) left this state, however this returns
@@ -3433,7 +3534,7 @@ const uint8_t* replay_handle(VkCommandBuffer& cmd, const uint8_t* h, const TurfA
     const uint8_t* const stop = suspend_at;   // (the segments end there)
     const int64_t total = dry_work;
     static double dry_ms, seg_ms, segs_n, work_n, ones_n, stopped_n;
-    static int64_t timed;
+    static int64_t timed, locks0 = par_locks.load(), wait0 = par_lock_wait_ns.load();
     static uint64_t frame0 = texture_frame_no();
     dry_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_dry0).count();
     constexpr int kMaxBatch = 6;   // (more segments only took slots and submits)
@@ -3458,13 +3559,19 @@ const uint8_t* replay_handle(VkCommandBuffer& cmd, const uint8_t* h, const TurfA
         for (const Segment& g : seg) record_segment(cmd, g, turf_actor);   // (here, into the recording, one after another)
     seg_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_seg0).count();
     segs_n += (double)seg.size(), work_n += (double)total, ones_n += seg.size() == 1, stopped_n += stop != nullptr;
-    if (++timed % 240 == 0) {
+    const int every = par_profile_interval();
+    if (++timed % every == 0) {
         const uint64_t frames = std::max<uint64_t>(1, texture_frame_no() - frame0);
         frame0 = texture_frame_no();
+        const int64_t locks = par_locks.load(), wait = par_lock_wait_ns.load();
         logf("vk: parallel replay, a big command buffer: dry pass %.2f ms, segments %.2f ms (%.1f of them), %.0f draws and "
-             "dispatches (%.0f of 240 in one segment, %.0f stopped at a wait); %.0f a frame in segments, %.1f such buffers a frame",
-             dry_ms / 240, seg_ms / 240, segs_n / 240, work_n / 240, ones_n, stopped_n, work_n / (double)frames,
-             240.0 / (double)frames);
+             "dispatches (%.0f of %d in one segment, %.0f stopped at a wait); %.0f a frame in segments, %.1f such buffers a "
+             "frame; the lock taken %.0f times, waited for %.2f ms (all threads)",
+             dry_ms / every, seg_ms / every, segs_n / every, work_n / every, ones_n, every, stopped_n,
+             work_n / (double)frames, (double)every / (double)frames, (double)(locks - locks0) / every,
+             (double)(wait - wait0) / 1e6 / every);
+        par_lock_profile_report();
+        locks0 = locks, wait0 = wait;
         dry_ms = seg_ms = segs_n = work_n = ones_n = stopped_n = 0;
     }
     return stop;
@@ -11562,6 +11669,68 @@ int par_threads_env() {
 }
 std::atomic<bool> par_active{false};
 std::atomic<int64_t> par_lock_wait_ns{0}, par_locks{0};
+// (RX_VK_PAR_LOCK_PROFILE=1) The lock's contended waits by call site (ParLock's caller), in a table of 128 sites filled
+// without a lock; the parallel replay's report lists the 12 that waited longest since the last one
+namespace {
+struct ParLockProfileSite {
+    std::atomic<uint64_t> key{0};
+    std::atomic<int64_t> wait_ns{0}, waits{0};
+    std::atomic<const char*> file{nullptr};
+    std::atomic<uint32_t> line{0};
+};
+constexpr size_t kParLockProfileSites = 128;
+ParLockProfileSite par_lock_profile_sites[kParLockProfileSites];
+}  // namespace
+bool par_lock_profile_on() {
+    static const bool on = env_on("RX_VK_PAR_LOCK_PROFILE");
+    return on;
+}
+void par_lock_profile_note(const char* file, uint32_t line, int64_t wait_ns) {
+    uint64_t key = ((uint64_t)(uintptr_t)file >> 3) ^ ((uint64_t)line * 0x9e3779b97f4a7c15ull);
+    if (!key) key = 1;
+    size_t slot = key % kParLockProfileSites;
+    for (size_t probe = 0; probe < kParLockProfileSites; probe++, slot = (slot + 1) % kParLockProfileSites) {
+        ParLockProfileSite& s = par_lock_profile_sites[slot];
+        uint64_t have = s.key.load(std::memory_order_acquire);
+        if (!have) {
+            uint64_t empty = 0;
+            if (s.key.compare_exchange_strong(empty, key, std::memory_order_acq_rel)) {
+                s.file.store(file, std::memory_order_release);
+                s.line.store(line, std::memory_order_release);
+                have = key;
+            } else {
+                have = empty;   // (another thread took the slot: its key)
+            }
+        }
+        if (have != key) continue;
+        s.wait_ns.fetch_add(wait_ns, std::memory_order_relaxed);
+        s.waits.fetch_add(1, std::memory_order_relaxed);
+        return;
+    }
+}
+void par_lock_profile_report() {
+    if (!par_lock_profile_on()) return;
+    struct Row {
+        const char* file;
+        uint32_t line;
+        int64_t wait_ns, waits;
+    };
+    std::vector<Row> rows;
+    for (ParLockProfileSite& s : par_lock_profile_sites) {
+        const int64_t wait_ns = s.wait_ns.exchange(0, std::memory_order_relaxed);
+        const int64_t waits = s.waits.exchange(0, std::memory_order_relaxed);
+        if (wait_ns)
+            rows.push_back({s.file.load(std::memory_order_acquire), s.line.load(std::memory_order_acquire), wait_ns, waits});
+    }
+    std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.wait_ns > b.wait_ns; });
+    for (size_t i = 0; i < std::min<size_t>(rows.size(), 12); i++) {
+        const Row& r = rows[i];
+        const char* base = r.file ? std::max(std::strrchr(r.file, '/'), std::strrchr(r.file, '\\')) : nullptr;
+        base = base ? base + 1 : r.file ? r.file : "?";
+        logf("vk: parallel lock site %s:%u: %.2f ms waited in %lld contended acquisitions", base, r.line, r.wait_ns / 1e6,
+             (long long)r.waits);
+    }
+}
 std::recursive_mutex& par_mutex() {
     static std::recursive_mutex mu;
     return mu;
