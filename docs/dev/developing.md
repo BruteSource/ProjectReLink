@@ -252,10 +252,11 @@ your sandboxed game uses.
 - `dev.py`'s builds take the game from `RELINK_DEV_GAME`, else `"game"` in `config/dev_build.json` in the
   development folder, else the newest .nup up to two folders under `~/Games`; a dump folder with `romfs/` and
   `exefs/` works too. They build with the checkout's own `relink-builder` (compiled into the development folder's
-  `cargo/`; `RELINK_CARGO` names the cargo, `RELINK_BUILD` a ready-made `relink-builder`), pass it `--root <tree>
-  --store <dev folder>/store` (`RELINK_STORE` moves it), and take `tools.lock`'s build tools; a variable you set
-  yourself, such as `RELINK_HEADERS`, wins. DLSS goes in when an NGX SDK is found, FSR 4 with `--fsr`. The queue's settings
-  are `config/job_queue.json`.
+  `cargo/`; `RELINK_CARGO` names the cargo for the game's Rust, `RELINK_DEV_CARGO` the one `dev.py` runs its own
+  crates with, `RELINK_BUILD` a ready-made `relink-builder`), pass it `--root <tree> --store <dev folder>/store`
+  (`RELINK_STORE` moves it), and take `tools.lock`'s build tools; a variable you set yourself, such as
+  `RELINK_HEADERS`, wins. DLSS goes in when an NGX SDK is found, FSR 4 with `--fsr`. The queue's settings are
+  `config/job_queue.json`.
 
 ### Spend less of the queue
 
