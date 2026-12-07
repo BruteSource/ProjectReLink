@@ -47,16 +47,35 @@ typedef struct {
 static int str_cmp(Ctx *c, St *s, uint64_t e, uint64_t t, uint32_t neg) {
     uint64_t x9 = t + 3, x10 = e + 3, x11 = 0x400000;
     uint32_t w8 = (uint32_t)e, w12 = 0, w13 = 0, w14 = 0;
+    /* (relink) a group of 8 bytes is read as one word on each side: when the two words are equal and neither holds a 0 byte,
+       the group is passed without its byte loop (the common case of a long shared prefix). A word is read only when it lies
+       within one 4 KB page on both sides, so nothing past a name's end is read on a page the game may not have mapped: the
+       bytes then go one by one as the game's loop does. The guest's memory is one span (A64_PTR), so a name's bytes follow
+       each other on the host too (tests/test_names_native_cmp.py checks it against the byte loop) */
+    const uint8_t *const pe = (const uint8_t *)GP(e);
+    const uint8_t *const pt = (const uint8_t *)GP(t);
+    uint64_t at = 0;
     for (;;) {
-        for (int64_t j = -3; j <= 4; j++) {
-            w12 = ld8(x10 + (uint64_t)j);
-            if (w12 == 0) w8 = 0;   /* (its handler: w8 = 0, then the same compare) */
-            w13 = ld8(x9 + (uint64_t)j);
-            w14 = w12 >= w13 ? 0u - neg : neg;
-            if (w12 != w13) w8 = w14;
-            if (w12 == 0 || w12 != w13) goto out;
+        const uintptr_t ea = (uintptr_t)(pe + at), ta = (uintptr_t)(pt + at);
+        int inspect = 1;
+        if ((ea & 4095) <= 4088 && (ta & 4095) <= 4088) {
+            uint64_t ew, tw;
+            memcpy(&ew, (const void *)ea, sizeof ew);
+            memcpy(&tw, (const void *)ta, sizeof tw);
+            const uint64_t zero = (ew - UINT64_C(0x0101010101010101)) & ~ew & UINT64_C(0x8080808080808080);
+            inspect = ew != tw || zero;
         }
-        x11 -= 8, x9 += 8, x10 += 8;
+        if (inspect) {
+            for (uint64_t j = 0; j < 8; j++) {
+                w12 = pe[at + j];
+                if (w12 == 0) w8 = 0;   /* (its handler: w8 = 0, then the same compare) */
+                w13 = pt[at + j];
+                w14 = w12 >= w13 ? 0u - neg : neg;
+                if (w12 != w13) w8 = w14;
+                if (w12 == 0 || w12 != w13) goto out;
+            }
+        }
+        x11 -= 8, x9 += 8, x10 += 8, at += 8;
         if (x11 == 0) return 1;
         names_poll(c);   /* (the group before was 8 equal bytes: the lifted loop's back edge) */
     }
@@ -98,10 +117,10 @@ static int step_lower(Ctx *c, St *s) {
     const uint64_t mid = (uint32_t)(x[25] + x[26]) >> 1;
     uint64_t n0, n1, n2, key, tgt;
     if (element(x, mid, x[7], &n0, &n1, &n2, &key, &tgt, (uint32_t)x[22])) return -1;
-    St t = *s;
     names_last_tgt = tgt;
-    if (str_cmp(c, &t, key, tgt, (uint32_t)x[27])) return -1;
-    *s = t;
+    /* (relink) on s itself, not a copy: str_cmp writes x8-x14 only where it ends normally, and leaves s as it was when it
+       gives the name to the lifted code, so the 288-byte copy each binary search step made (twice) changed nothing */
+    if (str_cmp(c, s, key, tgt, (uint32_t)x[27])) return -1;
     x[0] = n0, x[1] = n1, x[2] = n2, x[28] = mid;
     s->slot_type = (uint32_t)x[22], s->slot_key = key, s->slots = 1;
     const int32_t r = (int32_t)(uint32_t)x[8];   /* (0x805afbc0) */
@@ -122,10 +141,8 @@ static int step_upper(Ctx *c, St *s, int at_head) {
     const uint64_t mid = (uint32_t)(x[23] + x[3]) >> 1;
     uint64_t n0, n1, n2, key, tgt;
     if (element(x, mid, x[5], &n0, &n1, &n2, &key, &tgt, (uint32_t)x[7])) return -1;
-    St t = *s;
     names_last_tgt = tgt;
-    if (str_cmp(c, &t, key, tgt, (uint32_t)x[22])) return -1;
-    *s = t;
+    if (str_cmp(c, s, key, tgt, (uint32_t)x[22])) return -1;   /* (on s itself: step_lower) */
     x[0] = n0, x[1] = n1, x[2] = n2, x[26] = mid;
     s->slot_type = (uint32_t)x[7], s->slot_key = key, s->slots = 1;
     const int32_t r = (int32_t)(uint32_t)x[8];   /* (0x805b1f64) */
@@ -190,13 +207,23 @@ static void loop_watch(void) {
     hos_log("names: this thread has searched without a pause for %d s (a million times or more every 5 s), the last for \"%s\": "
             "a scene load that does not finish", busy_windows * 5, name);
 }
+/* (relink) the counts are a diagnostic: each thread adds up its own and gives them to the shared ones every 4096 searches,
+   not with three shared atomic additions each (the area loads' bursts of millions of searches paid for the counting). The
+   line still comes each time the shared count passes a multiple of 100000 (a thread's last searches under 4096 wait for
+   its next ones) */
 static void count(long steps, int left) {
     loop_watch();
-    __atomic_add_fetch(&st_steps, steps, __ATOMIC_RELAXED);
-    if (left) __atomic_add_fetch(&st_left, 1, __ATOMIC_RELAXED);
-    if (__atomic_add_fetch(&st_heads, 1, __ATOMIC_RELAXED) % 100000 == 0)
-        hos_log("names: %ld searches entered: %ld iterations native in all, %ld left to the lifted code", (long)st_heads,
-                (long)st_steps, (long)st_left);
+    static __thread long my_heads, my_steps, my_left;
+    my_heads++, my_steps += steps, my_left += left != 0;
+    if (my_heads < 4096) return;
+    const long heads_add = my_heads, steps_add = my_steps, left_add = my_left;
+    my_heads = my_steps = my_left = 0;
+    __atomic_add_fetch(&st_steps, steps_add, __ATOMIC_RELAXED);
+    if (left_add) __atomic_add_fetch(&st_left, left_add, __ATOMIC_RELAXED);
+    const long heads = __atomic_add_fetch(&st_heads, heads_add, __ATOMIC_RELAXED);
+    if (heads / 100000 != (heads - heads_add) / 100000)
+        hos_log("names: %ld searches entered: %ld iterations native in all, %ld left to the lifted code", heads,
+                __atomic_load_n(&st_steps, __ATOMIC_RELAXED), __atomic_load_n(&st_left, __ATOMIC_RELAXED));
 }
 
 /* HOS_NAMES_NATIVE=2: one prediction a loop and guest thread, checked where the lifted loop goes next */
