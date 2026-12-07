@@ -406,6 +406,35 @@ def copy(src, dst):
     shutil.copyfile(src, dst)
 
 
+# (relink, 0.7.9.5) what the game's build reads besides the folders above since the game's logic is Rust: the game's tree (the host
+# includes game/game.h; nx2/sites.py places game/sites and game/mods/*'s sites.toml; nx2/make_game.py keys the lift on them),
+# the runtime's guest model (builder/rt, nx2/build.py RUNTIME_RT) and the builder crates the lift's key reads
+V4_TRACKED = ("game", "builder/rt", "builder/crates/sites", "builder/crates/cfg", "builder/crates/image", "builder/crates/a64")
+# (relink, 0.7.9.5) files git does not carry that the build needs, made in the workflow before the package: the compiled shaders
+# (builder/crates/gen-shaders: gen/shaders, gpu/vk/**/*_spv.h) and the game's Rust (tools/prebuilt, put there by the workflow)
+GENERATED = (("gen/shaders", None), ("gpu/vk", "_spv.h"))
+
+
+def generated(tools):
+    """The generated files into tools/ at the same paths. 1 when there are none: a package without the compiled shaders builds
+    no Vulkan back end on a player's PC"""
+    n = 0
+    for top, suffix in GENERATED:
+        for d, dirs, fs in os.walk(os.path.join(ROOT, *top.split("/"))):
+            dirs[:] = [x for x in dirs if x not in ("__pycache__", "target")]
+            for f in fs:
+                if suffix and not f.endswith(suffix):
+                    continue
+                src = os.path.join(d, f)
+                copy(src, os.path.join(tools, os.path.relpath(src, ROOT)))
+                n += 1
+    if not any(f.endswith("_spv.h") for _, _, fs in os.walk(os.path.join(ROOT, "gpu", "vk")) for f in fs):
+        print("no compiled shaders (gpu/vk/**/*_spv.h): run builder/crates/gen-shaders first (cargo run -p gen-shaders -- all --pinned)")
+        return 1
+    print("%d generated files (compiled shaders)" % n)
+    return 0
+
+
 def package(a):
     out = os.path.abspath(a.out)
     if os.path.exists(out):
@@ -416,8 +445,10 @@ def package(a):
     copy(os.path.join(ROOT, "NOTICE.md"), os.path.join(out, "NOTICE.md"))   # (the copyright notices)
     tools = os.path.join(out, "tools")
     # (tools: dump_check.py and dump_repair.py, which make_game.py runs on the player's dump, issue 14)
-    for f in tracked("assets", "gpu", "host", "nx2", "scripts", "third_party", "tools"):
+    for f in tracked("assets", "gpu", "host", "nx2", "scripts", "third_party", "tools", *V4_TRACKED):
         copy(os.path.join(ROOT, f), os.path.join(tools, *f.split("/")))
+    if generated(tools) != 0:
+        return 1
     if a.list:
         if not profile(argparse.Namespace(list=a.list, work=os.path.join(tools, "work"))) == 0:
             return 1

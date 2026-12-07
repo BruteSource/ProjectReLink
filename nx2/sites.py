@@ -71,11 +71,18 @@ def enabled():
     return os.environ.get("RELINK_SITES", "1").strip() != "0"
 
 
+def prebuilt_exe():
+    """(relink) the release's own placement_json, beside the tools (tools/prebuilt, built by the Windows workflow with the game's
+    Rust): a player's PC has no cargo. None in a checkout without it"""
+    p = os.path.join(ROOT, "prebuilt", "placement_json.exe" if os.name == "nt" else "placement_json")
+    return p if os.path.isfile(p) else None
+
+
 def tool_command(img_dir, out):
     """the placement's command: RELINK_SITES_EXE, the built placement_json (built with the game's Rust, as cargo builds it
     there: its registry, target and linker; a cargo run from here would take cargo's defaults, and may fetch crates)"""
     args = ["--image", img_dir, "--tables", os.path.join(ROOT, "game"), "--out", out]
-    exe = os.environ.get("RELINK_SITES_EXE", "").strip()
+    exe = os.environ.get("RELINK_SITES_EXE", "").strip() or prebuilt_exe() or ""
     if not exe or not os.path.isfile(exe):
         raise SitesError("hooks: RELINK_SITES_EXE is %s: the sites are placed by builder/crates/sites's example "
                          "placement_json (cargo build --release -p sites --example placement_json, with the game's Rust "

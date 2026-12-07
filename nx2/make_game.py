@@ -1488,8 +1488,10 @@ def lift_key(exefs, work, env):
         for d, dirs, fs in os.walk(top):
             dirs[:] = sorted(x for x in dirs if x not in ("target", "__pycache__"))
             files += [(ROOT, os.path.join(d, f)) for f in sorted(fs) if f.endswith((".toml", ".rs"))]
-    if os.environ.get("RELINK_SITES_EXE"):
-        files.append((os.path.dirname(os.environ["RELINK_SITES_EXE"]), os.environ["RELINK_SITES_EXE"]))
+    import sites as _sites   # (relink: the release's own placement, tools/prebuilt, when RELINK_SITES_EXE is not set)
+    sites_exe = os.environ.get("RELINK_SITES_EXE", "").strip() or _sites.prebuilt_exe()
+    if sites_exe:
+        files.append((os.path.dirname(sites_exe), sites_exe))
     for base, f in files:
         if os.path.isfile(f):
             h.update(os.path.relpath(f, base).replace(os.sep, "/").encode() + bytes(1))

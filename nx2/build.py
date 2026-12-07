@@ -68,8 +68,11 @@ GAME_RS_LIBS = ["-lntdll", "-luserenv", "-lws2_32", "-lbcrypt", "-lbcryptprimiti
 
 
 def game_rs():
-    """The game's Rust as one static library (librelink_rs.a: the game's logic, its mods and their menu), or None"""
-    for p in (os.environ.get("RELINK_GAME_RS"), os.path.join(kit.ROOT, "prebuilt", "librelink_rs.a")):
+    """The game's Rust as one static library (librelink_rs.a: the game's logic, its mods and their menu), or None.
+    (relink) The release ships two, built by the Windows workflow: librelink_rs.a for x86-64-v3, and librelink_rs_x86-64.a for
+    a CPU without AVX2 (the game built for x86-64-v2 or x86-64: MARCH), which would stop at the first AVX2 instruction of the other"""
+    name = "librelink_rs.a" if MARCH in ("native", "x86-64-v3") else "librelink_rs_x86-64.a"
+    for p in (os.environ.get("RELINK_GAME_RS"), os.path.join(kit.ROOT, "prebuilt", name)):
         if p and os.path.isfile(p):
             return os.path.abspath(p)
     return None

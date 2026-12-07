@@ -43,7 +43,7 @@ jobs:
   package:
     name: ReLink package and setup
     runs-on: windows-2022
-    timeout-minutes: 45
+    timeout-minutes: 120
     # (id-token and attestations: a release's build provenance)
     permissions:
       contents: read
@@ -135,6 +135,20 @@ jobs:
           dotnet publish launcher/ReLink.csproj --configuration Release
           -p:Version="$VERSION" -p:NuGetAudit=false --output "$RUNNER_TEMP/publish"
 
+      # (relink, 0.7.9.5) since the game's logic is Rust: Rust for llvm-mingw's target, and tools.lock's glslang and shaderc (the
+      # mods' shader compiler), each archive checked by its SHA-256 (scripts/ci_lock_tools.py)
+      - name: Rust and tools.lock's shader tools
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --target x86_64-pc-windows-gnullvm
+          rustup default 1.100.0
+          cargo --version
+          python -m pip install --disable-pip-version-check zstandard==0.23.0
+          python -I scripts/ci_lock_tools.py glslang shaderc --cache "$RUNNER_TEMP/lock-tools"
+          echo "$(pwd -W)/toolchain/glslang/bin" >> "$GITHUB_PATH"
+      # (the compiled shaders, gen/shaders and gpu/vk/**/*_spv.h: git carries none, the package takes them, release_parts.py GENERATED)
+      - name: Compiled shaders
+        run: cargo run -q --locked -p gen-shaders -- all --pinned
+
       # (it stops when assets/pipeline_states/, the sources of the pipeline state list every release ships, hold none or one does not read)
       - name: Package folder
         run: >-
@@ -147,6 +161,36 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/package/tools/work"
           python -I nx2/make_icon.py launcher/app.ico "$RUNNER_TEMP/package/tools/work"
+
+      # (relink, 0.7.9.5) the game's Rust, built here once for every player (a player's PC has no cargo), as the maintainer's builds
+      # make it (cargo's game profile, llvm-mingw's compilers and linker): librelink_rs.a for x86-64-v3 and librelink_rs_x86-64.a for
+      # a CPU without AVX2 (nx2/build.py game_rs), and the sites' placement, placement_json.exe (nx2/sites.py), for any x86-64 CPU:
+      # it runs before the game's level is known. Into the app part's tools/prebuilt
+      - name: The game's Rust
+        run: |
+          mingw=$(cygpath -m "$LLVM_MINGW")
+          export SHADERC_LIB_DIR="$(pwd -W)/toolchain/shaderc/lib"
+          export CC_x86_64_pc_windows_gnullvm="$mingw/bin/clang.exe"
+          export CXX_x86_64_pc_windows_gnullvm="$mingw/bin/clang++.exe"
+          export AR_x86_64_pc_windows_gnullvm="$mingw/bin/llvm-ar.exe"
+          export CC_SHELL_ESCAPED_FLAGS=1
+          export CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER="$mingw/bin/x86_64-w64-mingw32-clang.exe"
+          out="$RUNNER_TEMP/package/tools/prebuilt"
+          mkdir -p "$out"
+          for level in x86-64-v3 x86-64; do
+            export CFLAGS_x86_64_pc_windows_gnullvm="--target=x86_64-w64-mingw32 -march=$level"
+            export CXXFLAGS_x86_64_pc_windows_gnullvm="--driver-mode=g++ --target=x86_64-w64-mingw32 -march=$level"
+            export CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_RUSTFLAGS="-Ctarget-cpu=$level --remap-path-prefix=$(pwd -W)=/relink"
+            export CARGO_TARGET_DIR="$RUNNER_TEMP/rust-$level"
+            cargo build --locked --profile game -p relink-rs --target x86_64-pc-windows-gnullvm
+            name=librelink_rs.a
+            [[ $level == x86-64 ]] && name=librelink_rs_x86-64.a
+            cp "$CARGO_TARGET_DIR/x86_64-pc-windows-gnullvm/game/librelink_rs.a" "$out/$name"
+          done
+          # (the last level's flags: x86-64)
+          cargo build --locked --release -p sites --example placement_json --target x86_64-pc-windows-gnullvm
+          cp "$CARGO_TARGET_DIR/x86_64-pc-windows-gnullvm/release/examples/placement_json.exe" "$out/"
+          ls -l "$out"
 
       # (the Vulkan back end built here as a player's PC builds it: the package's own tools, the play profile, the CPM part and the
       # same llvm-mingw. Shipped in the app part as tools/prebuilt/relink_vk.dll with its key (nx2/build.py vk_jobs_key): a player's
@@ -191,7 +235,7 @@ jobs:
   vulkan:
     name: Vulkan back end (llvm-mingw)
     runs-on: windows-2022
-    timeout-minutes: 45
+    timeout-minutes: 120
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -224,6 +268,16 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+      # (relink, 0.7.9.5: the compiled shaders the back end includes, gpu/vk/**/*_spv.h; the package job's steps)
+      - name: Rust and tools.lock's shader tools
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --target x86_64-pc-windows-gnullvm
+          rustup default 1.100.0
+          python -m pip install --disable-pip-version-check zstandard==0.23.0
+          python -I scripts/ci_lock_tools.py glslang shaderc --cache "$RUNNER_TEMP/lock-tools"
+          echo "$(pwd -W)/toolchain/glslang/bin" >> "$GITHUB_PATH"
+      - name: Compiled shaders
+        run: cargo run -q --locked -p gen-shaders -- all --pinned
       - name: llvm-mingw version
         id: llvm
         run: echo "name=$(python -I scripts/release_parts.py llvm-mingw --name)" >> "$GITHUB_OUTPUT"
