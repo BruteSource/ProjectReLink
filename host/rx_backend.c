@@ -1086,6 +1086,11 @@ static void forward(const early_call *c) {
         break;
     }
 }
+/* (relink) The registrations and releases below can wait in the renderer for a lock the replay holds, or for the GPU: that wait
+   runs no guest code, so the calling thread gives its virtual core to the next guest thread meanwhile (as the texel reads and
+   writes, an invalidate and a remap do below) */
+static int renderer_wait_away(void) { return hos_vcore_away(); }
+static void renderer_wait_back(int away) { if (away) hos_vcore_back(); }
 void rx_nvn_register_texture(int id, const nvn_tex *t, const nvn_view *v) {
     if (!started && t) {
         early_call c = {0, id};
@@ -1093,7 +1098,9 @@ void rx_nvn_register_texture(int id, const nvn_tex *t, const nvn_view *v) {
         if (v) c.v = *v, c.has_view = 1;
         if (keep_early(&c)) return;
     }
+    const int away = renderer_wait_away();
     vk ? vk->nvn_register_texture(id, t, v) : wgr_nvn_register_texture(id, t, v);
+    renderer_wait_back(away);
 }
 void rx_nvn_register_sampler(int id, const nvn_samp_par *p) {
     if (!started && p) {
@@ -1101,7 +1108,9 @@ void rx_nvn_register_sampler(int id, const nvn_samp_par *p) {
         c.p = *p;
         if (keep_early(&c)) return;
     }
+    const int away = renderer_wait_away();
     vk ? vk->nvn_register_sampler(id, p) : wgr_nvn_register_sampler(id, p);
+    renderer_wait_back(away);
 }
 void rx_nvn_set_texture_pool_size(int n) {
     if (!started) {
@@ -1116,7 +1125,9 @@ void rx_nvn_texture_released(const nvn_tex *t) {
         c.t = *t;
         if (keep_early(&c)) return;
     }
+    const int away = renderer_wait_away();
     vk ? vk->nvn_texture_released(t) : wgr_nvn_texture_released(t);
+    renderer_wait_back(away);
 }
 int rx_output_preview_stage(const nvn_tex *targets) {
     return started && vk && vk->output_preview_stage && vk->output_preview_stage(targets);
@@ -1145,7 +1156,11 @@ void rx_nvn_texture_created(const nvn_tex *t) {
 void rx_nvn_program_set(const nvn_prog *p) {
     if (vk && program_set_fn) program_set_fn(p);
 }
-void rx_nvn_program_released(const nvn_prog *p) { vk ? vk->nvn_program_released(p) : wgr_nvn_program_released(p); }
+void rx_nvn_program_released(const nvn_prog *p) {
+    const int away = renderer_wait_away();
+    vk ? vk->nvn_program_released(p) : wgr_nvn_program_released(p);
+    renderer_wait_back(away);
+}
 void rx_nvn_program_created(const nvn_prog *p) {
     if (vk && vk->nvn_program_created) vk->nvn_program_created(p);
 }
