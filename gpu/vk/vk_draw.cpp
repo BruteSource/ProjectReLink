@@ -7178,7 +7178,42 @@ const char* checkpoint_kind(char c) {
          : c == 'p' ? "upscaler's input passes, for network" : c == 'e' ? "upscaler's evaluate, for network"
          : c == 'n' ? "DLSS neural rendering chain, for network"
          : c == 'o' ? "upscaler's output pass, for network"
+         // (the ray tracing work, gpu/vk/vk_rt_*.cpp: R's key is the pass's name, rt_mark)
+         : c == 'L' ? "rt bottom levels' build, count" : c == 'T' ? "rt top level's build, instances"
+         : c == 'O' ? "rt micromaps' build, count" : c == 'M' ? "rt mesh capture, draw of program"
+         : c == 'X' ? "rt mesh capture, transform feedback draw" : c == 'A' ? "rt alpha bits, mesh draw"
+         : c == 'R' ? "rt pass"
          : "?";
+}
+// (the rt passes' names (kind R, rt_mark in vk_rt.h): string literals, each kept once, at the index its markers' key holds.
+// The report reads a name by that index, checked against the count: a ring entry read while a thread writes it (a
+// watchdog's report while the recording goes on) can give one marker's kind and another's key, and an index is safe
+// to read either way, where a pointer would not be)
+constexpr uint32_t kCheckpointNames = 256;
+std::atomic<const char*> checkpoint_names[kCheckpointNames];
+std::atomic<uint32_t> checkpoint_names_n{0};
+std::mutex checkpoint_names_mu;
+uint32_t checkpoint_name_index(const char* name) {
+    const uint32_t n = checkpoint_names_n.load(std::memory_order_acquire);
+    for (uint32_t i = 0; i < n; i++)
+        if (checkpoint_names[i].load(std::memory_order_relaxed) == name) return i;
+    std::lock_guard lk(checkpoint_names_mu);
+    const uint32_t m = checkpoint_names_n.load(std::memory_order_relaxed);
+    for (uint32_t i = n; i < m; i++)
+        if (checkpoint_names[i].load(std::memory_order_relaxed) == name) return i;
+    if (m == kCheckpointNames) return UINT32_MAX;   // (all taken: the report says "?")
+    checkpoint_names[m].store(name, std::memory_order_relaxed);
+    checkpoint_names_n.store(m + 1, std::memory_order_release);
+    return m;
+}
+// (a marker as the report names it: its kind and key; an rt pass's key is its name's index)
+std::string checkpoint_what(char kind, uint64_t key) {
+    char s[192];
+    const char* name = kind == 'R' && key < checkpoint_names_n.load(std::memory_order_acquire)
+                           ? checkpoint_names[key].load(std::memory_order_relaxed) : nullptr;
+    if (name) snprintf(s, sizeof s, "%s %s", checkpoint_kind(kind), name);
+    else snprintf(s, sizeof s, "%s %016llx", checkpoint_kind(kind), (unsigned long long)key);
+    return s;
 }
 
 } // namespace
@@ -7231,6 +7266,11 @@ void checkpoint_note(VkCommandBuffer cmd, uint64_t key, char kind, const char* f
         va_end(ap);
     }
     set_checkpoint(cmd, i, seq);
+}
+
+void checkpoint_name_mark(VkCommandBuffer cmd, const char* name) {
+    if (!checkpoints_on()) return;
+    checkpoint_mark(cmd, checkpoint_name_index(name), 'R');
 }
 
 void buffer_markers_init() {
@@ -7312,8 +7352,8 @@ void buffer_markers_report(const char* why = "device lost") {
                               c.s[j].type == VK_IMAGE_TYPE_3D ? " 3D" : "", c.s[j].format);
         }
         if (checkpoint_notes && checkpoint_notes[i].text[0] && !extra[0]) snprintf(extra, sizeof extra, "; %s", checkpoint_notes[i].text);
-        logf("vk:   %s: marker %u [%s] (%s %016llx, frame %llu)%s", what, s, states[state(s)], checkpoint_kind(k.kind),
-             (unsigned long long)k.prog, (unsigned long long)k.frame, extra);
+        logf("vk:   %s: marker %u [%s] (%s, frame %llu)%s", what, s, states[state(s)], checkpoint_what(k.kind, k.prog).c_str(),
+             (unsigned long long)k.frame, extra);
     };
     for (uint32_t s = last_done > 6 ? last_done - 6 : 1; last_done && s < last_done; s++) line("before", s);
     // (from the last finished marker to the first reached one whose earlier work did not finish: what the GPU was running)
@@ -7446,18 +7486,17 @@ void checkpoints_report() {
         const uint32_t i = (uint32_t)(uintptr_t)c.pCheckpointMarker - 1;
         if (i >= (1u << 16)) continue;
         const Checkpoint& k = checkpoints[i];
-        const auto kind = checkpoint_kind;
-        logf("vk:   stage %#x: marker %u (%s %016llx, frame %llu)", (unsigned)c.stage, k.seq, kind(k.kind),
-             (unsigned long long)k.prog, (unsigned long long)k.frame);
+        logf("vk:   stage %#x: marker %u (%s, frame %llu)", (unsigned)c.stage, k.seq, checkpoint_what(k.kind, k.prog).c_str(),
+             (unsigned long long)k.frame);
         // (the ones before it, for context)
         for (uint32_t b = 1; b <= 6; b++) {
             const Checkpoint& o = checkpoints[(i - b) & 0xFFFF];
-            logf("vk:     before: %s %016llx", kind(o.kind), (unsigned long long)o.prog);
+            logf("vk:     before: %s", checkpoint_what(o.kind, o.prog).c_str());
         }
         // (and the ones after it: what the GPU never reached)
         for (uint32_t b = 1; b <= 8; b++) {
             const Checkpoint& o = checkpoints[(i + b) & 0xFFFF];
-            logf("vk:     after: marker %u %s %016llx, frame %llu", o.seq, kind(o.kind), (unsigned long long)o.prog, (unsigned long long)o.frame);
+            logf("vk:     after: marker %u %s, frame %llu", o.seq, checkpoint_what(o.kind, o.prog).c_str(), (unsigned long long)o.frame);
         }
     }
 }
