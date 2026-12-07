@@ -190,6 +190,9 @@ struct Camera {
 };
 
 struct State {
+    // (relink) taken after the parallel replay's lock (vk_internal.h ParLock) wherever a replay thread takes it: a holder of mu
+    // reaches that lock (gpu_buffer_bind for the actors' motion, the pools' lookups), and a segment holding that lock waits
+    // for mu (end_pass, the scene's notes). In the other order two threads each held one and waited for the other for good
     std::mutex mu;
     bool ngx_tried = false, ngx_ok = false;
     // (DLSS failed, FSR failed: that one's upscale is left to the network from then on, the other can still be chosen. Atomic:
@@ -862,6 +865,7 @@ bool mask_wanted(State& s, Texture* t, uint32_t w, uint32_t h) {
     if (!mode || is_plain(mode)) return false;
     const uint64_t last = s.last_frame.load(std::memory_order_relaxed);
     if (!last || texture_frame_no() - last > 30) return false;
+    ParLock plk;   // (relink: the parallel replay's lock before s.mu, always: State::mu)
     std::lock_guard lk(s.mu);
     return s.cam.width == w && s.cam.height == h;
 }
@@ -873,6 +877,7 @@ void dlss_scene_blended(VkCommandBuffer cmd, Texture* color0, VkImageView view, 
     State& s = st();
     if (!mask_wanted(s, color0, w, h)) return;
     end_pass(cmd);   // (vk_draw.cpp's: the draw opens it again)
+    ParLock plk;   // (relink: the parallel replay's lock before s.mu, always: State::mu)
     std::lock_guard lk(s.mu);
     if (!make_mask_pipeline(s)) return;
     const bool resized = s.delta[0].width != w || s.delta[0].height != h;
@@ -977,11 +982,13 @@ void dlss_note_post_draw(VkCommandBuffer cmd, uint64_t key, Texture* color0, uin
     State& s = st();
     const uint64_t now = texture_frame_no();
     if (key == bloom_key()) {
+        ParLock plk;   // (relink: the parallel replay's lock before s.mu, always: State::mu)
         std::lock_guard lk(s.mu);
         s.bloom = color0, s.bloom_frame = now;
         return;
     }
     {
+        ParLock plk;   // (relink: the parallel replay's lock before s.mu, always: State::mu)
         std::lock_guard lk(s.mu);
         s.composite = color0, s.composite_frame = now, s.composite_gen = texture_destroy_generation();
         // (its constants: the fragment stage's buffer 0, which its program reads as c3)
@@ -1005,11 +1012,13 @@ void dlss_note_post_draw(VkCommandBuffer cmd, uint64_t key, Texture* color0, uin
     // (the HDR scene, kept: the game's SMAA writes its picture over the scene's image before the upscale)
     Texture* scene = nullptr;
     {
+        ParLock plk;   // (relink: the parallel replay's lock before s.mu, always: State::mu)
         std::lock_guard lk(s.mu);
         scene = s.scene_tex;
         if (!scene || scene->width != w || scene->height != h || !make_post_pipeline(s)) return;
     }
     end_pass(cmd);   // (vk_draw.cpp's: the draw opens it again)
+    ParLock plk;   // (relink: the parallel replay's lock before s.mu, always: State::mu)
     std::lock_guard lk(s.mu);
     const VkImageView sv = scene_color_view(s, scene);
     if (!sv || !make_image(cmd, s.hdr, VK_FORMAT_R16G16B16A16_SFLOAT, w, h)) return;
@@ -1024,6 +1033,7 @@ void dlss_scene_pass_end(VkCommandBuffer cmd, Texture* color0, VkImageView view,
     if (tl_mask_frame != texture_frame_no() || !color0 || !view) return;   // (this thread took no solid picture this frame)
     State& s = st();
     if (color0->image != s.scene_image.load(std::memory_order_relaxed)) return;
+    ParLock plk;   // (relink: the parallel replay's lock before s.mu, always: State::mu)
     std::lock_guard lk(s.mu);
     if (!s.mask_pipe || s.mask.width != w || s.mask.height != h || !s.mask_flags.image) return;
     const VkImageView sv = scene_color_view(s, color0);
@@ -1668,6 +1678,7 @@ void dlss_note_scene_draw(const Texture* color0, uint32_t width, uint32_t height
     if (!color0 || !depth || !camera || camera_size < 0x230 || !dlss_scene_size(width, height)) return;
     if (color0->format != VK_FORMAT_B10G11R11_UFLOAT_PACK32 || !dlss_wanted() || is_plain(dlss_mode())) return;
     State& s = st();
+    ParLock plk;   // (relink: the parallel replay's lock before s.mu, always: State::mu)
     std::lock_guard lk(s.mu);
     const uint64_t now = texture_frame_no();
     if (s.cam.valid && s.cam.frame == now && (uint64_t)width * height <= (uint64_t)s.cam.width * s.cam.height)
@@ -1904,6 +1915,7 @@ void dlss_note_skinned_draw(const DlssSkin& k) {
         k.object_size < 0x4c)
         return;
     State& s = st();
+    ParLock plk;   // (relink: the parallel replay's lock before s.mu, always: State::mu)
     std::lock_guard lk(s.mu);
     if (s.skins.size() >= 512) s.skins.clear();   // (no upscale for a while: what was kept is stale)
     struct Timed {
@@ -1934,6 +1946,7 @@ void dlss_note_rigid_draw(const DlssSkin& k) {
         !k.stride)
         return;
     State& s = st();
+    ParLock plk;   // (relink: the parallel replay's lock before s.mu, always: State::mu)
     std::lock_guard lk(s.mu);
     struct Timed {
         State& s;
@@ -2009,6 +2022,7 @@ bool dlss_upscale(VkCommandBuffer cmd, uint64_t key, bool known, Texture* in, Vk
     if (!mode) return false;
     const bool fsr = is_fsr(mode);
     State& s = st();
+    ParLock plk;   // (relink: the parallel replay's lock before s.mu, always: State::mu)
     std::lock_guard lk(s.mu);
     if (!known) {   // (another network of the upscale's shape: only the scene into the picture, the rest untouched and unsaid)
         const Camera& c = s.cam;
