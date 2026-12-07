@@ -142,7 +142,7 @@ jobs:
           rustup toolchain install 1.100.0 --profile minimal --target x86_64-pc-windows-gnullvm
           rustup default 1.100.0
           cargo --version
-          python -m pip install --disable-pip-version-check zstandard==0.23.0
+          python -m pip install --disable-pip-version-check zstandard==0.23.0 pillow==13.0.0   # (Pillow: nx2/make_icon.py, the game's icon)
           python -I scripts/ci_lock_tools.py glslang shaderc --cache "$RUNNER_TEMP/lock-tools"
           echo "$(pwd -W)/toolchain/glslang/bin" >> "$GITHUB_PATH"
       # (the compiled shaders, gen/shaders and gpu/vk/**/*_spv.h: git carries none, the package takes them, release_parts.py GENERATED)
