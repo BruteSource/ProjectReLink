@@ -62,6 +62,7 @@ static int standalone;   /* (relink, host/hos_main.c: started from its icon, no 
 static void standalone_start(int argc, char **argv) { (void)argc; (void)argv; }
 static void profile_start_slot(void) {}
 static void hos_profiling_env(void) {}
+static void win_steam_driver_env_choose(void) {}
 void hos_options_choose(void) {}
 static void user_dir_early(void) {}
 int hos_save_dir_choose(void) { return 1; }
