@@ -3363,7 +3363,13 @@ bool record_segments(VkCommandBuffer& cmd, const std::vector<Segment>& seg, cons
         bool uploads = false;
         int inits = 0;   // (texture_segment_end's)
         std::atomic<bool> done{false};
+        std::chrono::steady_clock::time_point t0, t1;   // (when it was taken, when it was recorded)
     };
+    const auto now = [] { return std::chrono::steady_clock::now(); };
+    const auto ms = [](std::chrono::steady_clock::time_point a, std::chrono::steady_clock::time_point b) {
+        return std::chrono::duration<double, std::milli>(b - a).count();
+    };
+    const auto t_setup0 = now();
     const size_t n = seg.size();
     std::vector<std::unique_ptr<SegJob>> jobs;
     for (size_t k = 0; k < n; k++) {
@@ -3403,7 +3409,9 @@ bool record_segments(VkCommandBuffer& cmd, const std::vector<Segment>& seg, cons
     for (size_t k = 0; k < n; k++) jobs[k]->order = base + k;
     memory_rb_segments_begin(base, n);
     par_active = true;
-    const auto record = [&turf_actor](SegJob* j) {
+    const auto t_seg0 = now();
+    const auto record = [&turf_actor, &now](SegJob* j) {
+        j->t0 = now();
         Recording& r = *j->r;
         {
             ParLock lk;   // (the submission's tables, the draw path's slots: begun one thread at a time)
@@ -3431,6 +3439,7 @@ bool record_segments(VkCommandBuffer& cmd, const std::vector<Segment>& seg, cons
         host_read_barrier(c);
         vkEndCommandBuffer(r.upload);
         vkEndCommandBuffer(r.cmd);
+        j->t1 = now();
     };
     std::condition_variable seg_cv;
     std::mutex seg_mu;
@@ -3463,6 +3472,7 @@ bool record_segments(VkCommandBuffer& cmd, const std::vector<Segment>& seg, cons
         par_pool.cv.notify_all();
     }
     bool init_lost = false;
+    double submit_ms = 0;
     for (auto& jp : jobs) {   // (in order, each as soon as it is done)
         SegJob* j = jp.get();
         {
@@ -3471,7 +3481,9 @@ bool record_segments(VkCommandBuffer& cmd, const std::vector<Segment>& seg, cons
         }
         if (j->inits < 0) init_lost = true;   // (its init command buffer could not be ended: the replay stops, below)
         if (init_lost) continue;              // (nothing from it on is submitted)
+        const auto ts0 = now();
         submit_segment(*j->r, j->uploads, j->inits > 0 ? j->r->init : VK_NULL_HANDLE);
+        submit_ms += ms(ts0, now());
     }
     if (threads >= 2) {
         std::unique_lock lk(par_pool.mu);
@@ -3490,6 +3502,26 @@ bool record_segments(VkCommandBuffer& cmd, const std::vector<Segment>& seg, cons
     cmd = nr.cmd;
     rec_parts += (int)n + 1;
     part_work = 0;
+    {   // (the report's detail: where a big command buffer's time goes, every RX_VK_PAR_PROFILE_INTERVAL of them)
+        static double setup, wake, rec_sum, rec_max, last, submits, after;
+        static int timed;
+        double first = 1e9, done = 0, longest = 0;
+        for (const auto& jp : jobs) {
+            first = std::min(first, ms(t_seg0, jp->t0)), done = std::max(done, ms(t_seg0, jp->t1));
+            const double d = ms(jp->t0, jp->t1);
+            rec_sum += d, longest = std::max(longest, d);
+        }
+        setup += ms(t_setup0, t_seg0), wake += first, rec_max += longest, last += done, submits += submit_ms;
+        after += ms(t_seg0, now()) - done - submit_ms;
+        if (++timed % par_profile_interval() == 0) {
+            const double k = par_profile_interval();
+            logf("vk: parallel replay, a big command buffer in detail: %.2f ms before the segments (their slots, the part "
+                 "before them sent), the first taken after %.2f ms, %.2f ms recorded in all (the longest segment %.2f ms), "
+                 "the last done at %.2f ms, the submits %.2f ms, %.2f ms after", setup / k, wake / k, rec_sum / k,
+                 rec_max / k, last / k, submits / k, after / k);
+            setup = wake = rec_sum = rec_max = last = submits = after = 0;
+        }
+    }
     return true;
 }
 
