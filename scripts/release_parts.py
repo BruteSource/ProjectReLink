@@ -556,8 +556,9 @@ def python_packages(list_path, requirements, tools):
         print("the Python part has %s" % ", ".join(pins))
         return 0
     top = top_folder(part)   # (ReLink, as the setup lays the parts out)
+    # (relink: the .dll only; the embeddable Python also has python3XY.zip, its standard library)
     dll = [m[-1] for m in names if m[:-1] == [top, "tools", "python"] and m[-1].lower().startswith("python3")
-           and m[-1][7:-4].isdigit()]
+           and m[-1].lower().endswith(".dll") and m[-1][7:-4].isdigit()]
     if len(dll) != 1:
         sys.exit("%s: no pythonXY.dll to give the version" % os.path.basename(part))
     version = "3." + dll[0][7:-4]
