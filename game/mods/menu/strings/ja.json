@@ -1055,5 +1055,6 @@
  "Saves a picture of the game, without this menu, in the game folder's screenshots folder.": "このメニューを除いたゲーム画面を、ゲームフォルダの screenshots フォルダに保存します。",
  "Screenshot key": "スクリーンショットキー",
  "Sharpens the 3D under the HUD while DLSS or DLAA draws it. 40% by default; too much shows halos.": "DLSSまたはDLAAで描画中、HUDの下の3Dをシャープにします。既定は40%。強すぎるとハローが出ます。",
- "Switches between the window and fullscreen. Alt+Enter does too.": "ウィンドウとフルスクリーンを切り替えます。Alt+Enterでも切り替えられます。"
+ "Switches between the window and fullscreen. Alt+Enter does too.": "ウィンドウとフルスクリーンを切り替えます。Alt+Enterでも切り替えられます。",
+ "Plays the chosen game sounds on a DualSense's speaker. Turn off to play all of them on the TV without losing your per-sound choices.": "選んだゲーム音をDualSenseのスピーカーで再生します。オフにすると、音ごとの設定を保ったまますべてテレビで再生します。"
 }

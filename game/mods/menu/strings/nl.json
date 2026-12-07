@@ -1038,5 +1038,6 @@
  "Saves a picture of the game, without this menu, in the game folder's screenshots folder.": "Slaat een afbeelding van het spel op, zonder dit menu, in de map screenshots van de spelmap.",
  "Screenshot key": "Schermafbeeldingstoets",
  "Sharpens the 3D under the HUD while DLSS or DLAA draws it. 40% by default; too much shows halos.": "Maakt de 3D onder de HUD scherper terwijl DLSS of DLAA die tekent. Standaard 40%; te veel geeft halo's.",
- "Switches between the window and fullscreen. Alt+Enter does too.": "Wisselt tussen venster en volledig scherm. Alt+Enter doet dat ook."
+ "Switches between the window and fullscreen. Alt+Enter does too.": "Wisselt tussen venster en volledig scherm. Alt+Enter doet dat ook.",
+ "Plays the chosen game sounds on a DualSense's speaker. Turn off to play all of them on the TV without losing your per-sound choices.": "Speelt de gekozen spelgeluiden af via de luidspreker van een DualSense. Schakel uit om ze allemaal op de tv af te spelen zonder je keuzes per geluid te verliezen."
 }

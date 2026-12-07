@@ -1058,5 +1058,6 @@
  "Saves a picture of the game, without this menu, in the game folder's screenshots folder.": "이 메뉴를 뺀 게임 화면을 게임 폴더의 screenshots 폴더에 저장합니다.",
  "Screenshot key": "스크린샷 키",
  "Sharpens the 3D under the HUD while DLSS or DLAA draws it. 40% by default; too much shows halos.": "DLSS 또는 DLAA가 그릴 때 HUD 아래의 3D를 선명하게 합니다. 기본값 40%이며, 너무 높으면 후광이 보입니다.",
- "Switches between the window and fullscreen. Alt+Enter does too.": "창 모드와 전체 화면을 전환합니다. Alt+Enter로도 됩니다."
+ "Switches between the window and fullscreen. Alt+Enter does too.": "창 모드와 전체 화면을 전환합니다. Alt+Enter로도 됩니다.",
+ "Plays the chosen game sounds on a DualSense's speaker. Turn off to play all of them on the TV without losing your per-sound choices.": "선택한 게임 소리를 DualSense 스피커로 재생합니다. 끄면 소리별 선택을 잃지 않고 모두 TV로 재생합니다."
 }

@@ -1045,5 +1045,6 @@
  "Saves a picture of the game, without this menu, in the game folder's screenshots folder.": "Zapisuje obraz gry, bez tego menu, w folderze screenshots w folderze gry.",
  "Screenshot key": "Klawisz zrzutu ekranu",
  "Sharpens the 3D under the HUD while DLSS or DLAA draws it. 40% by default; too much shows halos.": "Wyostrza grafikę 3D pod HUD-em, gdy rysuje ją DLSS lub DLAA. Domyślnie 40%; za dużo daje poświaty.",
- "Switches between the window and fullscreen. Alt+Enter does too.": "Przełącza między oknem a pełnym ekranem. Alt+Enter też to robi."
+ "Switches between the window and fullscreen. Alt+Enter does too.": "Przełącza między oknem a pełnym ekranem. Alt+Enter też to robi.",
+ "Plays the chosen game sounds on a DualSense's speaker. Turn off to play all of them on the TV without losing your per-sound choices.": "Odtwarza wybrane dźwięki gry przez głośnik kontrolera DualSense. Wyłącz, aby odtwarzać je wszystkie na telewizorze bez utraty ustawień dla poszczególnych dźwięków."
 }

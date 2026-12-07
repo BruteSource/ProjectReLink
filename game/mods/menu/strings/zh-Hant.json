@@ -1055,5 +1055,6 @@
  "Saves a picture of the game, without this menu, in the game folder's screenshots folder.": "將不含此選單的遊戲畫面儲存到遊戲資料夾的 screenshots 資料夾中。",
  "Screenshot key": "截圖鍵",
  "Sharpens the 3D under the HUD while DLSS or DLAA draws it. 40% by default; too much shows halos.": "在 DLSS 或 DLAA 繪製時銳利化 HUD 下方的 3D 畫面。預設 40%；過高會出現光暈。",
- "Switches between the window and fullscreen. Alt+Enter does too.": "在視窗和全螢幕之間切換。Alt+Enter 也可以。"
+ "Switches between the window and fullscreen. Alt+Enter does too.": "在視窗和全螢幕之間切換。Alt+Enter 也可以。",
+ "Plays the chosen game sounds on a DualSense's speaker. Turn off to play all of them on the TV without losing your per-sound choices.": "透過 DualSense 手把的揚聲器播放所選遊戲聲音。關閉後將全部改由電視播放，且不會遺失各項聲音的個別設定。"
 }
