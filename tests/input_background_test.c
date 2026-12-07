@@ -18,7 +18,7 @@ static int player_stamps;   /* (host/nn_hid.c player_used: the input the game me
 static uint64_t physical_buttons;
 static int physical_deck_builtin;   /* (the Deck's built-in controls give gameplay input: its mouse must not) */
 static int32_t physical_rstick;     /* (the right stick they give, which Steam's Desktop layout also drives the mouse with) */
-static int32_t physical_rystick;    /* (the right stick's Y alone: a fix reading only its X passed the X case, #3334) */
+static int32_t physical_rystick;    /* (the right stick's Y alone: a fix reading only its X passed the X case) */
 static int InterlockedExchange(int *p, int v) { int old = *p; *p = v; return old; }
 /* API spies must not collide with Windows SDK/import-library names. */
 #define GetCurrentProcessId fixture_GetCurrentProcessId
@@ -559,7 +559,7 @@ static void held_input_case(void) {
 /* With Mouse camera on Native, the camera's angles are the mouse's own, put back at every update, unless the player's
    right stick turns the camera (host/mouse_native.c hos_mouse_native_stick). Behind another window with Controller in
    background on, the pad's right stick reached the game but the native camera was never told, so it put its angles
-   back each frame and the camera only wiggled (ReLink #3334). Behind with the pads kept out, the player's pads don't
+   back each frame and the camera only wiggled. Behind with the pads kept out, the player's pads don't
    turn it (a script or the bridge still can): not a stick held at the last read in front. Through the real read_input. */
 static void background_stick_case(void) {
     const int32_t tilt = 20000;
@@ -588,7 +588,7 @@ static void background_stick_case(void) {
 
 /* The two other ways read_input leaves early behind another window now tell the native camera too: the control
    bridge's exclusive input (hos_control_input returning nonzero), and HOS_INPUT_EXCLUSIVE's scripted run. A right stick
-   on either turns the camera; centred, it does not (ReLink #3334). The script is HOS_INPUT_SCRIPT=0:RRIGHT/200 with
+   on either turns the camera; centred, it does not. The script is HOS_INPUT_SCRIPT=0:RRIGHT/200 with
    HOS_INPUT_EXCLUSIVE=1 (test_input_background.py). Through the real read_input. */
 static void background_stick_exclusive_case(void) {
     const int32_t tilt = 20000;

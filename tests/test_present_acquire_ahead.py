@@ -140,7 +140,7 @@ bool present_thread_on() { return true; }   // (on every PC since an earlier fix
 struct Lost {};
 int lost_reports = 0;
 [[noreturn]] void device_lost() { ++lost_reports; throw Lost{}; }
-void present_gate_signal_locked(uint64_t) {}   // (the present gate, #3298: off here, every hand-over's value 0)
+void present_gate_signal_locked(uint64_t) {}   // (the present gate: off here, every hand-over's value 0)
 int problems = 0;
 void problem(const char* what) {   // (the first 12 said)
     if (++problems <= 12) std::printf("FAIL (%s, %s): %s\n", PLATFORM, MODE, what);
@@ -315,7 +315,7 @@ void presenter_run() {   // (the presenter thread's turn: the present handed ove
     presenter_presented = false;
     const bool copied = true;
     VkResult res = model_present(index, sc);
-    if (!gate_signalled) gate_signal();   // (presenter_loop's, right after its present: the present gate, #3298)
+    if (!gate_signalled) gate_signal();   // (presenter_loop's, right after its present: the present gate)
     presenter_lk = &lk;
     struct Off { ~Off() { presenter_lk = nullptr; } } off;
 @@LOOP_TAIL@@

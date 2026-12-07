@@ -1533,7 +1533,7 @@ done:
     /* (relink, mouse_native.c) the keys and the pads are the right stick too: while they turn the camera, its angles are
        the native mouse's new start, so the two do not undo each other. On every way out, behind another window too: there
        the pads alone (Controller in background) turned it, and the native camera put its angles back each frame, so the
-       stick only wiggled it (ReLink #3334) */
+       stick only wiggled it */
     hos_mouse_native_stick(stick[2] != 0 || stick[3] != 0);
     return;   /* (the report still needs this snapshot for oc_pad_word) */
 }

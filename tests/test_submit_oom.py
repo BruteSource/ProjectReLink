@@ -197,7 +197,7 @@ struct VkSemaphoreSubmitInfo { int sType; VkSemaphore semaphore; uint64_t value;
 struct VkSubmitInfo2 { int sType; uint32_t waitSemaphoreInfoCount; const VkSemaphoreSubmitInfo* pWaitSemaphoreInfos; };
 typedef void* VkFence;
 typedef void* VkQueue;
-// (the present gate, #3298, cut out: never armed here, so submit_or_retry adds no wait)
+// (the present gate, cut out: never armed here, so submit_or_retry adds no wait)
 static VkSemaphore present_gate = nullptr;
 static std::atomic<uint64_t> present_gate_pending{0};
 static struct { VkQueue queue = nullptr; } dev;

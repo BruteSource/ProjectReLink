@@ -163,7 +163,7 @@ class Packs(unittest.TestCase):
 
     def test_a_named_dev_cargo_refreshes_a_ready_tree_shaders(self):
         """A developer who names no cargo on the PATH but names one for dev.py's own crates (RELINK_DEV_CARGO) still has
-        the tree's gen/shaders refreshed, as #2822 meant, even with a ready RELINK_BUILD named; the game's cargo
+        the tree's gen/shaders refreshed, as an earlier change meant, even with a ready RELINK_BUILD named; the game's cargo
         (RELINK_CARGO) is never asked for dev.py's crates"""
         args = self.d / "dev-cargo-args"
         dev_c = self.d / "dev-cargo"

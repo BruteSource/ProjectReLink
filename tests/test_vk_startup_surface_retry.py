@@ -1,4 +1,4 @@
-"""Windows Vulkan startup retries transient VK_ERROR_UNKNOWN (-13) on surface-caps query (#2348).
+"""Windows Vulkan startup retries transient VK_ERROR_UNKNOWN (-13) on surface-caps query.
 
 On Windows AMD dGPUs (RX 9070 XT), vkGetPhysicalDeviceSurfaceCapabilitiesKHR can transiently
 return VK_ERROR_UNKNOWN (-13) immediately after window/surface creation on startup. The startup

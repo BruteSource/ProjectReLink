@@ -2559,7 +2559,7 @@ void auto_profile() {
 }
 
 #ifdef _WIN32
-// (relink, #2348) AMD Windows drivers can transiently return VK_ERROR_UNKNOWN (-13) from
+// (relink) AMD Windows drivers can transiently return VK_ERROR_UNKNOWN (-13) from
 // vkGetPhysicalDeviceSurfaceCapabilitiesKHR right after window/surface creation. Retry bounded
 // (3 x 50 ms) on startup only, releasing present_image_mu across the sleep so mkwvk_close_asked
 // is never stalled and checking dev.closing on every attempt.

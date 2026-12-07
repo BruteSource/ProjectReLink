@@ -54,7 +54,7 @@ def check_source():
 
 # (mirror_budget()'s rule, cut from vk_memory.cpp, compiled where uint64_t is unsigned long, as on Linux (LP64): its returns must
 # all be one type, or the lambda's return type is not deduced and the renderer does not build there. Main did not build on Linux
-# after #3331 returned 256ull (unsigned long long) beside (uint64_t)(v - 1); Windows and macOS, where uint64_t is unsigned long
+# after an earlier change returned 256ull (unsigned long long) beside (uint64_t)(v - 1); Windows and macOS, where uint64_t is unsigned long
 # long, built it. Then each case's value, run)
 RULE_CPP = r"""
 #include <cstdio>

@@ -1598,7 +1598,7 @@ fn a_click_at_the_hosted_pages_top_is_its_rows_and_opens_its_dropdown() {
     assert!(u.core.dropdown().is_none());
 }
 
-/// The Insert menu's Mods tab (#3348): the hosted page (mod 1) holds a Slot, another mod (2) fills it with a Choice (6)
+/// The Insert menu's Mods tab: the hosted page (mod 1) holds a Slot, another mod (2) fills it with a Choice (6)
 /// and six rows (11 on) under it, which its open list covers. The host's input at `p`, pressed and released.
 fn mods_tab_choice(u: &mut Ui) -> impl Fn([f32; 2], u32, u32) -> Input + use<> {
     mods_tab(u, plain_page(), ChoiceAt { over: 0, under: 6, nested: false }).1
@@ -1690,7 +1690,7 @@ fn mods_tab(u: &mut Ui, page: Value, c: ChoiceAt) -> (Key, impl Fn([f32; 2], u32
     (k, at)
 }
 
-/// #3348: a click on an option of a Choice in a slot's filler (a mod's setting in the Insert menu's Mods tab) chooses
+/// A click on an option of a Choice in a slot's filler (a mod's setting in the Insert menu's Mods tab) chooses
 /// it, as the keys do; the hosted page under the pointer is the filler's window, not another mod's over the list.
 #[test]
 fn a_click_on_an_option_of_a_choice_in_a_slots_filler_chooses_it() {
@@ -1711,7 +1711,7 @@ fn a_click_on_an_option_of_a_choice_in_a_slots_filler_chooses_it() {
     assert!(u.core.dropdown().is_none(), "closed");
 }
 
-/// #3348: the pointer over the open list of a filler's Choice is the list's: its cursor follows it, and the filler's
+/// The pointer over the open list of a filler's Choice is the list's: its cursor follows it, and the filler's
 /// rows under the list are not hovered.
 #[test]
 fn the_pointer_over_the_list_of_a_choice_in_a_slots_filler_is_the_lists() {
@@ -1724,7 +1724,7 @@ fn the_pointer_over_the_list_of_a_choice_in_a_slots_filler_is_the_lists() {
     assert_eq!(u.core.dropdown_cursor(), Some(3), "the cursor under the pointer");
 }
 
-/// #3348's rule kept: where another mod's window is over the open list of a Choice in a window's slot filler, the
+/// The rule kept: where another mod's window is over the open list of a Choice in a window's slot filler, the
 /// pointer there is that window's (its row hovered), and a click there chooses nothing.
 #[test]
 fn another_mods_window_over_the_list_of_a_fillers_choice_has_the_pointer() {
@@ -1772,7 +1772,7 @@ fn another_mods_window_over_the_list_of_a_fillers_choice_has_the_pointer() {
     assert!(u.core.dropdown().is_none(), "closed");
 }
 
-/// #3348, as deep as fillers go: a click on an option of a Choice in a filler of the Mods tab's own slot (a third mod's
+/// As deep as fillers go: a click on an option of a Choice in a filler of the Mods tab's own slot (a third mod's
 /// page in it) chooses it too.
 #[test]
 fn a_click_on_an_option_of_a_choice_in_a_fillers_filler_chooses_it() {
@@ -1812,7 +1812,7 @@ fn scroll_box(u: &Ui) -> [f32; 4] {
     [v[0] * s, v[1] * s, (v[0] + v[2]) * s, (v[1] + v[3]) * s]
 }
 
-/// #3348: a filler's list is drawn cut to what its slot shows (the menu's Scroll): the part of it the Scroll hides is
+/// A filler's list is drawn cut to what its slot shows (the menu's Scroll): the part of it the Scroll hides is
 /// not the list's but the page's under it. Here the Scroll shows less of the Choice than a row of its list, so the list
 /// is all outside it: the pointer there hovers the page's control and a click there chooses nothing.
 #[test]
@@ -1834,7 +1834,7 @@ fn the_part_of_a_fillers_list_its_slot_hides_has_no_pointer() {
     assert!(u.core.dropdown().is_none(), "closed");
 }
 
-/// #3348: the list of a filler's Choice low in the menu's Scroll turns up, inside the card and the Scroll (which it is
+/// The list of a filler's Choice low in the menu's Scroll turns up, inside the card and the Scroll (which it is
 /// drawn cut to), rather than run down out of it over the page's control below; its options are then the pointer's.
 #[test]
 fn the_list_of_a_fillers_choice_low_in_its_scroll_turns_up_inside_it() {
