@@ -493,9 +493,14 @@ def main():
     finish = block(draw, 'static void finish_upscale_picture(')
     stub_if = block(draw, 'if ((!cp || cp->failed || slow_network) && upscale_stub(')
     stub_finish = between(stub_if, 'if (stub_picture)', 'return void(st_dispatches++);')
+    # (relink: the stub's key, worked out on the line before the branch since upscale_stub takes it; frame generation, which the
+    # branch tells of the picture, off here)
+    key_line = next(line.strip() for line in draw.splitlines() if 'const uint64_t stub_key = ' in line)
     body = (body + '\n' + finish + '\n'
+            'static bool framegen_on() { return false; }\n'
+            'template <class... A> static void temporal_note_scene_upscale(A&&...) {}\n'
             'static void dispatch_stub_branch(VkCommandBuffer cmd, const NvnState &s, const StubProg *cp, bool slow_network) {\n'
-            + stub_if + '\n}\n'
+            + key_line + '\n' + stub_if + '\n}\n'
             'static void finish_stub_only(VkCommandBuffer cmd) {\n'
             + stub_finish + '\n}\n')
     env = os.environ.copy()

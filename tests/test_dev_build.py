@@ -42,8 +42,9 @@ def installed(test, tree=None):
     def run(cmd, **kw):
         ran.append(cmd)
         return subprocess.CompletedProcess(cmd, 0, "", "")
-    with mock.patch.object(packs, "cargo", return_value="cargo"), mock.patch.object(packs.subprocess, "run", run), \
-            mock.patch.dict(os.environ):
+    # (relink: dev.py's own crates run with dev_cargo since it no longer takes RELINK_CARGO's: both stood in for)
+    with mock.patch.object(packs, "cargo", return_value="cargo"), mock.patch.object(packs, "dev_cargo", return_value="cargo"), \
+            mock.patch.object(packs.subprocess, "run", run), mock.patch.dict(os.environ):
         for name in ("RELINK_GLSLANG", "SHADERC_LIB_DIR"):
             os.environ.pop(name, None)
         env = db.toolchain() if tree is None else db.toolchain(tree)
