@@ -1453,6 +1453,10 @@ def lift_key(exefs, work, env):
     import standalone
     h = hashlib.sha1(sys.version.encode(), usedforsecurity=False)
     h.update(" ".join(sorted(standalone.implemented())).encode())
+    # (relink) and the entry hooks host/*.c defines, which the lift writes into the C of their functions (nx2/entry_hooks.py):
+    # a hook added there was compiled but never called, the lift kept as it was
+    import entry_hooks
+    h.update((" hooks " + " ".join(entry_hooks.hooked_symbols())).encode())
     # (each file named from its own base: the exefs and the work folder may be on another drive than the source, which relpath refuses)
     files = [(exefs, os.path.join(exefs, f)) for f in sorted(os.listdir(exefs))]
     if env.get("OOT_EXEFS_PATCHES"):   # (exefs mods: which patch changed which bytes, for the lift's lines; none without them)

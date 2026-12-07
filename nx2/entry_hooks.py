@@ -31,34 +31,48 @@ import a64_lift
 HOST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "host")
 # (the module whose definitions are hooked: the SDK's. A game module defining a symbol of the same name keeps its own)
 MODULE = "sdk"
-# ENTRY_HOOK_SYM(sym), or ENTRY_HOOK_SYM_FROM(sym, min): called only when x2 (the size) is min or more, tested in the line
-HOOK_RE = re.compile(r"^ENTRY_HOOK_SYM(?:\((\w+)\)|_FROM\((\w+),\s*(\d+)\))", re.M)
+# ENTRY_HOOK_SYM(sym), or ENTRY_HOOK_SYM_FROM(sym, min): called only when x2 (the size) is min or more, tested in the line;
+# (relink) or ENTRY_HOOK_SYM_AT(sym[, flag]): also given the function's guest entry (a hook that runs the lifted function
+# itself in its check mode), and asked only while the host byte `flag` is not 0 (host/sdk_maths.c: game_libm_active)
+HOOK_RE = re.compile(r"^ENTRY_HOOK_SYM(?:\((\w+)\)|_FROM\((\w+),\s*(\d+)\)|_AT\((\w+)(?:,\s*([A-Za-z_]\w*))?\))", re.M)
 
 _installed = False
 
 
 def hooks(host=HOST):
-    """{symbol: the smallest size (x2) the hook is called for, 0 for any} of the hooks host/*.c defines"""
+    """{symbol: (the smallest size (x2) the hook is called for, 0 for any; whether it is given the entry; its enable byte
+    or None)} of the hooks host/*.c defines"""
     out = {}
     for f in sorted(os.listdir(host)):
         if f.endswith(".c"):
             with open(os.path.join(host, f), encoding="utf-8", errors="replace") as fh:
-                for plain, sym, least in HOOK_RE.findall(fh.read()):
-                    out[plain or sym] = int(least) if sym else 0
+                for plain, sym, least, at, flag in HOOK_RE.findall(fh.read()):
+                    if at:
+                        out[at] = (0, True, flag or None)
+                    else:
+                        out[plain or sym] = (int(least) if sym else 0, False, None)
     return out
 
 
 def hooked_symbols(host=HOST):
-    """The symbols host/*.c defines ENTRY_HOOK_SYM hooks for, sorted, each with its size gate (memset>=8)"""
-    return sorted(s if not n else "%s>=%d" % (s, n) for s, n in hooks(host).items())
+    """The symbols host/*.c defines ENTRY_HOOK_SYM hooks for, sorted, each with its size gate (memset>=8), entry (@entry)
+    and enable byte (?flag): part of the lift's key (nx2/make_game.py lift_key), the lines being in the lifted C"""
+    return sorted(s + (">=%d" % n if n else "") + ("@entry" if at else "") + ("?" + flag if flag else "")
+                  for s, (n, at, flag) in hooks(host).items())
 
 
-def line(sym, least=0):
+def line(sym, least=0, entry=None, flag=None):
     """The C a hooked function starts with. With a size gate the call is made only from it on (x2 >= least): the smaller
-    calls go on into the lifted function at the cost of one compare"""
+    calls go on into the lifted function at the cost of one compare. With entry the hook is also given the function's
+    guest address; with flag it is asked only while that host byte is not 0 (one relaxed load)"""
     gate = "c->x[2] >= %dULL && " % least if least else ""
-    return ("    { extern int entry_sym_%s(Ctx *A64_NOESC); if (%sentry_sym_%s(c)) return; }   "
-            "/* (nx2/entry_hooks.py: host's %s first) */" % (sym, gate, sym, sym))
+    decl = "extern int entry_sym_%s(Ctx *A64_NOESC%s);" % (sym, ", uint64_t" if entry is not None else "")
+    if flag:
+        decl += " extern unsigned char %s;" % flag
+        gate += "__atomic_load_n(&%s, __ATOMIC_RELAXED) && " % flag
+    args = "c, 0x%xULL" % entry if entry is not None else "c"
+    return ("    { %s if (%sentry_sym_%s(%s)) return; }   "
+            "/* (nx2/entry_hooks.py: host's %s first) */" % (decl, gate, sym, args, sym))
 
 
 def add(lifter, img, host=HOST):
@@ -69,7 +83,7 @@ def add(lifter, img, host=HOST):
     if table is None:
         table = lifter.entry_hooks = {}
     found, notes = {}, []
-    for sym, least in sorted(hooks(host).items()):
+    for sym, (least, at, flag) in sorted(hooks(host).items()):
         hit = img.exports.get(sym)
         if not hit:
             notes.append("%s: no module defines it" % sym)
@@ -83,7 +97,7 @@ def add(lifter, img, host=HOST):
         elif addr not in lifter.entries:
             notes.append("%s: %#x is no entry of the lift" % (sym, addr))
         else:
-            table[addr] = line(sym, least)
+            table[addr] = line(sym, least, addr if at else None, flag)
             lifter.no_local.add(addr)
             found[sym] = addr
     print("entry hooks: %d of %d (%s)%s" % (

@@ -28,7 +28,9 @@ With Longshot's game logic, mod system and menu (December 2026) it also includes
 MIT, with the notices oxc's code comes with in `THIRD-PARTY-LICENSE`), shaderc with glslang, SPIRV-Tools and SPIRV-Headers
 (their notices in `third_party/shaderc`: Apache-2.0, BSD-3-Clause, BSD-2-Clause and MIT), the OpenXR headers
 (`third_party/openxr`, Apache-2.0 OR MIT), NVIDIA Streamline's headers (`third_party/streamline`, MIT), Intel XeSS's API
-headers (`third_party/xess`, MIT) and the Atkinson Hyperlegible Next font (`third_party/fonts`, SIL Open Font License 1.1),
+headers (`third_party/xess`, MIT), the Atkinson Hyperlegible Next font (`third_party/fonts`, SIL Open Font License 1.1),
+Arm optimized-routines' maths (`third_party/arm-optimized-routines`, MIT OR Apache-2.0 WITH LLVM-exception) and musl's
+(`third_party/musl`, MIT, with Sun's notices for the code musl takes from FreeBSD in `game/crates/libm/SUN-NOTICES`),
 and Rust crates from crates.io under their own licenses (MIT, Apache-2.0 and others: `Cargo.lock` lists them); each keeps its
 copyright notices and license in its folder or package. TOTKPort's notice for the parts of `host/` and `builder/rt` after
 a64-kit is `host/NOTICE.TOTKPort.md`.
