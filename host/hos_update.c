@@ -16,6 +16,30 @@ static int safe_tag(const char *s) {
         if (!isalnum((unsigned char)s[i]) && !strchr("._+-", s[i])) return 0;
     return 1;
 }
+
+/* (relink) whether the release tag is newer than the folder's: the numbers of "v0.7.9.5" are compared in turn, and with the
+   same numbers a tag with a suffix ("-rc1") comes before the one without. A folder ahead of the latest release (a test
+   build, a prerelease) is never asked to go back. Tags that are not numbers compare as different, as before */
+static int tag_newer(const char *tag, const char *have) {
+    const char *a = tag, *b = have;
+    if (*a == 'v' || *a == 'V') a++;
+    if (*b == 'v' || *b == 'V') b++;
+    if (!isdigit((unsigned char)*a) || !isdigit((unsigned char)*b)) return strcmp(tag, have) != 0;
+    for (;;) {
+        unsigned long x = 0, y = 0;
+        while (isdigit((unsigned char)*a)) x = x * 10 + (unsigned long)(*a++ - '0');
+        while (isdigit((unsigned char)*b)) y = y * 10 + (unsigned long)(*b++ - '0');
+        if (x != y) return x > y;
+        const int ma = *a == '.' && isdigit((unsigned char)a[1]), mb = *b == '.' && isdigit((unsigned char)b[1]);
+        if (ma && mb) {
+            a++, b++;
+            continue;
+        }
+        if (ma != mb) return ma; /* v0.7.9.5 vs v0.7.9: the longer one is newer */
+        if (!*a != !*b) return !*a; /* same numbers: the one with no suffix is newer */
+        return strcmp(a, b) > 0;
+    }
+}
 #endif
 
 #ifdef _WIN32
@@ -111,7 +135,7 @@ void hos_update_check(void) {
         return;
     }
     fprintf(stderr, "update: this folder is %s, the latest release is %s\n", have, tag);
-    if (!strcmp(tag, have) || !strcmp(tag, skipped)) return;
+    if (!tag_newer(tag, have) || !strcmp(tag, skipped)) return;
 
     wchar_t wtag[128], whave[128], wbuilder[MAX_PATH], text[2048];
     MultiByteToWideChar(CP_UTF8, 0, tag, -1, wtag, 128);
@@ -279,7 +303,7 @@ void hos_update_check(void) {
         return;
     }
     fprintf(stderr, "update: this folder is %s, the latest release is %s\n", have, tag);
-    if (!strcmp(tag, have) || !strcmp(tag, skipped)) return;
+    if (!tag_newer(tag, have) || !strcmp(tag, skipped)) return;
     snprintf(path, sizeof path, "%srelink_version.txt", dir);
     const int has_builder = installed_builder(builder, sizeof builder) ||
                             (read_value(path, "builder", builder, sizeof builder) && access(builder, X_OK) == 0);
