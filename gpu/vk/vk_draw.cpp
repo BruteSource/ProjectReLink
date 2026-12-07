@@ -16708,6 +16708,46 @@ int turf_stats(MkwVkTurfStats* out) {
     return 1;
 }
 
+// (relink) In the parallel replay's dry pass, in stream order on the replay thread: the images this draw or dispatch writes
+// marked as the GPU's (texture_written) before any worker runs. Workers record out of order, and that mark was made as each
+// reached its draw: one ahead of it sampled a render target or compute output as never written and uploaded stale guest
+// memory over it, an upload that runs after the earlier segment's work (a lit scene gone black or white for a frame in
+// motion). A draw with the targets of the draw before is skipped, within one dry pass only: dry_marks_begin forgets them, as
+// a target made again since (its texture retired at the present between) at the same addresses must be marked again.
+// RX_VK_NO_DRY_MARKS=1: none (a test)
+static thread_local bool dry_last_valid = false;
+void dry_marks_begin() { dry_last_valid = false; }
+void dry_mark_written(NvnState& s, bool compute, bool first) {
+    static const bool off = env_on("RX_VK_NO_DRY_MARKS");
+    if (off) return;
+    if (!compute) {
+        static thread_local decltype(s.rt) last;
+        if (!first && dry_last_valid && !std::memcmp(&last, &s.rt, sizeof last)) return;
+        dry_last_valid = true;
+        std::memcpy((void*)&last, (const void*)&s.rt, sizeof last);
+        const Targets at = targets(s);
+        for (int i = 0; i < at.n; i++)
+            if (at.color[i]) texture_written(at.color[i], "the dry pass (a draw's target)");
+        if (at.depth) texture_written(at.depth, "the dry pass (a draw's depth)");
+        return;
+    }
+    const uint8_t types[8]{};
+    const Program* p = program_for(s, ProgramKind::Compute, types);
+    if (!p || !p->ready.load(std::memory_order_acquire) || p->failed) return;
+    for (const Stage& st : p->stages)
+        for (const auto& d : st.info.image_descriptors) {
+            if (!d.is_written) continue;
+            const VkImageViewType vt = view_type(d.type);
+            for (uint32_t k = 0; k < d.count; k++) {
+                const uint32_t handle = handle_of(s, st, d, k);
+                Texture* tex = nullptr;
+                uint32_t level = 0;
+                if (handle && texture_view_of(handle, vt, ViewUse::Storage, image_format(d.format), &tex, &level) && tex)
+                    texture_written(tex, "the dry pass (a dispatch's storage image)");
+            }
+        }
+}
+
 void draw_stats(int64_t* draws, int64_t* skipped, int64_t* dispatches, int64_t* pipes) {
     *draws = st_draws, *skipped = st_skipped, *dispatches = st_dispatches, *pipes = st_pipelines.load();
 }

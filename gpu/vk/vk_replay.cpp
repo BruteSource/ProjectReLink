@@ -1074,9 +1074,13 @@ void occ_state_copied(NvnState& s) {
     s.occ_on = false, s.occ_overflow = false, s.occ_color = false;
     s.occ_first = s.occ_next;
 }
-/// A samples-passed reset (NOP_RESET_COUNTER): a run begins; one still open had no report: its queries are freed
+/// A samples-passed reset (NOP_RESET_COUNTER): a run begins; one still open had no report: its queries are freed. A parallel
+/// replay's worker numbers as the dry pass did and frees nothing
+// (relink: the parallel replay's modes, declared here for the counters' helpers; see "parallel replay" below)
+enum class Mode { Serial, Dry, Worker };
+thread_local Mode rmode = Mode::Serial;
 void occ_counter_reset(NvnState& s, uint64_t value) {
-    if (s.occ_on && s.occ_next > s.occ_first)
+    if (s.occ_on && s.occ_next > s.occ_first && rmode != Mode::Worker)
         occ_pending.push_back({0, 0, s.occ_first, s.occ_next - s.occ_first, value, rec_part_next});
     s.occ_on = s.occ_next < s.occ_limit;
     s.occ_first = s.occ_next;
@@ -1283,7 +1287,8 @@ bool occ_all() {
     static const bool on = getenv("RX_VK_OCC_QUERIES") && atoi(getenv("RX_VK_OCC_QUERIES")) == 2;
     return on;
 }
-/// A draw's query while a run counts
+/// A draw's query while a run counts: numbered in every mode (the stream's numbering), attached only where it is recorded (not
+/// in a parallel replay's dry pass)
 void occ_take(NvnState& s, DrawArgs& da) {
     if (!s.occ_on || !s.render_enabled || s.raster_discard) return;
     // (only runs of depth-only draws are counted: the game's bounding boxes. A run with a draw that writes colour stays
@@ -1297,6 +1302,7 @@ void occ_take(NvnState& s, DrawArgs& da) {
         return;
     }
     const uint64_t q = s.occ_next++;
+    if (rmode == Mode::Dry) return;
     da.occ_pool = occ_pool, da.occ_query = (uint32_t)(q % kOccPool);
     if (occ_host) occ_part_lo = std::min(occ_part_lo, q), occ_part_hi = std::max(occ_part_hi, q + 1);
 }
@@ -1606,7 +1612,12 @@ std::unordered_map<uint64_t, NvnState> qstates;
 std::unordered_map<const NvnState*, std::array<uint64_t, 8>> q_ubo_gens;
 NvnState* cur_state = &state;
 uint64_t* cur_ubo_gen = state_ubo_gen_arr.data();
+// (relink) a parallel replay's segment: the copy of the state its worker records from, and that copy's generations (as they
+// were at the segment's start), the thread's own: never in q_ubo_gens, which another thread may change
+thread_local const NvnState* tl_seg_state = nullptr;
+thread_local std::array<uint64_t, 8> tl_seg_ubo_gen{};
 uint64_t* ubo_gen_for(const NvnState& s) {
+    if (&s == tl_seg_state) return tl_seg_ubo_gen.data();
     if (&s == cur_state) return cur_ubo_gen;
     if (&s == &state) return state_ubo_gen_arr.data();
     return q_ubo_gens[&s].data();
@@ -1858,7 +1869,24 @@ bool ub_maybe(uint64_t addr, uint64_t n) {
 }
 thread_local uint64_t ub_gen = 0;   // (each recording thread's: its draws' overlays change with what it passed)
 
-thread_local size_t ub_limit = SIZE_MAX;   // (the uniform updates a thread's reads see: all of them; 0 on a background thread, ub_thread_off)
+thread_local size_t ub_limit = SIZE_MAX;   // (the uniform updates a thread's reads see: all of them; 0 on a background thread,
+                                           // ub_thread_off; a parallel replay's worker: those before its place in the stream)
+
+// ---- (relink) parallel replay (RX_VK_PARALLEL, off by default): a pass over a big command buffer's ops on the replay thread
+// keeps only the state and what has to happen in stream order (counter reports and the render conditions that read them,
+// uniform updates, event values); segments of it are then recorded from the state there, each into a command buffer of its
+// own, submitted in order (replay_handle). Serial: the replay as ever; Dry: that pass; Worker: a segment's recording ----
+thread_local size_t cond_at = 0;   // (a worker: the next render condition's result)
+std::vector<uint8_t> par_conds;    // (the render conditions' results, in stream order: the dry pass's)
+struct ParPoint {
+    const uint8_t* p;
+    NvnState s;
+    std::array<uint64_t, 8> ubo_gen;   // (the state's uniform binding generations there: ubo_gen_for)
+    size_t ub, cond;
+    int64_t work;
+};
+std::vector<ParPoint> par_points;   // (every 64 draws and dispatches of the dry pass)
+int64_t dry_work = 0;
 size_t ub_first_of_recording = 0;  // (the current recording's first entry)
 uint64_t rec_value_now = 0;
 
@@ -1894,6 +1922,7 @@ uint64_t ub_generation() {
     return ub_gen;
 }
 const uint64_t* state_ubo_gen(const NvnState& s) {
+    if (&s == tl_seg_state) return tl_seg_ubo_gen.data();
     if (&s == cur_state) return cur_ubo_gen;
     if (&s == &state) return state_ubo_gen_arr.data();
     auto it = q_ubo_gens.find(&s);
@@ -2216,6 +2245,7 @@ thread_local const uint8_t* mesh_rescan_at = nullptr;   // (the op the last scan
 /// game's)
 void mesh_conv_at_barrier(VkCommandBuffer cmd, const uint8_t* next, const uint8_t* end, bool after_op = false) {
     mesh_rescan_at = nullptr;
+    if (rmode == Mode::Dry) return;   // (a parallel replay's dry pass records nothing: its segments convert theirs)
     if (!mesh_conv_batching()) return mesh_conv_batch(cmd, nullptr, 0);
     // (records no GPU write to buffer memory in stream order: state, binds, draws (one whose program writes memory drops the
     // batch as it is drawn: vk_draw.cpp), attachment clears (images), uniform updates (kept in the replay's list, written to
@@ -2254,19 +2284,22 @@ bool op_is_work(uint32_t op) {
 
 void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const TurfActorSnapshot& turf_actor,
             const uint8_t* end = nullptr) {
+    // (a parallel replay: its dry pass applies the state and what happens in stream order, a worker records its segment)
+    const Mode mode = rmode;
+    const bool dry = mode == Mode::Dry, worker = mode == Mode::Worker, serial = mode == Mode::Serial;
     // (RX_VK_LOG_RB_WRITERS, RX_VK_READBACK_EARLY: each op said, as the writer of what it writes)
     static const bool rb_writers = rb_writers_on(), early = readback_early_on(), note_ops = rb_writers || early;
     for (;;) {
         if (p == end) return;
         nvn_op_hdr h;
         std::memcpy(&h, p, sizeof h);
-        if (note_ops) memory_writer_note(h.op, 0);
+        if (note_ops && serial) memory_writer_note(h.op, 0);
         bool split_after = false;   // (RX_VK_READBACK_EARLY: an update of uniforms the CPU reads back: its part ends after it)
         const uint8_t* a = p + 8;
         const uint32_t avail = h.size - 8;
         // (the part's end maybe_split asked for: here, right before a draw with a vertex stage that will be recorded, so that
         // the next part begins with it and not with a mesh draw or a dispatch)
-        if (part_end_wanted && (h.op == NOP_DRAW || h.op == NOP_DRAW_IDX || h.op == NOP_DRAW_INDIRECT) &&
+        if (serial && part_end_wanted && (h.op == NOP_DRAW || h.op == NOP_DRAW_IDX || h.op == NOP_DRAW_INDIRECT) &&
             s.render_enabled && !s.raster_discard)
             split_part(cmd);
         switch (h.op) {
@@ -2275,13 +2308,14 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const TurfActor
         // ---- memory the stream writes: on the GPU timeline ----
         case NOP_SIGNAL_EVENT: {
             const auto e = payload<nvn_p_signal>(a, avail);
-            {   // (in stream order)
+            if (!worker) {   // (in stream order: not a parallel replay's worker, whose dry pass did it)
                 ev_cpu_apply();
                 auto it = ev_values.find(e.gpu);
                 uint32_t old = it != ev_values.end() ? it->second : 0;
                 if (it == ev_values.end()) host->gpu_read(e.gpu, &old, 4);
                 ev_values[e.gpu] = e.mode == NVN_EVENT_SIGNAL_MODE_ADD ? old + e.value : e.value;
             }
+            if (dry) break;
             uint32_t v = e.value;
             if (e.mode == NVN_EVENT_SIGNAL_MODE_ADD) {   // (the add on the CPU's view: events are few and in order)
                 uint32_t old = 0;
@@ -2295,6 +2329,7 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const TurfActor
             break;
         }
         case NOP_WAIT_EVENT: {   // (a wait for an event another queue's work signals: submit_job orders them)
+            if (worker) break;   // (the dry pass met it, or its segments end here)
             const auto w = payload<nvn_p_wait_event>(a, avail);
             ev_cpu_apply();
             const uint32_t have = event_value_in(ev_values, w.gpu);
@@ -2321,8 +2356,10 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const TurfActor
         }
         case NOP_REPORT_COUNTER: {
             const auto c = payload<nvn_p_counter>(a, avail);
-            // (relink) the run of occlusion queries this report counts (RX_VK_OCC_QUERIES), closed
+            // (relink) the run of occlusion queries this report counts (RX_VK_OCC_QUERIES), closed in every mode: a parallel
+            // replay's worker numbers its queries as the dry pass did
             const OccRun occ_run = occ_close(s, (uint32_t)c.type == NVN_COUNTER_TYPE_SAMPLES_PASSED);
+            if (worker) break;   // (written by the dry pass, in stream order)
             const bool flag_written = (c.type & NVN_COUNTER_WRITTEN) != 0;   // (a clear flag: nvn_native.c wrote it as it was recorded)
             const bool samples = (uint32_t)c.type == NVN_COUNTER_TYPE_SAMPLES_PASSED;
             // (timestamps on the guest tick clock in counter ticks (19.2 MHz, nvnDeviceGetTimestampInNanoseconds
@@ -2376,6 +2413,8 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const TurfActor
             break;
         }
         case NOP_COPY_B2B: {
+            if (dry) break;
+            ParLock lk;
             const auto c = payload<nvn_p_copy_bb>(a, avail);
             BufferRef src = gpu_buffer_bind(c.src, c.size, false), dst = gpu_buffer_bind(c.dst, c.size, true);
             {   // (RX_VK_WATCH_RANGE=<lo>:<hi>: buffer copies into it or out of it, 400 lines)
@@ -2421,12 +2460,14 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const TurfActor
             // was behind: lights and whole rooms switched off by their conditions for a frame. clear_cpu_max_bytes=1, the value plus one: on the GPU)
             static const uint64_t cpu_max = settings_start().clear_cpu_max_bytes > 0 ? (uint64_t)settings_start().clear_cpu_max_bytes - 1 : 256;   // (0 Auto, else n + 1)
             const bool in_stream = c0.size && c0.size <= cpu_max;
-            if (in_stream) {
+            if (in_stream && !worker) {   // (a parallel replay: the dry pass's, in stream order)
                 uint32_t words[64];
                 for (auto& w : words) w = c0.value;
                 // (not past words: RX_VK_CLEAR_CPU_MAX can ask for more than its 256 bytes)
                 if (guest_cpu_write(c0.dst, words, std::min<uint64_t>(c0.size, sizeof words))) ub_gen++;
             }
+            if (dry) break;
+            ParLock lk;
             const auto c = c0;
             if (!c.size) break;
             end_pass(cmd);
@@ -2446,12 +2487,25 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const TurfActor
             }
             break;
         }
-        case NOP_COPY_B2T: copy_b2t(cmd, s, payload<nvn_p_copy_bt>(a, avail), true); break;
-        case NOP_COPY_T2B: copy_b2t(cmd, s, payload<nvn_p_copy_bt>(a, avail), false); break;
-        case NOP_COPY_T2T: copy_t2t(cmd, s, payload<nvn_p_copy_tt>(a, avail)); break;
-        case NOP_CLEAR_TEX: clear_tex(cmd, s, payload<nvn_p_clear_tex>(a, avail)); break;
+        case NOP_COPY_B2T: if (!dry) { ParLock lk; copy_b2t(cmd, s, payload<nvn_p_copy_bt>(a, avail), true); } break;
+        case NOP_COPY_T2B: if (!dry) { ParLock lk; copy_b2t(cmd, s, payload<nvn_p_copy_bt>(a, avail), false); } break;
+        case NOP_COPY_T2T: {
+            ParLock lk;
+            // (a parallel replay's dry pass marks the copy's destination as the GPU's, as a draw marks its targets: a later
+            // segment that samples it must not upload guest memory over it)
+            if (dry) dry_mark_copy_target(payload<nvn_p_copy_tt>(a, avail));
+            else copy_t2t(cmd, s, payload<nvn_p_copy_tt>(a, avail));
+            break;
+        }
+        case NOP_CLEAR_TEX: if (!dry) { ParLock lk; clear_tex(cmd, s, payload<nvn_p_clear_tex>(a, avail)); } break;
         case NOP_UPDATE_UB: {
             const auto u = payload<nvn_p_update_ub>(a, avail);
+            if (worker) {   // (appended by the dry pass: the draws after it read it from here on)
+                // (counted only when the dry pass appended it (the same test as below): an update of no bytes, or of more than
+                // the stream holds, is not in ub_updates, and counting it moved every later draw of the segment one update ahead)
+                if (u.size && u.size <= avail - sizeof u) ub_limit++, ub_gen++;
+                break;
+            }
             if (dump_on() && u.size && u.size <= avail - sizeof u) {   // (in a dump: each update, its first words)
                 float f[12] = {};
                 std::memcpy(f, a + sizeof u, std::min<size_t>(sizeof f, u.size));
@@ -2640,6 +2694,11 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const TurfActor
             if (dump_on()) logf("vk: dump-op %03d RENDER_ENABLE %d", dump_seq(), (int)s.render_enabled);
             break;
         case NOP_RENDER_COND: {   // (read on the CPU for now; VK_EXT_conditional_rendering later)
+            if (worker) {   // (as the dry pass found it, with the reports before it written and none after)
+                s.render_enabled = cond_at < par_conds.size() ? par_conds[cond_at] != 0 : true;
+                cond_at++;
+                break;
+            }
             const auto r = payload<nvn_p_render_cond>(a, avail);
             uint64_t x = r.x, y = r.y;
             if (!r.snapped) {
@@ -2653,6 +2712,7 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const TurfActor
                 cond_ring[at] = {presents_now, r.addr, x, y, (int)r.mode, s.render_enabled};
                 if (always) s.render_enabled = true;
             }
+            if (dry) par_conds.push_back(s.render_enabled ? 1 : 0);
             if (dump_on())
                 logf("vk: dump-op %03d RENDER_COND mode %d at %#llx: %llu vs %llu: %s", dump_seq(), r.mode,
                      (unsigned long long)r.addr, (unsigned long long)x, (unsigned long long)y,
@@ -2676,6 +2736,7 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const TurfActor
             break;
         }
         case NOP_BARRIER: {
+            if (dry) break;
             const int32_t bits = payload<int32_t>(a, avail);
             {
                 std::lock_guard lk(st_barrier_flags_mu);
@@ -2689,13 +2750,19 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const TurfActor
         }
         // ---- work ----
         case NOP_CLEAR_COLOR:
-            if (s.render_enabled) {
+            // (a parallel replay's dry pass: a clear marks its pass's targets as the GPU's, as a draw does (dry_mark_written).
+            // Left to the worker that reaches it, a target cleared in one segment and sampled in a later one recorded first was
+            // still "never written" there: that segment uploaded what the target's memory held, an upload that runs after the
+            // clear (one-frame flashes))
+            if (s.render_enabled && dry) dry_mark_written(s, false, true);
+            if (s.render_enabled && !dry) {
                 const auto c = payload<nvn_p_clear_color>(a, avail);
                 clear_color_target(cmd, s, c.index, c.rgba, (uint32_t)c.mask);
             }
             break;
         case NOP_CLEAR_DS:
-            if (s.render_enabled) {
+            if (s.render_enabled && dry) dry_mark_written(s, false, true);   // (as NOP_CLEAR_COLOR above)
+            if (s.render_enabled && !dry) {
                 const auto c = payload<nvn_p_clear_ds>(a, avail);
                 clear_depth_stencil(cmd, s, c.depth, c.depth_mask != 0, (uint32_t)c.stencil, (uint32_t)c.stencil_mask);
             }
@@ -2703,11 +2770,11 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const TurfActor
         case NOP_DRAW: {
             const auto d = payload<nvn_p_draw>(a, avail);
             DrawArgs da;
-            occ_take(s, da);   // (relink: RX_VK_OCC_QUERIES)
+            occ_take(s, da);   // (relink: RX_VK_OCC_QUERIES, numbered in a parallel replay's dry pass too)
             if (s.render_enabled && !s.raster_discard) {
                 da.prim = d.prim, da.first = d.first, da.count = d.count;
                 da.base_instance = d.base_instance, da.instances = d.instances;
-                draw(cmd, s, da);
+                if (!dry) draw(cmd, s, da);   // (relink: a parallel replay's dry pass numbers the query alone)
             }
             s.samples_passed += 16;
             break;
@@ -2715,12 +2782,12 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const TurfActor
         case NOP_DRAW_IDX: {
             const auto d = payload<nvn_p_draw_idx>(a, avail);
             DrawArgs da;
-            occ_take(s, da);   // (relink: RX_VK_OCC_QUERIES)
+            occ_take(s, da);   // (relink: RX_VK_OCC_QUERIES, numbered in a parallel replay's dry pass too)
             if (s.render_enabled && !s.raster_discard) {
                 da.prim = d.prim, da.indexed = true, da.itype = d.itype, da.count = d.count;
                 da.base_vertex = d.base_vertex, da.base_instance = d.base_instance, da.instances = d.instances;
                 da.ibuf = d.ibuf;
-                draw(cmd, s, da);
+                if (!dry) draw(cmd, s, da);   // (relink: a parallel replay's dry pass numbers the query alone)
             }
             s.samples_passed += 16;
             break;
@@ -2728,12 +2795,12 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const TurfActor
         case NOP_DRAW_INDIRECT: {
             const auto d = payload<nvn_p_draw_indirect>(a, avail);
             DrawArgs da;
-            occ_take(s, da);   // (relink: RX_VK_OCC_QUERIES)
+            occ_take(s, da);   // (relink: RX_VK_OCC_QUERIES, numbered in a parallel replay's dry pass too)
             if (s.render_enabled && !s.raster_discard) {
                 da.prim = d.prim, da.indexed = d.indexed != 0, da.itype = d.itype;
                 da.indirect = d.indirect, da.count_addr = d.count_addr, da.max = d.max, da.stride = d.stride;
                 da.ibuf = d.ibuf;
-                draw(cmd, s, da);
+                if (!dry) draw(cmd, s, da);   // (relink: a parallel replay's dry pass numbers the query alone)
             }
             s.samples_passed += 16;
             break;
@@ -2745,7 +2812,7 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const TurfActor
                 logf("vk: mesh draw kind %d: %d %d %d, indirect %#llx count %#llx max %d stride %d", d.kind, d.x, d.y,
                      d.z, (unsigned long long)d.indirect, (unsigned long long)d.count_addr, d.max, d.stride);
             DrawArgs da;
-            occ_take(s, da);   // (relink: RX_VK_OCC_QUERIES)
+            occ_take(s, da);   // (relink: RX_VK_OCC_QUERIES, numbered in a parallel replay's dry pass too)
             if (s.render_enabled && !s.raster_discard) {
                 da.mesh = true;
                 // (DrawMeshTasks(first, count): the count of task workgroups, as Eden draws NVN2's mesh draws; a
@@ -2754,14 +2821,14 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const TurfActor
                 if (d.kind == 0) da.first_task = d.x;   // (relink: the task programs add it, vk_draw.cpp's mesh_args)
                 da.indirect = d.indirect, da.count_addr = d.count_addr, da.max = d.max, da.stride = d.stride;
                 da.op = p;   // (RX_VK_MESH_CONV=2: mesh_conv_at_barrier's scan named it by this)
-                draw(cmd, s, da);
+                if (!dry) draw(cmd, s, da);   // (relink: a parallel replay's dry pass numbers the query alone)
             }
             s.samples_passed += 16;
             break;
         }
         case NOP_DISPATCH: {
             const auto d = payload<nvn_p_dispatch>(a, avail);
-            if (s.render_enabled) {
+            if (s.render_enabled && !dry) {
                 skip_tail_before_dispatch(cmd, s);
                 dispatch(cmd, s, (uint32_t)d.x, (uint32_t)d.y, (uint32_t)d.z, 0, turf_actor);
             }
@@ -2769,7 +2836,7 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const TurfActor
         }
         case NOP_DISPATCH_INDIRECT: {
             const auto d = payload<nvn_p_dispatch_indirect>(a, avail);
-            if (s.render_enabled) {
+            if (s.render_enabled && !dry) {
                 skip_tail_before_dispatch(cmd, s);
                 dispatch(cmd, s, 1, 1, 1, d.addr, turf_actor);
             }
@@ -2778,13 +2845,23 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const TurfActor
         default: break;
         }
         if (op_is_work(h.op)) {
-            if (rb_writers) memory_count_work();
-            maybe_split(cmd);
+            if (dry) {   // (a parallel replay: the targets the work writes are the GPU's from here, and every 64th a segment may start)
+                const bool compute = h.op == NOP_DISPATCH || h.op == NOP_DISPATCH_INDIRECT;
+                if (s.render_enabled && (compute || !s.raster_discard)) dry_mark_written(s, compute, dry_work == 0);
+                if (++dry_work % 64 == 0) {
+                    ParPoint q{p + h.size, s, {}, ub_updates.size(), par_conds.size(), dry_work};
+                    std::copy_n(ubo_gen_for(s), 8, q.ubo_gen.begin());
+                    par_points.push_back(std::move(q));
+                }
+            } else if (serial) {
+                if (rb_writers) memory_count_work();
+                maybe_split(cmd);
+            }
         }
         // (RX_VK_READBACK_EARLY: this op wrote a page the CPU reads back and has waited for: its part ends here, so the read
         // waits for the GPU's work up to its writer, not for the draws a part runs on to. At least early_gap draws into
         // a part: writers in a row (four dispatches within ten draws) end one part, not four, each end a submit and barriers)
-        if (early) {
+        if (early && serial) {
             // (readback_early_gap, RX_VK_READBACK_EARLY_GAP: 0 Auto, else n + 1)
             static const int64_t early_gap = settings_start().readback_early_gap > 0 ? settings_start().readback_early_gap - 1 : 16;
             if (split_after || memory_split_wanted()) early_split_pending = true;
@@ -2997,22 +3074,156 @@ void early_split(VkCommandBuffer& cmd) {
 #endif
     std::_Exit(3);
 }
-/// A command buffer of the submission from h (its start, or where it stopped at a wait), recorded on this thread.
+// ---- (relink) parallel replay: a command buffer's segments ----
+// (RX_VK_PARALLEL=<n>: 0 off, the default. 1: the dry pass, then the segments recorded one after another on the replay
+// thread, each its own part: the split's test, with no other thread. 2-8: that many threads record the segments.) A big
+// command buffer's replay is the render thread's frame: on a 6-core Ryzen 5 5500 it was 94-97% of a core in Castle Town's
+// market (13 ms a frame), the game's own main thread a third of one. Removed upstream after it lost 3-35% on PCs of 12 cores
+// and more, where the game's job threads, not the replay, held the frame; kept here off by default, to be measured.
+// Not with the recorder thread or the deferred recorder (RX_VK_RECORDER=thread or defer: one producer), the uniform
+// snapshot, nor the diagnostics that need one thread (dumps, the GPU profile, probes): those replay on one thread
+int par_threads() {
+    static const int n = [] {
+        const int want = par_threads_env();
+        if (!want) return 0;
+        const int m = rec::mode();
+        if (m == rec::THREAD || m == rec::DEFER) {
+            logf("vk: parallel replay (RX_VK_PARALLEL=%d) left off: the recorder is on (RX_VK_RECORDER=%s); RX_VK_RECORDER=off "
+                 "for it", want, m == rec::THREAD ? "thread" : "defer");
+            return 0;
+        }
+        if (uniform_snapshot_on()) {
+            logf("vk: parallel replay (RX_VK_PARALLEL=%d) left off: the uniform snapshot is on (RX_VK_UB_SNAPSHOT), whose guard "
+                 "could not see the GPU writes of the segments before", want);
+            return 0;
+        }
+        if (readback_early_on()) {
+            logf("vk: parallel replay (RX_VK_PARALLEL=%d) left off: RX_VK_READBACK_EARLY is on, whose reads wait for a part a "
+                 "segment's would not say", want);
+            return 0;
+        }
+        if (occ_copy_wanted()) {   // (its workers record the queries; the copies are made from one recording's range of them)
+            logf("vk: parallel replay (RX_VK_PARALLEL=%d) left off: the occlusion results are copied (occlusion_copy, Intel's "
+                 "Windows driver on a discrete GPU); occlusion_copy=Off for it", want);
+            return 0;
+        }
+        logf("vk: parallel replay (RX_VK_PARALLEL=%d): big command buffers in segments of ~%d draws and dispatches, %s", want,
+             std::max(32, getenv("RX_VK_PARALLEL_SEG") ? atoi(getenv("RX_VK_PARALLEL_SEG")) : 160),
+             want == 1 ? "recorded one after another on the replay thread (a test of the split)" : "recorded by threads");
+        return want;
+    }();
+    return n;
+}
+
+/// The draws and dispatches from p to its stream's end, counted without applying anything; stops at `most`
+int64_t stream_work(const uint8_t* p, int64_t most) {
+    int64_t n = 0;
+    for (;;) {
+        nvn_op_hdr h;
+        std::memcpy(&h, p, sizeof h);
+        if (h.op == NOP_END) return n;
+        if (op_is_work(h.op) && ++n >= most) return n;
+        p += h.size;
+    }
+}
+
+struct Segment {
+    const uint8_t *p, *end;
+    const NvnState* s;
+    const std::array<uint64_t, 8>* ubo_gen;
+    size_t ub, cond;
+};
+/// One segment recorded into cmd from the state at its start (any thread: the replay thread's own included)
+void record_segment(VkCommandBuffer& cmd, const Segment& g, const TurfActorSnapshot& turf_actor) {
+#ifdef TRACY_ENABLE
+    HT_SCOPE("record_segment");
+#endif
+    rmode = Mode::Worker;
+    NvnState s = *g.s;
+    tl_seg_state = &s, tl_seg_ubo_gen = *g.ubo_gen;
+    ub_limit = g.ub, cond_at = g.cond;
+    ub_gen++;
+    full_barrier(cmd, "barrier (a segment's start)");   // (after what the command buffers before it did)
+    replay(cmd, s, g.p, turf_actor, g.end);
+    end_pass(cmd);
+    full_barrier(cmd, "barrier (a segment's end)");
+    rmode = Mode::Serial;
+    tl_seg_state = nullptr;
+    ub_limit = SIZE_MAX;
+}
+
+/// A command buffer of the submission from h (its start, or where it stopped at a wait): on the replay thread alone
+/// (RX_VK_PARALLEL off, one too short for two segments, the diagnostics), or its dry pass there and its segments after it.
 /// may_stop: up to a wait not met, which it returns (null: the command buffer done)
 const uint8_t* replay_handle(VkCommandBuffer& cmd, const uint8_t* h, const TurfActorSnapshot& turf_actor, bool may_stop) {
     NvnState& state = *cur_state;
     suspend_at = nullptr;
     // (relink) the occlusion queries this command buffer may take (RX_VK_OCC_QUERIES), numbered from the counter all the
-    // queues share; the counter goes on from where the replay here left this state, however this returns
+    // queues share: set before a parallel replay's start state is copied, so its segments number theirs as the dry pass does;
+    // the counter goes on from where the replay here (or the dry pass) left this state, however this returns
     occ_begin_buffer(state, rec_cur_value, occ_open_oldest(&state));
     struct OccEnd {
         const NvnState& s;
         ~OccEnd() { occ_end_buffer(s); }
     } occ_end{state};
+    const int threads = par_threads();
+    static const int64_t per = std::max(32, getenv("RX_VK_PARALLEL_SEG") ? atoi(getenv("RX_VK_PARALLEL_SEG")) : 160);
+    if (!threads || !rec_cur || dump_on() || gprof_on() || probe_on() || stream_work(h, 2 * per) < 2 * per) {
+        suspend_ok = may_stop;
+        replay(cmd, state, h, turf_actor);
+        suspend_ok = false;
+        return suspend_at;
+    }
+    // the dry pass: the state at every 64 draws and dispatches, the render conditions, the uniform updates, the targets written
+    const auto t_dry0 = std::chrono::steady_clock::now();
+    const NvnState start = state;
+    std::array<uint64_t, 8> start_ubo_gen;
+    std::copy_n(ubo_gen_for(state), 8, start_ubo_gen.begin());
+    const size_t ub0 = ub_updates.size();
+    par_points.clear(), par_conds.clear(), dry_work = 0;
+    par_points.reserve(64);
+    dry_marks_begin();
+    rmode = Mode::Dry;
     suspend_ok = may_stop;
     replay(cmd, state, h, turf_actor);
     suspend_ok = false;
-    return suspend_at;
+    rmode = Mode::Serial;
+    const uint8_t* const stop = suspend_at;   // (the segments end there)
+    const int64_t total = dry_work;
+    static double dry_ms, seg_ms, segs_n;
+    static int64_t timed;
+    dry_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_dry0).count();
+    constexpr int kMaxBatch = 6;   // (more segments only took slots and submits)
+    const int nseg = (int)std::clamp<int64_t>(total / per, 1, kMaxBatch);
+    std::vector<Segment> seg;
+    seg.push_back({h, nullptr, &start, &start_ubo_gen, ub0, 0});
+    for (int k = 1; k < nseg; k++) {
+        const int64_t want = total * k / nseg;
+        const ParPoint* at = nullptr;
+        for (const ParPoint& q : par_points)
+            if (q.work >= want) {
+                at = &q;
+                break;
+            }
+        if (!at || at->p == seg.back().p) continue;
+        seg.back().end = at->p;
+        seg.push_back({at->p, nullptr, &at->s, &at->ubo_gen, at->ub, at->cond});
+    }
+    seg.back().end = stop;
+    const auto t_seg0 = std::chrono::steady_clock::now();
+    // (RX_VK_PARALLEL=1: one after another here, each segment its own part, as a worker's would be)
+    for (size_t k = 0; k < seg.size(); k++) {
+        if (k) split_part(cmd);
+        record_segment(cmd, seg[k], turf_actor);
+    }
+    seg_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_seg0).count();
+    segs_n += (double)seg.size();
+    if (++timed % 240 == 0) {
+        logf("vk: parallel replay, a big command buffer: dry pass %.2f ms, segments %.2f ms (%.1f of them)", dry_ms / 240,
+             seg_ms / 240, segs_n / 240);
+        dry_ms = seg_ms = segs_n = 0;
+    }
+    return stop;
 }
 
 // ---- the rx_* functions ----
@@ -9441,7 +9652,9 @@ bool async_on() {
 // recorder thread's half (recorder_thread_wanted: On, or Auto where the run is safe), not the render thread's: each reader
 // keeps its own half so the rule alone
 // decides)
-[[maybe_unused]] const bool rec_setting_hooked = (rec::g_setting_thread = recorder_thread_wanted, true);
+// (RX_VK_PARALLEL set: the row's recorder thread is not started, as the segments are recorded on threads of their own)
+bool recorder_thread_row() { return par_threads_env() == 0 && recorder_thread_wanted(); }
+[[maybe_unused]] const bool rec_setting_hooked = (rec::g_setting_thread = recorder_thread_row, true);
 
 void readback_fell_back(int what) {
     (what == 0 ? bh_st.rb_fallback : what == 1 ? bh_st.tex_page_only : what == 2 ? bh_st.tex_exact : bh_st.rb_exact)++;
@@ -10633,7 +10846,8 @@ void part_adaptive_close() {
 }
 
 bool replay_flush_upload(VkCommandBuffer& cur) {
-    if (!cur) return false;
+    // (not a parallel replay's segment: its uploads go to the queue with it, in the segments' order)
+    if (!cur || rmode == Mode::Worker) return false;
     texture_upload_chunk_ending();   // (the BC3 group's encodes and copies, before cur can end)
     Recording* r = nullptr;
     if (rec_cur && rec_cur->upload == cur && !rec_cur->submitted) {
@@ -11064,5 +11278,20 @@ int skip_tail_wait(uint64_t f, uint64_t timeout_ns) {
              "without an upscale, %lld with guest memory read in place after it, %lld out of time", (long long)by_part.load(),
              (long long)no_point.load(), (long long)in_place.load(), (long long)out_of_time.load());
     return 1;
+}
+
+// (relink) the parallel replay's switch as set (vk_replay.cpp par_threads says whether it is on) and its lock (vk_internal.h ParLock)
+int par_threads_env() {
+    static const int n = std::clamp(getenv("RX_VK_PARALLEL") ? atoi(getenv("RX_VK_PARALLEL")) : 0, 0, 8);
+    return n;
+}
+std::atomic<bool> par_active{false};
+std::atomic<int64_t> par_lock_wait_ns{0}, par_locks{0};
+std::recursive_mutex& par_mutex() {
+    static std::recursive_mutex mu;
+    return mu;
+}
+int64_t par_now_ns() {
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 } // namespace mkwvk

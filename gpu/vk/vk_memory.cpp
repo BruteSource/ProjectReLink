@@ -3261,9 +3261,9 @@ int64_t memory_late_wait_ns() { return st_late_wait_ns.load(std::memory_order_re
 // RX_VK_LATE_FIX=0: the wait
 namespace {
 bool late_fix_on() {
-    static const bool on = [] {   // (on unless an off value: env_value_off)
+    static const bool on = [] {   // (on unless an off value: env_value_off; off with a parallel replay's threads, RX_VK_PARALLEL)
         const char* e = getenv("RX_VK_LATE_FIX");
-        return !e || !env_value_off(e);
+        return (!e || !env_value_off(e)) && par_threads_env() < 2;
     }();
     return on;
 }

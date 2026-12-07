@@ -49,6 +49,12 @@ NOTED_BY = {
     "a buffer-to-texture copy": ("gpu/vk/vk_xfer.cpp", "copy_b2t: NOP_COPY_B2T and NOP_COPY_T2B (vk_replay.cpp)"),
     "a copy into a BC texture": ("gpu/vk/vk_xfer.cpp", "copy_t2t: NOP_COPY_T2T (vk_replay.cpp)"),
     "a texture-to-texture copy": ("gpu/vk/vk_xfer.cpp", "copy_t2t: NOP_COPY_T2T (vk_replay.cpp)"),
+    "the dry pass (a draw's target)": ("gpu/vk/vk_draw.cpp", "dry_mark_written: a parallel replay's dry pass, on the replay "
+                                     "thread before its segments' workers start (vk_replay.cpp replay_handle)"),
+    "the dry pass (a draw's depth)": ("gpu/vk/vk_draw.cpp", "dry_mark_written: as its targets"),
+    "the dry pass (a dispatch's storage image)": ("gpu/vk/vk_draw.cpp", "dry_mark_written: as its targets"),
+    "the dry pass (a copy's destination)": ("gpu/vk/vk_xfer.cpp", "dry_mark_copy_target: the dry pass's NOP_COPY_T2T, on the "
+                                         "replay thread (vk_replay.cpp)"),
     "rt mask: the AO into the game's SSAO image": ("gpu/vk/vk_rt_mask.cpp", "the AO's write in place of the game's SSAO: "
                                                    "run by rt_ssao_stand_in on the recording thread (vk_draw.cpp)"),
     "rt lamps": ("gpu/vk/vk_rt_lamps.cpp", "the lamp shadows' write over the lit colour: lamps_before_draw, called by draw() "

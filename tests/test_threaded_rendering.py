@@ -311,6 +311,8 @@ READERS_FIXTURE = r'''
 static mkwvk::threaded::Choice row;   // (the menu's threaded_choice, for the arguments)
 [[maybe_unused]] static bool render_thread_wanted() { return row.render_thread; }
 [[maybe_unused]] static bool recorder_thread_wanted() { return row.recorder_thread; }
+[[maybe_unused]] static int par_threads_env() { const char* e = getenv("RX_VK_PARALLEL"); return e ? atoi(e) : 0; }
+@@ROW@@
 namespace rec {
 @@MODE_ENUM@@
 inline bool (*g_setting_thread)() = nullptr;
@@ -362,6 +364,9 @@ READER_CASES = [
     (AUTO, 5, 0, 1, {"RX_VK_RECORDER": "0"}, 1, REC_OFF, 0),
     (AUTO, 3, 0, 1, {"RX_VK_RECORDER": "thread"}, 0, THREAD, 0),
     (AUTO, 6, 0, 1, {"RX_VK_RECORDER": "sync"}, 1, SYNC, 0),
+    (AUTO, 6, 0, 1, {"RX_VK_PARALLEL": "2"}, 1, REC_OFF, 0),   # (the parallel replay asked: the row's recorder thread off)
+    (AUTO, 6, 0, 1, {"RX_VK_PARALLEL": "0"}, 1, THREAD, 0),
+    (AUTO, 6, 0, 1, {"RX_VK_PARALLEL": "2", "RX_VK_RECORDER": "thread"}, 1, THREAD, 0),   # (the switch still wins)
     (AUTO, 6, 0, 1, {"RX_VK_RECORDER": "off"}, 1, REC_OFF, 0),
     (AUTO, 6, 0, 1, {"RX_VK_RECORDER": "defer"}, 1, DEFER, 0),
     (AUTO, 8, 0, 0, {"RX_VK_RECORDER": "off"}, 0, REC_OFF, 0),   # (switch overrides Auto recorder-only)
@@ -378,7 +383,7 @@ READER_CASES = [
     (SPLIT, 8, 0, 1, {"RX_VK_RECORDER": "thread"}, 1, THREAD, 0),
     (SPLIT, 8, 0, 1, {"RX_VK_ASYNC": "0"}, 0, REC_OFF, 0),
 ]
-SWITCHES = ("RX_VK_ASYNC", "RX_VK_RECORDER")
+SWITCHES = ("RX_VK_ASYNC", "RX_VK_RECORDER", "RX_VK_PARALLEL")
 
 # The menu's threaded_choice, cut from vk_menu.cpp whole and run on stand-ins (the row, the cores, the pools' mirrors) in
 # made-up environments: each of Auto's safety gates turns Auto off by its behaviour, not only by its text (the checker,
@@ -562,9 +567,10 @@ def check_sources(s):
         bad.append("vk_menu.cpp reads RX_VK_ASYNC: the replay's render_thread_mode() alone does")
     # (the recorder: the switch when set; unset, the row's recorder thread, through the pointer vk_replay.cpp sets)
     if "inline bool (*g_setting_thread)() = nullptr;" not in s["recorder"] or \
-            "(rec::g_setting_thread = recorder_thread_wanted, true)" not in s["replay"]:
+            "(rec::g_setting_thread = recorder_thread_row, true)" not in s["replay"] or \
+            "bool recorder_thread_row() { return par_threads_env() == 0 && recorder_thread_wanted(); }" not in s["replay"]:
         bad.append("the recorder's question to the row is not its own half (vk_recorder.h g_setting_thread, vk_replay.cpp: "
-                   "recorder_thread_wanted)")
+                   "recorder_thread_row, the row's recorder_thread_wanted unless the parallel replay is asked)")
 
     # (the host: the present poll asks the renderer, which answers async_on(), the render thread's half)
     if "render_thread_wanted() ? 1 : 0" not in block(s["menu"], "int fill_renderer_status(LsRendererStatus* out) {"):
@@ -593,13 +599,16 @@ def check_sources(s):
         if "menu_threaded_rendering" in s[key] or re.search(r"\bWhy::Auto(Cpus|FewCpus)\b", s[key]):
             bad.append("%s still names menu_threaded_rendering or Why::AutoCpus: the row has two halves now" % key)
 
-    # (the segment workers stay gone, 19 Nov 2026: 3-35% slower on every PC measured; the recorder thread is back)
-    for key in ("menu", "menu_h", "replay", "recorder", "policy", "native", "rule", "internal"):
+    # (the parallel replay is back as an opt-in switch only (relink): no row, no auto pick, off unless RX_VK_PARALLEL is
+    # set; it was 3-35% slower on PCs with many cores, faster on 6 cores and fewer)
+    for key in ("menu", "menu_h", "recorder", "policy", "native", "rule"):
         if re.search(r"\b(menu_segment_workers|par_ceiling|par_threads|workers_for|kAutoWorkerCores|kMaxWorkers|ParLock|"
                      r"par_active|parallel_configured)\b", s[key]):
-            bad.append("%s still names the segment workers" % key)
-    if not re.search(r'^GONE\(RX_VK_PARALLEL, ', s["switches"], re.M):
-        bad.append("switches.def: RX_VK_PARALLEL is not a GONE row")
+            bad.append("%s names the parallel replay: it is the replay's switch alone" % key)
+    if not re.search(r'^SW\(RX_VK_PARALLEL, ', s["switches"], re.M) or re.search(r'^GONE\(RX_VK_PARALLEL, ', s["switches"], re.M):
+        bad.append("switches.def: RX_VK_PARALLEL is not a switch row")
+    if 'getenv("RX_VK_PARALLEL") ? atoi(getenv("RX_VK_PARALLEL")) : 0' not in block(s["replay"], "int par_threads_env() {"):
+        bad.append("vk_replay.cpp: par_threads_env() no longer reads RX_VK_PARALLEL alone (off when unset)")
 
     # (said where the settings and the switches are)
     settings, docs = s["settings"], s["docs"]
@@ -663,11 +672,13 @@ def check_rule(cxx, s, tmp, name="rule"):
 def check_readers(cxx, s, tmp, name="readers"):
     """The readers' fixture in each of READER_CASES' environments: None when every one answers as expected"""
     hook = re.search(r"\(rec::g_setting_thread = (\w+), true\)", s["replay"])
+    row = block(s["replay"], "bool recorder_thread_row() {") if "bool recorder_thread_row() {" in s["replay"] else ""
     enum = re.search(r"enum Mode : int \{[^}]*\};", s["recorder"])
     source = READERS_FIXTURE.replace("@@MODE_ENUM@@", enum.group(0) if enum else "") \
                             .replace("@@MODE_FROM_ENV@@", block(s["recorder"], "inline int mode_from_env(bool* refused) {")) \
                             .replace("@@RENDER_THREAD_MODE@@", block(s["replay"], "int render_thread_mode() {")) \
                             .replace("@@HOOK@@", hook.group(1) if hook else "nullptr") \
+                            .replace("@@ROW@@", row) \
                             .replace("@@SPLIT@@", str(SPLIT))
     base = {k: v for k, v in os.environ.items() if k not in SWITCHES}
     runs = [([setting, cores, unsafe, mirrored], dict(base, **environment))
@@ -745,7 +756,7 @@ BROKEN = [
     ("usable_cores counting every core of the PC, not the mask's", "progcache",
      "threaded::cores_of(masks.data(), (unsigned)masks.size(), (uint64_t)proc)",
      "threaded::cores_of(masks.data(), (unsigned)masks.size(), ~0ull)", "rule"),
-    ("the recorder hooked to the render thread's half", "replay", "(rec::g_setting_thread = recorder_thread_wanted, true)",
+    ("the recorder hooked to the render thread's half", "replay", "(rec::g_setting_thread = recorder_thread_row, true)",
      "(rec::g_setting_thread = render_thread_wanted, true)", "readers"),
     ("the replay on the recorder thread's half", "replay", "return e ? atoi(e) : render_thread_wanted() ? 1 : 0;",
      "return e ? atoi(e) : recorder_thread_wanted() ? 1 : 0;", "readers"),

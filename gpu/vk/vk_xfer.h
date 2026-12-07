@@ -17,6 +17,8 @@ namespace mkwvk {
 void copy_b2t(VkCommandBuffer cmd, NvnState& s, const nvn_p_copy_bt& p, bool to_image);
 /// texture level -> texture level (nvn_p_copy_tt): copy, blit when scaled or converting, resolve when multisampled
 void copy_t2t(VkCommandBuffer cmd, NvnState& s, const nvn_p_copy_tt& p);
+/// (relink) a parallel replay's dry pass: copy_t2t's destination marked as the GPU's, in stream order (nothing recorded)
+void dry_mark_copy_target(const nvn_p_copy_tt& p);
 /// a whole level to a value (nvn_p_clear_tex)
 void clear_tex(VkCommandBuffer cmd, NvnState& s, const nvn_p_clear_tex& p);
 

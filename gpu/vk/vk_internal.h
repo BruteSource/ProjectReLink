@@ -378,6 +378,31 @@ void checkpoint_note(VkCommandBuffer cmd, uint64_t key, char kind, const char* f
 /// its frame's GPU work by default (vk_texture.cpp)
 bool amd_igpu();
 
+/// (relink) Parallel replay (vk_replay.cpp, RX_VK_PARALLEL, off by default): while segments of a command buffer are recorded on
+/// several threads, what they share (textures and their uploads, programs, pipelines, samplers, pools and memory stamps) is used
+/// under one lock; the per-draw caches are each thread's own. Off, ParLock is one relaxed load
+int par_threads_env();   // (RX_VK_PARALLEL as set, 0-8: the rules that do not go with it read this)
+extern std::atomic<bool> par_active;
+extern std::atomic<int64_t> par_lock_wait_ns, par_locks;   // (contention: the time threads waited for it)
+std::recursive_mutex& par_mutex();
+int64_t par_now_ns();
+struct ParLock {
+    bool on;
+    explicit ParLock(bool want = true) : on(want && par_active.load(std::memory_order_relaxed)) {
+        if (!on) return;
+        par_locks.fetch_add(1, std::memory_order_relaxed);
+        if (par_mutex().try_lock()) return;
+        const int64_t t0 = par_now_ns();
+        par_mutex().lock();
+        par_lock_wait_ns.fetch_add(par_now_ns() - t0, std::memory_order_relaxed);
+    }
+    ~ParLock() {
+        if (on) par_mutex().unlock();
+    }
+    ParLock(const ParLock&) = delete;
+    ParLock& operator=(const ParLock&) = delete;
+};
+
 void memory_pool_created(uint64_t gpu, uint64_t size);
 /// Whether guest memory in [lo, hi) is in an imported pool, live or retired (the GPU may read or write it)
 int memory_guest_imported(uint64_t lo, uint64_t hi);
