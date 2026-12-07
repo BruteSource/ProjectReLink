@@ -194,9 +194,10 @@ inline uint64_t cap_spare_max(uint64_t allowed) {
 }
 
 /// The idle staging arenas kept (vk_texture.cpp texture_frame): 128 MB where the driver allows 6.5 GB or less (with resizable
-/// BAR the arenas are VRAM: an RTX 4050 Laptop held 256 MB of its 5.7 GB idle), else 256 MB
-inline uint64_t staging_keep(uint64_t allowed) {
-    return (allowed && allowed <= 6 * kGB + 512 * kMB ? 128 : 256) * kMB;
+/// BAR the arenas are VRAM: an RTX 4050 Laptop held 256 MB of its 5.7 GB idle), else 256 MB. (relink) An integrated GPU's
+/// allowance is the system's RAM shared with the game, not memory of its own: 128 MB there whatever the driver says
+inline uint64_t staging_keep(uint64_t allowed, bool integrated = false) {
+    return (integrated || (allowed && allowed <= 6 * kGB + 512 * kMB) ? 128 : 256) * kMB;
 }
 
 /// VMA's blocks by the card's heap (vk_vma.cpp): 32 MB large-heap blocks and 16 MB render target blocks on a card of 8 GB
@@ -860,7 +861,7 @@ inline DevicePolicy device_policy(const DeviceFacts& f) {
     p.compact_min_free = vram_compact::default_min_free(allowed);
     p.wb_shadow_cap = wb_shadow_cap(allowed, integrated);
     p.cap_spare_max = cap_spare_max(allowed);
-    p.staging_keep = staging_keep(allowed);
+    p.staging_keep = staging_keep(allowed, integrated);
     p.image_blocks_at_start = (uint32_t)vram_compact::blocks_at_start(heap, 32 * kMB, true, integrated);
     p.vma_block = vma_block(heap), p.target_block = target_block(heap);
     p.count_line_pct = (uint32_t)vram_compact::count_line_pct(integrated);

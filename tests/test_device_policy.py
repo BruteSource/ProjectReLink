@@ -204,7 +204,7 @@ PCS = [
          on="bc_small_runs acquire_ahead fetch_bounds networks_left_out gather_offset position_invariant dma_buf_imports allowance_at_count_rule "
             "split_ub_flush warp64 batch_submits mma_unroll_try mma_stage_b_try fsr4_tune gpu_clock_peak readback_late_newest small_vram_textures astc_bc_all "
             "squeeze_damped linux_hold_caps_budget threaded_auto_render threaded_auto_recorder drop_modules_small_ram",
-         num=(0, 2, 0, 1, 85, 16, 2560, 1792, 566, 106, 512, -1, 256, 0, 32, 16, 90, 1, 2, 2, 4, 4, 2, 0)),
+         num=(0, 2, 0, 1, 85, 16, 2560, 1792, 566, 106, 512, -1, 128, 0, 32, 16, 90, 1, 2, 2, 4, 4, 2, 0)),
     # (corrected, twice: mesh_mode is Automatic (0), so its own mesh shaders, as the deadlock of issue 2245 is RADV's and
     # the rule now asks for RADV; "AMD off Windows" gave AMDVLK Compute. And fault_gate_serial is off, as on RADV.
     # LLPC's task and mesh programs still go unoptimized here, which the study doubts)
@@ -223,7 +223,7 @@ PCS = [
          on="acquire_ahead fetch_bounds networks_left_out gather_offset position_invariant intel_compile_gate compute_builds_serial pcache_fetch_lock "
             "split_before_draw allowance_at_count_rule ub_snapshot small_vram_textures astc_bc_all squeeze_damped "
             "auto_render_third threaded_auto_recorder native_zstd_keep_core",
-         num=(64, 0, 0, 2, 0, 16, 2560, 2025, 616, 115, 512, -1, 256, 0, 32, 16, 90, 1, 2, 2, 2, 2, 2, 0)),
+         num=(64, 0, 0, 2, 0, 16, 2560, 2025, 616, 115, 512, -1, 128, 0, 32, 16, 90, 1, 2, 2, 2, 2, 2, 0)),
     # (Lunar Lake's Arc 140V, the facts its log gives. No margin on the colour passes' EQUAL: with the game's EQUAL the
     # ground has no holes in Kokiri Forest, and the margin's LESS_OR_EQUAL drew the ivy's, leaves' and grass's whole quads)
     dict(name="Arc 140V (Core Ultra 7 258V, Lunar Lake), Intel's Windows driver 101.8991",
@@ -232,7 +232,7 @@ PCS = [
          on="acquire_ahead fetch_bounds networks_left_out gather_offset position_invariant intel_compile_gate compute_builds_serial "
             "pcache_fetch_lock split_before_draw allowance_at_count_rule ub_snapshot native_float_add astc_bc_all "
             "threaded_auto_render threaded_auto_recorder native_zstd_keep_core",
-         num=(0, 0, 0, 2, 0, 16, 4096, 3072, 768, 128, 512, -1, 256, 0, 64, 32, 90, 1, 2, 2, 4, 4, 2, 0)),
+         num=(0, 0, 0, 2, 0, 16, 4096, 3072, 768, 128, 512, -1, 128, 0, 64, 32, 90, 1, 2, 2, 4, 4, 2, 0)),
     # (Battlemage from 101.9154: side by side, so no gate, and the float add; equal_depth_bias stays 0 so alpha-tested
     # Z-prepass cutouts do not render opaque. Compute builds stay one at a time though the gate is open, which the study
     # doubts and a B580 would have to say)
@@ -271,7 +271,7 @@ PCS = [
          on="acquire_ahead fetch_bounds networks_left_out gather_offset position_invariant split_before_draw dma_buf_imports "
             "allowance_at_count_rule ub_snapshot mesh_shared_warp global_table_loop small_vram_textures astc_bc_all linux_hold_caps_budget "
             "threaded_auto_render threaded_auto_recorder drop_modules_small_ram native_zstd_keep_core",
-         num=(0, 0, 20000, 1, 85, 16, 2560, 2048, 768, 128, 512, -1, 256, 0, 64, 32, 90, 1, 2, 2, 4, 4, 2, 0)),
+         num=(0, 0, 20000, 1, 85, 16, 2560, 2048, 768, 128, 512, -1, 128, 0, 64, 32, 90, 1, 2, 2, 4, 4, 2, 0)),
     # (neither discrete nor integrated: no mirrors, yet a dedicated card's budgets, blocks at the start and 97% line.
     # The study doubts it: the two tests are not a partition)
     dict(name="llvmpipe",
@@ -322,7 +322,7 @@ PCS = [
          on="bc_small_runs acquire_ahead fetch_bounds networks_left_out nan_bits mesh_fallback_strict_fmul bc_copy_per_layer gather_offset frag_shuffle_fallback position_invariant mesh_no_optimizer "
             "amd_cloth_no_optimizer fault_gate_serial allowance_at_count_rule split_ub_flush warp64 fsr4_tune fsr4_arrays_to_buffer fsr4_compact_builds "
             "astc_bc_all threaded_auto_render threaded_auto_recorder",
-         num=(0, 0, 0, 2, 0, 16, 4096, 3072, 768, 128, 512, -1, 256, 0, 64, 32, 90, 1, 6, 4, 8, 6, 4, 0)),
+         num=(0, 0, 0, 2, 0, 16, 4096, 3072, 768, 128, 512, -1, 128, 0, 64, 32, 90, 1, 6, 4, 8, 6, 4, 0)),
     # (Krackan Point gfx1152: native mesh and native float atomics from 0x8001a0 on Windows)
     dict(name="Radeon 860M (0x1002:0x1114), AMD's Windows driver 26.10.1 (LLPC)",
          facts=(0x1002, 0x1114, "AMD_PROPRIETARY", 0x8001a0, "INTEGRATED_GPU", "26.10.1 (LLPC)", "AMD Radeon(TM) 860M Graphics", 1, 0,
@@ -330,7 +330,7 @@ PCS = [
          on="bc_small_runs acquire_ahead fetch_bounds networks_left_out bc_copy_per_layer gather_offset frag_shuffle_fallback position_invariant mesh_no_optimizer "
             "amd_cloth_no_optimizer fault_gate_serial allowance_at_count_rule split_ub_flush native_float_add warp64 fsr4_tune fsr4_postpass_wave64 fsr4_compact_builds "
             "astc_bc_all dlss_cnn threaded_auto_render threaded_auto_recorder",
-         num=(0, 0, 0, 2, 0, 16, 4096, 1700, 768, 128, 512, -1, 256, 0, 32, 16, 90, 1, 6, 4, 8, 6, 4, 0)),
+         num=(0, 0, 0, 2, 0, 16, 4096, 1700, 768, 128, 512, -1, 128, 0, 32, 16, 90, 1, 6, 4, 8, 6, 4, 0)),
 ]
 
 
@@ -534,6 +534,8 @@ RULES = [
     ("mbs(policy_rule::staging_keep(0))", 256),
     ("mbs(policy_rule::staging_keep(6656 %s))" % MB, 128),
     ("mbs(policy_rule::staging_keep(6656 %s + 1))" % MB, 256),
+    ("mbs(policy_rule::staging_keep(16384 %s, true))" % MB, 128),   # (an integrated GPU: the RAM it shares)
+    ("mbs(policy_rule::staging_keep(0, true))", 128),
     ("(long long)policy_rule::small_vram_textures(4608 %s, false, 0)" % MB, 1),
     ("(long long)policy_rule::small_vram_textures(4608 %s + 1, false, 0)" % MB, 0),
     ("(long long)policy_rule::small_vram_textures(0, false, 0)", 0),
@@ -1009,7 +1011,8 @@ def check_source():
         ("vk_texture.cpp", "void bc_encode_into(VkCommandBuffer cmd,", ("if (dev.policy.bc_copy_per_layer &&",)),
         ("vk_texture.cpp", "void texture_frame(uint64_t completed)",
          ("if (dev.policy.set(Sw::staging_keep)) return dev.policy.staging_keep;",
-          "return policy_rule::staging_keep(vram_usage(&used, &allowed) ? allowed : 0);",
+          "return policy_rule::staging_keep(vram_usage(&used, &allowed) ? allowed : 0,",
+          "dev.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU);",
           # (of what is left of the excess once the pools gave theirs back: the budget's arbiter, account_ask)
           "policy_rule::squeeze_damped(allowed) ? (left / 4) : left;",
           "texture_rule::integrated_bytes(a, device_vram_bytes(), astc_on_cpu())",

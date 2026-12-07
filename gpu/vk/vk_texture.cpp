@@ -9478,7 +9478,8 @@ void texture_frame(uint64_t completed) {
         static const uint64_t keep = []() -> uint64_t {
             if (dev.policy.set(Sw::staging_keep)) return dev.policy.staging_keep;   // (the setting, read by device_policy_settings)
             uint64_t used = 0, allowed = 0;   // (the rule, asked with the allowance now, at the first frame)
-            return policy_rule::staging_keep(vram_usage(&used, &allowed) ? allowed : 0);
+            return policy_rule::staging_keep(vram_usage(&used, &allowed) ? allowed : 0,
+                                             dev.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU);
         }();
         uint64_t kept = 0;
         const int arena_mode = tex_btree_fast_cur_mode();
