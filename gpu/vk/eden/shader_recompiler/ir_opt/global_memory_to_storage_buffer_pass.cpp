@@ -27,6 +27,7 @@
 #include "shader_recompiler/frontend/ir/value.h"
 #include "shader_recompiler/host_translate_info.h"
 #include "shader_recompiler/ir_opt/passes.h"
+#include "shader_recompiler/ir_opt/native_cbuf_pointer_policy.h"
 #ifndef RELINK_ENV_H   // (env_on: the switches' one rule)
 #include "relink_env.h"
 #endif
@@ -1324,7 +1325,8 @@ bool MixesLoadedPointer(const IR::Value& value) {
 }
 
 thread_local bool g_follow_stage = false;   // (relink: the program being translated is compute, where the page table is)
-thread_local bool g_graphics_stage = false;   // (sharkiix: the program being translated is a geometry stage: vertex, tessellation, geometry, task, mesh)
+thread_local bool g_graphics_stage = false;   // (relink: the program being translated is any graphics stage, fragment too)
+thread_local bool g_geometry_stage = false;   // (sharkiix: vertex, tessellation, geometry, task or mesh; not fragment)
 
 /// Collects the storage buffer used by a global memory instruction and the instruction itself
 void CollectStorageBuffers(IR::Block& block, IR::Inst& inst, StorageInfo& info, Environment& env,
@@ -1506,8 +1508,14 @@ void CollectStorageBuffers(IR::Block& block, IR::Inst& inst, StorageInfo& info, 
         // c0 while part of it comes from memory: the far-foliage and mesh programs (95db514a35353e28, d905f52b7517c681,
         // 51183fe750d5d0c8...) took float constants for a buffer address ("storage buffer NOT bound (reads zeros)", c5+0x60),
         // read zeros and drew the plants without colour (white/sky-blue "mirror" ferns, glowing flowers). Left to the run-time
-        // search
-        if (storage_buffer->index != 0 && g_graphics_stage && Origins(inst.Arg(0)).load) {
+        // search. (relink) A native program's candidate word that is no mapped GPU pointer too, in every graphics stage: a
+        // native argument table can be taken for a pointer directly (da7a7ab28b8e73d9's fragment stage took c5+0's
+        // 0x4180000000000200, 16.0f and a 0x200 scalar). native_cbuf_pointer_policy.h
+        const bool native_program{env.IsNativeProgram()};
+        const bool mapped_pointer{!(native_program && g_graphics_stage && storage_buffer->index != 0) ||
+                                  env.IsCbufStorageBufferPointer(storage_buffer->index, storage_buffer->offset)};
+        if (native_cbuf_pointer_policy::leave_global(native_program, g_graphics_stage, g_geometry_stage, storage_buffer->index,
+                                                     Origins(inst.Arg(0)).load, mapped_pointer)) {
             leave_global();
             return;
         }
@@ -1671,8 +1679,10 @@ void GlobalMemoryToStorageBufferPass(Environment& env, IR::Program& program,
     }
     // (relink: compute only; the task and mesh stages were tried for the foliage, which it did not bring back)
     g_follow_stage = program.stage == Stage::Compute;
-    // (geometry stages only: with the fragment stage too, the sky drew black rectangles and the lighting went too bright at the castle)
-    g_graphics_stage = program.stage != Stage::Compute && program.stage != Stage::Fragment;
+    // (the memory-origin rule, g_geometry_stage, for geometry stages only: with the fragment stage too, the sky drew black
+    // rectangles and the lighting went too bright at the castle; the unmapped native word's rule, every graphics stage)
+    g_graphics_stage = program.stage != Stage::Compute;
+    g_geometry_stage = g_graphics_stage && program.stage != Stage::Fragment;
     g_origins.clear();   // (EvilOOT: Origins' walk, kept per program)
     const bool pairing{!GmLegacyFor(program.stage)};
     std::optional<TrackingConditions> conditions;
