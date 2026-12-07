@@ -62,7 +62,13 @@ const JS_MEMBERS: &[(&str, &[(&str, &str)])] = &[
     // (useGame reads its selector again at each update of relink/game, which needs state.read)
     (
         "relink/ui",
-        &[("hideGameHud", "camera.write"), ("notify", "ui.hud"), ("project", "state.read"), ("useGame", "state.read")],
+        &[
+            ("hideGameHud", "camera.write"),
+            ("notify", "ui.hud"),
+            ("project", "state.read"),
+            ("showActionPrompt", "ui.hud"),
+            ("useGame", "state.read"),
+        ],
     ),
     ("relink/net", &[("connect", "net"), ("fetch", "net")]),
 ];
