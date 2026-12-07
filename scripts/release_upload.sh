@@ -70,7 +70,8 @@ $("$(dirname "$0")/release_files.sh" table nightly)"
     "$(dirname "$0")/release_files.sh" finish nightly "${RELEASE_SUMS_OUT:-}"
     exit 0
 fi
-if [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+- ]]; then
+# (relink: three numbers or more before the "-": ReLink's versions have four, v0.7.9.5-rc1)
+if [[ $tag =~ ^v[0-9]+(\.[0-9]+)+- ]]; then
     kind=(--prerelease --latest=false)
 else
     kind=(--latest)
