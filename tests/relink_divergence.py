@@ -34,6 +34,7 @@ DIVERGES = {
     "tests/test_dlssg_runtime.py": DLSS,
     "tests/test_dlssg_hudless.py": DLSS,
     "tests/test_framegen_auto_dlss.py": DLSS,
+    "tests/test_framegen_holds_2d.py": DLSS + " (its DLSS rows and DLSS FG maker; every other row passes)",
     "tests/test_framegen_by_row.py": DLSS,
     "tests/test_framegen_dlss_cap.py": DLSS,
     "tests/test_hdr_encode.py": DLSS,
