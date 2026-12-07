@@ -22,6 +22,8 @@ inline std::mutex tl_mu;
 inline bool tl_log_on() { return false; }
 inline int64_t tl_now_us() { return 0; }
 inline void tl_note_signal(uint64_t) {}
+inline void timeline_stall_note(uint64_t, int64_t) {}
+inline std::atomic<uint32_t> present_tid{0};
 #ifndef _WINDOWS_   // (windows.h not in these checks)
 inline uint32_t GetCurrentThreadId() { return 1; }
 #endif

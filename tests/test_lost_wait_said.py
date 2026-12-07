@@ -167,7 +167,9 @@ def main():
             (tmp / "waits.cpp").write_text(src, encoding="utf-8")
             exe = tmp / "waits"
             # (vk_replay.cpp's own `VkSemaphoreWaitInfo wi{VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO};`, as the renderer builds it)
-            built = subprocess.run([a.cxx, *arch, "-std=c++17", "-O1", "-Wall", "-Wextra", "-Werror", "-Wno-missing-field-initializers",
+            # (relink: our own diagnostics around the waits, the timeline's signal ring and the stall note, stubbed)
+            built = subprocess.run([a.cxx, *arch, "-std=c++17", "-include", str(ROOT / "tests" / "relink_diag_stubs.h"),
+                                    "-O1", "-Wall", "-Wextra", "-Werror", "-Wno-missing-field-initializers",
                                     "-I" + str(a.headers), str(tmp / "waits.cpp"), "-o", str(exe)], capture_output=True, text=True)
             if built.returncode:
                 fails.append("the waits fixture did not build:\n" + (built.stdout + built.stderr)[-3000:])
