@@ -126,40 +126,33 @@ static uint64_t va_alloc(uint64_t size, uint64_t align) {
     return va;
 }
 
-/* (mkw-recomp) The memory pools one by one, as {guest start, size} pairs (at most max; the count is returned), and a
-   number that changes with them: the Vulkan back end imports each pool as host memory (gpu/vk/vk_memory.cpp) */
-int hos_gpu_pools(uint64_t (*out)[2], int max) {
-    LOCK();
-    int n = 0;
-    for (int i = 0; i < nmaps && n < max; i++)
-        if (maps[i].va == maps[i].guest) out[n][0] = maps[i].guest, out[n][1] = maps[i].size, n++;
-    UNLOCK();
-    return n;
-}
 uint32_t hos_gpu_maps_generation(void) { return (uint32_t)__atomic_load_n(&maps_generation, __ATOMIC_ACQUIRE); }
 
 /* The native NVN layer's memory pools (GPU address = guest address): mapped here only for the renderer's change
    tracking (hos_gpu_ptr resolves native addresses itself) */
-/* (and, for the change tracking, a list of their own counted by range: in the GPU mappings, keyed by start, a pool made
-   over another's memory replaced its entry or dropped the ones inside it, and the old pool's finalize then removed the
-   new one's. The CPU's writes to such a pool were never collected again: MK World's font cache kept the glyphs it had
-   first, the menus lost letters. The mappings stay as they were for the pools' imports, hos_gpu_pools) */
-typedef struct { uint64_t lo, hi; int n; } Tracked;
+/* (and, for the change tracking and the pools' imports, a list of their own counted by range, by start and then end:
+   in the GPU mappings, keyed by start, a pool made over another's memory replaced its entry or dropped the ones
+   starting inside it, and the old pool's finalize then removed the new one's. The CPU's writes to such a pool were never
+   collected again: MK World's font cache kept the glyphs it had first, the menus lost letters. The pools' imports,
+   which hos_gpu_pools listed from the mappings, lost the same pools: a binding in one found no pool to import) */
+typedef struct { uint64_t guest, size; int n; } Tracked;
 static Tracked *tracked;
 static int ntracked, captracked;
+/* the index of the first range not below [guest, guest + size), by start and then size */
+static int tracked_at(uint64_t guest, uint64_t size) {
+    int a = 0, b = ntracked;
+    while (a < b) {
+        const int m = a + (b - a) / 2;
+        if (tracked[m].guest < guest || (tracked[m].guest == guest && tracked[m].size < size)) a = m + 1;
+        else b = m;
+    }
+    return a;
+}
 void hos_gpu_track(uint64_t guest, uint64_t size, int on) {
-    const uint64_t lo = guest & ~0xFFFULL, hi = (guest + size + 0xFFF) & ~0xFFFULL;
     LOCK();
     if (on) map_add(guest, size, guest);
     else map_remove(guest);
-    /* (relink) kept sorted by (lo, hi): found by bisection, and hos_gpu_guest_ranges merges it without sorting */
-    int l = 0, r = ntracked;
-    while (l < r) {
-        const int m = (l + r) / 2;
-        if (tracked[m].lo < lo || (tracked[m].lo == lo && tracked[m].hi < hi)) l = m + 1;
-        else r = m;
-    }
-    const int i = l, found = i < ntracked && tracked[i].lo == lo && tracked[i].hi == hi;
+    const int i = tracked_at(guest, size), found = i < ntracked && tracked[i].guest == guest && tracked[i].size == size;
     if (on) {
         if (found) tracked[i].n++;
         else {
@@ -168,7 +161,7 @@ void hos_gpu_track(uint64_t guest, uint64_t size, int on) {
                 tracked = (Tracked *)realloc(tracked, (size_t)captracked * sizeof *tracked);
             }
             memmove(&tracked[i + 1], &tracked[i], (size_t)(ntracked - i) * sizeof *tracked);
-            tracked[i] = (Tracked){lo, hi, 1};
+            tracked[i] = (Tracked){guest, size, 1};
             ntracked++;
         }
     } else if (found && --tracked[i].n <= 0) {
@@ -178,6 +171,18 @@ void hos_gpu_track(uint64_t guest, uint64_t size, int on) {
     maps_changed = 1;
     InterlockedIncrement(&maps_generation);
     UNLOCK();
+}
+
+/* (mkw-recomp) The memory pools one by one, as {guest start, size} pairs in address order, each range once however
+   many pools share it (at most max, the lowest; the count is returned), and a number that changes with them
+   (hos_gpu_maps_generation): the Vulkan back end imports the pools' memory as host memory (gpu/vk/vk_memory.cpp).
+   (relink) The counted list keeps the original extents: capture checks each pool's size before page rounding. */
+int hos_gpu_pools(uint64_t (*out)[2], int max) {
+    LOCK();
+    int n = 0;
+    for (int i = 0; i < ntracked && n < max; i++) out[n][0] = tracked[i].guest, out[n][1] = tracked[i].size, n++;
+    UNLOCK();
+    return n;
 }
 
 /* The guest memory the GPU can reach (every mapping's guest range, merged, page aligned), for the renderer's change
@@ -214,8 +219,11 @@ int hos_gpu_guest_ranges(uint64_t (*out)[2], int max) {
             side[i][1] = (maps[i].guest + maps[i].size + 0xFFF) & ~0xFFFULL;
             if (i && side[i][0] < side[i - 1][0]) sorted = 0;
         }
-        for (int i = 0; i < ntracked; i++) side[nmaps + i][0] = tracked[i].lo, side[nmaps + i][1] = tracked[i].hi;
-        if (sorted) {   /* (the tracked pools are kept sorted: hos_gpu_track) */
+        for (int i = 0; i < ntracked; i++) {   /* (their page-aligned extents: still in order, rounding down keeps it) */
+            side[nmaps + i][0] = tracked[i].guest & ~0xFFFULL;
+            side[nmaps + i][1] = (tracked[i].guest + tracked[i].size + 0xFFF) & ~0xFFFULL;
+        }
+        if (sorted) {   /* (the tracked pools are kept sorted by start, then size: hos_gpu_track) */
             int a = 0, b = nmaps, k = 0;
             while (a < nmaps || b < nall) {
                 const int take_a = b >= nall || (a < nmaps && side[a][0] <= side[b][0]);
