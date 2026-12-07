@@ -322,7 +322,11 @@ def main():
     # (the real helpers, over the stand-in GP and HOS_WRITTEN. A source from before them has none and calls none: the
     # fixture then builds as that source is, and fails on the marks it does not make)
     helpers = "".join(block(hos, marker) + "\n" for marker in ("static inline void hos_guest_fill(",
+                                                                "static inline void hos_guest_zero(",
                                                                 "static inline void hos_guest_copy(") if marker in hos)
+    # (relink: hos_guest_zero's Linux memfd part, hos_main.c's; no memfd window here: it zeroes the range whole)
+    if "hos_posix_guest_zero_pages" in helpers:
+        helpers = ("static int hos_posix_guest_zero_pages(void *p, size_t n) { (void)p, (void)n; return -1; }\n" + helpers)
     svc = (ROOT / "host" / "hos_svc.c").read_text(encoding="utf-8")
     case = between(svc, "case 0x2D:", "case 0x1F:")
 

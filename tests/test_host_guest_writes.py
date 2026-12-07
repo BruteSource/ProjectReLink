@@ -55,6 +55,11 @@ ALLOWED = {
         (["memcpy(GP(s->x[29] - 16), &s->slot_type, 4)", "memcpy(GP(s->x[29] - 8), &s->slot_key, 8)"],
          "the two slots of the lifted function's frame (x29 - 16, x29 - 8): " + STACK),
     ],
+    "host/hos_main.c": [
+        (["memset((uint8_t *)A64_MEM + at, 0, (size_t)(hi - at))", "memset((uint8_t *)A64_MEM + (uint64_t)d, 0, (size_t)(end - (uint64_t)d))"],
+         "(relink) hos_posix_guest_zero_pages, the Linux memfd part of hos_guest_zero (host/hos.h), which marks the whole range "
+         "written after it"),
+    ],
     "host/hos_svc.c": [
         (["memset(GP(out), 0, 0x28)"], OUT),
         (["memset(tls, 0, 0x100)"], "the thread's IPC buffer, in its TLS block (the system region)"),

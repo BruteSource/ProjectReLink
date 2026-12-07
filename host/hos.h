@@ -161,6 +161,20 @@ static inline void hos_guest_fill(uint64_t a, int value, uint64_t n) {
     memset(p, value, (size_t)n);
     HOS_WRITTEN(p, (size_t)n);
 }
+/* (relink) n bytes at guest address a zeroed and marked, as hos_guest_fill(a, 0, n), but on Linux's memfd window only where it
+   holds pages: a hole reads as zero already, and a memset across it gave it a page (host/hos_main.c hos_posix_guest_zero_pages).
+   The pages a free keeps under an import (hos_mem.c, hos_svc.c) */
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(A64_MEM_ZERO)
+int hos_posix_guest_zero_pages(void *p, size_t n);
+#endif
+static inline void hos_guest_zero(uint64_t a, uint64_t n) {
+    void *const p = GP(a);
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(A64_MEM_ZERO)
+    if (hos_posix_guest_zero_pages(p, (size_t)n) != 0)
+#endif
+        memset(p, 0, (size_t)n);
+    HOS_WRITTEN(p, (size_t)n);
+}
 static inline void hos_guest_copy(uint64_t a, const void *src, uint64_t n) {
     void *const p = GP(a);
     memcpy(p, src, (size_t)n);

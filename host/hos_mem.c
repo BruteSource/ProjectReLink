@@ -278,12 +278,12 @@ static void discard_pages(uint64_t addr, uint64_t size) {
        dma-buf import would leave the GPU on the old pages and the game on new ones. Windows: the same for a host-pointer
        import, whose driver holds the physical pages: DiscardVirtualMemory or MEM_RESET lets the system take them from the
        game's mapping and give it fresh ones at its next touch, and the GPU would go on reading and writing the old ones.
-       Before, Windows discarded them with no look at the imports. Zeroed and marked written (hos_guest_fill): the
+       Before, Windows discarded them with no look at the imports. Zeroed and marked written (hos_guest_zero): the
        renderer's mirror, captures and write-back shadow of these pages are the old bytes until it is told, and a later
        write-back could put them back over the zeros. As FreeMemoryPages below) */
     extern int rx_guest_imported(uint64_t lo, uint64_t hi);
     if (rx_guest_imported(lo, hi)) {
-        hos_guest_fill(lo, 0, hi - lo);
+        hos_guest_zero(lo, hi - lo);
         return;
     }
 #endif
@@ -709,13 +709,13 @@ HLE(_ZN2nn2os15FreeMemoryPagesEmm) {
         const uint64_t lo = (ARG(0) + 0xFFF) & ~0xFFFULL, hi = (ARG(0) + ARG(1)) & ~0xFFFULL;
         /* (pages the Vulkan back end imported, as part of a pool's 16 MB chunk, stay committed and are zeroed: the GPU
            still maps them, and decommitted pages under an import faulted the device. Read as zero, as freed pages.
-           Zeroed and marked written (hos_guest_fill): the renderer's mirror, captures and write-back shadow of them
+           Zeroed and marked written (hos_guest_zero): the renderer's mirror, captures and write-back shadow of them
            are the old bytes until it is told, and a later write-back could put those back over the zeros) */
         extern int rx_guest_imported(uint64_t lo, uint64_t hi);
         region_count(&region_mapped, -(int64_t)ARG(1)), region_count(&region_freed, (int64_t)ARG(1));
         region_note();
         if (hi > lo && rx_guest_imported(lo, hi)) {
-            hos_guest_fill(lo, 0, hi - lo);
+            hos_guest_zero(lo, hi - lo);
             region_count(&region_kept, (int64_t)(hi - lo));
         }
 #if defined(_WIN32)

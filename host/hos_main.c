@@ -325,6 +325,32 @@ int hos_posix_guest_memfd(void) { return hos_guest_memfd; }
 int hos_posix_guest_discard(void *p, size_t n) {
     return madvise(p, n, hos_guest_memfd >= 0 ? MADV_REMOVE : MADV_DONTNEED);
 }
+/* (relink) [p, p + n) of the window zeroed where the memfd holds pages only: a hole already reads as zero, and a memset across
+   it made the kernel give it a page, zeroed, just as the guest frees it (the pages under an import, kept and zeroed:
+   hos_guest_zero). 0 when done; -1 when the window is no memfd, the range is not in it or the first seek failed: the caller
+   zeroes it whole. A seek failing further on zeroes the rest whole. The caller marks the range (HOS_WRITTEN).
+   tests/test_guest_zero_pages.py */
+int hos_posix_guest_zero_pages(void *p, size_t n) {
+    if (hos_guest_memfd < 0 || (uint8_t *)p < (uint8_t *)A64_MEM) return -1;
+    const uint64_t lo = (uint64_t)((uint8_t *)p - (uint8_t *)A64_MEM);
+    if (lo > GUEST_SPACE || (uint64_t)n > GUEST_SPACE - lo) return -1;
+    const uint64_t hi = lo + (uint64_t)n;
+    for (uint64_t at = lo; at < hi;) {
+        const off_t d = lseek(hos_guest_memfd, (off_t)at, SEEK_DATA);
+        if (d < 0) {
+            if (errno == ENXIO) break;   /* (no data at or after it: holes to the end) */
+            if (at == lo) return -1;
+            memset((uint8_t *)A64_MEM + at, 0, (size_t)(hi - at));
+            break;
+        }
+        if ((uint64_t)d >= hi) break;
+        const off_t h = lseek(hos_guest_memfd, d, SEEK_HOLE);   /* (the file's end counts as a hole) */
+        const uint64_t end = h > d && (uint64_t)h < hi ? (uint64_t)h : hi;
+        memset((uint8_t *)A64_MEM + (uint64_t)d, 0, (size_t)(end - (uint64_t)d));
+        at = end;
+    }
+    return 0;
+}
 #endif
 
 /* The guest window, for the renderer (MkwVkHost.guest_base and guest_size, host/rx_backend.c). */
