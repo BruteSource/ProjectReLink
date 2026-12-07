@@ -454,11 +454,43 @@ def collect(exefs, game, log=print, user=None):
     return out
 
 
+RANGES_MARK = "# patch-ranges-v1 "
+
+
+def write_ranges(files):
+    """(relink) The half-open offsets in main's image that the code and data files taken into this build write, runs merged
+    (game-files' write_ranges): the native hooks decline a routine whose code a patch meets, and every routine when the list
+    lacks this line (game/crates/relink-game/src/switches.rs read_ranges)"""
+    spans = []
+    for f in files:
+        if f["kind"] not in ("code", "data"):
+            continue
+        run = None
+        for off, _ in f["writes"]:
+            if run and run[1] == off:
+                run[1] += 1
+            else:
+                if run:
+                    spans.append(run)
+                run = [off, off + 1]
+        if run:
+            spans.append(run)
+    merged = []
+    for start, end in sorted(spans):
+        if merged and merged[-1][1] >= start:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
+    return merged
+
+
 def write_list(files, path):
-    """exefs_patches.txt in the game folder: what the build applied, a line a file (host/mods.c exefs_status)"""
+    """exefs_patches.txt in the game folder: what the build applied, a line a file (api's loader exefs_status), and last the
+    ranges line (write_ranges): written by every build, one with no patch too, which attests to the empty set"""
     lines = ["# The mods' ExeFS patch files this game was built with (nx2/exefs_patches.py): mod, file, FNV-1a of its bytes, kind, note"]
     lines += ["%s\t%s\t%s\t%s\t%s" % (f["mod"], f["file"], f["hash"], f["kind"], f["note"].replace("\t", " "))
               for f in files if f["on"]]
+    lines.append(RANGES_MARK + json.dumps(write_ranges(files), separators=(",", ":")))
     with open(path, "w", encoding="utf-8", newline="\n") as o:
         o.write("\n".join(lines) + "\n")
 

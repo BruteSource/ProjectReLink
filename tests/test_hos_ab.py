@@ -348,9 +348,26 @@ WIRED = {
     # (read at each barrier sleep and each OR's wake; the game's loop looks at its masks again after a wait or a sleep alike,
     # and a wake skipped while off costs a waiter its 1 ms timeout at most)
     "HOS_GAME_BARRIER_WAIT": "game/crates/game-core/src/fixes/barrier.rs",
+    # (read at each call of the animation's hooks on the plain path; a call is answered alone, the host kernel giving the
+    # lifted routine's exact bytes, and nothing is kept between two calls)
+    "HOS_NATIVE_ANIMATION": "game/crates/animation/src/lib.rs",
+    "HOS_NATIVE_BOUNDS": "game/crates/bounds/src/lib.rs",
+    # (read at each call of the crowd's three hooks on the plain path; a call is answered alone, the host kernel giving the
+    # lifted routine's exact bytes, and nothing is kept between two calls)
+    "HOS_NATIVE_CROWD": "game/crates/crowd/src/lib.rs",
+    # (read at each call of the effect area's three hooks on the plain path; a call is answered alone, the host kernel
+    # giving the lifted routine's exact bytes, and nothing is kept between two calls)
+    "HOS_NATIVE_FX": "game/crates/fx/src/lib.rs",
+    # Enabled glue pieces keep no state between native answers. Check mode's observers skip the A/B reader.
+    "HOS_NATIVE_GLUE": "game/crates/glue/src/lib.rs",
     # (read at each f_808226e0 call's first entry (x9, the row, 0); the host kernel writes the exact same heightfield
     # tiles and Hi-Z pyramid bits as the lifted loop and keeps no state across calls)
     "HOS_NATIVE_OCC_RASTER": "game/crates/occ-raster/src/lib.rs",
+    # Read at each installed VFX head. Only check mode retains pending comparisons.
+    "HOS_NATIVE_VFX": "game/crates/vfx/src/lib.rs",
+    # (read at each call of the physics hooks on the plain path; a call is answered alone, the host kernel giving the
+    # lifted routine's exact bytes, and nothing is kept between two calls)
+    "HOS_NATIVE_PHYSICS": "game/crates/physics/src/lib.rs",
     # (read at each nn::os::YieldThread; nothing is kept between two yields)
     "HOS_OS_YIELD": "host/hos_thread.c",
     # (read at each present: the frame's step from its place in the display queue or from the call's time; the 5-frame mean

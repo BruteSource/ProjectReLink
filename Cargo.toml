@@ -35,8 +35,17 @@ members = [
     "game/crates/guest",
     "game/crates/host-sys",
     "game/crates/game-core",
+    "game/crates/animation",
+    "game/crates/bounds",
     "game/crates/cloth",
+    "game/crates/libm",
+    "game/crates/vfx",
+    "game/crates/crowd",
+    "game/crates/fx",
+    "game/crates/glue",
+    "game/crates/native-hook",
     "game/crates/occ-raster",
+    "game/crates/physics",
     "game/crates/site-table",
     "game/crates/game-sites",
     "game/crates/schema",
@@ -117,8 +126,17 @@ launcher-profile = { path = "builder/crates/launcher-profile" }
 guest = { path = "game/crates/guest" }
 host-sys = { path = "game/crates/host-sys" }
 game-core = { path = "game/crates/game-core" }
+animation = { path = "game/crates/animation" }
+bounds = { path = "game/crates/bounds" }
 cloth = { path = "game/crates/cloth" }
+relink-libm = { path = "game/crates/libm" }
+vfx = { path = "game/crates/vfx" }
+crowd = { path = "game/crates/crowd" }
+fx = { path = "game/crates/fx" }
+glue = { path = "game/crates/glue" }
+native-hook = { path = "game/crates/native-hook" }
 occ-raster = { path = "game/crates/occ-raster" }
+physics = { path = "game/crates/physics" }
 game-sites = { path = "game/crates/game-sites" }
 schema = { path = "game/crates/schema" }
 content = { path = "game/crates/content" }

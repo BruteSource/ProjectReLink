@@ -39,6 +39,8 @@ RUNTIME = {"a64.h", "a64_config.h"}   # (gen/rt: the lift's runtime headers, bui
 POSIX = "host/posix/"
 # (a game crate's build script's own -I, to vendored code under third_party/: game/crates/script/build.rs's QuickJS-ng)
 VENDORED = {"game/crates/script/": ("third_party/quickjs-ng",)}
+# (the headers a game crate's build script writes into its OUT_DIR and puts on its own -I: game/crates/vfx/build.rs's)
+GENERATED = {"game/crates/vfx/": ("vfx_image_layout.h",)}
 INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*(["<])([^">\n]+)[">]', re.M)
 # (the -I folders, as the plan gives them: the host's and the game's, the renderer's)
 INCLUDE_DIRS = {"host": ("host/posix", "host"), "game": ("host/posix", "host"), "gpu": ("host/posix", "gpu/vk")}
@@ -169,7 +171,8 @@ def problems(tree, read):
             SEEN["includes"] += 1
             to = resolve(tree, rel, inc, quote)
             if to is None:
-                if quote == '"' and inc not in RUNTIME:
+                if quote == '"' and inc not in RUNTIME and not any(
+                        rel.startswith(top) and inc in names for top, names in GENERATED.items()):
                     out.append('%s includes "%s", which is neither the game\'s nor host/game_host.h' % (rel, inc))
             elif not to.startswith("game/") and to not in HOST_FOR_THE_GAME and not (quote == "<" and to.startswith(POSIX)) and not (
                     to.startswith("third_party/") and any(rel.startswith(top) for top in VENDORED)):

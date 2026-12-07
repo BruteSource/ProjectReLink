@@ -90,8 +90,17 @@ where things are.
 | `crates/host-sys` | The host's side of the boundary (`host/game_host.h`), as Rust |
 | `crates/game-sites` | The hook-site runtime and the frame phases |
 | `crates/game-core` | The game, typed: addresses, structs, game calls, game services, the core fixes |
+| `crates/animation` | The skeletal animation maths on host kernels (`HOS_NATIVE_ANIMATION`): the kernels' C (`kernels/`, written from [specs](../docs/dev/reference/native-animation/README.md)) and the hooks on the `animation.*` sites |
+| `crates/bounds` | Native model boxes, bounding spheres and transform rotation ([specs](../docs/dev/reference/native-bounds/README.md)) |
 | `crates/cloth` | The Havok cloth on host kernels (`HOS_NATIVE_CLOTH`): the kernels' C++ (`kernels/`, written from [specs](../docs/dev/reference/native-cloth/README.md)) and the hooks on the `cloth.*` sites |
+| `crates/libm` | The SDK maths exports, their vendored Arm and musl functions, and `HOS_NATIVE_LIBM` ([README](crates/libm/README.md)) |
+| `crates/vfx` | Particle effect kernels and their engine callbacks ([specifications](../docs/dev/reference/native-vfx/README.md)) |
+| `crates/crowd` | Havok AI collision avoidance on host kernels (`HOS_NATIVE_CROWD`): the kernels' C (`kernels/`, written from a [spec](../docs/dev/reference/native-crowd/README.md)) and the hooks on the `crowd.*` sites |
+| `crates/fx` | The audio engine's reverb and two effect and sound trigger routines on host kernels (`HOS_NATIVE_FX`): the kernels' C (`kernels/`, written from [specs](../docs/dev/reference/native-fx/README.md)) and the hooks on the `fx.*` sites |
+| `crates/glue` | Native physics geometry kernels (`HOS_NATIVE_GLUE`) and the offline cloth damping kernel, written from [specs](../docs/dev/reference/native-glue/README.md) |
+| `crates/native-hook` | What a native area's hooks share (cloth's, and the areas after it): the registers at the site, checked guest memory, the float status, check mode's copies and compares, the counts and the declines' reasons ([its README](crates/native-hook/README.md)) |
 | `crates/occ-raster` | The software occlusion rasterizer and Hi-Z pyramid (f_808226e0) on host code (`HOS_NATIVE_OCC_RASTER`): an AVX2 / scalar kernel that gives the game's bits, and the hook on the `occ.raster` site |
+| `crates/physics` | Four physics routines wired to host kernels (`HOS_NATIVE_PHYSICS`), with four more kernels for offline checks. [Native physics specs](../docs/dev/reference/native-physics/README.md) |
 | `crates/content` | What mods add to the game's files: RomFS layers, texts, packs, patches |
 | `crates/api` | The mod API: services, permissions, the undo journal, storage, settings, the loader |
 | `crates/script` | Script mods: QuickJS-ng, budgets, TypeScript |

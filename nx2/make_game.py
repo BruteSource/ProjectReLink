@@ -2069,10 +2069,8 @@ def main(a=None):
     elif os.path.exists(patches_json):
         os.remove(patches_json)
     built_list = os.path.join(work, "exefs_patches.txt")   # (put in the game folder once the build is in: below)
-    if patch_files:
-        exefs_patches.write_list(patch_files, built_list)
-    elif os.path.exists(built_list):
-        os.remove(built_list)
+    # (relink) written with no patch too: its last line, the patched ranges, is what lets the native hooks run (bounds, physics)
+    exefs_patches.write_list(patch_files, built_list)
 
     say("stage", "lift", "Translating the game to PC code")
     # (the same game, tools and settings as the lift before: its C is what this lift would write, and nothing recompiles from it. A

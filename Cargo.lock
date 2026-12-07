@@ -92,6 +92,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "animation"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "game-sites",
+ "host-sys",
+ "native-hook",
+]
+
+[[package]]
 name = "annotate-snippets"
 version = "0.12.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -553,6 +563,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "bounds"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "game-sites",
+ "host-sys",
+ "native-hook",
+]
+
+[[package]]
 name = "build-assets"
 version = "0.1.0"
 dependencies = [
@@ -883,6 +903,7 @@ dependencies = [
  "game-sites",
  "guest",
  "host-sys",
+ "native-hook",
 ]
 
 [[package]]
@@ -1182,6 +1203,16 @@ name = "crossbeam-utils"
 version = "0.8.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6"
+
+[[package]]
+name = "crowd"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "game-sites",
+ "host-sys",
+ "native-hook",
+]
 
 [[package]]
 name = "crunchy"
@@ -2000,16 +2031,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "fx"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "game-sites",
+ "host-sys",
+ "native-hook",
+]
+
+[[package]]
 name = "game-core"
 version = "0.1.0"
 dependencies = [
+ "animation",
+ "bounds",
  "build-assets",
  "cloth",
+ "crowd",
+ "fx",
  "game-sites",
+ "glue",
  "guest",
  "host-sys",
  "occ-raster",
+ "physics",
  "thiserror 2.0.21",
+ "vfx",
 ]
 
 [[package]]
@@ -2153,6 +2201,16 @@ dependencies = [
  "slotmap",
  "wasm-bindgen",
  "web-sys",
+]
+
+[[package]]
+name = "glue"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "game-sites",
+ "host-sys",
+ "native-hook",
 ]
 
 [[package]]
@@ -2381,6 +2439,8 @@ version = "0.1.0"
 dependencies = [
  "binds",
  "key-names",
+ "libc",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -3592,6 +3652,14 @@ checksum = "706bf8a5e8c8ddb99128c3291d31bd21f4bcde17f0f4c20ec678d85c74faa149"
 dependencies = [
  "jobserver",
  "log",
+]
+
+[[package]]
+name = "native-hook"
+version = "0.1.0"
+dependencies = [
+ "game-sites",
+ "host-sys",
 ]
 
 [[package]]
@@ -4856,6 +4924,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "physics"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "game-sites",
+ "host-sys",
+ "native-hook",
+]
+
+[[package]]
 name = "pico-args"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5396,22 +5474,29 @@ dependencies = [
 name = "relink-game"
 version = "0.1.0"
 dependencies = [
+ "animation",
  "api",
  "binds",
+ "bounds",
  "build-core",
  "build-driver",
  "cloth",
  "content",
+ "crowd",
  "effect-compiler",
+ "fx",
  "game-core",
  "game-sites",
  "game-ui",
+ "glue",
  "guest",
  "host-sys",
  "key-names",
  "libc",
  "occ-raster",
+ "physics",
  "profile-mods",
+ "relink-libm",
  "schema",
  "script",
  "serde_json",
@@ -5428,6 +5513,16 @@ dependencies = [
  "sysmod-widescreen",
  "thiserror 2.0.21",
  "toml 1.2.2+spec-1.1.0",
+ "vfx",
+]
+
+[[package]]
+name = "relink-libm"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "host-sys",
+ "native-hook",
 ]
 
 [[package]]
@@ -7223,6 +7318,17 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "vfx"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "game-sites",
+ "guest",
+ "host-sys",
+ "native-hook",
+]
 
 [[package]]
 name = "vsimd"

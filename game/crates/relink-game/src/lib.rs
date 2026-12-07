@@ -115,6 +115,7 @@ pub extern "C" fn game_init() -> c_int {
     }
     game_core::engine::install(game_core::engine::Wiring { save_request: save_notes::request });
     install_native_engine();
+    relink_libm::install();
     fog_palettes::install();
     // (the vslot sites: a thunk in each one's vtable slot, before the guest's first instruction)
     let hooked = game_sites::vslot::install(&host_sys::locations::resolved());
@@ -158,6 +159,7 @@ pub extern "C" fn game_init() -> c_int {
     runtime::arm_title_skip(&loader);
     // (the mods' ExeFS patches built in behind switches: set as their mods are at this start)
     switches::apply(&loader, &game_dir);
+    bounds::refresh_patch_ranges();
     // (the mods' content modules, before the layers: their outputs are served as the mods' own files)
     let rom = content::merge::HostRom::new();
     runtime::content_stage(&mut loader, &rom, &saves);
@@ -190,10 +192,34 @@ pub extern "C" fn game_init() -> c_int {
 pub extern "C" fn game_shutdown() {
     runtime::shutdown();
     settings_now::flush();
+    // HOS_NATIVE_BOUNDS selects the model bounds kernels and their counts.
+    bounds::end();
     // (HOS_CLOTH_DECLINES: the cloth's last counts in the log)
     cloth::end();
+    relink_libm::end();
+    vfx::end();
+    // (HOS_NATIVE_CROWD: the crowd's last counts and the reasons calls ran lifted, in the log)
+    crowd::end();
+    // (HOS_NATIVE_FX: the effect area's last counts and the reasons calls ran lifted, in the log)
+    fx::end();
+    glue::end();
     // (HOS_NATIVE_OCC_RASTER=check: the compares' last counts in the log)
     occ_raster::end();
+    // (HOS_NATIVE_ANIMATION: the animation's last counts and the reasons calls ran lifted, in the log)
+    animation::end();
+    // (HOS_NATIVE_PHYSICS: the physics pieces' last counts and the reasons calls ran lifted, in the log)
+    physics::end();
+}
+
+/// An SDK maths export on its calling thread. A nonzero answer returns from the lift.
+///
+/// # Safety
+///
+/// The symbol hook supplies its current guest context and the resolved SDK entry.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn game_libm_call(c: *mut core::ffi::c_void, entry: u64, export: u32) -> i32 {
+    // SAFETY: the SDK hook hands through its guest context for this call.
+    unsafe { relink_libm::call(c.cast(), entry, export) }
 }
 
 /// Frees memory the game side handed to the host or the renderer (a JSON answer of the control bridge's).

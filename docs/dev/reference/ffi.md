@@ -35,7 +35,7 @@ uses its value. A value owned by another crate is a `GAME_*` with a compile-time
 What C declares elsewhere is named, not defined, in game.h: `HosControlGameWatch` (`host/control.h`), the UI's
 `MkwUiFrame`, `MkwUiInput` and `MkwUiOutput` (`gpu/vk/ui_draw.h`) and `Ctx` (the lift's `a64.h`). `ffi-gen`'s
 `game_h.rs` lists them, and the headers game.h includes (`phases.h`, `settings_abi.h`,
-`settings_caps.h`).
+`settings_caps.h`, and `crates/libm/maths.h` for the SDK maths exports' indices).
 
 ## ffi.rs, from game_host.h
 

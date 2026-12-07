@@ -198,10 +198,23 @@ fn features() -> Vec<EngineCallback> {
     ] {
         v.extend(list.iter().map(|&(site, f)| rust(site, f)));
     }
+    // HOS_NATIVE_BOUNDS selects the model bounds kernels and their counts.
+    v.extend(bounds::callbacks().into_iter().map(|(site, f)| rust(site, f)));
     // ---- the Havok cloth on host kernels (HOS_NATIVE_CLOTH: none when it is 0; check mode's compares with it) ----
     v.extend(cloth::callbacks().into_iter().map(|(site, f)| rust(site, f)));
+    v.extend(vfx::callbacks().into_iter().map(|(site, f)| rust(site, f)));
+    // ---- Havok AI collision avoidance on host kernels (HOS_NATIVE_CROWD: none when it is 0; the loop's compare in check mode) ----
+    v.extend(crowd::callbacks().into_iter().map(|(site, f)| rust(site, f)));
+    // ---- the effect and sound trigger routines and the audio reverb on host kernels (HOS_NATIVE_FX: none when it is 0) ----
+    v.extend(fx::callbacks().into_iter().map(|(site, f)| rust(site, f)));
+    v.extend(glue::callbacks().into_iter().map(|(site, handler)| EngineCallback { site, handler }));
     // ---- the software occlusion rasterizer on host code (HOS_NATIVE_OCC_RASTER: none when it is 0) ----
     v.extend(occ_raster::callbacks().into_iter().map(|(site, f)| rust(site, f)));
+    // ---- the skeletal animation maths on host kernels (HOS_NATIVE_ANIMATION: none when it is 0; the palette loops'
+    // compare in check mode) ----
+    v.extend(animation::callbacks().into_iter().map(|(site, f)| rust(site, f)));
+    // ---- the physics boxes, contacts and shape set-ups on host kernels (HOS_NATIVE_PHYSICS: none when it is 0) ----
+    v.extend(physics::callbacks().into_iter().map(|(site, f)| rust(site, f)));
     v
 }
 
@@ -644,6 +657,8 @@ mod coverage {
 
     #[test]
     fn every_outcome_site_has_its_engine_callback() {
+        // (the native areas install their callbacks for the game build their addresses are of alone)
+        host_sys::fake::set_build("test", "e0f3ccfaf50065ae4ea01eb5aeb13b1a45da3348");
         let installed: Vec<&str> = callbacks().iter().map(|c| c.site).collect();
         for site in SiteId::all().filter(|s| s.is_outcome()) {
             if MOD_OUTCOME_SITES.contains(&site.name()) {

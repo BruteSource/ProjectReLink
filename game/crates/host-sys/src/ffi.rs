@@ -26,6 +26,9 @@ unsafe extern "C" {
     /// The `n` guest bytes at `a` copied into `dst` without faulting: 1, or 0 when the range is not all in the window
     /// or (Windows) a page of it has no memory behind it now (`ReadProcessMemory` on the own process).
     pub fn hos_mem_copy_out(a: u64, dst: *mut c_void, n: u64) -> c_int;
+    /// Copies the bytes a lifted load would read, including first touch. Declines below guest 0x100000
+    /// or unless the whole range fits the guest window.
+    pub fn hos_hook_read(a: u64, dst: *mut c_void, n: u64) -> c_int;
     /// Sleeps while the guest word at `a` holds `expected`, at most `ms` (`u32::MAX`: no limit): 1 woken or changed, 0
     /// the time ran out (or no wait on this system, or no word there).
     pub fn hos_guest_wait32(a: u64, expected: u32, ms: u32) -> c_int;
@@ -218,6 +221,11 @@ unsafe extern "C" {
     pub static hos_main_size: AtomicU64;
     /// The end of main's code (its read-only data starts there).
     pub static hos_main_code_end: AtomicU64;
+    /// The loaded image's first guest address: every module the build loads (rtld, main, the subsdks, the sdk) lies in
+    /// [hos_image_base, hos_image_end) (the lift's gen/image.c).
+    pub static hos_image_base: AtomicU64;
+    /// The loaded image's end.
+    pub static hos_image_end: AtomicU64;
     /// The first character of main's NSO build id, in hex, NUL-ended (`char hos_main_build_id[]`).
     pub static hos_main_build_id: c_char;
 

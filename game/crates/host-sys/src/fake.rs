@@ -19,6 +19,9 @@ use crate::log::Level;
 /// A function of the fake game: its arguments in, its x0 (and s0, s1) out.
 pub type FakeFn = Rc<dyn Fn(&[u64]) -> CallResult>;
 
+/// A function of the fake game that runs on the whole context ([`add_ctx_function`]).
+pub type FakeCtxFn = Rc<dyn Fn(&mut Ctx)>;
+
 /// A mapped range of the stand-in's guest memory: its guest start and length, over 8-byte words placed so that a guest
 /// address aligned to 8 is a host address aligned to 8 too (`GuestPtr`'s accesses assume the guest's alignment is the
 /// host's, as on the real host's window).
@@ -44,6 +47,7 @@ impl Region {
 struct Host {
     /// Guest memory: each mapped range (never moved once made, so pointers into it stay valid until the next reset).
     regions: Vec<Region>,
+    flat: Option<window::Window>,
     marks: Vec<(u64, u64)>,
     log: Vec<(Level, String)>,
     now: i64,
@@ -52,6 +56,7 @@ struct Host {
     sys: i64,
     present: i64,
     functions: HashMap<u64, FakeFn>,
+    ctx_functions: HashMap<u64, FakeCtxFn>,
     callee: u64,
     own_sp: Option<u64>,
     own_ctx: Option<Box<Ctx>>,
@@ -60,6 +65,8 @@ struct Host {
     sys_next: u64,
     sys_fail: bool,
     main_image: crate::info::MainImage,
+    image_span: (u64, u64),
+    patch_ranges: Option<Vec<(u64, u64)>>,
     romfs_dir: Option<String>,
     resolved: HashMap<String, String>,
     input: InputState,
@@ -99,6 +106,9 @@ fn with<R>(f: impl FnOnce(&mut Host) -> R) -> R {
     HOST.with(|h| f(&mut h.borrow_mut()))
 }
 
+mod window;
+pub use window::reserve_window;
+pub(crate) use window::window_base;
 pub mod net;
 mod run;
 pub use run::quit_code;
@@ -125,7 +135,11 @@ pub fn map(addr: u64, len: usize) {
             h.regions.iter().all(|r| end <= r.at || addr >= r.at + r.len as u64),
             "fake guest memory: {addr:#x}+{len:#x} overlaps a mapped range"
         );
-        h.regions.push(Region::new(addr, len));
+        if let Some(w) = &mut h.flat {
+            w.map(addr, len);
+        } else {
+            h.regions.push(Region::new(addr, len));
+        }
     });
 }
 
@@ -163,7 +177,12 @@ pub fn write_u32(addr: u64, v: u32) {
 }
 
 pub(crate) fn range(addr: u64, len: u64) -> Option<NonNull<u8>> {
+    // A mock allocation may straddle the architectural boundary. Match the real host’s range test.
+    crate::mem::window_ptr(0, 1 << 39, addr, len)?;
     with(|h| {
+        if let Some(w) = &h.flat {
+            return w.range(addr, len);
+        }
         for r in &mut h.regions {
             if addr >= r.at && addr.checked_add(len)? <= r.at + r.len as u64 {
                 let off = (addr - r.at) as usize;
@@ -191,8 +210,17 @@ pub fn add_function(addr: u64, f: impl Fn(&[u64]) -> CallResult + 'static) {
     });
 }
 
+/// A function of the game at `addr` that `call::run_on` runs on the whole context (any register, FPCR and FPSR it
+/// likes): a test's stand-in for a routine whose effect on the registers matters. Takes the place of an
+/// [`add_function`] at the same address for `run_on`.
+pub fn add_ctx_function(addr: u64, f: impl Fn(&mut Ctx) + 'static) {
+    with(|h| {
+        h.ctx_functions.insert(addr, Rc::new(f));
+    });
+}
+
 pub(crate) fn has_function(addr: u64) -> bool {
-    with(|h| h.functions.contains_key(&addr))
+    with(|h| h.functions.contains_key(&addr) || h.ctx_functions.contains_key(&addr))
 }
 
 pub(crate) fn call(_ctx: *mut Ctx, addr: u64, args: &[u64]) -> Option<CallResult> {
@@ -203,6 +231,12 @@ pub(crate) fn call(_ctx: *mut Ctx, addr: u64, args: &[u64]) -> Option<CallResult
 /// A run of a function of the fake game on a context, as `call::run_on`: its arguments are the context's x0 to x7, and
 /// its x0, s0 and s1 are written back into the context (the rest left as it was).
 pub(crate) fn run(ctx: *mut Ctx, addr: u64) -> bool {
+    if let Some(f) = with(|h| h.ctx_functions.get(&addr).cloned()) {
+        // SAFETY: as below: run_on's contract; no borrow of the stand-in is held while the function runs.
+        let Some(c) = (unsafe { ctx.as_mut() }) else { return false };
+        f(c);
+        return true;
+    }
     let Some(f) = with(|h| h.functions.get(&addr).cloned()) else { return false };
     // SAFETY: run_on's contract: ctx is the caller's context, borrowed by nothing else for the call. The fake function
     // gets a copy of the arguments, so no borrow of the context is held while it runs.
@@ -298,6 +332,22 @@ pub fn set_main_image(image: crate::info::MainImage) {
 
 pub(crate) fn main_image() -> crate::info::MainImage {
     with(|h| h.main_image)
+}
+
+/// Sets the loaded image's span (`info::image_span`): `(base, end)`.
+pub fn set_image_span(base: u64, end: u64) {
+    with(|h| h.image_span = (base, end));
+}
+
+pub(crate) fn set_patch_ranges(ranges: Option<Vec<(u64, u64)>>) {
+    with(|h| h.patch_ranges = ranges);
+}
+pub(crate) fn with_patch_ranges<T>(f: impl FnOnce(Option<&[(u64, u64)]>) -> T) -> T {
+    with(|h| f(h.patch_ranges.as_deref()))
+}
+
+pub(crate) fn image_span() -> (u64, u64) {
+    with(|h| h.image_span)
 }
 
 /// Sets the host folder the RomFS is served from, for `files::romfs_rel` (`None`: no folder, a .nup).

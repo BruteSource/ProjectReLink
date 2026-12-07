@@ -33,6 +33,7 @@ extern \"C\" {
 #include \"phases.h\"         /* (GamePhase, game_phase_run: game/crates/game-sites) */
 #include \"settings_abi.h\"   /* (LsSettings: the game's settings as the native sides read them, schema-gen's) */
 #include \"settings_caps.h\"  /* (LsCapabilities, LsRendererStatus: what the renderer alone knows) */
+#include \"crates/libm/maths.h\"  /* (LibmExport: game_libm_call's export, for host/sdk_maths.c's entry hooks) */
 #ifdef __cplusplus
 }
 #endif

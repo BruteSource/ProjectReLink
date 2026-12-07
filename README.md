@@ -441,7 +441,7 @@ changes to their code were made in November 2026.
     Longshot: Copyright (C) 2026 the Longshot contributors
 
 Through them it also includes code from other projects under the GPL (Eden, suyu, TOTKPort's renderer) and parts under
-licenses that work with the GPL (Sirit, the Vulkan Memory Allocator, SDL, Opus, stb, zstd, zbic, the a64-kit tools, shaderc
+licenses that work with the GPL (Sirit, the Vulkan Memory Allocator, SDL, Opus, stb, Arm optimized-routines, musl, zstd, zbic, the a64-kit tools, shaderc
 with glslang and SPIRV-Tools, the Atkinson Hyperlegible Next and Libertinus fonts, and AMD FidelityFX's FSR library shipped
 with its license), and the MAKO Scaler (GPL-3.0-or-later, third_party/mako); each keeps its copyright notices and license in its files and folders (TOTKPort's notice for host/ and
 builder/rt is host/NOTICE.TOTKPort.md). The same notices are in [NOTICE.md](NOTICE.md), which

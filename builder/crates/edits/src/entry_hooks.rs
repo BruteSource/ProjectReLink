@@ -1,7 +1,6 @@
-//! The host's entry hooks of the SDK's functions (host/hos.h `ENTRY_HOOK_SYM`): `int entry_sym_<sym>(Ctx *)` runs first
-//! in the SDK's function of that symbol, and when it answers non-zero it did the call (X0 the result) and the function
-//! returns at once; else the function runs as the SDK has it. `ENTRY_HOOK_SYM_FROM(sym, min)` asks only when X2, the
-//! size, is `min` or more. host/nn_libc.c's memcpy, memmove, memset, memcmp, strlen and strcmp are such hooks.
+//! Symbol hooks run at SDK function entries. A nonzero answer returns with the hook's ABI outputs in registers or
+//! memory. ENTRY_HOOK_SYM takes Ctx*, FROM adds an X2 size floor, and AT passes (Ctx*, uint64_t entry) for comparison.
+//! AT's optional second macro argument names an enable byte. Zero continues the lift without calling the host.
 //!
 //! The hooks are read from the host's C (every `.c` of `host/` and of `game/` beside it, the files every game build compiles),
 //! and each symbol found where the SDK's module defines it (the image's exports): a symbol no module exports, one
@@ -23,20 +22,27 @@ pub struct EntryHook {
     pub symbol: String,
     /// The smallest size (X2) it is asked for; 0 for any.
     pub least: u64,
+    /// Also pass the resolved guest entry, for a hook that runs the lift in check mode.
+    pub pass_entry: bool,
+    /// Optional host byte checked before the context is handed to the hook.
+    pub enable: Option<String>,
 }
 
-/// The hooks one C file's text defines: lines that start `ENTRY_HOOK_SYM(sym)` or `ENTRY_HOOK_SYM_FROM(sym, min)`.
+/// SDK entry hooks defined at the start of a C source line. The plain form passes the context;
+/// the FROM form has a size floor and the AT form also passes the resolved guest entry.
 pub fn parse(text: &str) -> Vec<EntryHook> {
     let mut out = Vec::new();
     for line in text.lines() {
-        let (rest, from) = if let Some(r) = line.strip_prefix("ENTRY_HOOK_SYM_FROM(") {
-            (r, true)
+        let (rest, from, pass_entry) = if let Some(r) = line.strip_prefix("ENTRY_HOOK_SYM_FROM(") {
+            (r, true, false)
+        } else if let Some(r) = line.strip_prefix("ENTRY_HOOK_SYM_AT(") {
+            (r, false, true)
         } else if let Some(r) = line.strip_prefix("ENTRY_HOOK_SYM(") {
-            (r, false)
+            (r, false, false)
         } else {
             continue;
         };
-        let Some(inside) = rest.split(')').next() else { continue };
+        let Some((inside, _)) = rest.split_once(')') else { continue };
         let mut parts = inside.split(',').map(str::trim);
         let symbol = parts.next().unwrap_or_default();
         if symbol.is_empty() || !symbol.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
@@ -50,7 +56,15 @@ pub fn parse(text: &str) -> Vec<EntryHook> {
         } else {
             0
         };
-        out.push(EntryHook { symbol: symbol.to_string(), least });
+        let enable = if pass_entry { parts.next() } else { None };
+        if enable.is_some_and(|s| {
+            !s.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+                || !s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        }) || parts.next().is_some()
+        {
+            continue;
+        }
+        out.push(EntryHook { symbol: symbol.to_string(), least, pass_entry, enable: enable.map(str::to_owned) });
     }
     out
 }
@@ -105,9 +119,16 @@ pub fn place(hooks: &[EntryHook], image: &Image, plan: &Plan) -> (Vec<(u64, Entr
 }
 
 /// The hook's code at its function's entry: `if ([x2 >= least &&] entry_sym_<sym>(c)) return;`.
-pub fn code(h: &EntryHook) -> Vec<Stmt> {
-    let asked =
-        Cond::test(Pred::Ne, Expr::call(&format!("entry_sym_{}", h.symbol), vec![Arg::Ctx], Type::I32), Expr::k32(0));
+pub fn code(h: &EntryHook, entry: u64) -> Vec<Stmt> {
+    let mut args = vec![Arg::Ctx];
+    if h.pass_entry {
+        args.push(Arg::Value(Expr::k64(entry)));
+    }
+    let asked = Cond::test(Pred::Ne, Expr::call(&format!("entry_sym_{}", h.symbol), args, Type::I32), Expr::k32(0));
     let cond = if h.least > 0 { Cond::test(Pred::Uge, Expr::x(2), Expr::k64(h.least)).and(asked) } else { asked };
+    let cond = match &h.enable {
+        Some(flag) => Cond::test(Pred::Ne, Expr::Global(mir::Global::new(flag), Type::I8), Expr::k8(0)).and(cond),
+        None => cond,
+    };
     vec![Stmt::If(cond, vec![Stmt::Return], vec![])]
 }

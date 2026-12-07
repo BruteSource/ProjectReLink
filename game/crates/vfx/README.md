@@ -1,0 +1,88 @@
+# Native particle effects
+
+The engine installs the declared particle sites from `callbacks()`. The `PIECES` table in `src/lib.rs` keeps each implementation's entry points, comparison sites and installation policy together. Setting `HOS_NATIVE_VFX=0` leaves all particle sites translated. The default installs the native paths. `HOS_AB` can select the translated path on each call in that mode.
+
+| Piece | Sites | Work covered |
+|---|---|---|
+| Gravity | `gravity` | Whole gravity and air-resistance update, including its ordinary power calculation |
+| Creation | `createIndex`, `createEntries` | Placement and entry tables after allocation and before release or completion |
+| Velocity | `velocity` | Particle random state, velocity attribute and optional stream bounds |
+
+The site names have the `vfx.` prefix. Both creation stretches run on plain x86-64 and x86-64-v3. Gravity and velocity install on v3. Velocity requires AVX2 and FMA. The closing log gives the answered calls, decline reasons, comparisons, mismatches and outstanding comparisons for each piece.
+
+## Callback cost
+
+Installation chooses the native or comparison callback from the launch mode. Native callbacks consult the live A/B value. The
+creation and emitter bookkeeping callbacks load only their input registers in native mode. Comparisons still capture
+the whole context and use private output copies.
+
+Native resolvers check the original guest ranges and image bounds with the kernel's pointer interface. The kernels
+retain their load order and alias checks. Comparison snapshots use `native_hook::mem::hook_read` and decline if a
+snapshot cannot be read. The host write watch marks 4 KiB pages, so consecutive output ranges on one page share one
+mark after a successful answer. A decline publishes no marks.
+
+## Offline timings
+
+The table reports median nanoseconds per call of the enclosing lifted routine. Each cohort ran 25 interleaved rounds
+with ordinary worker-FZ inputs on x86-64-v3 and total CPU load below 10%. The on arm called the release Rust callback
+through its production engine slot. The emitter-update lift for the live-list trial carried the live-list jump,
+comparison and return sites.
+
+| Site | Main | Branch off | Branch on | Verdict |
+|---|---:|---:|---:|---|
+| `createEntries` | 411.7 | 414.1 | 399.0 | wired |
+| `createIndex` | 512.5 | 527.0 | 262.7 | wired |
+| `liveList` | 209.9 | 219.4 | 265.8 | slower (265.8 against 209.9), left unwired |
+| `gravity` | 220.6 | 218.4 | 177.1 | wired |
+| `pemit` | 329.3 | 329.4 | 263.6 | declines every call in play (alias), off |
+| `velocity` | 291.7 | 297.1 | 170.8 | wired |
+| `clocks` | 206.0 | 224.6 | 265.6 | slower (265.6 against 206.0), left unwired |
+| `rows1` | 191.5 | 207.0 | 218.3 | slower (218.3 against 191.5), left unwired |
+| `rows2` | 197.9 | 200.9 | 223.1 | slower (223.1 against 197.9), left unwired |
+| `count` | 45.0 | 49.4 | 114.5 | slower (114.5 against 45.0), left unwired |
+| `packet` | 140.1 | 147.8 | 521.4 | slower (521.4 against 140.1), left unwired |
+| `reschedule` | 141.4 | 153.9 | 240.2 | slower (240.2 against 141.4), left unwired |
+| `advance` | 45.8 | 50.1 | 108.2 | slower (108.2 against 45.8), left unwired |
+
+The unwired kernels and callbacks remain for offline testing. Their outcome and comparison rows are absent from
+the site table.
+
+## Particle-buffer alias
+
+The Market and Kakariko check runs recorded zero `pemit` answers. The kernel reports an alias when an output overlaps
+an input or another output, or when an accessed range meets the guest frame. It exempts the marks' own read and write.
+If the grouped draw-input ranges hit this guard, the kernel retries with the individual draw-input spans.
+The stock time-channel binding points into the channel's backing storage and includes the word in the dirty range.
+The translated update publishes the time word before copying that range. The kit's ordinary cases put the word in
+separate storage. The play counters report the combined alias reason.
+
+An amended kit can allow the time word to overlap a later copy source when the overlap feeds just the copy. Validate
+the entire plan before publication, then publish the word and copy the updated bytes in the original order.
+
+## Stack residue
+
+Gravity left 280 bytes below its entry stack pointer in all 147 probe cases. The probe found no read before overwrite in 147 runs following the input data or in 588 randomized branch walks. Flipping the residual bytes produced no reproducible change to a later write. For particle buffers, none of the 94 cases wrote a frame byte below the stack pointer at the start of the stretch. The enclosing function's frame already exists there, and its continuation overwrites or discards the stretch's temporaries.
+
+The corrected probe places the caller's frame pointer at its actual distance from the stack pointer at the call. Velocity left residue in all 150 cases. The apparent reader was velocity's caller accessing its own locals, and the corrected probe found no reader. The creation index stretch left residue in 118 of 126 cases and had no observed reader. The entries stretch left residue in 117 of 127 cases. Its two leads came from randomized walks that forced a hash down its long-input branch with a short buffer. Checking the caller showed that it initializes the buffer before hashing it.
+
+The probe sampled up to 40 caller sites and zero-filled unknown memory. It followed each continuation for up to three returns above the caller or one million instructions, ending earlier on a fault or when all residual bytes had been overwritten. A rarer path or a reader beyond that horizon could escape detection. The larger callback comparison exercised deeper creation sort frames. It checked live state at the continuation. The reader search covered the smaller sample above.
+
+## Guest state
+
+The float callbacks check guest FPCR and host MXCSR at the site and pass the guest flush-to-zero bit to the kernel. The interfaces treat the cumulative status flags as already set. The callbacks preserve FPSR, including QC. The integer creation passes accept any FPCR. Gravity verifies the power tables against the licensed library data before ordinary power calls. The other effects read their coefficients from the current guest mapping.
+
+Each kernel checks its inputs and destinations before publication. Stores exclude the entire loaded game image and mark the guest ranges written. The hooked creation and velocity stretches hand back memory and run the original epilogues. Gravity's caller consumes its memory result.
+
+The create-index continuation consumes its owner, table and established frame. The entries continuation consumes its owner and frame. Both preserve the low halves of the eight callee-saved vectors. Index also passes through x28, and entries passes through x26–x28. Pemit reloads those vector halves from the caller's frame. Its remaining live inputs are its list traversal state and frame. The branches at the continuations test fresh conditions. The offline proof perturbs the omitted registers and condition flags at each continuation and compares the returned state and live memory.
+
+## Comparison
+
+With `HOS_NATIVE_VFX=check`, the callback derives possible destinations from the entry inputs and initializes copies of those bytes. The candidate writes into the copies. The game writes into its own memory. For a stretch the callback at its continuation compares those bytes, FPSR and the register state consumed there. For gravity the hook runs the translated routine once with its own entry suppressed and compares at return. Each mismatch increments the piece's total and logs its first difference. Comparisons are paired by thread, site and guest SP. A return discards unmatched answers from the completed frame and leaves them counted as unpaired.
+
+## Code mods
+
+The builder refuses an ExeFS patch that changes a matched signature, guard or site point. Other patches can apply. A native answer bypasses modified code inside the replaced stretch and any callee work the kernel absorbs. This includes the gravity getters and power helpers, creation's sort, and the velocity getters, attribute writer and random methods. `HOS_NATIVE_VFX=0` runs the patched translated routines. Allocation, release and generator dispatch still execute in the game.
+
+Velocity queries the host for ExeFS patch coverage of the 22 fixed basis ranges. Unknown coverage or any intersection declines the world and cone paths. The build records the offsets covered by applied patch files, including switchable files, in its patch list. Other velocity paths read their inputs live.
+
+The numerical kernels and their independently written specifications are documented in the [particle kits](../../../docs/dev/reference/native-vfx/README.md). The crate tests use synthetic input on the stand-in host. Offline comparisons use the developer's local image.

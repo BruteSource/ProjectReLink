@@ -1,0 +1,149 @@
+# physics
+
+The convex vertex set's box, the oriented box's world box, the EPA points' box and the relative placement of two
+transforms run on host kernels with `HOS_NATIVE_PHYSICS` (on by default). The lift runs any call a hook declines.
+See [Native physics](../../../docs/dev/reference/native-physics/README.md) for the kernels' specs and proofs.
+
+## Main parts
+
+- `kernels/`: the kernels, C written from the specs, one file a kit (`physics_vbox.c`, `physics_worldbox.c`,
+  `physics_bodybox.c`, `physics_contact.c`, `physics_epabox.c`, `physics_support.c`, `physics_relxf.c`,
+  `physics_triangle.c`), each with its interface header (the call's arguments and results by meaning). `build.rs`
+  compiles them with `cc` (clang only, gnu11, no contraction, no strict aliasing, at the game's x86-64 level) into
+  this crate, so they reach the game inside `librelink_rs.a`; `kernels/layout.c` measures the interfaces for
+  `src/ffi.rs`'s test.
+- `src/lib.rs`: the switch, `HOS_AB`, the float-mode gate, the guest-memory resolvers the kernels are given (the
+  routine's own frame refused; outputs outside the game's loaded image), and `callbacks()`, the engine callbacks
+  `game_core::engine` installs at start from `ENGINE`, and `end()` at the close. `HOS_NATIVE_PHYSICS=0` installs no
+  callbacks. `UNWIRED` keeps the other callbacks available for game-free tests.
+- `src/whole.rs`: the hook of a whole function, which every piece is (entry sites): the gate, the routine's frame
+  (aligned, in the window, outside the image), the regions the routine may write refused in the game's image before
+  any store, the kernel, the marks of what it wrote, x0 and FPSR's QC handed back, and check mode's compare.
+- `src/shadow.rs`: check mode's private copies: a checked call's kernel runs on copies of the memory it is given, so
+  the lifted routine runs on memory the kernel never touched. `src/vbox.rs`, `worldbox.rs`, `bodybox.rs`, `contact.rs`, `epabox.rs`, `support.rs`,
+  `relxf.rs` and `triangle.rs` are each piece's own: its arguments, the module's data it is given, the regions it may
+  write.
+- `src/stats.rs`: the counts (a call's published whole into its thread's table; a thread's table merged into the
+  retired totals when it ends; one coherent snapshot for every line), the `physics` lines and the `physics declines`
+  lines, over `native-hook`'s clock, lines and tables.
+- `src/ffi.rs` (the kernels' interfaces), `src/layout.rs` (the supported build's addresses, and the argument registers
+  and guest fields the hooks read).
+
+## Hook costs
+
+The plain path uses `native_hook::mem::hook_read` for ordinary loads. It rejects invalid ranges and follows the
+lift's first-touch and fault behavior. Speculative reads require `copy_out`. The float-mode, frame, output
+protection and kernel gates still apply.
+Only check mode needs copies of the register file and the regions to compare. A plain callback updates the returned
+registers directly, marks the ranges it actually wrote and publishes only its own counters in one transaction.
+The offline contact callback passes a stack buffer to its kernel and copies the returned store payloads in order, as
+required by its interface.
+
+The support point uses the speed pass of its fresh kernel. The isolated kernel bench measured 14.5 ns on
+x86-64-v3 and 15.0 ns on plain x86-64, and the speed pass passed all 16 configurations in its exactness gate.
+
+The production-hook harness timed ordinary answered calls with FPCR.FZ set. It used main's lift, the branch's lift
+with its site disabled and the release callback through the branch's real trampoline. Values are in ns per call,
+from three interleaved trials of 51 rounds (28 for body box). Total CPU load stayed below 10% in the timed trials.
+Body box uses direct guest reads. Support and triangle use the readable-page bitmap. The other rows are from
+the preceding hook-cost round.
+
+| Piece | Main | Branch off | Branch on | Verdict |
+|---|---:|---:|---:|---|
+| bodyBox | 307.60 | 311.91 | 306.91 | off (speculative stream reads can fault) |
+| contact | 454.20 | 463.73 | 335.06 | declines every call in play (contact modifiers or point count), off |
+| epaBox | 130.11 | 129.28 | 66.19 | wired |
+| relXf | 65.92 | 64.49 | 53.91 | wired |
+| triangle | 36.10 | 34.26 | 92.62 | slower (92.62 against 36.10), left unwired |
+| vertexBox | 158.09 | 157.97 | 71.12 | wired |
+| worldBox | 76.29 | 78.53 | 53.69 | wired |
+| support | 39.25 | 39.01 | 77.04 | slower (77.04 against 39.25), left unwired |
+
+The wired pieces have entry rows in `game/sites/sites.toml` and `builder/crates/sites/tests/site_owners.txt`.
+An unwired piece has neither row, so its lifted routine has no site flag to check.
+
+### Body box with direct reads
+
+The first direct-read survey measured 300.85 against 306.34 ns. The confirmation narrowed the advantage to
+0.69 ns. The hook stays off because it probes stream data before it knows which streams the lift will use.
+With the first block on a protected page, 42 of 320 fixtures completed in the lift and faulted in the hook.
+Protecting the page reached through the second stream's holder gave 264 such cases. A future entry hook needs
+non-faulting probes or a way to check each stream only on the path that reads it.
+
+### Contact in play
+
+The kernel checks the point count first. It then declines when the world's 64-bit modifier mask and the pair's
+64-bit flags share any bit. The kit requires this decline because the game may dispatch modifiers through a table.
+The ordinary kit cases usually use a zero world mask, and the timing cohort included only answered fixtures.
+
+| Child check-mode run | Calls | Answered | Modifier mask overlap | Point count outside 1–4 |
+|---|---:|---:|---:|---:|
+| Market | 912,109 | 0 | 909,641 | 2,468 |
+| Kakariko | 240,731 | 0 | 230,724 | 10,007 |
+
+An amended kit could cover modifier-enabled pairs by specifying the numerical work separately from modifier
+dispatch. The lift would keep the original table walk and calls, with the same arguments, frame, visible writes
+and ordering. The kit would define the live state at the boundary and any effects the continuation observes.
+The proof would cover modifiers that read or change that state, as well as faults during dispatch.
+
+## The compiler
+
+`build.rs` builds the kernels with clang only: a compiler named for the target (`CC_<target>`, `TARGET_CC`, `CC`) is
+kept and refused unless it is clang; with none named, cc's default if it is clang, else `clang` from PATH (a Linux
+system whose `cc` is GCC), else an error naming the compiler. The kernels were written and proven with clang; five of
+them set the x86 float control (MXCSR: flush to zero for a stretch) and put it back, in an order kept by what clang
+honours. Each kernel is exact at x86-64 and at x86-64-v3 (its interface asks both). ReLink's toolchain is clang on
+both platforms (tools.lock's llvm-mingw on Windows, clang on Linux).
+
+## The float status
+
+As the cloth's (`game/crates/cloth/src/lib.rs`, `gate_open` and `FPSR_IN`): the kernels run behind the float-mode gate
+(FPCR at its default but FZ), FZ as the guest thread has it. The lift computes the game's floats with none of FPSR's
+cumulative IEEE flags raised (`builder/crates/sem/src/fp.rs`), so a kernel is told every one of them is set already
+(`FPSR_IN`) and reports none. The one flag the lift keeps is QC (saturation): the body box update's kernel reports it
+when the routine's saturating narrowing saturates, and the hook ORs it into FPSR. Check mode compares FPSR against the
+lifted code's.
+
+Where flush to zero makes the Arm and the lift store different values (a product or a narrowing just below the
+smallest normal single: the Arm flushes before rounding, the lift after), every kernel declines the call, and the
+lifted code gives main's result.
+
+## Code mods (ExeFS patches)
+
+ReLink has no way for a native hook to stand aside for a code mod that changes its routine (the cloth has the same
+gap). What a patch meets, file by file, when the build collects it (`build-driver`'s `clashes::refuse`, hooks.md
+"ExeFS patch mods"), and at run time:
+
+- A patch that writes any word a `physics.*` site is found or placed by (its signature words, its guard words, the
+  entry of each of the routines), or that makes a signature match a second place, is refused whole: the build
+  leaves that patch file out (the Mods tab says "cannot be applied"), whatever `HOS_NATIVE_PHYSICS` is.
+- A patch that writes any other word of the routines, or of what their kernels absorb (the world box's transform
+  composition `f_8170341c`), goes in. The hooks do not see it: with `HOS_NATIVE_PHYSICS` on, the kernel answers for the
+  routine as shipped, not as patched; `HOS_NATIVE_PHYSICS=0` runs the patched code. Check mode would report its
+  differences as mismatches.
+- The unwired support callback checks its grouping policy against the build's ExeFS patch ranges
+  (`host_sys::info::exefs_overlaps`). It declines when a patch may write the policy or the host cannot tell.
+- Whether such a patch should make the hooks stand aside, and how, is a question for the maintainers.
+
+## Used by / uses
+
+Used by `game-core` (its engine callbacks) and `relink-game` (`end()` at `game_shutdown`). Uses `host-sys` (guest
+memory, the log, the switches, running the lifted routine), `game-sites` (the sites) and `native-hook` (what a native
+area's hooks share: the registers, checked guest memory, check mode's compares, the counts, the declines' lines).
+
+## Tests
+
+```
+cargo test -p physics
+```
+
+On the stand-in host, game-free: which callbacks the switch installs, what each hook writes and hands back against
+its kernel on the same bytes (guest memory at 64 GB and just below 2^39), each hook's decline of an input outside the
+window with nothing written, an output in the game's image declined before any store, the float-mode gate, `HOS_AB`,
+flush to zero, the body box's QC and its frame, the frames' alignment and reach, the body box's unreadable block and
+its lookup over its writes, the support point's patched policy, the marks of exactly what was written, check mode's
+compare on every piece and the planted faults it must catch (a wrong byte, a write dropped, a lifted routine that
+differs or that finds its memory touched, a wrong x0, a missing QC), a call it could not copy left uncompared, one
+detailed line for two mismatches, a nested call's counts published with the outer one, the counts' lines, and the
+interfaces' layout against the C compiler's. Exactness against the game's own routines is held offline in an Arm
+emulator: it needs the game.
