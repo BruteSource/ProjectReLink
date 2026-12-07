@@ -24,6 +24,8 @@ but it is not extra RAM: heavy swapping can make the whole desktop unresponsive.
   it compiles for your CPU, and takes longer.
 - **12 GB of memory:** use a lower quality preset, close other programs, and keep swap (the page file) on. Swap avoids
   a crash when memory runs short, but is slow.
+- **An AMD APU with shared memory** (a BC-250, a handheld): the start-up memory notice counts the memory the BIOS keeps
+  for the graphics with the RAM Linux reports, so a 16 GB board shared between the two does not get it.
 - **A hard drive:** it works, but builds are slower. About 2 GB of it stays for quick updates
   ([how it adds up](../dev/reference/build.md#disk-space)).
 
